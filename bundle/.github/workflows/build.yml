@@ -1,0 +1,164 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  pull_request:
+  workflow_dispatch:
+  # Once a day the bundle checks the plugins' releases and is released again if one changed
+  # (ADR 0004).
+  schedule:
+    - cron: '17 6 * * *'
+
+defaults:
+  run:
+    shell: bash
+
+# Runs on main go one at a time, so two releases can't pick the same version.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ORG: hamelatoire-plugins
+
+jobs:
+  # Which plugin releases go in the bundle, whether this run is released, and as which version.
+  # - A merged pull request is released only with a release:patch|minor|major label (ADR 0003).
+  # - The daily run (and a manual run) releases a patch when the plugins' latest releases differ
+  #   from the ones in the latest bundle (ADR 0004).
+  # - Pushing a tag such as v0.2.0 releases that version as is.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      release: ${{ steps.next.outputs.release }}
+      manifest: ${{ steps.manifest.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The latest release tag of every plugin that has one, as {"open-guitar-tuner": "v0.3.0", ...}.
+      # The build downloads exactly these, so the release notes and the bundle agree.
+      - id: manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          manifest='{}'
+          for repo in $(jq -r '.[].repo' plugins.json); do
+            if tag=$(gh api "repos/$ORG/$repo/releases/latest" --jq .tag_name 2>/dev/null); then
+              manifest=$(jq -c --arg r "$repo" --arg t "$tag" '. + {($r): $t}' <<< "$manifest")
+            else
+              echo "::warning::$repo has no release yet, so it isn't in the bundle."
+            fi
+          done
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+          echo "Plugins: $manifest"
+
+      - id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ steps.manifest.outputs.manifest }}
+        run: |
+          bump=patch
+          release=false
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+              --jq '.[0].labels[].name' 2>/dev/null || true)
+            for level in major minor patch; do
+              if grep -qx "release:$level" <<< "$labels"; then
+                bump=$level
+                release=true
+                break
+              fi
+            done
+          elif [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            previous='{}'
+            if gh release download --repo "$GITHUB_REPOSITORY" --pattern manifest.json --output previous.json 2>/dev/null; then
+              previous=$(cat previous.json)
+            fi
+            if [[ "$(jq -S -c . <<< "$MANIFEST")" != "$(jq -S -c . <<< "$previous")" && "$MANIFEST" != '{}' ]]; then
+              echo "The plugins changed since the latest bundle: $previous"
+              release=true
+            fi
+          fi
+
+          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version=${GITHUB_REF#refs/tags/v}
+            release=true
+          elif [[ -z "$latest" ]]; then
+            version=0.1.0
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            case $bump in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              *) version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version: $version (released: $release)"
+
+  build:
+    name: Build windows
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          choco install innosetup -y --no-progress
+          Set-Content "$env:RUNNER_TEMP\manifest.json" $env:MANIFEST
+          ./installer/windows/build.ps1 -Version $env:VERSION -Manifest "$env:RUNNER_TEMP\manifest.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-windows
+          path: |
+            build/installer/*.exe
+            build/manifest.json
+            build/versions.txt
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: needs.version.outputs.release == 'true'
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-plugins-bundle-windows
+          path: release
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: v${{ needs.version.outputs.version }}
+        run: |
+          {
+            echo "One installer for every plugin in the family. This bundle holds:"
+            echo
+            sed 's/\r$//; s/^/- /' release/versions.txt
+          } > notes.md
+          gh release create "$VERSION" release/installer/*.exe release/manifest.json \
+            --target "$GITHUB_SHA" \
+            --title "Open Plugins Bundle $VERSION" \
+            --notes-file notes.md

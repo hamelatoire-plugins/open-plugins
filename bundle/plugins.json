@@ -1,0 +1,11 @@
+[
+  { "repo": "open-guitar-tuner", "name": "Open Guitar Tuner", "description": "Guitar and bass tuner" },
+  { "repo": "open-loudness-meter", "name": "Open Loudness Meter", "description": "EBU R128 loudness meter" },
+  { "repo": "open-spectrum-analyzer", "name": "Open Spectrum Analyzer", "description": "Real-time spectrum analyzer" },
+  { "repo": "open-pitch-to-midi", "name": "Pitch to MIDI", "description": "Guitar and bass to MIDI" },
+  { "repo": "open-stereo-scope", "name": "Open Stereo Scope", "description": "Stereo scope and correlation meter" },
+  { "repo": "open-stereo-expander", "name": "Open Stereo Expander", "description": "Mono-compatible stereo expander" },
+  { "repo": "open-auto-pitch", "name": "Open Auto Pitch", "description": "Automatic pitch correction for voices" },
+  { "repo": "open-key-detector", "name": "Open Key Detector", "description": "Key and scale detector" },
+  { "repo": "open-pitch-shifter", "name": "Open Pitch Shifter", "description": "Pitch shifter playable from MIDI" }
+]
