@@ -13,6 +13,14 @@ One Windows installer for every free, GPL plugin from [hamelatoire-plugins](http
 | [Open Auto Pitch](https://github.com/hamelatoire-plugins/open-auto-pitch) | Automatic pitch correction for voices |
 | [Open Key Detector](https://github.com/hamelatoire-plugins/open-key-detector) | Key and scale detector |
 | [Open Pitch Shifter](https://github.com/hamelatoire-plugins/open-pitch-shifter) | Pitch shifter playable from MIDI |
+| [Open Utility](https://github.com/hamelatoire-plugins/open-utility) | Gain, pan, width, phase and mono tools |
+| [Open Parametric EQ](https://github.com/hamelatoire-plugins/open-parametric-eq) | Eight-band parametric EQ |
+| [Open Compressor](https://github.com/hamelatoire-plugins/open-compressor) | Compressor with sidechain and parallel mix |
+| [Open Limiter](https://github.com/hamelatoire-plugins/open-limiter) | Brickwall limiter with true-peak detection |
+| [Open Gate](https://github.com/hamelatoire-plugins/open-gate) | Noise gate and downward expander |
+| [Open De-Esser](https://github.com/hamelatoire-plugins/open-de-esser) | Split-band and wideband de-esser |
+| [Open IR Loader](https://github.com/hamelatoire-plugins/open-ir-loader) | Impulse response loader for cabinets and reverbs |
+| [Open Step Sequencer](https://github.com/hamelatoire-plugins/open-step-sequencer) | MIDI step sequencer synced to the host |
 
 A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
 

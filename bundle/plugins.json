@@ -7,5 +7,13 @@
   { "repo": "open-stereo-expander", "name": "Open Stereo Expander", "description": "Mono-compatible stereo expander" },
   { "repo": "open-auto-pitch", "name": "Open Auto Pitch", "description": "Automatic pitch correction for voices" },
   { "repo": "open-key-detector", "name": "Open Key Detector", "description": "Key and scale detector" },
-  { "repo": "open-pitch-shifter", "name": "Open Pitch Shifter", "description": "Pitch shifter playable from MIDI" }
+  { "repo": "open-pitch-shifter", "name": "Open Pitch Shifter", "description": "Pitch shifter playable from MIDI" },
+  { "repo": "open-utility", "name": "Open Utility", "description": "Gain, pan, width, phase and mono tools" },
+  { "repo": "open-parametric-eq", "name": "Open Parametric EQ", "description": "Eight-band parametric EQ" },
+  { "repo": "open-compressor", "name": "Open Compressor", "description": "Compressor with sidechain and parallel mix" },
+  { "repo": "open-limiter", "name": "Open Limiter", "description": "Brickwall limiter with true-peak detection" },
+  { "repo": "open-gate", "name": "Open Gate", "description": "Noise gate and downward expander" },
+  { "repo": "open-de-esser", "name": "Open De-Esser", "description": "Split-band and wideband de-esser" },
+  { "repo": "open-ir-loader", "name": "Open IR Loader", "description": "Impulse response loader for cabinets and reverbs" },
+  { "repo": "open-step-sequencer", "name": "Open Step Sequencer", "description": "MIDI step sequencer synced to the host" }
 ]

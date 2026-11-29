@@ -17,6 +17,14 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-auto-pitch | `com.hamelatoire.auto-pitch` | `HamelatoireAPtch` | `Atpt` | `791E802D-8F52-414F-A534-15459959C518` |
 | open-key-detector | `com.hamelatoire.key-detector` | `HamelatoireKeyDt` | `Keyd` | `5B0A7C0B-0DE7-43D2-A2E2-5F8B8603D5CC` |
 | open-pitch-shifter | `com.hamelatoire.pitch-shifter` | `HamelatoirePShft` | `Pshf` | `01EC98E8-2517-42EA-8AC2-1C640BB1EDE4` |
+| open-utility | `com.hamelatoire.utility` | `HamelatoireUtily` | `Util` | `EDAA980F-E90D-4CE9-8B77-E3F16906A2DE` |
+| open-parametric-eq | `com.hamelatoire.parametric-eq` | `HamelatoirePeqz_` | `Peqz` | `49F2A7D5-5860-4748-AD30-08DAD090F990` |
+| open-compressor | `com.hamelatoire.compressor` | `HamelatoireCompr` | `Comp` | `8076EACB-EFD1-4EF3-BAAD-841F600B25B1` |
+| open-limiter | `com.hamelatoire.limiter` | `HamelatoireLimtr` | `Limt` | `E3AA8F5D-B56E-4928-917F-B1F88C9EBEBD` |
+| open-gate | `com.hamelatoire.gate` | `HamelatoireGate1` | `Gate` | `5C49D8A9-6694-4F11-8BC0-FEAF25B46135` |
+| open-de-esser | `com.hamelatoire.de-esser` | `HamelatoireDeEss` | `Dess` | `14ED5F2B-80B3-4E92-9DF2-04EBFA8EE335` |
+| open-ir-loader | `com.hamelatoire.ir-loader` | `HamelatoireIRLdr` | `Irld` | `35B982B3-EA41-4DCD-B992-ADCA5BCB26C0` |
+| open-step-sequencer | `com.hamelatoire.step-sequencer` | `HamelatoireStSeq` | `Sseq` | `384CE045-32A8-446A-80AE-A042A3AFCC07` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 
 ## Consequences
