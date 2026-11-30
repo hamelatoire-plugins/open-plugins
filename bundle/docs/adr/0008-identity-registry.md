@@ -26,6 +26,11 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-ir-loader | `com.hamelatoire.ir-loader` | `HamelatoireIRLdr` | `Irld` | `35B982B3-EA41-4DCD-B992-ADCA5BCB26C0` |
 | open-step-sequencer | `com.hamelatoire.step-sequencer` | `HamelatoireStSeq` | `Sseq` | `384CE045-32A8-446A-80AE-A042A3AFCC07` |
 | open-transient-shaper | `com.hamelatoire.transient-shaper` | `HamelatoireTrns1` | `Trns` | `12DB94C0-DC66-4E2D-8801-048EF78FB1C0` |
+| open-saturator | `com.hamelatoire.saturator` | `HamelatoireSatr_` | `Satr` | `AF327257-83FF-4C07-9E25-2BB4167ADF2F` |
+| open-bitcrusher | `com.hamelatoire.bitcrusher` | `HamelatoireBcrs_` | `Bcrs` | `D55F68F2-CBD7-4ACD-86E1-54A2DE91186E` |
+| open-channel-strip | `com.hamelatoire.channel-strip` | `HamelatoireChst_` | `Chst` | `DA7B8200-98F3-42D7-AAEA-B1351CB84EC7` |
+| open-auto-filter | `com.hamelatoire.auto-filter` | `HamelatoireAflt_` | `Aflt` | `9DFA8E39-B7E1-4D10-A94C-4C536FCF99B7` |
+| open-multiband-compressor | `com.hamelatoire.multiband-compressor` | `HamelatoireMbcmp` | `Mbcp` | `338FE402-D344-4B77-9F85-A4D5074068CE` |
 | open-nam-player | `com.hamelatoire.nam-player` | `HamelatoireNAMPl` | `Namp` | `B5D6CAAE-6770-4588-8BEC-F5390C482052` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 

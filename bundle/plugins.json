@@ -16,5 +16,10 @@
   { "repo": "open-de-esser", "name": "Open De-Esser", "description": "Split-band and wideband de-esser" },
   { "repo": "open-ir-loader", "name": "Open IR Loader", "description": "Impulse response loader for cabinets and reverbs" },
   { "repo": "open-step-sequencer", "name": "Open Step Sequencer", "description": "MIDI step sequencer synced to the host" },
-  { "repo": "open-transient-shaper", "name": "Open Transient Shaper", "description": "Level-independent transient shaper" }
+  { "repo": "open-transient-shaper", "name": "Open Transient Shaper", "description": "Level-independent transient shaper" },
+  { "repo": "open-saturator", "name": "Open Saturator", "description": "Saturation and distortion with oversampling" },
+  { "repo": "open-bitcrusher", "name": "Open Bitcrusher", "description": "Bit depth and sample rate reduction" },
+  { "repo": "open-channel-strip", "name": "Open Channel Strip", "description": "Console channel strip with selectable sound colours" },
+  { "repo": "open-auto-filter", "name": "Open Auto Filter", "description": "Resonant filter swept by LFO and envelope" },
+  { "repo": "open-multiband-compressor", "name": "Open Multiband Compressor", "description": "Three-band compressor with phase-coherent crossovers" }
 ]
