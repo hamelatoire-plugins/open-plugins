@@ -25,6 +25,7 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-de-esser | `com.hamelatoire.de-esser` | `HamelatoireDeEss` | `Dess` | `14ED5F2B-80B3-4E92-9DF2-04EBFA8EE335` |
 | open-ir-loader | `com.hamelatoire.ir-loader` | `HamelatoireIRLdr` | `Irld` | `35B982B3-EA41-4DCD-B992-ADCA5BCB26C0` |
 | open-step-sequencer | `com.hamelatoire.step-sequencer` | `HamelatoireStSeq` | `Sseq` | `384CE045-32A8-446A-80AE-A042A3AFCC07` |
+| open-transient-shaper | `com.hamelatoire.transient-shaper` | `HamelatoireTrns1` | `Trns` | `12DB94C0-DC66-4E2D-8801-048EF78FB1C0` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 
 ## Consequences

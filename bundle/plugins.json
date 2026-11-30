@@ -15,5 +15,6 @@
   { "repo": "open-gate", "name": "Open Gate", "description": "Noise gate and downward expander" },
   { "repo": "open-de-esser", "name": "Open De-Esser", "description": "Split-band and wideband de-esser" },
   { "repo": "open-ir-loader", "name": "Open IR Loader", "description": "Impulse response loader for cabinets and reverbs" },
-  { "repo": "open-step-sequencer", "name": "Open Step Sequencer", "description": "MIDI step sequencer synced to the host" }
+  { "repo": "open-step-sequencer", "name": "Open Step Sequencer", "description": "MIDI step sequencer synced to the host" },
+  { "repo": "open-transient-shaper", "name": "Open Transient Shaper", "description": "Level-independent transient shaper" }
 ]
