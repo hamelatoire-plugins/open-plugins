@@ -22,5 +22,10 @@
   { "repo": "open-channel-strip", "name": "Open Channel Strip", "description": "Console channel strip with selectable sound colours" },
   { "repo": "open-auto-filter", "name": "Open Auto Filter", "description": "Resonant filter swept by LFO and envelope" },
   { "repo": "open-multiband-compressor", "name": "Open Multiband Compressor", "description": "Three-band compressor with phase-coherent crossovers" },
-  { "repo": "open-chorus", "name": "Open Chorus", "description": "Stereo multi-voice chorus with tempo sync" }
+  { "repo": "open-chorus", "name": "Open Chorus", "description": "Stereo multi-voice chorus with tempo sync" },
+  { "repo": "open-flanger", "name": "Open Flanger", "description": "Stereo flanger with through-zero mode" },
+  { "repo": "open-phaser", "name": "Open Phaser", "description": "Stereo phaser with 2 to 12 stages" },
+  { "repo": "open-tremolo", "name": "Open Tremolo", "description": "Tremolo and auto-pan" },
+  { "repo": "open-ring-modulator", "name": "Open Ring Modulator", "description": "Ring modulator and frequency shifter" },
+  { "repo": "open-delay", "name": "Open Delay", "description": "Stereo, ping-pong and tape-style delay" }
 ]

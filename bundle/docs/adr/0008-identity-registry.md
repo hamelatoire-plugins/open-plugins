@@ -33,6 +33,11 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-multiband-compressor | `com.hamelatoire.multiband-compressor` | `HamelatoireMbcmp` | `Mbcp` | `338FE402-D344-4B77-9F85-A4D5074068CE` |
 | open-nam-player | `com.hamelatoire.nam-player` | `HamelatoireNAMPl` | `Namp` | `B5D6CAAE-6770-4588-8BEC-F5390C482052` |
 | open-chorus | `com.hamelatoire.chorus` | `HamelatoireChrs_` | `Chrs` | `B2CB2D6F-F8FA-4835-A46E-FA7DA7BDF14B` |
+| open-flanger | `com.hamelatoire.flanger` | `HamelatoireFlngr` | `Flng` | `30308536-FA3C-4442-8AE2-1264336CB7FC` |
+| open-phaser | `com.hamelatoire.phaser` | `HamelatoirePhsr_` | `Phsr` | `25BBD543-D5DC-4ECC-BC68-178077E274E1` |
+| open-tremolo | `com.hamelatoire.tremolo` | `HamelatoireTrem_` | `Trem` | `91437320-1AB2-4FC6-8AB2-4B8D204B638D` |
+| open-ring-modulator | `com.hamelatoire.ring-modulator` | `HamelatoireRmfs_` | `Rmfs` | `74ECB29D-A9A9-4623-9D92-1D4564B8A8DC` |
+| open-delay | `com.hamelatoire.delay` | `HamelatoireDlay_` | `Dlay` | `DB5FE286-6CFD-437E-8E66-A85870F6AC86` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 
 ## Consequences
