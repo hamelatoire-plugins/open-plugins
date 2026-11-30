@@ -21,5 +21,6 @@
   { "repo": "open-bitcrusher", "name": "Open Bitcrusher", "description": "Bit depth and sample rate reduction" },
   { "repo": "open-channel-strip", "name": "Open Channel Strip", "description": "Console channel strip with selectable sound colours" },
   { "repo": "open-auto-filter", "name": "Open Auto Filter", "description": "Resonant filter swept by LFO and envelope" },
-  { "repo": "open-multiband-compressor", "name": "Open Multiband Compressor", "description": "Three-band compressor with phase-coherent crossovers" }
+  { "repo": "open-multiband-compressor", "name": "Open Multiband Compressor", "description": "Three-band compressor with phase-coherent crossovers" },
+  { "repo": "open-chorus", "name": "Open Chorus", "description": "Stereo multi-voice chorus with tempo sync" }
 ]
