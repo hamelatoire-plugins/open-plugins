@@ -31,6 +31,7 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-channel-strip | `com.hamelatoire.channel-strip` | `HamelatoireChst_` | `Chst` | `DA7B8200-98F3-42D7-AAEA-B1351CB84EC7` |
 | open-auto-filter | `com.hamelatoire.auto-filter` | `HamelatoireAflt_` | `Aflt` | `9DFA8E39-B7E1-4D10-A94C-4C536FCF99B7` |
 | open-multiband-compressor | `com.hamelatoire.multiband-compressor` | `HamelatoireMbcmp` | `Mbcp` | `338FE402-D344-4B77-9F85-A4D5074068CE` |
+| open-nam-player | `com.hamelatoire.nam-player` | `HamelatoireNAMPl` | `Namp` | `B5D6CAAE-6770-4588-8BEC-F5390C482052` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 
 ## Consequences
