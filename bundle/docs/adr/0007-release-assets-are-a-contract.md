@@ -15,3 +15,4 @@ Releases are tagged `vX.Y.Z` and published as GitHub's latest release, not as dr
 
 - Renaming the artifact, adding a standalone `.exe` beside the bundles or nesting them in a folder breaks the bundle build, which then fails instead of shipping without the plugin. Change `build.ps1` in the same pull request series.
 - A plugin can pick any bundle name: the bundle reads the names from the zip.
+- The macOS zip is a contract too, for the macOS installer ([ADR 0009](0009-macos-installer.md)).

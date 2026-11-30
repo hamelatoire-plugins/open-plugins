@@ -43,4 +43,5 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 ## Consequences
 
 - A new plugin generates a fresh GUID for its `AppId` (`[guid]::NewGuid()` in PowerShell) and picks a CLAP ID, a 16-byte VST3 class ID starting with `Hamelatoire`, and a 4-character AU subtype that aren't in this table.
+- The macOS installer's package identifiers, `com.hamelatoire.bundle.<repo>.<vst3|clap|au>`, are saved identities too: macOS keeps receipts under them. They follow from the repository name, so a new plugin needs no new entry here ([ADR 0009](0009-macos-installer.md)).
 - The rows are copied from each repository's source. If they ever disagree, the plugin's repository wins, because that's what users have saved: fix the table.

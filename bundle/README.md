@@ -1,6 +1,6 @@
 # Open Plugins Bundle
 
-One Windows installer for every free, GPL plugin from [hamelatoire-plugins](https://github.com/hamelatoire-plugins): tick the plugins and formats (VST3, CLAP) you want, and it installs them where every host looks.
+One installer for Windows and one for macOS with every free, GPL plugin from [hamelatoire-plugins](https://github.com/hamelatoire-plugins): tick the plugins and formats (VST3, CLAP, and Audio Unit on macOS) you want, and it installs them where every host looks.
 
 | Plugin | What it does |
 |---|---|
@@ -26,13 +26,35 @@ A plugin joins the bundle with its first release. Each release's notes list the 
 
 ## Installing
 
+### Windows
+
 Download `open-plugins-bundle-<version>-windows-setup.exe` from the [latest release](https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest) and run it. The plugins go to `C:\Program Files\Common Files\VST3` and `...\CLAP`. The installer isn't signed yet, so Windows SmartScreen may warn about it: choose **More info**, then **Run anyway**.
 
-On macOS and Linux, download each plugin from its own release page.
+### macOS
+
+Download `open-plugins-bundle-<version>-macos.pkg` from the [latest release](https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest) and open it. Choose **Customize** to untick plugins or formats. The plugins (universal: Apple Silicon and Intel) go to `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (Audio Units), so the installer asks for an administrator password.
+
+The package isn't signed or notarized yet, so macOS refuses to open it at first ("can't be opened because Apple cannot check it for malicious software"):
+
+- **macOS 15 Sequoia and later:** click **Done**, open **System Settings → Privacy & Security**, scroll down to the message about `open-plugins-bundle-…-macos.pkg` and click **Open Anyway**, then confirm with your password.
+- **macOS 14 and earlier:** Control-click (or right-click) the pkg in Finder, choose **Open**, then **Open** again in the dialog.
+
+Only the downloaded pkg is quarantined. The plugins it installs aren't, so hosts load them without the `xattr -dr com.apple.quarantine` step the plugins' own zips need. If you copied a plugin to `~/Library/Audio/Plug-Ins` before, delete that copy so your host doesn't list it twice. Logic and GarageBand may need a restart to find new Audio Units.
+
+macOS has no uninstaller for packages. To remove a plugin, delete its bundles from the three folders above, then forget its receipts, for example:
+
+```sh
+pkgutil --pkgs | grep com.hamelatoire.bundle     # what the bundle installed
+sudo pkgutil --forget com.hamelatoire.bundle.open-guitar-tuner.vst3
+```
+
+### Linux
+
+Download each plugin from its own release page.
 
 ## How it's built
 
-The bundle doesn't build plugins from source. CI downloads each plugin's `*-plugins-windows.zip` release asset and packs them with [Inno Setup](https://jrsoftware.org/isinfo.php). Once a day it checks the plugins' latest releases and publishes a new bundle if any changed. See `docs/adr/` for the reasoning.
+The bundle doesn't build plugins from source. CI downloads each plugin's `*-plugins-windows.zip` release asset and packs them with [Inno Setup](https://jrsoftware.org/isinfo.php), and each `*-plugins-macos-universal.zip` and packs them with `pkgbuild` and `productbuild` on a macOS runner, which also installs the result to check where every file lands. Once a day it checks the plugins' latest releases and publishes a new bundle, with both installers, if any changed. See `docs/adr/` for the reasoning.
 
 ### Building
 
@@ -45,9 +67,31 @@ $env:GH_TOKEN = gh auth token   # optional, avoids GitHub's rate limit
 
 The installer lands in `build/installer/`.
 
+On a Mac with `jq` (built into macOS 15, otherwise `brew install jq`):
+
+```sh
+export GH_TOKEN=$(gh auth token)   # optional, avoids GitHub's rate limit
+./installer/macos/build.sh --version 0.1.0
+```
+
+The package lands in `build/macos/installer/`. `--manifest pins.json` pins exact tags, as CI does, and `--skip-installer` only downloads and writes `build/macos/distribution.xml` (that part also runs on Linux).
+
+### Signing the macOS package
+
+Signing and notarization are off until these repository secrets exist; then CI does both on every build:
+
+| Secret | What it holds |
+|---|---|
+| `MACOS_APP_CERT_P12` | the "Developer ID Application" certificate and key, as base64 of a `.p12`, to sign the plugin bundles |
+| `MACOS_INSTALLER_CERT_P12` | the "Developer ID Installer" certificate and key, as base64 of a `.p12`, to sign the pkg |
+| `MACOS_CERT_PASSWORD` | the password of both `.p12` files |
+| `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | an Apple ID, its team ID and an app-specific password, for `notarytool` |
+
+Notarization runs only when both certificates are there, since Apple rejects a pkg whose plugins aren't signed with a Developer ID. Locally, `build.sh` signs when `MACOS_APP_IDENTITY` and `MACOS_INSTALLER_IDENTITY` name identities in your keychain.
+
 ## The plugin family's rules
 
-This repository also records the rules every plugin in the family follows: the shared stack and layout ([ADR 0006](docs/adr/0006-plugin-family-rules.md)), the release assets the bundle relies on ([ADR 0007](docs/adr/0007-release-assets-are-a-contract.md)), and the registry of plugin IDs and installer AppIds ([ADR 0008](docs/adr/0008-identity-registry.md)).
+This repository also records the rules every plugin in the family follows: the shared stack and layout ([ADR 0006](docs/adr/0006-plugin-family-rules.md)), the release assets the bundle relies on ([ADR 0007](docs/adr/0007-release-assets-are-a-contract.md) for Windows, [ADR 0009](docs/adr/0009-macos-installer.md) for macOS), and the registry of plugin IDs and installer AppIds ([ADR 0008](docs/adr/0008-identity-registry.md)).
 
 ## Licence
 
