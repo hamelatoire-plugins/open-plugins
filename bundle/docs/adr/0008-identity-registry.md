@@ -38,6 +38,7 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-tremolo | `com.hamelatoire.tremolo` | `HamelatoireTrem_` | `Trem` | `91437320-1AB2-4FC6-8AB2-4B8D204B638D` |
 | open-ring-modulator | `com.hamelatoire.ring-modulator` | `HamelatoireRmfs_` | `Rmfs` | `74ECB29D-A9A9-4623-9D92-1D4564B8A8DC` |
 | open-delay | `com.hamelatoire.delay` | `HamelatoireDlay_` | `Dlay` | `DB5FE286-6CFD-437E-8E66-A85870F6AC86` |
+| open-reverb | `com.hamelatoire.reverb` | `HamelatoireRvrb_` | `Rvrb` | `F7A0228E-D05E-4B8B-BC35-BF11469EF4E7` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 
 ## Consequences
