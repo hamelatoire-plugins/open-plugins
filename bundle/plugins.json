@@ -27,5 +27,6 @@
   { "repo": "open-phaser", "name": "Open Phaser", "description": "Stereo phaser with 2 to 12 stages" },
   { "repo": "open-tremolo", "name": "Open Tremolo", "description": "Tremolo and auto-pan" },
   { "repo": "open-ring-modulator", "name": "Open Ring Modulator", "description": "Ring modulator and frequency shifter" },
-  { "repo": "open-delay", "name": "Open Delay", "description": "Stereo, ping-pong and tape-style delay" }
+  { "repo": "open-delay", "name": "Open Delay", "description": "Stereo, ping-pong and tape-style delay" },
+  { "repo": "open-reverb", "name": "Open Reverb", "description": "Algorithmic reverb with 29 modes and freeze" }
 ]

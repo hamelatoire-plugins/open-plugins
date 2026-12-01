@@ -21,6 +21,19 @@ One installer for Windows and one for macOS with every free, GPL plugin from [ha
 | [Open De-Esser](https://github.com/hamelatoire-plugins/open-de-esser) | Split-band and wideband de-esser |
 | [Open IR Loader](https://github.com/hamelatoire-plugins/open-ir-loader) | Impulse response loader for cabinets and reverbs |
 | [Open Step Sequencer](https://github.com/hamelatoire-plugins/open-step-sequencer) | MIDI step sequencer synced to the host |
+| [Open Transient Shaper](https://github.com/hamelatoire-plugins/open-transient-shaper) | Level-independent transient shaper |
+| [Open Saturator](https://github.com/hamelatoire-plugins/open-saturator) | Saturation and distortion with oversampling |
+| [Open Bitcrusher](https://github.com/hamelatoire-plugins/open-bitcrusher) | Bit depth and sample rate reduction |
+| [Open Channel Strip](https://github.com/hamelatoire-plugins/open-channel-strip) | Console channel strip with selectable sound colours |
+| [Open Auto Filter](https://github.com/hamelatoire-plugins/open-auto-filter) | Resonant filter swept by LFO and envelope |
+| [Open Multiband Compressor](https://github.com/hamelatoire-plugins/open-multiband-compressor) | Three-band compressor with phase-coherent crossovers |
+| [Open Chorus](https://github.com/hamelatoire-plugins/open-chorus) | Stereo multi-voice chorus with tempo sync |
+| [Open Flanger](https://github.com/hamelatoire-plugins/open-flanger) | Stereo flanger with through-zero mode |
+| [Open Phaser](https://github.com/hamelatoire-plugins/open-phaser) | Stereo phaser with 2 to 12 stages |
+| [Open Tremolo](https://github.com/hamelatoire-plugins/open-tremolo) | Tremolo and auto-pan |
+| [Open Ring Modulator](https://github.com/hamelatoire-plugins/open-ring-modulator) | Ring modulator and frequency shifter |
+| [Open Delay](https://github.com/hamelatoire-plugins/open-delay) | Stereo, ping-pong and tape-style delay |
+| [Open Reverb](https://github.com/hamelatoire-plugins/open-reverb) | Algorithmic reverb with 29 modes and freeze |
 
 A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
 
