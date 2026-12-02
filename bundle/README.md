@@ -31,6 +31,7 @@ One installer for Windows and one for macOS with every free, GPL plugin from [ha
 | [Open Flanger](https://github.com/hamelatoire-plugins/open-flanger) | Stereo flanger with through-zero mode |
 | [Open Phaser](https://github.com/hamelatoire-plugins/open-phaser) | Stereo phaser with 2 to 12 stages |
 | [Open Tremolo](https://github.com/hamelatoire-plugins/open-tremolo) | Tremolo and auto-pan |
+| [Open Vibrato](https://github.com/hamelatoire-plugins/open-vibrato) | Vibrato with depth in cents and tempo sync |
 | [Open Ring Modulator](https://github.com/hamelatoire-plugins/open-ring-modulator) | Ring modulator and frequency shifter |
 | [Open Delay](https://github.com/hamelatoire-plugins/open-delay) | Stereo, ping-pong and tape-style delay |
 | [Open Reverb](https://github.com/hamelatoire-plugins/open-reverb) | Algorithmic reverb with 29 modes and freeze |
