@@ -34,6 +34,8 @@ One installer for Windows and one for macOS with every free, GPL plugin from [ha
 | [Open Ring Modulator](https://github.com/hamelatoire-plugins/open-ring-modulator) | Ring modulator and frequency shifter |
 | [Open Delay](https://github.com/hamelatoire-plugins/open-delay) | Stereo, ping-pong and tape-style delay |
 | [Open Reverb](https://github.com/hamelatoire-plugins/open-reverb) | Algorithmic reverb with 29 modes and freeze |
+| [Open NAM Player](https://github.com/hamelatoire-plugins/open-nam-player) | Neural Amp Modeler player with cabinet IR loader |
+| [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) | All-in-one lo-fi effect with tape wobble and vinyl crackle |
 
 A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
 
