@@ -28,5 +28,6 @@
   { "repo": "open-tremolo", "name": "Open Tremolo", "description": "Tremolo and auto-pan" },
   { "repo": "open-ring-modulator", "name": "Open Ring Modulator", "description": "Ring modulator and frequency shifter" },
   { "repo": "open-delay", "name": "Open Delay", "description": "Stereo, ping-pong and tape-style delay" },
-  { "repo": "open-reverb", "name": "Open Reverb", "description": "Algorithmic reverb with 29 modes and freeze" }
+  { "repo": "open-reverb", "name": "Open Reverb", "description": "Algorithmic reverb with 29 modes and freeze" },
+  { "repo": "open-nam-player", "name": "Open NAM Player", "description": "Neural Amp Modeler player with cabinet IR loader" }
 ]
