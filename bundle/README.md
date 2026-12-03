@@ -35,8 +35,8 @@ One installer for Windows and one for macOS with every free, GPL plugin from [ha
 | [Open Ring Modulator](https://github.com/hamelatoire-plugins/open-ring-modulator) | Ring modulator and frequency shifter |
 | [Open Delay](https://github.com/hamelatoire-plugins/open-delay) | Stereo, ping-pong and tape-style delay |
 | [Open Reverb](https://github.com/hamelatoire-plugins/open-reverb) | Algorithmic reverb with 29 modes and freeze |
-| [Open NAM Player](https://github.com/hamelatoire-plugins/open-nam-player) | Neural Amp Modeler player with cabinet IR loader |
 | [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) | All-in-one lo-fi effect with tape wobble and vinyl crackle |
+| [Open NAM Player](https://github.com/hamelatoire-plugins/open-nam-player) | Neural Amp Modeler player with cabinet IR loader |
 | [Open Pad Sampler](https://github.com/hamelatoire-plugins/open-pad-sampler) | 16-pad sampler instrument |
 
 A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
@@ -67,11 +67,19 @@ sudo pkgutil --forget com.hamelatoire.bundle.open-guitar-tuner.vst3
 
 ### Linux
 
-Download each plugin from its own release page.
+Download the package for your distribution from the [latest release](https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest) and install it as root. The plugins go to `/usr/lib/vst3` and `/usr/lib/clap`, where hosts look by default, so rescan plugins in your host afterwards.
+
+```sh
+sudo apt install ./open-plugins-bundle-<version>-linux-amd64.deb        # Debian and Ubuntu
+sudo dnf install ./open-plugins-bundle-<version>-linux-x86_64.rpm       # Fedora
+sudo pacman -U open-plugins-bundle-<version>-linux-x86_64.pkg.tar.zst   # Arch
+```
+
+To remove it, use `apt remove`, `dnf remove` or `pacman -R` with the package name `open-plugins-bundle`. The bundle's files overlap with the single-plugin packages, so install one or the other: the package manager refuses to overwrite a file that belongs to another package. Without root, copy the `.vst3` and `.clap` folders from the plugins' own zips into `~/.vst3` and `~/.clap`.
 
 ## How it's built
 
-The bundle doesn't build plugins from source. CI downloads each plugin's `*-plugins-windows.zip` release asset and packs them with [Inno Setup](https://jrsoftware.org/isinfo.php), and each `*-plugins-macos-universal.zip` and packs them with `pkgbuild` and `productbuild` on a macOS runner, which also installs the result to check where every file lands. Once a day it checks the plugins' latest releases and publishes a new bundle, with both installers, if any changed. See `docs/adr/` for the reasoning.
+The bundle doesn't build plugins from source. CI downloads each plugin's `*-plugins-windows.zip` release asset and packs them with [Inno Setup](https://jrsoftware.org/isinfo.php), and each `*-plugins-macos-universal.zip` and packs them with `pkgbuild` and `productbuild` on a macOS runner, which also installs the result to check where every file lands. The Linux packages (`.deb`, `.rpm` and Arch) come from each plugin's `*-plugins-linux.zip` with `dpkg-deb`, `rpmbuild` and `makepkg`. Once a day it checks the plugins' latest releases and publishes a new bundle, with every installer, if any changed. See `docs/adr/` for the reasoning.
 
 ### Building
 
@@ -108,7 +116,7 @@ Notarization runs only when both certificates are there, since Apple rejects a p
 
 ## The plugin family's rules
 
-This repository also records the rules every plugin in the family follows: the shared stack and layout ([ADR 0006](docs/adr/0006-plugin-family-rules.md)), the release assets the bundle relies on ([ADR 0007](docs/adr/0007-release-assets-are-a-contract.md) for Windows, [ADR 0009](docs/adr/0009-macos-installer.md) for macOS), and the registry of plugin IDs and installer AppIds ([ADR 0008](docs/adr/0008-identity-registry.md)).
+This repository also records the rules every plugin in the family follows: the shared stack and layout ([ADR 0006](docs/adr/0006-plugin-family-rules.md)), the release assets the bundle relies on ([ADR 0007](docs/adr/0007-release-assets-are-a-contract.md) for Windows, [ADR 0009](docs/adr/0009-macos-installer.md) for macOS and [ADR 0010](docs/adr/0010-linux-packages.md) for Linux), and the registry of plugin IDs and installer AppIds ([ADR 0008](docs/adr/0008-identity-registry.md)).
 
 ## Licence
 

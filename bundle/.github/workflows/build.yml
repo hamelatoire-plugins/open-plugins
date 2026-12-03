@@ -260,10 +260,120 @@ jobs:
             build/macos/versions.txt
           if-no-files-found: error
 
+  # The Linux packages (ADR 0010): one .deb, .rpm and Arch package, each built from the plugins'
+  # Linux zips. Each job checks that the package installs every plugin, then removes it. They aren't
+  # required checks, but the release waits for them.
+  packages-deb:
+    name: Linux package (.deb)
+    needs: version
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format deb
+
+      - name: Install the .deb and check the plugins
+        run: |
+          pkg=$(ls build/linux/installer/*.deb)
+          expected=$(jq length build/linux/manifest.json)
+          sudo apt-get install -y "./$pkg"
+          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
+          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          sudo apt-get remove -y open-plugins-bundle
+          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
+            { echo "::error::Removing the package left plugins behind"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-deb
+          path: build/linux/installer/*.deb
+          if-no-files-found: error
+
+  packages-rpm:
+    name: Linux package (.rpm)
+    needs: version
+    runs-on: ubuntu-22.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .rpm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          dnf install -y rpm-build jq unzip
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format rpm
+
+      - name: Install the .rpm and check the plugins
+        run: |
+          pkg=$(ls build/linux/installer/*.rpm)
+          expected=$(jq length build/linux/manifest.json)
+          dnf install -y "./$pkg"
+          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
+          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          dnf remove -y open-plugins-bundle
+          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
+            { echo "::error::Removing the package left plugins behind"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-rpm
+          path: build/linux/installer/*.rpm
+          if-no-files-found: error
+
+  packages-arch:
+    name: Linux package (Arch)
+    needs: version
+    runs-on: ubuntu-22.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # makepkg refuses to run as root, so the package is built as a normal user.
+      - name: Build the Arch package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          pacman -Sy --noconfirm base-devel jq unzip
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          useradd --create-home builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- env VERSION="$VERSION" GH_TOKEN="$GH_TOKEN" \
+            bash installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format arch
+
+      - name: Install the Arch package and check the plugins
+        run: |
+          pkg=$(ls build/linux/installer/*.pkg.tar.zst)
+          expected=$(jq length build/linux/manifest.json)
+          pacman -U --noconfirm "./$pkg"
+          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
+          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          pacman -R --noconfirm open-plugins-bundle
+          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
+            { echo "::error::Removing the package left plugins behind"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-arch
+          path: build/linux/installer/*.pkg.tar.zst
+          if-no-files-found: error
+
   release:
     name: Release
     if: needs.version.outputs.release == 'true'
-    needs: [version, build, build-macos]
+    needs: [version, build, build-macos, packages-deb, packages-rpm, packages-arch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -278,6 +388,21 @@ jobs:
           name: open-plugins-bundle-macos
           path: release-macos
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-deb
+          path: release-linux
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-rpm
+          path: release-linux
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-arch
+          path: release-linux
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -286,11 +411,13 @@ jobs:
         run: |
           {
             echo "One installer for every plugin in the family: \`*-windows-setup.exe\` for Windows,"
-            echo "\`*-macos.pkg\` for macOS (unsigned: see the README to open it). This bundle holds:"
+            echo "\`*-macos.pkg\` for macOS (unsigned: see the README to open it), and \`*.deb\`, \`*.rpm\` and"
+            echo "\`*.pkg.tar.zst\` packages for Linux. This bundle holds:"
             echo
             sed 's/\r$//; s/^/- /' release/versions.txt
           } > notes.md
-          gh release create "$VERSION" release/installer/*.exe release-macos/installer/*.pkg release/manifest.json \
+          gh release create "$VERSION" release/installer/*.exe release-macos/installer/*.pkg \
+            release-linux/*.deb release-linux/*.rpm release-linux/*.pkg.tar.zst release/manifest.json \
             --target "$GITHUB_SHA" \
             --title "Open Plugins Bundle $VERSION" \
             --notes-file notes.md
