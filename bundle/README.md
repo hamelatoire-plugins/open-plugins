@@ -1,6 +1,6 @@
 # Open Plugins Bundle
 
-One installer for Windows and one for macOS with every free, GPL plugin from [hamelatoire-plugins](https://github.com/hamelatoire-plugins): tick the plugins and formats (VST3, CLAP, and Audio Unit on macOS) you want, and it installs them where every host looks.
+One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages for Linux, each with every free, GPL plugin from [hamelatoire-plugins](https://github.com/hamelatoire-plugins). On Windows and macOS, tick the plugins and formats (VST3, CLAP, and Audio Unit on macOS) you want; the Linux packages install every plugin in VST3 and CLAP. All of them put the plugins where every host looks.
 
 | Plugin | What it does |
 |---|---|
@@ -38,6 +38,8 @@ One installer for Windows and one for macOS with every free, GPL plugin from [ha
 | [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) | All-in-one lo-fi effect with tape wobble and vinyl crackle |
 | [Open NAM Player](https://github.com/hamelatoire-plugins/open-nam-player) | Neural Amp Modeler player with cabinet IR loader |
 | [Open Pad Sampler](https://github.com/hamelatoire-plugins/open-pad-sampler) | 16-pad sampler instrument |
+| [Open Bass Pedalboard](https://github.com/hamelatoire-plugins/open-bass-pedalboard) | Seven-pedal bass chain: compressor, octaver, overdrive, envelope filter, chorus, delay and EQ |
+| [Open Wave Editor](https://github.com/hamelatoire-plugins/open-wave-editor) | Wave editor and recorder with waveform and spectrogram views |
 
 A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
 

@@ -42,6 +42,8 @@ Hosts and Windows save identities, and two plugins that share one collide: a hos
 | open-lofi | `com.hamelatoire.lofi` | `HamelatoireLofi_` | `Lofi` | `28F3A03D-D012-4DC9-89D8-0850EABC454B` |
 | open-vibrato | `com.hamelatoire.vibrato` | `HamelatoireVibr_` | `Vibr` | `D13566D9-CCDC-4060-9D85-E19603E6B2DE` |
 | open-pad-sampler | `com.hamelatoire.pad-sampler` | `HamelatoirePads_` | `Pads` | `CDBEE942-32F0-4B29-A3AE-859CCF364EBB` |
+| open-bass-pedalboard | `com.hamelatoire.bass-pedalboard` | `HamelatoireBpdl_` | `Bpdl` | `259F39B7-13A9-4069-A48B-9301DF201E7A` |
+| open-wave-editor | `com.hamelatoire.wave-editor` | `HamelatoireWved_` | `Wved` | `194877E2-C6D7-4142-9A06-48E1587E0E64` |
 | open-plugins-bundle (this installer) | | | | `D8C729D1-8721-4CC0-9869-6D0FD86DD088` |
 
 ## Consequences
