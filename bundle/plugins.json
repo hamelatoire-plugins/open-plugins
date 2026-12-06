@@ -33,6 +33,6 @@
   { "repo": "open-lofi", "name": "Open Lo-fi", "description": "All-in-one lo-fi effect with tape wobble and vinyl crackle" },
   { "repo": "open-nam-player", "name": "Open NAM Player", "description": "Neural Amp Modeler player with cabinet IR loader" },
   { "repo": "open-pad-sampler", "name": "Open Pad Sampler", "description": "16-pad sampler instrument" },
-  { "repo": "open-bass-pedalboard", "name": "Open Bass Pedalboard", "description": "Seven-pedal bass chain: compressor, octaver, overdrive, envelope filter, chorus, delay and EQ" },
+  { "repo": "open-bass-pedalboard", "name": "Open Bass Pedalboard", "description": "Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order" },
   { "repo": "open-wave-editor", "name": "Open Wave Editor", "description": "Wave editor and recorder with waveform and spectrogram views" }
 ]

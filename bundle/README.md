@@ -38,7 +38,7 @@ One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages fo
 | [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) | All-in-one lo-fi effect with tape wobble and vinyl crackle |
 | [Open NAM Player](https://github.com/hamelatoire-plugins/open-nam-player) | Neural Amp Modeler player with cabinet IR loader |
 | [Open Pad Sampler](https://github.com/hamelatoire-plugins/open-pad-sampler) | 16-pad sampler instrument |
-| [Open Bass Pedalboard](https://github.com/hamelatoire-plugins/open-bass-pedalboard) | Seven-pedal bass chain: compressor, octaver, overdrive, envelope filter, chorus, delay and EQ |
+| [Open Bass Pedalboard](https://github.com/hamelatoire-plugins/open-bass-pedalboard) | Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order |
 | [Open Wave Editor](https://github.com/hamelatoire-plugins/open-wave-editor) | Wave editor and recorder with waveform and spectrogram views |
 
 A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
