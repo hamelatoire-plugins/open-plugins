@@ -1,6 +1,6 @@
 # Open Plugins Bundle
 
-One installer for Windows and one for macOS with every free, GPL plugin from [hamelatoire-plugins](https://github.com/hamelatoire-plugins): tick the plugins and formats (VST3, CLAP, and Audio Unit on macOS) you want, and it installs them where every host looks.
+One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages for Linux, each with every free, GPL plugin from [hamelatoire-plugins](https://github.com/hamelatoire-plugins). On Windows and macOS, tick the plugins and formats (VST3, CLAP, and Audio Unit on macOS) you want; the Linux packages install every plugin in VST3 and CLAP. All of them put the plugins where every host looks.
 
 | Plugin | What it does |
 |---|---|
