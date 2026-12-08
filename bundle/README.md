@@ -35,7 +35,6 @@ One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages fo
 | [Open Ring Modulator](https://github.com/hamelatoire-plugins/open-ring-modulator) | Ring modulator and frequency shifter |
 | [Open Delay](https://github.com/hamelatoire-plugins/open-delay) | Stereo, ping-pong and tape-style delay |
 | [Open Reverb](https://github.com/hamelatoire-plugins/open-reverb) | Algorithmic reverb with 29 modes and freeze |
-| [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) | All-in-one lo-fi effect with tape wobble and vinyl crackle |
 | [Open NAM Player](https://github.com/hamelatoire-plugins/open-nam-player) | Neural Amp Modeler player with cabinet IR loader |
 | [Open Pad Sampler](https://github.com/hamelatoire-plugins/open-pad-sampler) | 16-pad sampler instrument |
 | [Open Bass Pedalboard](https://github.com/hamelatoire-plugins/open-bass-pedalboard) | Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order |
