@@ -30,7 +30,6 @@
   { "repo": "open-ring-modulator", "name": "Open Ring Modulator", "description": "Ring modulator and frequency shifter" },
   { "repo": "open-delay", "name": "Open Delay", "description": "Stereo, ping-pong and tape-style delay" },
   { "repo": "open-reverb", "name": "Open Reverb", "description": "Algorithmic reverb with 29 modes and freeze" },
-  { "repo": "open-lofi", "name": "Open Lo-fi", "description": "All-in-one lo-fi effect with tape wobble and vinyl crackle" },
   { "repo": "open-nam-player", "name": "Open NAM Player", "description": "Neural Amp Modeler player with cabinet IR loader" },
   { "repo": "open-pad-sampler", "name": "Open Pad Sampler", "description": "16-pad sampler instrument" },
   { "repo": "open-bass-pedalboard", "name": "Open Bass Pedalboard", "description": "Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order" },
