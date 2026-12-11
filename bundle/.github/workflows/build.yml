@@ -139,7 +139,8 @@ jobs:
   build-macos:
     name: Build macos
     needs: version
-    runs-on: macos-latest
+    # The org's self-hosted Mac (label macos-native), which needs Xcode installed.
+    runs-on: [self-hosted, macos-native]
     env:
       # Signing and notarization run only when these secrets are set (see the README).
       MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 }}
@@ -194,8 +195,10 @@ jobs:
             --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
           xcrun stapler staple "$pkg"
 
-      # Each component package holds one bundle, and installing the pkg (on this throwaway
-      # runner) puts every bundle in its folder under /Library/Audio/Plug-Ins.
+      # Each component package holds one bundle. Then, where sudo needs no password (a
+      # throwaway runner), installing the pkg puts every bundle in its folder under
+      # /Library/Audio/Plug-Ins. The self-hosted Mac asks for a password, and installing
+      # there would change that Mac.
       - name: Check the payload
         run: |
           pkg=$(ls build/macos/installer/*.pkg)
@@ -210,6 +213,11 @@ jobs:
               { echo "::error::$id should hold exactly one bundle"; exit 1; }
             packages=$((packages + 1))
           done
+
+          if ! sudo -n true 2>/dev/null; then
+            echo "::notice::No passwordless sudo on this runner: the payload was checked without installing it"
+            exit 0
+          fi
 
           # Untick the Audio Unit format and the first plugin: only the other plugins' VST3 and
           # CLAP packages may be installed.
