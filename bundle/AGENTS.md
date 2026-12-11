@@ -25,6 +25,7 @@ Set `GH_TOKEN` (for example `$env:GH_TOKEN = gh auth token`) to avoid GitHub's a
 - `installer/windows/bundle.iss`: the wizard, formats, `AppId` and checks; it `#include`s the generated `plugins.iss`.
 - `installer/macos/build.sh`: downloads each macOS release zip, builds one component package per plugin and format, writes `build/macos/distribution.xml` (the choices), then runs productbuild (ADR 0009).
 - `installer/linux/build.sh`: downloads each Linux zip, stages `usr/lib/vst3` and `usr/lib/clap`, and builds the `.deb`, `.rpm` and Arch packages (ADR 0010).
+- `.github/workflows/release-bot.yml` and `installer/find_new_plugins.py`: the hourly release bot, which opens an issue (and, with a Claude token, a draft pull request) for a released plugin missing from `plugins.json` (ADR 0011).
 - `.github/workflows/build.yml`: the manifest, the label and daily release logic (ADRs 0003, 0004), the `Build windows` and `Build macos` jobs, the `packages-deb`, `packages-rpm` and `packages-arch` jobs, and the release with every installer.
 
 ## Rules for this repository
