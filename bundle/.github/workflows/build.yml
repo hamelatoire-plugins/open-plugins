@@ -208,7 +208,10 @@ jobs:
           for component in build/macos/packages/*.pkg; do
             id=com.hamelatoire.bundle.$(basename "$component" .pkg)
             echo "== $id"
-            pkgutil --payload-files "$component" | grep -E '^\./[^/]+$' | tee "$RUNNER_TEMP/top.txt"
+            # On the self-hosted Mac every file carries com.apple.provenance, which can't be removed,
+            # and pkgbuild records it as a ._<Name> entry. The installer applies that entry back as
+            # an extended attribute and leaves no ._ file, so it isn't a second bundle.
+            pkgutil --payload-files "$component" | grep -E '^\./[^/]+$' | grep -v '^\./\._' | tee "$RUNNER_TEMP/top.txt"
             [[ $(grep -cE '\.(vst3|clap|component)$' "$RUNNER_TEMP/top.txt") -eq 1 ]] ||
               { echo "::error::$id should hold exactly one bundle"; exit 1; }
             packages=$((packages + 1))
@@ -252,7 +255,7 @@ jobs:
               *.clap.pkg) folder=CLAP ;;
               *.au.pkg) folder=Components ;;
             esac
-            pkgutil --payload-files "$component" | grep -E '^\./[^/]+\.(vst3|clap|component)$' |
+            pkgutil --payload-files "$component" | grep -E '^\./[^/]+\.(vst3|clap|component)$' | grep -v '^\./\._' |
               while IFS= read -r bundle; do
                 test -f "/Library/Audio/Plug-Ins/$folder/${bundle#./}/Contents/Info.plist" ||
                   { echo "::error::/Library/Audio/Plug-Ins/$folder/${bundle#./} is missing"; exit 1; }
