@@ -14,6 +14,7 @@ One Windows installer, one macOS installer and Linux packages (.deb, .rpm and Ar
 ./installer/macos/build.sh --version 0.1.0        # on a Mac, also build build/macos/installer/open-plugins-bundle-0.1.0-macos.pkg
 ./installer/linux/build.sh --skip-packages        # download the Linux zips and stage build/linux/root (bash, curl, jq, unzip)
 ./installer/linux/build.sh --version 0.1.0 --format deb   # also build the .deb (dpkg-deb); --format rpm and arch need Fedora and Arch tools
+./installer/linux/build.sh --arch aarch64 --skip-packages  # the same from the -linux-arm64 zips (ADR 0012)
 ```
 
 Set `GH_TOKEN` (for example `$env:GH_TOKEN = gh auth token`) to avoid GitHub's anonymous rate limit. `-Manifest file.json` (`--manifest` on macOS) pins exact tags, as CI does.
@@ -32,7 +33,7 @@ Set `GH_TOKEN` (for example `$env:GH_TOKEN = gh auth token`) to avoid GitHub's a
 
 - **Never change the `AppId`** in `bundle.iss` (ADR 0005).
 - **Don't hand-edit `build/`:** it's generated and ignored.
-- **The bundle reads plugin releases by contract**: `<repo>-plugins-windows.zip` with one `<Name>.vst3` folder and one `<Name>.clap` at the top (ADR 0007), `<repo>-plugins-macos-universal.zip` with one `.vst3`, one `.clap` and at most one `.component` bundle (ADR 0009), and `<repo>-plugins-linux.zip` with one `.vst3` folder and one `.clap` file at the top (ADR 0010). If a plugin's release layout changes, change `build.ps1`, `build.sh` or `installer/linux/build.sh` to match.
+- **The bundle reads plugin releases by contract**: `<repo>-plugins-windows.zip` with one `<Name>.vst3` folder and one `<Name>.clap` at the top (ADR 0007), `<repo>-plugins-macos-universal.zip` with one `.vst3`, one `.clap` and at most one `.component` bundle (ADR 0009), and `<repo>-plugins-linux.zip` with one `.vst3` folder and one `.clap` file at the top (ADR 0010), plus `<repo>-plugins-linux-arm64.zip` with the same layout for ARM64 (ADR 0012). If a plugin's release layout changes, change `build.ps1`, `build.sh` or `installer/linux/build.sh` to match.
 - **Never change a macOS package identifier**, `com.hamelatoire.bundle.<repo>.<vst3|clap|au>` (ADR 0009), or the Linux package name `open-plugins-bundle` (ADR 0010).
 - **The Linux payload is the plugins' bundles only:** `installer/linux/build.sh` stages the same names the zips hold, and refuses two plugins with one bundle name. The `.deb`, `.rpm` and Arch packages all install to `/usr/lib/vst3` and `/usr/lib/clap`, so they overlap the single-plugin Linux packages (ADR 0010).
 - **Keep `build.sh` working with bash 3.2**, the one macOS ships: no associative arrays or `mapfile`.

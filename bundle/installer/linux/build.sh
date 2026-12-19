@@ -6,14 +6,16 @@
 #   ./installer/linux/build.sh --manifest pins.json     # exact tags, {"open-guitar-tuner": "v0.3.0", ...}
 #   ./installer/linux/build.sh --format deb             # one format; fails if its tool is missing
 #   ./installer/linux/build.sh --skip-packages          # download and stage only (needs bash, curl, jq and unzip)
+#   ./installer/linux/build.sh --arch aarch64           # the ARM64 packages; x86_64 by default
 #
 # For each plugin in plugins.json it downloads <repo>-plugins-linux.zip from the release (ADR 0010),
+# or <repo>-plugins-linux-arm64.zip with --arch aarch64 (ADR 0012),
 # checks that it holds one <Name>.vst3 folder and one <Name>.clap file at the top, and stages them in
 # build/linux/root/usr/lib/vst3 and usr/lib/clap. Then it packages that payload into build/linux/installer:
 #
-#   open-plugins-bundle-<version>-linux-amd64.deb          Debian and Ubuntu (dpkg-deb)
-#   open-plugins-bundle-<version>-linux-x86_64.rpm         Fedora (rpmbuild)
-#   open-plugins-bundle-<version>-linux-x86_64.pkg.tar.zst Arch (makepkg)
+#   open-plugins-bundle-<version>-linux-<amd64|arm64>.deb            Debian and Ubuntu (dpkg-deb)
+#   open-plugins-bundle-<version>-linux-<x86_64|aarch64>.rpm         Fedora (rpmbuild)
+#   open-plugins-bundle-<version>-linux-<x86_64|aarch64>.pkg.tar.zst Arch (makepkg)
 #
 # The packages install the plugins system-wide, to /usr/lib/vst3 and /usr/lib/clap.
 # makepkg refuses to run as root, so the Arch package needs a normal user.
@@ -24,16 +26,24 @@ version=0.0.0
 manifest=
 formats=all
 skip_packages=false
+arch=x86_64
 while [[ $# -gt 0 ]]; do
     case $1 in
         --version) version=$2; shift 2 ;;
         --manifest) manifest=$2; shift 2 ;;
         --format) formats=$2; shift 2 ;;
         --skip-packages) skip_packages=true; shift ;;
+        --arch) arch=$2; shift 2 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version" >&2; exit 2; }
+# The plugins' release zips: -linux for x86_64 and -linux-arm64 for aarch64 (ADR 0012).
+case $arch in
+    x86_64|amd64) arch=x86_64; deb_arch=amd64; zip_suffix=linux ;;
+    aarch64|arm64) arch=aarch64; deb_arch=arm64; zip_suffix=linux-arm64 ;;
+    *) echo "Unknown architecture: $arch (x86_64 or aarch64)" >&2; exit 2 ;;
+esac
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 org=hamelatoire-plugins
@@ -74,8 +84,13 @@ while IFS=$'\t' read -r repo plugin; do
     fi
     [[ $status == 200 ]] || { echo "GitHub answered $status for $repo: $(cat "$build/response.json")" >&2; exit 1; }
     tag=$(jq -r .tag_name "$build/response.json")
-    zip_name=$repo-plugins-linux.zip
+    zip_name=$repo-plugins-$zip_suffix.zip
     url=$(jq -r --arg n "$zip_name" '.assets[] | select(.name == $n) | .browser_download_url' "$build/response.json")
+    if [[ -z $url && $arch == aarch64 ]]; then
+        # Releases from before ADR 0012 have no ARM64 zip: the plugin joins with its next release.
+        echo "::warning::$repo $tag has no $zip_name, so it isn't in the ARM64 packages."
+        continue
+    fi
     [[ -n $url ]] || { echo "$repo $tag has no $zip_name" >&2; exit 1; }
 
     echo "$plugin $tag"
@@ -103,7 +118,7 @@ while IFS=$'\t' read -r repo plugin; do
     bundled=$(jq -c --arg r "$repo" --arg t "$tag" '. + {($r): $t}' <<< "$bundled")
 done < <(jq -r '.[] | [.repo, .name] | @tsv' "$root/plugins.json")
 
-[[ $bundled != '{}' ]] || { echo "No plugin has a Linux release yet." >&2; exit 1; }
+[[ $bundled != '{}' ]] || { echo "No plugin has a Linux ($arch) release yet." >&2; exit 1; }
 printf '%s\n' "$bundled" > "$build/manifest.json"
 cp "$root/COPYING" "$stage/usr/share/licenses/$name/COPYING"
 echo "Staged $(jq length <<< "$bundled") plugins in $stage"
@@ -139,7 +154,7 @@ build_deb() {
     cat > "$pkg/DEBIAN/control" <<EOF
 Package: $name
 Version: $version
-Architecture: amd64
+Architecture: $deb_arch
 Maintainer: hamelatoire <9772365+Hamelatoire@users.noreply.github.com>
 Installed-Size: $installed_size
 Depends: $deb_depends
@@ -149,8 +164,8 @@ Homepage: $homepage
 Description: $summary
  $description
 EOF
-    dpkg-deb --root-owner-group --build "$pkg" "$out/$name-$version-linux-amd64.deb" >/dev/null
-    echo "$out/$name-$version-linux-amd64.deb"
+    dpkg-deb --root-owner-group --build "$pkg" "$out/$name-$version-linux-$deb_arch.deb" >/dev/null
+    echo "$out/$name-$version-linux-$deb_arch.deb"
 }
 
 build_rpm() {
@@ -164,7 +179,7 @@ Release: 1%{?dist}
 Summary: $summary
 License: GPL-3.0-or-later
 URL: $homepage
-BuildArch: x86_64
+BuildArch: $arch
 Requires: $rpm_requires
 
 %global debug_package %{nil}
@@ -179,11 +194,11 @@ cp -a $stage/usr %{buildroot}/
 %files
 $(rpm_files)
 EOF
-    rpmbuild -bb --quiet --define "_topdir $top" "$top/SPECS/$name.spec"
+    rpmbuild -bb --quiet --target "$arch" --define "_topdir $top" "$top/SPECS/$name.spec"
     local rpm
-    rpm=$(ls "$top"/RPMS/x86_64/$name-$version-1*.x86_64.rpm)
-    cp "$rpm" "$out/$name-$version-linux-x86_64.rpm"
-    echo "$out/$name-$version-linux-x86_64.rpm"
+    rpm=$(ls "$top"/RPMS/$arch/$name-$version-1*.$arch.rpm)
+    cp "$rpm" "$out/$name-$version-linux-$arch.rpm"
+    echo "$out/$name-$version-linux-$arch.rpm"
 }
 
 build_arch() {
@@ -191,27 +206,37 @@ build_arch() {
     [[ $(id -u) -ne 0 ]] || { echo "makepkg refuses to run as root: run this as a normal user." >&2; return 1; }
     local dir=$build/arch
     mkdir -p "$dir"
+    # Packaging for the other architecture (aarch64 in the x86_64 archlinux container: Docker Hub
+    # has no ARM64 image) sets CARCH in a copy of makepkg.conf and skips the strip, which would
+    # use the host's binutils. The plugins come stripped.
+    local arch_options="'!debug'"
+    local config=()
+    if [[ $arch != "$(uname -m)" ]]; then
+        sed "s/^CARCH=.*/CARCH=\"$arch\"/" /etc/makepkg.conf > "$dir/makepkg.conf"
+        config=(--config "$dir/makepkg.conf")
+        arch_options="'!debug' '!strip'"
+    fi
     cat > "$dir/PKGBUILD" <<EOF
 pkgname=$name
 pkgver=$version
 pkgrel=1
 pkgdesc='$summary'
-arch=('x86_64')
+arch=('$arch')
 url='$homepage'
 license=('GPL-3.0-or-later')
 depends=($arch_depends)
-options=('!debug')
+options=($arch_options)
 source=()
 
 package() {
     cp -a "$stage/usr" "\$pkgdir/"
 }
 EOF
-    (cd "$dir" && makepkg --force --nodeps --noconfirm >/dev/null)
+    (cd "$dir" && makepkg --force --nodeps --noconfirm "${config[@]}" >/dev/null)
     local pkg
-    pkg=$(ls "$dir"/$name-$version-1-x86_64.pkg.tar.zst)
-    cp "$pkg" "$out/$name-$version-linux-x86_64.pkg.tar.zst"
-    echo "$out/$name-$version-linux-x86_64.pkg.tar.zst"
+    pkg=$(ls "$dir"/$name-$version-1-$arch.pkg.tar.zst)
+    cp "$pkg" "$out/$name-$version-linux-$arch.pkg.tar.zst"
+    echo "$out/$name-$version-linux-$arch.pkg.tar.zst"
 }
 
 wanted() { [[ $formats == all || ",$formats," == *",$1,"* ]]; }

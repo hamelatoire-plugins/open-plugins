@@ -39,6 +39,7 @@ jobs:
       version: ${{ steps.next.outputs.version }}
       release: ${{ steps.next.outputs.release }}
       manifest: ${{ steps.manifest.outputs.manifest }}
+      macos_runner: ${{ steps.mac.outputs.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,6 +108,31 @@ jobs:
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "Version: $version (released: $release)"
 
+      # Where the macOS build runs: the org's self-hosted Mac (label macos-native) when GitHub
+      # lists it online, otherwise GitHub's macos-latest, so a build never sits in the queue
+      # waiting for a Mac that is off. Listing the org's runners needs the RUNNER_STATUS_TOKEN
+      # secret: a fine-grained token with the organization permission "Self-hosted runners: read".
+      # Without it (pull requests from forks never get it) the build uses macos-latest.
+      - id: mac
+        env:
+          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+        run: |
+          runner='"macos-latest"'
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::RUNNER_STATUS_TOKEN isn't set, so macOS builds on GitHub's macos-latest"
+          elif online=$(gh api --paginate "orgs/$GITHUB_REPOSITORY_OWNER/actions/runners" \
+              --jq '.runners[] | select(.status == "online") | select(any(.labels[]; .name == "macos-native")) | .name'); then
+            if [[ -n "$online" ]]; then
+              runner='["self-hosted","macos-native"]'
+            else
+              echo "::notice::The self-hosted Mac is offline, so macOS builds on GitHub's macos-latest"
+            fi
+          else
+            echo "::warning::Couldn't list the org's runners, so macOS builds on GitHub's macos-latest"
+          fi
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+          echo "macOS runner: $runner"
+
   build:
     name: Build windows
     needs: version
@@ -139,8 +165,9 @@ jobs:
   build-macos:
     name: Build macos
     needs: version
-    # The org's self-hosted Mac (label macos-native), which needs Xcode installed.
-    runs-on: [self-hosted, macos-native]
+    # The org's self-hosted Mac (label macos-native), which needs Xcode installed, or GitHub's
+    # macos-latest when that Mac is offline (the Version job decides).
+    runs-on: ${{ fromJSON(needs.version.outputs.macos_runner) }}
     env:
       # Signing and notarization run only when these secrets are set (see the README).
       MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 }}
@@ -381,10 +408,114 @@ jobs:
           path: build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
+  # The same packages for ARM64 Linux (ADR 0012), from the plugins' -linux-arm64 zips. A plugin
+  # whose latest release has no such zip yet is left out with a warning. The .deb and .rpm are
+  # built and installed on GitHub's ARM runner; Docker Hub has no ARM64 archlinux image, so the
+  # Arch package is built for aarch64 in the x86_64 container and not installed. Until the plugins
+  # have released with ARM64 zips these jobs may fail, so they don't hold the release back.
+  packages-deb-arm64:
+    name: Linux package (.deb, ARM64)
+    continue-on-error: true
+    needs: version
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .deb
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format deb --arch aarch64
+
+      - name: Install the .deb and check the plugins
+        run: |
+          pkg=$(ls build/linux/installer/*.deb)
+          expected=$(jq length build/linux/manifest.json)
+          sudo apt-get install -y "./$pkg"
+          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
+          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          sudo apt-get remove -y open-plugins-bundle
+          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
+            { echo "::error::Removing the package left plugins behind"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-arm64-deb
+          path: build/linux/installer/*.deb
+          if-no-files-found: error
+
+  packages-rpm-arm64:
+    name: Linux package (.rpm, ARM64)
+    continue-on-error: true
+    needs: version
+    runs-on: ubuntu-22.04-arm
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the .rpm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          dnf install -y rpm-build jq unzip
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format rpm --arch aarch64
+
+      - name: Install the .rpm and check the plugins
+        run: |
+          pkg=$(ls build/linux/installer/*.rpm)
+          expected=$(jq length build/linux/manifest.json)
+          dnf install -y "./$pkg"
+          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
+          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          dnf remove -y open-plugins-bundle
+          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
+            { echo "::error::Removing the package left plugins behind"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-arm64-rpm
+          path: build/linux/installer/*.rpm
+          if-no-files-found: error
+
+  packages-arch-arm64:
+    name: Linux package (Arch, ARM64)
+    continue-on-error: true
+    needs: version
+    runs-on: ubuntu-22.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # makepkg refuses to run as root, so the package is built as a normal user.
+      - name: Build the Arch package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.version.outputs.manifest }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          pacman -Sy --noconfirm base-devel jq unzip
+          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
+          useradd --create-home builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- env VERSION="$VERSION" GH_TOKEN="$GH_TOKEN" \
+            bash installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format arch --arch aarch64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-plugins-bundle-linux-arm64-arch
+          path: build/linux/installer/*.pkg.tar.zst
+          if-no-files-found: error
+
   release:
     name: Release
     if: needs.version.outputs.release == 'true'
-    needs: [version, build, build-macos, packages-deb, packages-rpm, packages-arch]
+    needs: [version, build, build-macos, packages-deb, packages-rpm, packages-arch, packages-deb-arm64, packages-rpm-arm64, packages-arch-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -414,6 +545,24 @@ jobs:
           name: open-plugins-bundle-linux-arch
           path: release-linux
 
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: open-plugins-bundle-linux-arm64-deb
+          path: release-linux
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: open-plugins-bundle-linux-arm64-rpm
+          path: release-linux
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: open-plugins-bundle-linux-arm64-arch
+          path: release-linux
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -423,7 +572,7 @@ jobs:
           {
             echo "One installer for every plugin in the family: \`*-windows-setup.exe\` for Windows,"
             echo "\`*-macos.pkg\` for macOS (unsigned: see the README to open it), and \`*.deb\`, \`*.rpm\` and"
-            echo "\`*.pkg.tar.zst\` packages for Linux. This bundle holds:"
+            echo "\`*.pkg.tar.zst\` packages for Linux (x86_64, and ARM64 as \`arm64\`/\`aarch64\`). This bundle holds:"
             echo
             sed 's/\r$//; s/^/- /' release/versions.txt
           } > notes.md
