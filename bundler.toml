@@ -40,3 +40,5 @@ name = "OpenShimmerReverb"
 name = "SidechainDucker"
 [stutter]
 name = "OpenStutter"
+[vocoder]
+name = "OpenVocoder"
