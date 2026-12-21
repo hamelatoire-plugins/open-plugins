@@ -21,7 +21,12 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 
 - [ ] open-amp-drive, open-octaver, open-correlation-meter (no commits yet: create them here instead of moving)
 - [x] open-tilt-eq (moved; its repository becomes a release home once the release job exists)
-- [ ] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-rotary-speaker, open-trance-gate, open-wah
+- [x] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-trance-gate (moved; their repositories become release homes once the release job has the App)
+- [ ] open-clipper and open-comb-filter: their bundler.toml entries were copied from Open Saturator and Open Flanger (`[saturator]`, `[flanger]`), which would clash in the root bundler.toml. Pick their bundle names first.
+- [ ] open-chord-generator (1 open Dependabot PR) and open-rotary-speaker (2): merge or close them first.
+- [ ] open-wah: its standalone doesn't compile (`struct Wah is private`), in its own repository too. Fix it there first.
+- [ ] open-convolution-reverb: only on this machine, not on GitHub. Create its repository, or create it here.
+- [ ] open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, so it bundles as `open_bass_synth`. open-cabinet-simulator's VST3 ID, `OpenCabinetSimlt`, doesn't start with `Hamelatoire`. Both are unreleased, so both can still change.
 - [ ] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tap-tempo-midi-clock, open-frequency-shifter, open-vocoder, open-granular-delay
 - [ ] open-tape-stop (not a git repository yet: check what's there first)
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
