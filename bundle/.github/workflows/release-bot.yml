@@ -29,7 +29,7 @@ concurrency:
 jobs:
   find:
     name: Find new plugins
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux-orbstack]
     permissions:
       contents: read
     outputs:
@@ -94,7 +94,7 @@ jobs:
     name: Draft plugins.json rows
     needs: find
     if: needs.find.outputs.ready != '[]' && needs.find.outputs.ready != ''
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux-orbstack]
     permissions:
       contents: read
       id-token: write

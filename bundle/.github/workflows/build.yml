@@ -31,7 +31,7 @@ jobs:
   # - Pushing a tag such as v0.2.0 releases that version as is.
   version:
     name: Version
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux-orbstack]
     permissions:
       contents: read
       pull-requests: read
@@ -39,7 +39,6 @@ jobs:
       version: ${{ steps.next.outputs.version }}
       release: ${{ steps.next.outputs.release }}
       manifest: ${{ steps.manifest.outputs.manifest }}
-      macos_runner: ${{ steps.mac.outputs.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,31 +107,6 @@ jobs:
           echo "release=$release" >> "$GITHUB_OUTPUT"
           echo "Version: $version (released: $release)"
 
-      # Where the macOS build runs: the org's self-hosted Mac (label macos-native) when GitHub
-      # lists it online, otherwise GitHub's macos-latest, so a build never sits in the queue
-      # waiting for a Mac that is off. Listing the org's runners needs the RUNNER_STATUS_TOKEN
-      # secret: a fine-grained token with the organization permission "Self-hosted runners: read".
-      # Without it (pull requests from forks never get it) the build uses macos-latest.
-      - id: mac
-        env:
-          GH_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
-        run: |
-          runner='"macos-latest"'
-          if [[ -z "$GH_TOKEN" ]]; then
-            echo "::warning::RUNNER_STATUS_TOKEN isn't set, so macOS builds on GitHub's macos-latest"
-          elif online=$(gh api --paginate "orgs/$GITHUB_REPOSITORY_OWNER/actions/runners" \
-              --jq '.runners[] | select(.status == "online") | select(any(.labels[]; .name == "macos-native")) | .name'); then
-            if [[ -n "$online" ]]; then
-              runner='["self-hosted","macos-native"]'
-            else
-              echo "::notice::The self-hosted Mac is offline, so macOS builds on GitHub's macos-latest"
-            fi
-          else
-            echo "::warning::Couldn't list the org's runners, so macOS builds on GitHub's macos-latest"
-          fi
-          echo "runner=$runner" >> "$GITHUB_OUTPUT"
-          echo "macOS runner: $runner"
-
   build:
     name: Build windows
     needs: version
@@ -167,7 +141,7 @@ jobs:
     needs: version
     # The org's self-hosted Mac (label macos-native), which needs Xcode installed, or GitHub's
     # macos-latest when that Mac is offline (the Version job decides).
-    runs-on: ${{ fromJSON(needs.version.outputs.macos_runner) }}
+    runs-on: [self-hosted, macos-native]
     env:
       # Signing and notarization run only when these secrets are set (see the README).
       MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 }}
@@ -304,7 +278,7 @@ jobs:
   packages-deb:
     name: Linux package (.deb)
     needs: version
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-orbstack]
     steps:
       - uses: actions/checkout@v4
 
@@ -337,7 +311,7 @@ jobs:
   packages-rpm:
     name: Linux package (.rpm)
     needs: version
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-orbstack]
     container: fedora:latest
     steps:
       - uses: actions/checkout@v4
@@ -369,10 +343,17 @@ jobs:
           path: build/linux/installer/*.rpm
           if-no-files-found: error
 
+      # The container runs as root, so it leaves root's files in the workspace. The VM keeps
+      # its workspace between jobs, so give them back to the runner's user or its next checkout
+      # can't clean them up.
+      - name: Give the workspace back to the runner
+        if: always()
+        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE"
+
   packages-arch:
     name: Linux package (Arch)
     needs: version
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-orbstack]
     container: archlinux:latest
     steps:
       - uses: actions/checkout@v4
@@ -408,6 +389,13 @@ jobs:
           path: build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
+      # The container runs as root, so it leaves root's files in the workspace. The VM keeps
+      # its workspace between jobs, so give them back to the runner's user or its next checkout
+      # can't clean them up.
+      - name: Give the workspace back to the runner
+        if: always()
+        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE"
+
   # The same packages for ARM64 Linux (ADR 0012), from the plugins' -linux-arm64 zips. A plugin
   # whose latest release has no such zip yet is left out with a warning. The .deb and .rpm are
   # built and installed on GitHub's ARM runner; Docker Hub has no ARM64 archlinux image, so the
@@ -417,7 +405,7 @@ jobs:
     name: Linux package (.deb, ARM64)
     continue-on-error: true
     needs: version
-    runs-on: ubuntu-22.04-arm
+    runs-on: [self-hosted, linux-orbstack-arm64]
     steps:
       - uses: actions/checkout@v4
 
@@ -451,7 +439,7 @@ jobs:
     name: Linux package (.rpm, ARM64)
     continue-on-error: true
     needs: version
-    runs-on: ubuntu-22.04-arm
+    runs-on: [self-hosted, linux-orbstack-arm64]
     container: fedora:latest
     steps:
       - uses: actions/checkout@v4
@@ -483,11 +471,18 @@ jobs:
           path: build/linux/installer/*.rpm
           if-no-files-found: error
 
+      # The container runs as root, so it leaves root's files in the workspace. The VM keeps
+      # its workspace between jobs, so give them back to the runner's user or its next checkout
+      # can't clean them up.
+      - name: Give the workspace back to the runner
+        if: always()
+        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE"
+
   packages-arch-arm64:
     name: Linux package (Arch, ARM64)
     continue-on-error: true
     needs: version
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, linux-orbstack]
     container: archlinux:latest
     steps:
       - uses: actions/checkout@v4
@@ -512,11 +507,18 @@ jobs:
           path: build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
+      # The container runs as root, so it leaves root's files in the workspace. The VM keeps
+      # its workspace between jobs, so give them back to the runner's user or its next checkout
+      # can't clean them up.
+      - name: Give the workspace back to the runner
+        if: always()
+        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE"
+
   release:
     name: Release
     if: needs.version.outputs.release == 'true'
     needs: [version, build, build-macos, packages-deb, packages-rpm, packages-arch, packages-deb-arm64, packages-rpm-arm64, packages-arch-arm64]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux-orbstack]
     permissions:
       contents: write
     steps:
