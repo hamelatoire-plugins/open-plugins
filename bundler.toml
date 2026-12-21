@@ -6,3 +6,5 @@ name = "TiltEQ"
 name = "AutoGain"
 [bass_synth]
 name = "OpenBassSynth"
+[open_cabinet_simulator]
+name = "OpenCabinetSimulator"

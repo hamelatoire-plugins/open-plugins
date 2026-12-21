@@ -1,6 +1,3 @@
-[workspace]
-members = ["xtask"]
-
 [package]
 name = "open_cabinet_simulator"
 version = "0.1.0"
@@ -18,8 +15,5 @@ name = "cabinet-standalone"
 path = "src/main.rs"
 
 [dependencies]
-nice-plug = { git = "https://codeberg.org/RustAudio/nice-plug.git", rev = "93940e8d43c13c909510db089235f3045b02b6a4", features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 
-[profile.release]
-lto = "thin"
-strip = "symbols"
