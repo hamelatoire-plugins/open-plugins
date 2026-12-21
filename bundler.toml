@@ -38,3 +38,5 @@ name = "PhaseAlignment"
 name = "OpenShimmerReverb"
 [sidechain_ducker]
 name = "SidechainDucker"
+[stutter]
+name = "OpenStutter"
