@@ -406,18 +406,28 @@ jobs:
           validator=$(find "$tools/clap-validator" -type f -name 'clap-validator*' ! -name '*.zip' ! -name '*.tar.gz' | head -n 1)
           chmod +x "$validator"
           pluginval=$(find "$tools/pluginval" -iname 'pluginval.exe' 2>/dev/null | head -n 1 || true)
-          failed=0
+          failed=()
           for crate in $PACKAGED; do
             [[ "$crate" == -p ]] && continue
             name=$("$py" scripts/plugin_root.py "$crate" --describe | "$py" -c 'import json, sys; print(json.load(sys.stdin)["name"])')
             echo "::group::$name"
-            "$validator" validate "target/bundled/$name.clap" || { echo "::error::clap-validator failed for $name"; failed=1; }
+            "$validator" validate "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
             if [[ -n "$pluginval" ]]; then
-              "$pluginval" --strictness-level 5 "target/bundled/$name.vst3" || { echo "::error::pluginval failed for $name"; failed=1; }
+              "$pluginval" --strictness-level 5 "target/bundled/$name.vst3" || failed+=("$name (pluginval)")
             fi
             echo "::endgroup::"
           done
-          exit $failed
+          # The log ends with the last plugin, which may have passed, so list the failures last.
+          if [[ ${#failed[@]} -eq 0 ]]; then
+            echo "Every plugin passed."
+            exit 0
+          fi
+          {
+            echo "### Validator failures on ${{ matrix.name }}"
+            printf -- '- %s\n' "${failed[@]}"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          for f in "${failed[@]}"; do echo "::error::Failed: $f"; done
+          exit 1
 
   # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
   # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
