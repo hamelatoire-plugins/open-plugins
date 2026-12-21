@@ -306,15 +306,17 @@ jobs:
     container: ${{ matrix.container }}
     steps:
       # git first, so the checkout clones: fedora's tar can't unpack the checkout's tarball on the
-      # OrbStack VMs ("Function not implemented"). The runner's container doesn't allow the
-      # syscalls pacman's sandbox needs, so the Arch container turns the sandbox off.
+      # OrbStack VMs ("Function not implemented"). Docker's seccomp profile refuses the filter
+      # pacman 7.1's sandbox installs ("error restricting syscalls via seccomp"), so the Arch
+      # container turns that part of the sandbox off, as the image already does for its filesystem.
       - name: Install the packaging tools
         run: |
           case ${{ matrix.format }} in
             deb) apt-get update -q && apt-get install -y -q git python3 ;;
             rpm) dnf install -y -q git rpm-build python3 ;;
             arch)
-              grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+              sed -i 's/^#DisableSandboxSyscalls/DisableSandboxSyscalls/' /etc/pacman.conf
+              grep -q '^DisableSandboxSyscalls' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandboxSyscalls' /etc/pacman.conf
               pacman -Sy --noconfirm base-devel git python ;;
           esac
 
