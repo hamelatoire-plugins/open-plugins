@@ -1,5 +1,0 @@
-[freeze]
-name = "OpenFreeze"
-
-[alias]
-xtask = "run --package xtask --release --"

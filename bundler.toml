@@ -12,3 +12,5 @@ name = "OpenCabinetSimulator"
 name = "DrumSynth"
 [dynamic_eq]
 name = "OpenDynamicEq"
+[freeze]
+name = "OpenFreeze"
