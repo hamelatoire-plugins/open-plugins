@@ -13,6 +13,7 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Releases go to the plugin's own repository**, tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads. Never archive a plugin's repository: installed plugins check it for updates (ADR 0007).
 - **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate (ADR 0008). Leave labels to the user unless they name one.
+- **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/`, published to its release home (ADR 0011).
 - **Saved identities never change** in a move: CLAP and VST3 IDs, AU codes, parameter and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010).
 - **Shared DSP crates don't depend on nice-plug** and are real-time safe (ADR 0005).
 - **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).
