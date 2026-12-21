@@ -16,3 +16,5 @@ name = "OpenDynamicEq"
 name = "OpenFreeze"
 [open_fuzz]
 name = "OpenFuzz"
+[midi_humanizer]
+name = "MidiHumanizer"
