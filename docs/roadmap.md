@@ -7,19 +7,20 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 - [x] Create `hamelatoire-plugins/open-plugins` on GitHub (public), with the `release:patch`, `release:minor`, `release:major`, `release:all-affected` and `build:all` labels, and the "Protect main" ruleset (ADR 0008, ADR 0009).
 - [x] The workspace: root `Cargo.toml` with `[workspace.dependencies]` pinning nice-plug, nice-plug-egui and egui (ADR 0001), the release profile, `xtask/` (ADR 0004).
 - [x] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
-- [ ] Add `Build windows`, `Build linux` and `Build macos-universal` to the "Protect main" ruleset once `build.yml` has run on `main`.
+- [x] Add `Build windows`, `Build linux` and `Build macos-universal` to the "Protect main" ruleset once `build.yml` has run on `main`.
 - [ ] Each plugin's Audio Unit, installers and host validators in `build.yml`, run for the plugins being released.
 - [ ] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008).
 - [ ] A GitHub App on the organisation with contents write access to the plugin repositories, and its key as a secret here (ADR 0007).
 - [ ] The Pages push of `plugins/<repo>/site/` to each release home, keeping every address as it is (ADR 0007, ADR 0011).
-- [ ] A `scripts/move-plugin.sh` that runs ADR 0006's steps 2 to 4 for one repository.
+- [x] A `scripts/move-plugin.sh` that runs ADR 0006's steps 2 to 4 for one repository.
 
 ## 1. Empty and one-commit repositories
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
 - [ ] open-amp-drive, open-octaver, open-correlation-meter (no commits yet: create them here instead of moving)
-- [ ] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-rotary-speaker, open-tilt-eq, open-trance-gate, open-wah
+- [x] open-tilt-eq (moved; its repository becomes a release home once the release job exists)
+- [ ] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-rotary-speaker, open-trance-gate, open-wah
 - [ ] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tap-tempo-midi-clock, open-frequency-shifter, open-vocoder, open-granular-delay
 - [ ] open-tape-stop (not a git repository yet: check what's there first)
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.

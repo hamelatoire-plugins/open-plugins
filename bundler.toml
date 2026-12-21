@@ -1,2 +1,4 @@
 # The bundle name of each plugin, keyed by its crate name, which `cargo xtask bundle` reads from
 # the workspace root. A plugin's move adds its entry from its old bundler.toml (ADR 0006).
+[tilt_eq]
+name = "TiltEQ"
