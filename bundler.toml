@@ -26,3 +26,5 @@ name = "OpenTranceGate"
 name = "Arpeggiator"
 [open_band_splitter]
 name = "OpenBandSplitter"
+[exciter]
+name = "OpenExciter"
