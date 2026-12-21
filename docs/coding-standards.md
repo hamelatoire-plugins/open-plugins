@@ -54,5 +54,5 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 - **ADRs are short:** the decision first, then "Considered Options" and "Consequences". Status in the front matter: `proposed`, `accepted` or `accepted (built)`.
 - **Plain, British English** (licence, colour, normalise), short sentences, the active voice. Name the file, function or test rather than describing it.
 - **Comments say why,** not what the next line does.
-- **Commits** are in the imperative ("Add the octave down to the freeze"), from the GitHub noreply address, with no personal email, local paths or credentials. Stage files by exact path.
+- **Commits** are in the imperative ("Add the octave down to the freeze"), from the GitHub noreply address, with no personal email, local paths or credentials. Stage files by exact path. Pull requests are squashed, so the pull request's title is the commit on `main`; a plugin's move is the one merge commit (ADR 0006).
 - **Pull requests show visible changes with screenshots,** or say there's nothing visible.
