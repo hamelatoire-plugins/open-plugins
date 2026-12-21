@@ -1,9 +1,10 @@
 name: Build
 
-# Builds and tests the plugins and shared crates a change affects (ADR 0009), packages each
-# plugin's release zips, and releases plugins to their own repositories (ADR 0007, ADR 0008).
-# Each plugin's Audio Unit, installers, Linux packages and host validators come later: until they
-# do, the release job refuses a plugin whose last release had them (scripts/check_assets.py).
+# Builds and tests the plugins and shared crates a change affects (ADR 0009), builds the packaged
+# plugins' Audio Units, installers and Linux packages with each plugin's own scripts (ADR 0012),
+# packages each plugin's release, and releases plugins to their own repositories (ADR 0007,
+# ADR 0008). The release job still refuses a plugin whose last release had a kind of asset this one
+# lacks (scripts/check_assets.py).
 
 on:
   push:
@@ -38,6 +39,7 @@ jobs:
       release: ${{ steps.plan.outputs.any }}
       any: ${{ steps.affected.outputs.any }}
       plugins: ${{ steps.affected.outputs.plugins }}
+      packaged: ${{ steps.packaged.outputs.packaged }}
       test_args: ${{ steps.affected.outputs.test_args }}
       macos_runner: ${{ steps.runners.outputs.macos_runner }}
       macos: ${{ steps.runners.outputs.macos }}
@@ -94,6 +96,22 @@ jobs:
             scripts/affected.py --all --github-output
           fi
 
+      # The plugins whose Audio Units, installers and Linux packages are built (ADR 0012): on a push
+      # or a tag the released ones, otherwise the affected ones, so a pull request tries the
+      # scripts a release will run.
+      - id: packaged
+        env:
+          PLUGINS: ${{ steps.affected.outputs.plugins }}
+          RELEASES: ${{ steps.plan.outputs.releases }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            packaged=$(python3 -c 'import json, os; print(" ".join("-p " + r["crate"] for r in json.loads(os.environ["RELEASES"])))')
+          else
+            packaged=$PLUGINS
+          fi
+          echo "packaged=$packaged" >> "$GITHUB_OUTPUT"
+          echo "Packaged: ${packaged:-nothing}"
+
       # Where each build runs, as in the plugin repositories: macOS on the org's Mac mini
       # (macos-native) and Linux on the OrbStack VMs on it, never on GitHub's macOS or Linux
       # runners. Pull requests from forks stay off those machines: their Linux builds use GitHub's
@@ -149,6 +167,7 @@ jobs:
     env:
       RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name == 'linux' || matrix.name == 'linux-arm64' || (matrix.name == 'macos-universal' && needs.affected.outputs.macos == 'true')) }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
+      PACKAGED: ${{ needs.affected.outputs.packaged }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
       RELEASES: ${{ needs.affected.outputs.releases }}
     steps:
@@ -157,6 +176,7 @@ jobs:
           echo "Build: $RUN"
           echo "Test: ${TEST_ARGS:-nothing}"
           echo "Bundle: ${PLUGINS:-nothing}"
+          echo "Audio Units and installers: ${PACKAGED:-nothing}"
 
       - uses: actions/checkout@v7
         if: env.RUN == 'true'
@@ -226,6 +246,30 @@ jobs:
             cargo xtask bundle $PLUGINS --release
           fi
 
+      - name: Install Inno Setup
+        if: env.RUN == 'true' && env.PACKAGED != '' && runner.os == 'Windows'
+        run: command -v iscc >/dev/null || choco install innosetup -y --no-progress
+
+      # Each packaged plugin's own au/ and installer/ scripts (ADR 0012), with the checks its own
+      # workflow ran: auval on the Audio Units and the macOS packages' payloads. The Audio Units
+      # go back into the bundled folder, so they're in the macOS zip. The self-hosted Mac keeps
+      # each plugin's Audio Unit build between runs.
+      - name: Build the Audio Units and installers
+        if: env.RUN == 'true' && env.PACKAGED != '' && (runner.os == 'macOS' || runner.os == 'Windows')
+        run: |
+          py=$(command -v python3 || command -v python)
+          args=()
+          if [[ "${{ runner.os }}" == macOS ]]; then
+            args+=(macos --check)
+          else
+            args+=(windows)
+          fi
+          if [[ "$SELF_HOSTED" == true ]]; then
+            args+=(--cache "$HOME/.cache/open-plugins/plugin-targets")
+          fi
+          "$py" scripts/plugin_installers.py "${args[@]}" --crates "$PACKAGED" --releases "$RELEASES" \
+            --bundled "$CARGO_TARGET_DIR/bundled" --out "$RUNNER_TEMP/installers"
+
       - uses: actions/upload-artifact@v7
         if: env.RUN == 'true' && env.PLUGINS != ''
         with:
@@ -234,19 +278,160 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
-  # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
-  package:
-    name: Package
+      - uses: actions/upload-artifact@v7
+        if: env.RUN == 'true' && env.PACKAGED != '' && (runner.os == 'macOS' || runner.os == 'Windows')
+        with:
+          name: open-installers-${{ matrix.name }}
+          path: ${{ runner.temp }}/installers/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The packaged plugins' Linux packages, one job per format and architecture, each with the
+  # plugin's own installer/linux/build.sh (ADR 0012). Each package is installed, checked and
+  # removed, as in the plugins' own workflows. Docker Hub has no ARM64 Arch image, so the ARM64
+  # Arch package is built in the x86_64 container and not installed. A plugin whose script builds
+  # only x86_64 packages gets no ARM64 ones, as before.
+  linux-packages:
+    name: Linux package (${{ matrix.format }}, ${{ matrix.arch }})
     needs: [affected, build]
-    if: needs.affected.outputs.plugins != ''
-    runs-on: ${{ fromJSON(needs.affected.outputs.linux_runner) }}
+    if: needs.affected.outputs.packaged != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { format: deb, arch: x86_64, bundles: linux, container: 'ubuntu:22.04' }
+          - { format: rpm, arch: x86_64, bundles: linux, container: 'fedora:latest' }
+          - { format: arch, arch: x86_64, bundles: linux, container: 'archlinux:latest' }
+          - { format: deb, arch: aarch64, bundles: linux-arm64, container: 'ubuntu:22.04' }
+          - { format: rpm, arch: aarch64, bundles: linux-arm64, container: 'fedora:latest' }
+          - { format: arch, arch: aarch64, bundles: linux-arm64, container: 'archlinux:latest' }
+    runs-on: ${{ fromJSON(matrix.bundles == 'linux-arm64' && matrix.format != 'arch' && needs.affected.outputs.linux_arm64_runner || needs.affected.outputs.linux_runner) }}
+    container: ${{ matrix.container }}
     steps:
+      - name: Install the packaging tools
+        run: |
+          case ${{ matrix.format }} in
+            deb) apt-get update -q && apt-get install -y -q python3 ;;
+            rpm) dnf install -y -q rpm-build python3 ;;
+            arch) pacman -Sy --noconfirm base-devel python ;;
+          esac
+
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: open-plugins-*
+          name: open-plugins-${{ matrix.bundles }}
+          path: ${{ runner.temp }}/bundled
+
+      - name: Build and check the packages
+        env:
+          PACKAGED: ${{ needs.affected.outputs.packaged }}
+          RELEASES: ${{ needs.affected.outputs.releases }}
+        run: |
+          python3 scripts/plugin_installers.py linux --format ${{ matrix.format }} --arch ${{ matrix.arch }} --check \
+            --crates "$PACKAGED" --releases "$RELEASES" --bundled "$RUNNER_TEMP/bundled" --out "$RUNNER_TEMP/installers"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: open-installers-linux-${{ matrix.format }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/installers/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The container runs as root, so it leaves root's files in the workspace. The VM keeps its
+      # workspace between jobs, so give them back to the runner's user or its next checkout can't
+      # clean them up.
+      - name: Give the workspace back to the runner
+        if: always()
+        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE"
+
+  # Third-party validators on the packaged plugins: clap-validator, and pluginval on Windows, as
+  # in the plugins' own workflows. Not a required check, and a failure doesn't block a merge.
+  # Windows isn't built on a pull request, so it's validated on the other runs only.
+  validate:
+    name: Validate ${{ matrix.name }}
+    needs: [affected, build]
+    if: needs.affected.outputs.packaged != ''
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux }
+          - { name: windows }
+    runs-on: ${{ fromJSON(matrix.name == 'linux' && needs.affected.outputs.linux_runner || needs.affected.outputs.windows_runner) }}
+    env:
+      RUN: ${{ matrix.name == 'linux' || github.event_name != 'pull_request' }}
+      PACKAGED: ${{ needs.affected.outputs.packaged }}
+      CLAP_VALIDATOR: clap-validator-0.4.1-127-g152b982
+      PLUGINVAL: v1.0.4
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.RUN == 'true'
+
+      - uses: actions/download-artifact@v8
+        if: env.RUN == 'true'
+        with:
+          name: open-plugins-${{ matrix.name }}
+          path: target/bundled
+
+      - name: Download the validators
+        if: env.RUN == 'true'
+        run: |
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          if [[ "$RUNNER_OS" == Windows ]]; then asset="$CLAP_VALIDATOR-windows.zip"; else asset="$CLAP_VALIDATOR-ubuntu-22.04.zip"; fi
+          gh release download 0.4.1 --repo free-audio/clap-validator --pattern "$asset" --dir "$tools" --clobber
+          # The Windows runner's bash has no unzip, but it has 7-Zip.
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            7z x -y -bso0 "$tools/$asset" -o"$tools/clap-validator"
+            gh release download "$PLUGINVAL" --repo Tracktion/pluginval --pattern pluginval_Windows.zip --dir "$tools" --clobber
+            7z x -y -bso0 "$tools/pluginval_Windows.zip" -o"$tools/pluginval"
+          else
+            unzip -q "$tools/$asset" -d "$tools/clap-validator"
+          fi
+          # The Linux zip holds a .tar.gz with the binary inside.
+          find "$tools/clap-validator" -name '*.tar.gz' -exec tar -xzf {} -C "$tools/clap-validator" \;
+
+      - name: Validate each plugin
+        if: env.RUN == 'true'
+        run: |
+          py=$(command -v python3 || command -v python)
+          tools="$RUNNER_TEMP/tools"
+          validator=$(find "$tools/clap-validator" -type f -name 'clap-validator*' ! -name '*.zip' ! -name '*.tar.gz' | head -n 1)
+          chmod +x "$validator"
+          pluginval=$(find "$tools/pluginval" -iname 'pluginval.exe' 2>/dev/null | head -n 1 || true)
+          failed=0
+          for crate in $PACKAGED; do
+            [[ "$crate" == -p ]] && continue
+            name=$("$py" scripts/plugin_root.py "$crate" --describe | "$py" -c 'import json, sys; print(json.load(sys.stdin)["name"])')
+            echo "::group::$name"
+            "$validator" validate "target/bundled/$name.clap" || { echo "::error::clap-validator failed for $name"; failed=1; }
+            if [[ -n "$pluginval" ]]; then
+              "$pluginval" --strictness-level 5 "target/bundled/$name.vst3" || { echo "::error::pluginval failed for $name"; failed=1; }
+            fi
+            echo "::endgroup::"
+          done
+          exit $failed
+
+  # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
+  # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
+  package:
+    name: Package
+    needs: [affected, build, linux-packages]
+    # The Linux packages are skipped when nothing is packaged, which mustn't skip this.
+    if: >-
+      always() && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
+      contains(fromJSON('["success","skipped"]'), needs.linux-packages.result)
+    runs-on: ${{ fromJSON(needs.affected.outputs.linux_runner) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # The bundles (open-plugins-*) and the installers and Linux packages (open-installers-*).
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: open-*
           path: artifacts
 
       - name: Make the zips and latest.json

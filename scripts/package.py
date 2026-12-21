@@ -5,9 +5,12 @@
 
 For every plugin and platform it writes release/<repo>/<repo>-plugins-<platform>.zip holding
 exactly one <Name>.vst3 and one <Name>.clap at the top, the layout the bundle reads (Open Plugins
-Bundle ADR 0007, 0009, 0010). A released plugin also gets latest.json, pointing at its release in
-its own repository, which the update check reads (Open Bass Pedalboard ADR 0051). With
---all-platforms, a missing platform is an error, as it must be for a release. Runs on Python 3.10.
+Bundle ADR 0007, 0009, 0010). The macOS zip also holds the plugin's Audio Units, when it has them,
+as the plugins' own releases did. Its installers and Linux packages, which
+scripts/plugin_installers.py wrote to the open-installers-* artifacts, are copied next to the zips
+(ADR 0012). A released plugin also gets latest.json, pointing at its release in its own
+repository, which the update check reads (Open Bass Pedalboard ADR 0051). With --all-platforms, a
+missing platform is an error, as it must be for a release. Runs on Python 3.10.
 """
 
 import argparse
@@ -77,6 +80,8 @@ def main(argv=None):
             if missing:
                 errors.append(f"{repo}: {platform} build has no {', '.join(missing)}")
                 continue
+            if platform == "macos-universal":
+                parts += [p for p in (f"{name}.component", f"{name} AUv3.app") if (bundled / p).exists()]
             stage = args.out / ".stage" / repo / platform
             stage.mkdir(parents=True)
             for part in parts:
@@ -84,6 +89,9 @@ def main(argv=None):
             zip_path = (out / f"{repo}-plugins-{platform}.zip").resolve()
             subprocess.run(["zip", "-qry", str(zip_path), *parts], cwd=stage, check=True)
             print(f"{repo}: {zip_path.name}")
+        for installer in sorted(args.artifacts.glob(f"open-installers-*/{repo}/*")):
+            shutil.copy2(installer, out / installer.name)
+            print(f"{repo}: {installer.name}")
         if crate in releases:
             version = releases[crate]["version"]
             (out / "latest.json").write_text(json.dumps({

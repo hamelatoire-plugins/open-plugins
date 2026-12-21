@@ -8,7 +8,7 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 - [x] The workspace: root `Cargo.toml` with `[workspace.dependencies]` pinning nice-plug, nice-plug-egui and egui (ADR 0001), the release profile, `xtask/` (ADR 0004).
 - [x] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
 - [x] Add `Build windows`, `Build linux` and `Build macos-universal` to the "Protect main" ruleset once `build.yml` has run on `main`.
-- [ ] Each plugin's Audio Unit, installers and host validators in `build.yml`, run for the plugins being released.
+- [x] Each plugin's Audio Unit, installers, Linux packages and host validators in `build.yml`, built with the plugin's own scripts for the plugins being released, and the affected ones on a pull request (ADR 0012).
 - [x] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008). It refuses a release with fewer kinds of asset than the plugin's last one.
 - [ ] A first release through it, once the App and the `release` environment exist.
 - [ ] A GitHub App on the organisation with contents write access to the plugin repositories, and its key as a secret here (ADR 0007).
@@ -26,7 +26,7 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 - [x] open-chord-generator and open-rotary-speaker (moved; their Dependabot pull requests were closed, since egui comes from the workspace's pin)
 - [x] open-wah (moved, after its standalone was fixed in its own repository)
 - [ ] open-convolution-reverb: only on this machine, not on GitHub. Create its repository, or create it here.
-- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`) and open-vocoder (`OpenVocoderHmlt!`) don't start with `Hamelatoire`.
+- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`) and open-vocoder (`OpenVocoderHmlt!`) don't start with `Hamelatoire`. open-midi-humanizer's AU code, `aumi Hmlt Sseq`, is open-step-sequencer's, and open-convolution-reverb's, `aufx Hmlt Irld`, is open-ir-loader's: the unreleased one of each pair changes.
 - [x] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-frequency-shifter, open-granular-delay, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-vocoder (moved after merging each one's skeleton pull request in its own repository)
 - [ ] open-tap-tempo-midi-clock: only on this machine, not on GitHub, like open-convolution-reverb.
 - [ ] open-tape-stop (not a git repository yet: check what's there first)
@@ -60,6 +60,7 @@ Move each group, then make its shared crate (ADR 0005).
 ## 5. After the move
 
 - [ ] `identities_are_unique` (ADR 0010).
+- [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
 - [ ] Move the family rules and the identity registry here from the bundle (ADR 0011).

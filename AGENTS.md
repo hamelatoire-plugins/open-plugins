@@ -1,6 +1,6 @@
 # Open Plugins
 
-The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: the workspace and CI are built (ADRs 0001, 0002, 0004, 0009), the other ADRs are `proposed`, and no plugin has moved in yet. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them. `docs/coding-standards.md` is how code, tests and docs are written here: follow it. `docs/glossary.md` says what the words in these docs mean.
+The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: the workspace and CI are built (ADRs 0001, 0002, 0004, 0009), the other ADRs are `proposed`, and the plugins are moving in. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them. `docs/coding-standards.md` is how code, tests and docs are written here: follow it. `docs/glossary.md` says what the words in these docs mean.
 
 ## Commands
 
@@ -19,6 +19,7 @@ scripts/affected.py --base main                  # what CI would build for this 
 - `scripts/move-plugin.sh <repo>`: moves a plugin in with its history and wires it to the workspace (ADR 0006). Merge its pull request with a merge commit.
 - `scripts/release_plan.py`, `scripts/set_version.py`, `scripts/package.py` and `scripts/check_assets.py`: which plugins a merge or tag releases and as which version, the version stamp, each plugin's release zips and `latest.json`, and the check that a release never drops a kind of asset its last one had (ADR 0007, ADR 0008).
 - `scripts/affected.py`: which plugins and crates a change affects; `.github/workflows/build.yml` builds and tests those, one job per platform (ADR 0009).
+- `scripts/plugin_root.py` and `scripts/plugin_installers.py`: run a plugin's own `au/` and `installer/` scripts from the workspace, as `build.yml` does for the plugins it packages (ADR 0012). To run one by hand: `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `AGENTS.md`, `docs/adr/`, `site/` and installers (ADR 0004). Read the plugin's `AGENTS.md` before changing it; its rules still apply.
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
 - `docs/adr/`: decisions about the repository as a whole. A plugin's own ADRs stay in its directory with their old numbers.
