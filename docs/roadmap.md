@@ -60,6 +60,7 @@ Move each group, then make its shared crate (ADR 0005).
 ## 5. After the move
 
 - [ ] `identities_are_unique` (ADR 0010).
+- [ ] clap-validator fails one or two tests in 12 moved, unreleased plugins (open-amp-drive, open-band-splitter, open-clipper, open-comb-filter, open-dynamic-eq, open-exciter, open-frequency-shifter, open-polysynth, open-rotary-speaker, open-stutter, open-sidechain-ducker, open-tilt-eq), in the `Validate linux` job. Fix each in its own pull request before its first release.
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
