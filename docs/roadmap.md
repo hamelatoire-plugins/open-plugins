@@ -19,7 +19,7 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
-- [ ] open-amp-drive, open-octaver, open-correlation-meter (no commits yet: create them here instead of moving)
+- [x] open-amp-drive, open-octaver, open-correlation-meter (created here from their uncommitted files; open-octaver's and open-correlation-meter's bundler.toml entries, copied from Open Tremolo and Open Loudness Meter, became `[octaver] OpenOctaver` and `[correlation] OpenCorrelationMeter`. They have no repository to release to yet: ADR 0007 needs one for each.)
 - [x] open-tilt-eq (moved; its repository becomes a release home once the release job exists)
 - [x] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-trance-gate (moved; their repositories become release homes once the release job has the App)
 - [x] open-clipper and open-comb-filter (moved; their bundler.toml entries, copied from Open Saturator and Open Flanger, became `[clipper] OpenClipper` and `[comb-filter] OpenCombFilter`)

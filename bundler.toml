@@ -52,3 +52,9 @@ name = "OpenCombFilter"
 name = "OpenRotarySpeaker"
 [wah]
 name = "Wah"
+[open_amp_drive]
+name = "OpenAmpDrive"
+[octaver]
+name = "OpenOctaver"
+[correlation]
+name = "OpenCorrelationMeter"
