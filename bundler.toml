@@ -22,3 +22,5 @@ name = "MidiHumanizer"
 name = "OpenPolysynth"
 [trance-gate]
 name = "OpenTranceGate"
+[arpeggiator]
+name = "Arpeggiator"
