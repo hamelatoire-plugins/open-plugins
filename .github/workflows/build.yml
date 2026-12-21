@@ -252,8 +252,8 @@ jobs:
 
       # Each packaged plugin's own au/ and installer/ scripts (ADR 0012), with the checks its own
       # workflow ran: auval on the Audio Units and the macOS packages' payloads. The Audio Units
-      # go back into the bundled folder, so they're in the macOS zip. The self-hosted Mac keeps
-      # each plugin's Audio Unit build between runs.
+      # go back into the bundled folder, so they're in the macOS zip. Each plugin's Audio Unit is
+      # built from scratch: clap-wrapper's build loses the AU's Info.plist entry in a reused folder.
       - name: Build the Audio Units and installers
         if: env.RUN == 'true' && env.PACKAGED != '' && (runner.os == 'macOS' || runner.os == 'Windows')
         run: |
@@ -263,9 +263,6 @@ jobs:
             args+=(macos --check)
           else
             args+=(windows)
-          fi
-          if [[ "$SELF_HOSTED" == true ]]; then
-            args+=(--cache "$HOME/.cache/open-plugins/plugin-targets")
           fi
           "$py" scripts/plugin_installers.py "${args[@]}" --crates "$PACKAGED" --releases "$RELEASES" \
             --bundled "$CARGO_TARGET_DIR/bundled" --out "$RUNNER_TEMP/installers"

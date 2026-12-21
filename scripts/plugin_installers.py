@@ -171,7 +171,6 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True, help="writes <out>/<repo>/...")
     parser.add_argument("--releases", default="[]", help="the release plan's JSON: released plugins get its version")
     parser.add_argument("--bundled", type=Path, help="the workspace's bundled folder (default: $CARGO_TARGET_DIR/bundled)")
-    parser.add_argument("--cache", type=Path, help="keep each plugin's target/ here between runs")
     parser.add_argument("--format", choices=sorted(INSTALL), help="the Linux package format")
     parser.add_argument("--arch", default="x86_64", choices=["x86_64", "aarch64"], help="the Linux package architecture")
     parser.add_argument("--check", action="store_true", help="validate and install what was built (CI only)")
@@ -185,9 +184,7 @@ def main(argv=None):
     for crate in crates:
         info = describe(crate)
         group(f"{info['repo']} ({args.platform}{' ' + args.format if args.format else ''})")
-        folder = prepare(crate, bundled, args.cache)
-        # The cache keeps target/ between runs: drop what an earlier run built for another version.
-        shutil.rmtree(folder / "target/installer", ignore_errors=True)
+        folder = prepare(crate, bundled)
         # The plugin's scripts read and write its own target/, never the workspace's.
         env = {**os.environ, "CARGO_TARGET_DIR": str(folder / "target")}
         version = versions.get(crate)
