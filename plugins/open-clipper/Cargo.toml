@@ -1,0 +1,19 @@
+[package]
+name = "clipper"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A soft and hard clipper plugin, oversampled (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "clipper-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+

@@ -22,9 +22,9 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 - [ ] open-amp-drive, open-octaver, open-correlation-meter (no commits yet: create them here instead of moving)
 - [x] open-tilt-eq (moved; its repository becomes a release home once the release job exists)
 - [x] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-trance-gate (moved; their repositories become release homes once the release job has the App)
-- [ ] open-clipper and open-comb-filter: their bundler.toml entries were copied from Open Saturator and Open Flanger (`[saturator]`, `[flanger]`), which would clash in the root bundler.toml. Pick their bundle names first.
-- [ ] open-chord-generator (1 open Dependabot PR) and open-rotary-speaker (2): merge or close them first.
-- [ ] open-wah: its standalone doesn't compile (`struct Wah is private`), in its own repository too. Fix it there first.
+- [x] open-clipper and open-comb-filter (moved; their bundler.toml entries, copied from Open Saturator and Open Flanger, became `[clipper] OpenClipper` and `[comb-filter] OpenCombFilter`)
+- [x] open-chord-generator and open-rotary-speaker (moved; their Dependabot pull requests were closed, since egui comes from the workspace's pin)
+- [x] open-wah (moved, after its standalone was fixed in its own repository)
 - [ ] open-convolution-reverb: only on this machine, not on GitHub. Create its repository, or create it here.
 - [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`) and open-vocoder (`OpenVocoderHmlt!`) don't start with `Hamelatoire`.
 - [x] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-frequency-shifter, open-granular-delay, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-vocoder (moved after merging each one's skeleton pull request in its own repository)

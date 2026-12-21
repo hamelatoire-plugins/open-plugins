@@ -1,0 +1,23 @@
+[package]
+name = "wah"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A wah: an inductor-style resonant band-pass with a bass and a guitar range (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "wah-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone"] }
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }
+

@@ -42,3 +42,13 @@ name = "SidechainDucker"
 name = "OpenStutter"
 [vocoder]
 name = "OpenVocoder"
+[chord_generator]
+name = "ChordGenerator"
+[clipper]
+name = "OpenClipper"
+[comb-filter]
+name = "OpenCombFilter"
+[rotary]
+name = "OpenRotarySpeaker"
+[wah]
+name = "Wah"
