@@ -1,0 +1,24 @@
+# Open Plugins
+
+The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: every ADR here is `proposed`, and no plugin has moved in yet. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them.
+
+## Where things are (once built)
+
+- `plugins/<repo>/`: one plugin, named after its repository, with its own `AGENTS.md`, `docs/adr/`, `site/` and installers (ADR 0004). Read the plugin's `AGENTS.md` before changing it; its rules still apply.
+- `crates/<name>/`: code shared by two or more plugins (ADR 0005).
+- `docs/adr/`: decisions about the repository as a whole. A plugin's own ADRs stay in its directory with their old numbers.
+
+## Rules
+
+- **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
+- **Releases go to the plugin's own repository**, tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads. Never archive a plugin's repository: installed plugins check it for updates (ADR 0007).
+- **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate (ADR 0008). Leave labels to the user unless they name one.
+- **Saved identities never change** in a move: CLAP and VST3 IDs, AU codes, parameter and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010).
+- **Shared DSP crates don't depend on nice-plug** and are real-time safe (ADR 0005).
+- **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).
+- **GPL-3.0-or-later**, and only GPL-compatible dependencies (ADR 0002).
+
+## Pull requests
+
+- Commit with the GitHub noreply address. The repository will be public, so personal email addresses, local paths and credentials stay out of commits.
+- Stage files by exact path.

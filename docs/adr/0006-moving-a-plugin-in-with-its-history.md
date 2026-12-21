@@ -1,0 +1,32 @@
+---
+status: proposed
+---
+
+# Moving a plugin in, with its history
+
+A plugin moves in one pull request, with every commit it had:
+
+1. Merge or close its open pull requests and check its last release built.
+2. In a fresh clone of the plugin's repository, `git filter-repo --to-subdirectory-filter plugins/<repo> --tag-rename '':'<repo>/'`. Its files move under `plugins/<repo>/`, and its `v0.3.0` tag becomes `<repo>/v0.3.0` ([ADR 0008](0008-per-plugin-releases-from-one-repository.md)).
+3. Here, on a branch: `git fetch <clone> main --tags`, then `git merge --allow-unrelated-histories FETCH_HEAD`.
+4. In the same pull request: add it to the workspace's `members`, delete what the workspace holds once (`xtask/`, `.github/`, `Cargo.lock`), point its nice-plug at `workspace = true`, and check that `cargo test -p <crate>` and `cargo xtask bundle <crate> --release` pass and that the bundles match the last release's names and layout.
+5. Once merged, turn the plugin's repository into a release home ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)) and transfer its open issues here with `gh issue transfer`, labelled `plugin:<repo>`.
+
+Shared crates come after, in their own pull requests ([ADR 0005](0005-shared-crates-instead-of-copied-files.md)).
+
+## The order
+
+1. The empty and one-commit repositories (`open-amp-drive`, `open-octaver`, `open-fuzz`, `open-wah`, …): little to lose, and they prove the workspace and CI.
+2. The released plugins with no copied code.
+3. The plugins that share code with each other, by group: the compressors, the modulation plugins, the IR plugins.
+4. Open Guitar Tuner, Open Bitcrusher, Open NAM Player and Open Cabinet Simulator, then Open Bass Pedalboard last, since it copies from all of them.
+
+## Considered Options
+
+- **Squash each plugin into one commit:** simpler, but `git blame` and the ADRs' links to commits stop working.
+- **Everything at once:** one weekend, but no way to stop if CI or the release mirror misbehaves on the third plugin.
+
+## Consequences
+
+- `git log -- plugins/<repo>` shows the plugin's whole history. Commit hashes change, so a link to an old commit points at the plugin's repository, which keeps its history on a branch ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)).
+- During the move, the family is split: some plugins here, some on their own. Both release the same way to the same places, so users see no difference.

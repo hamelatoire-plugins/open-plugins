@@ -1,0 +1,55 @@
+# Roadmap: moving the family in
+
+The plan for bringing every `open-*` plugin into this repository. The ADRs say why; this says what's left and in what order. Tick an item off in the pull request that does it.
+
+## 0. Before the first plugin
+
+- [ ] Create `hamelatoire-plugins/open-plugins` on GitHub (public), with the `release:patch`, `release:minor`, `release:major`, `release:all-affected` and `build:all` labels, and the "Protect main" ruleset requiring `Build windows`, `Build linux` and `Build macos-universal` (ADR 0008, ADR 0009).
+- [ ] The workspace: root `Cargo.toml` with `[workspace.dependencies]` pinning nice-plug, nice-plug-egui and egui (ADR 0001), the release profile, `xtask/` (ADR 0004).
+- [ ] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
+- [ ] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008).
+- [ ] A GitHub App on the organisation with contents write access to the plugin repositories, and its key as a secret here (ADR 0007).
+- [ ] The Pages push of `plugins/<repo>/site/` to each release home's `gh-pages` branch (ADR 0007).
+- [ ] A `scripts/move-plugin.sh` that runs ADR 0006's steps 2 to 4 for one repository.
+
+## 1. Empty and one-commit repositories
+
+Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
+
+- [ ] open-amp-drive, open-octaver, open-correlation-meter (no commits yet: create them here instead of moving)
+- [ ] open-auto-gain, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-freeze, open-fuzz, open-midi-humanizer, open-polysynth, open-rotary-speaker, open-tilt-eq, open-trance-gate, open-wah
+- [ ] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tap-tempo-midi-clock, open-frequency-shifter, open-vocoder, open-granular-delay
+- [ ] open-tape-stop (not a git repository yet: check what's there first)
+- [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
+
+## 2. Released plugins with no copied code
+
+- [ ] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-de-esser, open-transient-shaper, open-saturator, open-auto-filter, open-delay, open-reverb, open-tremolo, open-lofi, open-step-sequencer, open-pad-sampler, open-wave-editor, open-key-detector, open-parametric-eq
+
+## 3. Plugins that share code with each other, by group
+
+Move each group, then make its shared crate (ADR 0005).
+
+- [ ] Dynamics: open-compressor, open-multiband-compressor, open-channel-strip → `crates/dynamics`
+- [ ] Modulation: open-chorus, open-vibrato, open-flanger, open-phaser → `crates/lfo` (two versions to merge)
+- [ ] Pitch and MIDI: open-pitch-shifter, open-pitch-to-midi, open-auto-pitch → `crates/notes` (two versions to merge)
+- [ ] open-ring-modulator with open-frequency-shifter → `crates/hilbert`
+- [ ] open-band-splitter with open-multiband-compressor → `crates/crossover`
+- [ ] IR: open-ir-loader, open-convolution-reverb → `crates/convolution`
+- [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
+
+## 4. The pedalboard and what it copies from
+
+- [ ] open-guitar-tuner → `crates/pitch-detect`
+- [ ] open-bitcrusher → `crates/crusher`
+- [ ] open-nam-player → `crates/nam`, and its convolver into `crates/convolution`
+- [ ] open-cabinet-simulator's `cabinet.rs` → `crates/cabinet`
+- [ ] open-bass-pedalboard, last, then point its copied files at the crates
+- [ ] `dsp.rs` (open-amp-drive, open-octaver, open-cabinet-simulator, open-bass-pedalboard) → one crate, with a listening check
+
+## 5. After the move
+
+- [ ] `identities_are_unique` (ADR 0010).
+- [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
+- [ ] Decide whether the bundle moves in (ADR 0010).
+- [ ] Retire each moved repository's own workflows and the `update-nice-plug` workflow.
