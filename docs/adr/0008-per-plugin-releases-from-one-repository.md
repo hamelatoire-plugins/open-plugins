@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # Releasing one plugin from a repository with many
@@ -9,7 +9,8 @@ Open Bass Pedalboard ADR 0006, the same in every plugin: a merged pull request w
 - **Tags here are `<repo>/vX.Y.Z`** (`open-chorus/v1.4.0`). The plugin's next version comes from its newest tag under that prefix. Its release in its own repository is tagged `vX.Y.Z` as before ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)).
 - **The labels stay the same three.** A merged pull request with one releases **every plugin whose directory it changed**, each bumped by that level. A pull request that only changes a shared crate releases nothing unless it also carries `release:all-affected`, which releases every plugin that uses the crate.
 - **Pushing a tag** such as `open-chorus/v1.5.0` releases that plugin at that version, as pushing `v1.5.0` does today.
-- CI stamps each released plugin's `plugins/<repo>/Cargo.toml` with its own version before building, as `.github/set_version.py` does today.
+- CI stamps each released plugin's `plugins/<repo>/Cargo.toml` with its own version before building (`scripts/set_version.py`).
+- `scripts/release_plan.py` turns the labels, the changed files or the tag into the list of releases, and `build.yml` runs one release job per plugin.
 
 ## Considered Options
 

@@ -1,0 +1,14 @@
+# The organization's self-hosted runners, so actionlint knows their labels.
+self-hosted-runner:
+  labels:
+    - linux-orbstack
+    - linux-orbstack-arm64
+    - macos-native
+
+paths:
+  .github/workflows/build.yml:
+    ignore:
+      # actionlint's built-in list of the action's inputs predates `client-id`, which
+      # actions/create-github-app-token v3 takes (and prefers to the deprecated `app-id`).
+      - 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"'
+      - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'

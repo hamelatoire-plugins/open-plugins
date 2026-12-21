@@ -1,11 +1,15 @@
 name: Build
 
-# Builds and tests the plugins and shared crates a change affects (ADR 0009). The release job,
-# each plugin's Audio Unit, installers and host validators come with the first plugin's move.
+# Builds and tests the plugins and shared crates a change affects (ADR 0009), packages each
+# plugin's release zips, and releases plugins to their own repositories (ADR 0007, ADR 0008).
+# Each plugin's Audio Unit, installers, Linux packages and host validators come later: until they
+# do, the release job refuses a plugin whose last release had them (scripts/check_assets.py).
 
 on:
   push:
     branches: [main]
+    # Pushing <repo>/vX.Y.Z releases that plugin at that version (ADR 0008).
+    tags: ['open-*/v[0-9]*.[0-9]*.[0-9]*']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
@@ -28,7 +32,10 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux-orbstack"]') || 'ubuntu-22.04' }}
     permissions:
       contents: read
+      pull-requests: read
     outputs:
+      releases: ${{ steps.plan.outputs.releases }}
+      release: ${{ steps.plan.outputs.any }}
       any: ${{ steps.affected.outputs.any }}
       plugins: ${{ steps.affected.outputs.plugins }}
       test_args: ${{ steps.affected.outputs.test_args }}
@@ -44,8 +51,26 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Test the affected-set script
+      - name: Test the scripts
         run: python3 -m unittest discover -s scripts
+
+      # Which plugins this releases (ADR 0008): a pushed <repo>/vX.Y.Z tag, or a push to main from
+      # a pull request with a release label. Anything else releases nothing.
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            scripts/release_plan.py --tag "${GITHUB_REF#refs/tags/}" --github-output
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
+            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[0].labels[].name]|join(",")' 2>/dev/null || true)
+            echo "Labels: ${labels:-none}"
+            scripts/release_plan.py --base "$BEFORE" --labels "$labels" --github-output
+          else
+            echo 'releases=[]' >> "$GITHUB_OUTPUT"
+            echo 'any=false' >> "$GITHUB_OUTPUT"
+          fi
 
       # A pull request compares with its base (the checkout is the pull request merged into it, so
       # HEAD^1 is the base), a push with the commit before it. The weekly run, a manual run, the
@@ -54,8 +79,14 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           BUILD_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'build:all') }}
+          RELEASES: ${{ steps.plan.outputs.releases }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$BUILD_ALL" != true ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            # A tag builds the plugin it releases, and nothing else.
+            crates=$(python3 -c 'import json, os; print(" ".join("-p " + r["crate"] for r in json.loads(os.environ["RELEASES"])))')
+            { echo "any=true"; echo "plugins=$crates"; echo "test_args=$crates"; } >> "$GITHUB_OUTPUT"
+            echo "Tag: $crates"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request && "$BUILD_ALL" != true ]]; then
             scripts/affected.py --base HEAD^1 --github-output
           elif [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             scripts/affected.py --base "$BEFORE" --github-output
@@ -119,6 +150,7 @@ jobs:
       RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name == 'linux' || matrix.name == 'linux-arm64' || (matrix.name == 'macos-universal' && needs.affected.outputs.macos == 'true')) }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
+      RELEASES: ${{ needs.affected.outputs.releases }}
     steps:
       - name: What this job builds
         run: |
@@ -164,14 +196,29 @@ jobs:
         with:
           key: ${{ matrix.name }}
 
+      # The plugins report CARGO_PKG_VERSION to the host, so each released plugin is stamped with
+      # its release version first. The others keep the version in their Cargo.toml.
+      - name: Set the versions
+        if: env.RUN == 'true' && needs.affected.outputs.release == 'true'
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" -c 'import json, os; [print(r["repo"], r["version"]) for r in json.loads(os.environ["RELEASES"])]' | while read -r repo version; do
+            "$py" scripts/set_version.py "$repo" "$version"
+          done
+
       - name: Test
         if: env.RUN == 'true'
-        run: cargo test $TEST_ARGS --lib
+        run: |
+          # TEST_ARGS is -p a -p b: split on purpose.
+          # shellcheck disable=SC2086
+          cargo test $TEST_ARGS --lib
 
       - name: Bundle VST3 and CLAP
         if: env.RUN == 'true' && env.PLUGINS != ''
         run: |
           rm -rf "$CARGO_TARGET_DIR/bundled"
+          # PLUGINS is -p a -p b: split on purpose.
+          # shellcheck disable=SC2086
           if [[ "${{ runner.os }}" == 'macOS' ]]; then
             export MACOSX_DEPLOYMENT_TARGET=10.13
             cargo xtask bundle-universal $PLUGINS --release
@@ -186,3 +233,121 @@ jobs:
           path: ${{ env.CARGO_TARGET_DIR }}/bundled/
           if-no-files-found: error
           retention-days: 7
+
+  # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
+  # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
+  package:
+    name: Package
+    needs: [affected, build]
+    if: needs.affected.outputs.plugins != ''
+    runs-on: ${{ fromJSON(needs.affected.outputs.linux_runner) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: open-plugins-*
+          path: artifacts
+
+      - name: Make the zips and latest.json
+        env:
+          PLUGINS: ${{ needs.affected.outputs.plugins }}
+          RELEASES: ${{ needs.affected.outputs.releases }}
+          ALL: ${{ needs.affected.outputs.release == 'true' && '--all-platforms' || '' }}
+        run: |
+          # ALL is empty or one flag: split on purpose.
+          # shellcheck disable=SC2086
+          scripts/package.py --artifacts artifacts --out release --plugins "$PLUGINS" --releases "$RELEASES" $ALL
+          find release -type f | sort
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-assets
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  # One job per released plugin. Each publishes the plugin's release in its own repository, tagged
+  # vX.Y.Z, with the same asset names as before, so installed plugins' update check, each site's
+  # download button and the bundle keep working (ADR 0007), then tags this repository <repo>/vX.Y.Z
+  # (ADR 0008). The GitHub App's key is only in the release environment, which only main and
+  # release tags can use.
+  release:
+    name: Release ${{ matrix.repo }}
+    needs: [affected, package]
+    if: needs.affected.outputs.release == 'true'
+    environment: release
+    runs-on: [self-hosted, linux-orbstack]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.affected.outputs.releases) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.repo }}
+
+      - name: Refuse a release with fewer kinds of asset than the last one
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          HOME_REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          previous=$(gh release view -R "$HOME_REPO" --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ -z "$previous" ]]; then
+            echo "No earlier release in $HOME_REPO"
+            exit 0
+          fi
+          if [[ "$previous" == "v$VERSION" ]]; then
+            echo "::error::$HOME_REPO already has v$VERSION"
+            exit 1
+          fi
+          mapfile -t old < <(gh release view "$previous" -R "$HOME_REPO" --json assets --jq '.assets[].name')
+          mapfile -t new < <(ls "release/${{ matrix.repo }}")
+          scripts/check_assets.py "${previous#v}" "$VERSION" "${old[@]}" -- "${new[@]}"
+
+      - name: Publish the release in ${{ matrix.repo }}
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          HOME_REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
+          VERSION: ${{ matrix.version }}
+          TITLE: ${{ matrix.title }}
+          REPO: ${{ matrix.repo }}
+        run: |
+          previous=$(git tag --list "$REPO/v*" --sort=-v:refname | grep -vx "$REPO/v$VERSION" | head -n 1 || true)
+          {
+            echo "Built from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/plugins/$REPO), where this plugin's source now lives."
+            echo
+            echo "## Changes"
+            echo
+            git log --format='- %s' ${previous:+"$previous"..}HEAD -- "plugins/$REPO" | head -n 50
+          } > notes.md
+          gh release create "v$VERSION" release/"$REPO"/* -R "$HOME_REPO" \
+            --title "$TITLE v$VERSION" --notes-file notes.md
+
+      - name: Tag this repository ${{ matrix.tag }}
+        env:
+          TAG: ${{ matrix.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists"
+          else
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
