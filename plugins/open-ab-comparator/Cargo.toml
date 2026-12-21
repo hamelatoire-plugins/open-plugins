@@ -1,0 +1,24 @@
+[workspace]
+members = ["xtask"]
+
+[package]
+name = "open_ab_comparator"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A level-matched A/B comparator plugin (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+nice-plug = { git = "https://codeberg.org/RustAudio/nice-plug.git", rev = "93940e8d43c13c909510db089235f3045b02b6a4", features = ["assert_process_allocs"] }
+
+[dev-dependencies]
+nice-assert-no-alloc = "1.0"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
