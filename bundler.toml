@@ -20,3 +20,5 @@ name = "OpenFuzz"
 name = "MidiHumanizer"
 [polysynth]
 name = "OpenPolysynth"
+[trance-gate]
+name = "OpenTranceGate"
