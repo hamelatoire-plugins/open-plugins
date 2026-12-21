@@ -37,5 +37,7 @@ scripts/affected.py --base main                  # what CI would build for this 
 ## Pull requests
 
 - **Squash every pull request**, including with auto-merge: `gh pr merge --auto --squash`. The one exception is a plugin's move (ADR 0006), which is merged with a merge commit so the plugin's history stays. Rebase merging is off.
+- **Never turn on auto-merge for a move.** Auto-merge uses the method picked last, which is squash here; PR #5 was squashed that way. Merge a move by hand: `gh pr merge <n> --merge`.
+- **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub authors a merge it makes with the account's commit email, which put a personal address in public commits.
 - Commit with the GitHub noreply address. The repository will be public, so personal email addresses, local paths and credentials stay out of commits.
 - Stage files by exact path.
