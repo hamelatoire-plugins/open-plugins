@@ -4,3 +4,5 @@
 name = "TiltEQ"
 [auto_gain]
 name = "AutoGain"
+[bass_synth]
+name = "OpenBassSynth"
