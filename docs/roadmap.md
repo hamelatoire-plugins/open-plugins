@@ -9,7 +9,8 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 - [x] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
 - [x] Add `Build windows`, `Build linux` and `Build macos-universal` to the "Protect main" ruleset once `build.yml` has run on `main`.
 - [ ] Each plugin's Audio Unit, installers and host validators in `build.yml`, run for the plugins being released.
-- [ ] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008).
+- [x] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008). It refuses a release with fewer kinds of asset than the plugin's last one.
+- [ ] A first release through it, once the App and the `release` environment exist.
 - [ ] A GitHub App on the organisation with contents write access to the plugin repositories, and its key as a secret here (ADR 0007).
 - [ ] The Pages push of `plugins/<repo>/site/` to each release home, keeping every address as it is (ADR 0007, ADR 0011).
 - [x] A `scripts/move-plugin.sh` that runs ADR 0006's steps 2 to 4 for one repository.

@@ -7,7 +7,8 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 ```sh
 cargo test -p <crate> --lib                      # one plugin's or shared crate's tests
 cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
-python3 -m unittest discover -s scripts          # the affected-set script's tests
+python3 -m unittest discover -s scripts          # the scripts' tests
+actionlint .github/workflows/*.yml               # the workflows
 scripts/affected.py --base main                  # what CI would build for this branch
 ```
 
@@ -16,6 +17,7 @@ scripts/affected.py --base main                  # what CI would build for this 
 - `Cargo.toml`: the workspace, its members (`xtask`, `plugins/*`, `crates/*`), the one nice-plug pin under `[workspace.dependencies]` and the release profile (ADR 0001, ADR 0004).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name. A move adds the plugin's entry.
 - `scripts/move-plugin.sh <repo>`: moves a plugin in with its history and wires it to the workspace (ADR 0006). Merge its pull request with a merge commit.
+- `scripts/release_plan.py`, `scripts/set_version.py`, `scripts/package.py` and `scripts/check_assets.py`: which plugins a merge or tag releases and as which version, the version stamp, each plugin's release zips and `latest.json`, and the check that a release never drops a kind of asset its last one had (ADR 0007, ADR 0008).
 - `scripts/affected.py`: which plugins and crates a change affects; `.github/workflows/build.yml` builds and tests those, one job per platform (ADR 0009).
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `AGENTS.md`, `docs/adr/`, `site/` and installers (ADR 0004). Read the plugin's `AGENTS.md` before changing it; its rules still apply.
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).

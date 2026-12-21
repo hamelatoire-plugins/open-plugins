@@ -47,8 +47,8 @@ def packages_from_metadata(metadata):
     return packages
 
 
-def affected(packages, changed):
-    """Returns (everything, set of affected package names) for a list of changed paths."""
+def owners(packages, changed):
+    """Returns (everything, set of packages whose own directory a changed path is in)."""
     direct = set()
     for path in changed:
         if any(p.search(path) for p in IGNORED):
@@ -65,8 +65,12 @@ def affected(packages, changed):
         if owner is None:
             return True, set(packages)
         direct.add(owner)
+    return False, direct
 
-    result = set(direct)
+
+def dependents(packages, names):
+    """The packages that depend, through path dependencies, on any of `names`, and `names`."""
+    result = set(names)
     grew = True
     while grew:
         grew = False
@@ -74,7 +78,13 @@ def affected(packages, changed):
             if name not in result and any(d in result for d in deps):
                 result.add(name)
                 grew = True
-    return False, result
+    return result
+
+
+def affected(packages, changed):
+    """Returns (everything, set of affected package names) for a list of changed paths."""
+    everything, direct = owners(packages, changed)
+    return everything, set(packages) if everything else dependents(packages, direct)
 
 
 def split(packages, names):
