@@ -14,3 +14,5 @@ name = "DrumSynth"
 name = "OpenDynamicEq"
 [freeze]
 name = "OpenFreeze"
+[open_fuzz]
+name = "OpenFuzz"
