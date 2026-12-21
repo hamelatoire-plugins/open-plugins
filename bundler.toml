@@ -44,3 +44,5 @@ name = "OpenStutter"
 name = "OpenVocoder"
 [chord_generator]
 name = "ChordGenerator"
+[saturator]
+name = "OpenSaturator"
