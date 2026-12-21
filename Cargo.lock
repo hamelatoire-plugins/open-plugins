@@ -3032,6 +3032,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wah"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
 name = "wasm-bindgen"
 version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
