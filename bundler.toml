@@ -22,3 +22,23 @@ name = "MidiHumanizer"
 name = "OpenPolysynth"
 [trance-gate]
 name = "OpenTranceGate"
+[arpeggiator]
+name = "Arpeggiator"
+[open_band_splitter]
+name = "OpenBandSplitter"
+[exciter]
+name = "OpenExciter"
+[frequency_shifter]
+name = "OpenFrequencyShifter"
+[granular_delay]
+name = "GranularDelay"
+[phase_alignment]
+name = "PhaseAlignment"
+[shimmer]
+name = "OpenShimmerReverb"
+[sidechain_ducker]
+name = "SidechainDucker"
+[stutter]
+name = "OpenStutter"
+[vocoder]
+name = "OpenVocoder"

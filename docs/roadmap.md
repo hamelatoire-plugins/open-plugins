@@ -26,8 +26,9 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 - [ ] open-chord-generator (1 open Dependabot PR) and open-rotary-speaker (2): merge or close them first.
 - [ ] open-wah: its standalone doesn't compile (`struct Wah is private`), in its own repository too. Fix it there first.
 - [ ] open-convolution-reverb: only on this machine, not on GitHub. Create its repository, or create it here.
-- [ ] open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, so it bundles as `open_bass_synth`. open-cabinet-simulator's VST3 ID, `OpenCabinetSimlt`, doesn't start with `Hamelatoire`. Both are unreleased, so both can still change.
-- [ ] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tap-tempo-midi-clock, open-frequency-shifter, open-vocoder, open-granular-delay
+- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`) and open-vocoder (`OpenVocoderHmlt!`) don't start with `Hamelatoire`.
+- [x] open-arpeggiator, open-band-splitter, open-bass-overdrive, open-exciter, open-frequency-shifter, open-granular-delay, open-phase-alignment, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-vocoder (moved after merging each one's skeleton pull request in its own repository)
+- [ ] open-tap-tempo-midi-clock: only on this machine, not on GitHub, like open-convolution-reverb.
 - [ ] open-tape-stop (not a git repository yet: check what's there first)
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
 

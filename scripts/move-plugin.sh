@@ -53,13 +53,21 @@ git update-ref -d "refs/move/$repo"
 for f in xtask .github .cargo Cargo.lock bundler.toml; do
   [[ -e $dest/$f ]] && git rm -r --quiet "$dest/$f"
 done
-git show HEAD:"$dest/bundler.toml" >> bundler.toml
+# A plugin with no bundler.toml bundles under its crate name, which package.py also expects.
+if git cat-file -e HEAD:"$dest/bundler.toml" 2>/dev/null; then
+  git show HEAD:"$dest/bundler.toml" >> bundler.toml
+  bundle="moves its
+bundle name to the root bundler.toml, and points its nice-plug pins at the workspace's."
+else
+  echo "$repo has no bundler.toml: it bundles under its crate name." >&2
+  bundle="and points
+its nice-plug pins at the workspace's. It has no bundler.toml, so it bundles under its crate name."
+fi
 python3 "$root/scripts/wire_manifest.py" "$dest/Cargo.toml"
 git add bundler.toml "$dest/Cargo.toml"
 git commit --quiet -m "Wire $repo into the workspace
 
-Deletes what the workspace holds once (xtask, workflows, .cargo, Cargo.lock), moves its
-bundle name to the root bundler.toml, and points its nice-plug pins at the workspace's.${TRAILER:+
+Deletes what the workspace holds once (xtask, workflows, .cargo, Cargo.lock), $bundle${TRAILER:+
 
 $TRAILER}"
 echo "Moved $repo. Now: cargo test -p <crate> --lib, cargo xtask bundle -p <crate> --release,"
