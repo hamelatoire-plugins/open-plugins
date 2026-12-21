@@ -1,0 +1,188 @@
+name: Build
+
+# Builds and tests the plugins and shared crates a change affects (ADR 0009). The release job,
+# each plugin's Audio Unit, installers and host validators come with the first plugin's move.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+  # Every plugin, every week, so one nothing has touched still builds on the current toolchain.
+  schedule:
+    - cron: '0 4 * * 1'
+
+defaults:
+  run:
+    shell: bash
+
+# Pushes to main run one at a time.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  affected:
+    name: Affected
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux-orbstack"]') || 'ubuntu-22.04' }}
+    permissions:
+      contents: read
+    outputs:
+      any: ${{ steps.affected.outputs.any }}
+      plugins: ${{ steps.affected.outputs.plugins }}
+      test_args: ${{ steps.affected.outputs.test_args }}
+      macos_runner: ${{ steps.runners.outputs.macos_runner }}
+      macos: ${{ steps.runners.outputs.macos }}
+      linux_runner: ${{ steps.runners.outputs.linux_runner }}
+      linux_arm64_runner: ${{ steps.runners.outputs.linux_arm64_runner }}
+      windows_runner: ${{ steps.runners.outputs.windows_runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test the affected-set script
+        run: python3 -m unittest discover -s scripts
+
+      # A pull request compares with its base (the checkout is the pull request merged into it, so
+      # HEAD^1 is the base), a push with the commit before it. The weekly run, a manual run, the
+      # build:all label and a push with no commit before it build everything.
+      - id: affected
+        env:
+          BEFORE: ${{ github.event.before }}
+          BUILD_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'build:all') }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$BUILD_ALL" != true ]]; then
+            scripts/affected.py --base HEAD^1 --github-output
+          elif [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            scripts/affected.py --base "$BEFORE" --github-output
+          else
+            scripts/affected.py --all --github-output
+          fi
+
+      # Where each build runs, as in the plugin repositories: macOS on the org's Mac mini
+      # (macos-native) and Linux on the OrbStack VMs on it, never on GitHub's macOS or Linux
+      # runners. Pull requests from forks stay off those machines: their Linux builds use GitHub's
+      # runners and their macOS check passes on ubuntu-latest without building. The repository's
+      # setting that requires approval before running workflows from forks is what actually
+      # protects the machines. A pull request doesn't build Windows: its check passes on
+      # ubuntu-latest.
+      - id: runners
+        env:
+          SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [[ "$SAME_REPO" == true ]]; then
+            mac='["self-hosted","macos-native"]'
+            macos=true
+            linux='["self-hosted","linux-orbstack"]'
+            arm='["self-hosted","linux-orbstack-arm64"]'
+          else
+            mac='"ubuntu-latest"'
+            macos=false
+            linux='"ubuntu-22.04"'
+            arm='"ubuntu-22.04-arm"'
+          fi
+          windows='"windows-latest"'
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            windows='"ubuntu-latest"'
+          fi
+          {
+            echo "macos_runner=$mac"
+            echo "macos=$macos"
+            echo "linux_runner=$linux"
+            echo "linux_arm64_runner=$arm"
+            echo "windows_runner=$windows"
+          } >> "$GITHUB_OUTPUT"
+
+  # One job per platform builds every affected plugin in one cargo invocation, so the shared
+  # dependencies compile once per job (ADR 0009). With nothing affected, every step is skipped and
+  # the job passes, since the ruleset requires it by name.
+  build:
+    needs: affected
+    strategy:
+      fail-fast: false
+      # One build at a time: the OrbStack VMs run on the Mac mini, so the Linux and macOS builds
+      # would otherwise compete for the same machine.
+      max-parallel: 1
+      matrix:
+        include:
+          - { name: windows }
+          - { name: linux }
+          - { name: linux-arm64 }
+          - { name: macos-universal }
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.macos_runner || matrix.name == 'linux' && needs.affected.outputs.linux_runner || matrix.name == 'linux-arm64' && needs.affected.outputs.linux_arm64_runner || needs.affected.outputs.windows_runner) }}
+    env:
+      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name == 'linux' || matrix.name == 'linux-arm64' || (matrix.name == 'macos-universal' && needs.affected.outputs.macos == 'true')) }}
+      PLUGINS: ${{ needs.affected.outputs.plugins }}
+      TEST_ARGS: ${{ needs.affected.outputs.test_args }}
+    steps:
+      - name: What this job builds
+        run: |
+          echo "Build: $RUN"
+          echo "Test: ${TEST_ARGS:-nothing}"
+          echo "Bundle: ${PLUGINS:-nothing}"
+
+      - uses: actions/checkout@v7
+        if: env.RUN == 'true'
+
+      # The self-hosted runners keep the target directory between runs, outside the checkout
+      # (which is cleaned every run), so most builds compile only what changed. GitHub's runners
+      # use the Actions cache instead.
+      - name: Choose the target directory
+        if: env.RUN == 'true'
+        env:
+          SELF_HOSTED: ${{ contains(runner.name, 'orbstack') || contains(runner.name, 'mac-native') }}
+        run: |
+          if [[ "$SELF_HOSTED" == true ]]; then
+            dir="$HOME/.cache/open-plugins/target-${{ matrix.name }}"
+          else
+            dir="$GITHUB_WORKSPACE/target"
+          fi
+          mkdir -p "$dir"
+          echo "CARGO_TARGET_DIR=$dir" >> "$GITHUB_ENV"
+          echo "SELF_HOSTED=$SELF_HOSTED" >> "$GITHUB_ENV"
+
+      - name: Install Linux dependencies
+        if: env.RUN == 'true' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev \
+            libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: env.RUN == 'true'
+        with:
+          targets: ${{ runner.os == 'macOS' && 'x86_64-apple-darwin,aarch64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        if: env.RUN == 'true' && env.SELF_HOSTED != 'true'
+        with:
+          key: ${{ matrix.name }}
+
+      - name: Test
+        if: env.RUN == 'true'
+        run: cargo test $TEST_ARGS --lib
+
+      - name: Bundle VST3 and CLAP
+        if: env.RUN == 'true' && env.PLUGINS != ''
+        run: |
+          rm -rf "$CARGO_TARGET_DIR/bundled"
+          if [[ "${{ runner.os }}" == 'macOS' ]]; then
+            export MACOSX_DEPLOYMENT_TARGET=10.13
+            cargo xtask bundle-universal $PLUGINS --release
+          else
+            cargo xtask bundle $PLUGINS --release
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: env.RUN == 'true' && env.PLUGINS != ''
+        with:
+          name: open-plugins-${{ matrix.name }}
+          path: ${{ env.CARGO_TARGET_DIR }}/bundled/
+          if-no-files-found: error
+          retention-days: 7

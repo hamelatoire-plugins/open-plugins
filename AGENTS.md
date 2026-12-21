@@ -1,9 +1,21 @@
 # Open Plugins
 
-The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: every ADR here is `proposed`, and no plugin has moved in yet. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them. `docs/coding-standards.md` is how code, tests and docs are written here: follow it. `docs/glossary.md` says what the words in these docs mean.
+The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: the workspace and CI are built (ADRs 0001, 0002, 0004, 0009), the other ADRs are `proposed`, and no plugin has moved in yet. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them. `docs/coding-standards.md` is how code, tests and docs are written here: follow it. `docs/glossary.md` says what the words in these docs mean.
 
-## Where things are (once built)
+## Commands
 
+```sh
+cargo test -p <crate> --lib                      # one plugin's or shared crate's tests
+cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
+python3 -m unittest discover -s scripts          # the affected-set script's tests
+scripts/affected.py --base main                  # what CI would build for this branch
+```
+
+## Where things are
+
+- `Cargo.toml`: the workspace, its members (`xtask`, `plugins/*`, `crates/*`), the one nice-plug pin under `[workspace.dependencies]` and the release profile (ADR 0001, ADR 0004).
+- `bundler.toml`: every plugin's bundle name, keyed by crate name. A move adds the plugin's entry.
+- `scripts/affected.py`: which plugins and crates a change affects; `.github/workflows/build.yml` builds and tests those, one job per platform (ADR 0009).
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `AGENTS.md`, `docs/adr/`, `site/` and installers (ADR 0004). Read the plugin's `AGENTS.md` before changing it; its rules still apply.
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
 - `docs/adr/`: decisions about the repository as a whole. A plugin's own ADRs stay in its directory with their old numbers.
