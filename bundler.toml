@@ -24,3 +24,5 @@ name = "OpenPolysynth"
 name = "OpenTranceGate"
 [arpeggiator]
 name = "Arpeggiator"
+[open_band_splitter]
+name = "OpenBandSplitter"
