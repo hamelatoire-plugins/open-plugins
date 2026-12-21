@@ -72,3 +72,8 @@ Deletes what the workspace holds once (xtask, workflows, .cargo, Cargo.lock), $b
 $TRAILER}"
 echo "Moved $repo. Now: cargo test -p <crate> --lib, cargo xtask bundle -p <crate> --release,"
 echo "and check the bundle names against the plugin's last release."
+if [[ -n $(git tag --list "$repo/v*") ]]; then
+  # Safe to push: GitHub reads a tag's workflows from the tagged commit, and the plugin's old
+  # commits have none at the root, so these tags release nothing (ADR 0008).
+  echo "After the merge, push its tags, which the next release bumps from: git push origin 'refs/tags/$repo/*'"
+fi
