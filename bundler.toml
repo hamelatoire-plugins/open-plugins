@@ -30,3 +30,5 @@ name = "OpenBandSplitter"
 name = "OpenExciter"
 [frequency_shifter]
 name = "OpenFrequencyShifter"
+[granular_delay]
+name = "GranularDelay"
