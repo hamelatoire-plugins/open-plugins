@@ -33,6 +33,7 @@ impl TapTempo {
     pub fn tap(&mut self, time: f64) -> Option<f64> {
         if self.count > 0 && time - self.times[self.count - 1] > RESET_SECONDS {
             self.count = 0;
+            self.bpm = None;
         }
         if self.count == self.times.len() {
             self.times.rotate_left(1);
