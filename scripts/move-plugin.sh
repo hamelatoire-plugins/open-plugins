@@ -28,16 +28,17 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 echo "Cloning $org/$repo"
 git clone --quiet --no-local "https://github.com/$org/$repo.git" "$work/$repo"
-original=$(git -C "$work/$repo" rev-parse --short main)
+branch=$(git -C "$work/$repo" symbolic-ref --short HEAD)
+original=$(git -C "$work/$repo" rev-parse --short "$branch")
 git -C "$work/$repo" filter-repo --quiet --force \
   --to-subdirectory-filter "$dest" --tag-rename "":"$repo/"
 
 # 1. The history.
-git fetch --quiet --no-tags "$work/$repo" "+refs/heads/main:refs/move/$repo"
+git fetch --quiet --no-tags "$work/$repo" "+refs/heads/$branch:refs/move/$repo"
 git fetch --quiet "$work/$repo" "+refs/tags/*:refs/tags/*"
 git merge --quiet --allow-unrelated-histories --no-edit -m "Move $repo in with its history
 
-From https://github.com/$org/$repo at $original.
+From https://github.com/$org/$repo, branch $branch, at $original.
 Its files move under $dest/ and its tags become $repo/vX.Y.Z (ADR 0006).${TRAILER:+
 
 $TRAILER}" "refs/move/$repo"
