@@ -308,12 +308,17 @@ jobs:
     runs-on: ${{ fromJSON(matrix.bundles == 'linux-arm64' && matrix.format != 'arch' && needs.affected.outputs.linux_arm64_runner || needs.affected.outputs.linux_runner) }}
     container: ${{ matrix.container }}
     steps:
+      # git first, so the checkout clones: fedora's tar can't unpack the checkout's tarball on the
+      # OrbStack VMs ("Function not implemented"). The runner's container doesn't allow the
+      # syscalls pacman's sandbox needs, so the Arch container turns the sandbox off.
       - name: Install the packaging tools
         run: |
           case ${{ matrix.format }} in
-            deb) apt-get update -q && apt-get install -y -q python3 ;;
-            rpm) dnf install -y -q rpm-build python3 ;;
-            arch) pacman -Sy --noconfirm base-devel python ;;
+            deb) apt-get update -q && apt-get install -y -q git python3 ;;
+            rpm) dnf install -y -q git rpm-build python3 ;;
+            arch)
+              grep -q '^DisableSandbox' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
+              pacman -Sy --noconfirm base-devel git python ;;
           esac
 
       - uses: actions/checkout@v7
