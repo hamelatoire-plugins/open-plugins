@@ -36,3 +36,5 @@ name = "GranularDelay"
 name = "PhaseAlignment"
 [shimmer]
 name = "OpenShimmerReverb"
+[sidechain_ducker]
+name = "SidechainDucker"
