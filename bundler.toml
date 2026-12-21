@@ -32,3 +32,5 @@ name = "OpenExciter"
 name = "OpenFrequencyShifter"
 [granular_delay]
 name = "GranularDelay"
+[phase_alignment]
+name = "PhaseAlignment"
