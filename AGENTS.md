@@ -1,6 +1,6 @@
 # Open Plugins
 
-The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: every ADR here is `proposed`, and no plugin has moved in yet. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them.
+The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: every ADR here is `proposed`, and no plugin has moved in yet. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them. `docs/coding-standards.md` is how code, tests and docs are written here: follow it. `docs/glossary.md` says what the words in these docs mean.
 
 ## Where things are (once built)
 
