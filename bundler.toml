@@ -10,3 +10,5 @@ name = "OpenBassSynth"
 name = "OpenCabinetSimulator"
 [drum_synth]
 name = "DrumSynth"
+[dynamic_eq]
+name = "OpenDynamicEq"
