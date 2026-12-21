@@ -322,6 +322,12 @@ jobs:
 
       - uses: actions/checkout@v7
 
+      # The container writes as root, so the runner can't clear what an earlier job left in its
+      # temp folder. Downloading onto the ARM64 bundles of the job before put their aarch64-linux
+      # library in an x86_64 package.
+      - name: Empty this job's folders
+        run: rm -rf "$RUNNER_TEMP/bundled" "$RUNNER_TEMP/installers"
+
       - uses: actions/download-artifact@v8
         with:
           name: open-plugins-${{ matrix.bundles }}
@@ -342,12 +348,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # The container runs as root, so it leaves root's files in the workspace. The VM keeps its
-      # workspace between jobs, so give them back to the runner's user or its next checkout can't
-      # clean them up.
+      # The container runs as root, so it leaves root's files in the workspace and the temp folder.
+      # The VM keeps both between jobs, so give them back to the runner's user or it can't clean
+      # them up.
       - name: Give the workspace back to the runner
         if: always()
-        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE"
+        run: chown -R --reference="$GITHUB_WORKSPACE/.." "$GITHUB_WORKSPACE" "$RUNNER_TEMP"
 
   # Third-party validators on the packaged plugins: clap-validator, and pluginval on Windows, as
   # in the plugins' own workflows. Not a required check, and a failure doesn't block a merge.

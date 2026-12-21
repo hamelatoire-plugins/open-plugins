@@ -34,6 +34,7 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 
 ## 2. Released plugins with no copied code
 
+- [ ] open-lofi, released, fails two clap-validator tests its own workflow never ran: it reports a latency change outside `activate` (`param-fuzz-sample-accurate`), and Low cut doesn't round-trip through its text ('100 Hz' to 0.5345 to '100.0 Hz', `param-conversions`). Fix both in their own pull request after its move. Expect the same in other released plugins, whose workflows ran clap-validator on Linux and Windows only where they had a validate job.
 - [ ] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-de-esser, open-transient-shaper, open-saturator, open-auto-filter, open-delay, open-reverb, open-tremolo, open-lofi, open-step-sequencer, open-pad-sampler, open-wave-editor, open-key-detector, open-parametric-eq
 
 ## 3. Plugins that share code with each other, by group
