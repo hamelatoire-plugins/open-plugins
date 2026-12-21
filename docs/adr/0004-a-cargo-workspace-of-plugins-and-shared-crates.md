@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # A Cargo workspace of plugins and shared crates

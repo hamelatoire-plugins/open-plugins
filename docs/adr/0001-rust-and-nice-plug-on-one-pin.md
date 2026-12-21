@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # Rust and nice-plug, pinned once for every plugin

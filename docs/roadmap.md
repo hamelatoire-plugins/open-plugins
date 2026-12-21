@@ -4,9 +4,11 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 
 ## 0. Before the first plugin
 
-- [ ] Create `hamelatoire-plugins/open-plugins` on GitHub (public), with the `release:patch`, `release:minor`, `release:major`, `release:all-affected` and `build:all` labels, and the "Protect main" ruleset requiring `Build windows`, `Build linux` and `Build macos-universal` (ADR 0008, ADR 0009).
-- [ ] The workspace: root `Cargo.toml` with `[workspace.dependencies]` pinning nice-plug, nice-plug-egui and egui (ADR 0001), the release profile, `xtask/` (ADR 0004).
-- [ ] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
+- [x] Create `hamelatoire-plugins/open-plugins` on GitHub (public), with the `release:patch`, `release:minor`, `release:major`, `release:all-affected` and `build:all` labels, and the "Protect main" ruleset (ADR 0008, ADR 0009).
+- [x] The workspace: root `Cargo.toml` with `[workspace.dependencies]` pinning nice-plug, nice-plug-egui and egui (ADR 0001), the release profile, `xtask/` (ADR 0004).
+- [x] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
+- [ ] Add `Build windows`, `Build linux` and `Build macos-universal` to the "Protect main" ruleset once `build.yml` has run on `main`.
+- [ ] Each plugin's Audio Unit, installers and host validators in `build.yml`, run for the plugins being released.
 - [ ] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008).
 - [ ] A GitHub App on the organisation with contents write access to the plugin repositories, and its key as a secret here (ADR 0007).
 - [ ] The Pages push of `plugins/<repo>/site/` to each release home's `gh-pages` branch (ADR 0007).
