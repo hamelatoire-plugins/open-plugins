@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Makes a plugin's folder look like its old repository, so its own scripts run (ADR 0012).
 
-    scripts/plugin_root.py open-lofi                       # after cargo xtask bundle
-    scripts/plugin_root.py open-lofi --cache ~/.cache/x    # keep its target/ outside the checkout
-    scripts/plugin_root.py open-lofi --describe            # what it has, as JSON
+    scripts/plugin_root.py open-lofi              # after cargo xtask bundle
+    scripts/plugin_root.py open-lofi --describe   # what it has, as JSON
 
 A plugin's au/ and installer/ scripts read the bundle name from plugins/<repo>/bundler.toml and
 the bundles from plugins/<repo>/target/bundled. This writes the first from the root bundler.toml
 and fills the second with copies of the plugin's .vst3 and .clap from the workspace's bundled
-folder. Both are ignored by git. With --cache, plugins/<repo>/target is a link to a folder there,
-so the Audio Unit's CMake build is kept between runs (not on Windows, where only the installer
-runs). Accepts a repository (open-lofi) or a crate (lofi). Runs on Python 3.10.
+folder. Both are ignored by git. The Audio Unit is built in plugins/<repo>/target/au, which
+must start empty: clap-wrapper's Makefile build loses the AU's Info.plist entry when it
+reconfigures a build folder it has already built in. Accepts a repository (open-lofi) or a crate
+(lofi). Runs on Python 3.10.
 """
 
 import argparse
@@ -71,7 +71,7 @@ def describe(plugin, root=ROOT):
     }
 
 
-def prepare(plugin, bundled, cache=None, root=ROOT):
+def prepare(plugin, bundled, root=ROOT):
     """Writes plugins/<repo>/bundler.toml and fills plugins/<repo>/target/bundled. Returns the folder."""
     repo, crate, name = find(plugin)
     folder = root / "plugins" / repo
@@ -80,18 +80,12 @@ def prepare(plugin, bundled, cache=None, root=ROOT):
         raise SystemExit(f"{manifest} isn't generated: a moved plugin's entry belongs in the root bundler.toml")
     manifest.write_text(f'{GENERATED}[{crate}]\nname = "{name}"\n', encoding="utf-8")
 
+    # A fresh target/ every time: see the module's doc on the Audio Unit's build folder.
     target = folder / "target"
     if target.is_symlink():
         target.unlink()
-    if cache is not None and os.name != "nt":
-        kept = Path(cache) / repo
-        kept.mkdir(parents=True, exist_ok=True)
-        if target.exists():
-            shutil.rmtree(target)
-        target.symlink_to(kept, target_is_directory=True)
-
+    shutil.rmtree(target, ignore_errors=True)
     out = target / "bundled"
-    shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     for part in (f"{name}.vst3", f"{name}.clap"):
         source = Path(bundled) / part
@@ -109,13 +103,12 @@ def main(argv=None):
     parser.add_argument("plugin", help="a repository (open-lofi) or crate (lofi)")
     parser.add_argument("--describe", action="store_true", help="print what it has as JSON, and change nothing")
     parser.add_argument("--bundled", type=Path, help="the workspace's bundled folder (default: target/bundled)")
-    parser.add_argument("--cache", type=Path, help="keep plugins/<repo>/target in this folder")
     args = parser.parse_args(argv)
     if args.describe:
         print(json.dumps(describe(args.plugin), indent=2))
         return 0
     target_dir = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-    folder = prepare(args.plugin, args.bundled or target_dir / "bundled", args.cache)
+    folder = prepare(args.plugin, args.bundled or target_dir / "bundled")
     print(folder)
     return 0
 
