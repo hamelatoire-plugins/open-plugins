@@ -16,6 +16,7 @@ set -euo pipefail
 
 repo=${1:?usage: scripts/move-plugin.sh <repo>}
 org=hamelatoire-plugins
+noreply=9772365+Hamelatoire@users.noreply.github.com
 root=$(git rev-parse --show-toplevel)
 dest="plugins/$repo"
 cd "$root"
@@ -30,8 +31,12 @@ echo "Cloning $org/$repo"
 git clone --quiet --no-local "https://github.com/$org/$repo.git" "$work/$repo"
 branch=$(git -C "$work/$repo" symbolic-ref --short HEAD)
 original=$(git -C "$work/$repo" rev-parse --short "$branch")
+# Every author and committer address that isn't a GitHub noreply address becomes the
+# organization owner's noreply address, so no personal or machine address comes in with it.
 git -C "$work/$repo" filter-repo --quiet --force \
-  --to-subdirectory-filter "$dest" --tag-rename "":"$repo/"
+  --to-subdirectory-filter "$dest" --tag-rename "":"$repo/" \
+  --email-callback 'return email if email.endswith(b"@users.noreply.github.com") else b"'"$noreply"'"'
+
 
 # 1. The history.
 git fetch --quiet --no-tags "$work/$repo" "+refs/heads/$branch:refs/move/$repo"
