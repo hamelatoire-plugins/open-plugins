@@ -18,3 +18,5 @@ name = "OpenFreeze"
 name = "OpenFuzz"
 [midi_humanizer]
 name = "MidiHumanizer"
+[polysynth]
+name = "OpenPolysynth"
