@@ -27,7 +27,7 @@ IGNORED = [
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    re.compile(r"^\.github/workflows/pages\.yml$"),
+    re.compile(r"^\.github/workflows/(pages|auto-author-assign)\.yml$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
 ]

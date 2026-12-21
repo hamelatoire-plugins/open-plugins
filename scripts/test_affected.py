@@ -44,7 +44,8 @@ class Affected(unittest.TestCase):
     def test_documentation_and_websites_affect_nothing(self):
         self.check(["README.md", "docs/adr/0001-x.md", "plugins/open-chorus/site/index.html",
                     "plugins/open-chorus/docs/screenshots/a.png", "plugins/open-chorus/AGENTS.md",
-                    ".github/workflows/pages.yml", "plugins/.gitkeep"], False, [])
+                    ".github/workflows/pages.yml", ".github/workflows/auto-author-assign.yml",
+                    "plugins/.gitkeep"], False, [])
 
     def test_the_workspace_and_the_build_affect_everything(self):
         for path in ["Cargo.toml", "Cargo.lock", "xtask/src/main.rs", "bundler.toml",
