@@ -1,0 +1,20 @@
+[package]
+name = "open_fuzz"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A bass fuzz with a bias that sags with the note, anti-aliased clipping and a clean low end (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "fuzz-standalone"
+path = "src/main.rs"
+
+[dependencies]
+# The same nice-plug revision as Open Bass Pedalboard and Open Bitcrusher (ADR 0001).
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+

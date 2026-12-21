@@ -57,9 +57,13 @@ def main(argv=None):
 
     for crate in crates:
         repo, name = repos.get(crate), names.get(crate)
-        if not repo or not name:
-            errors.append(f"{crate}: no plugins/<repo>/Cargo.toml or no bundler.toml entry")
+        if not repo:
+            errors.append(f"{crate}: no plugins/<repo>/Cargo.toml")
             continue
+        if not name:
+            # cargo xtask bundle names a plugin with no bundler.toml entry after its crate.
+            name = crate
+            print(f"::warning::{repo}: no bundler.toml entry for {crate}, so its bundles are named {crate}")
         out = args.out / repo
         out.mkdir(parents=True, exist_ok=True)
         for platform in PLATFORMS:

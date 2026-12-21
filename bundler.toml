@@ -2,3 +2,23 @@
 # the workspace root. A plugin's move adds its entry from its old bundler.toml (ADR 0006).
 [tilt_eq]
 name = "TiltEQ"
+[auto_gain]
+name = "AutoGain"
+[bass_synth]
+name = "OpenBassSynth"
+[open_cabinet_simulator]
+name = "OpenCabinetSimulator"
+[drum_synth]
+name = "DrumSynth"
+[dynamic_eq]
+name = "OpenDynamicEq"
+[freeze]
+name = "OpenFreeze"
+[open_fuzz]
+name = "OpenFuzz"
+[midi_humanizer]
+name = "MidiHumanizer"
+[polysynth]
+name = "OpenPolysynth"
+[trance-gate]
+name = "OpenTranceGate"
