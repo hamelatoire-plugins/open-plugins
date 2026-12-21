@@ -8,3 +8,5 @@ name = "AutoGain"
 name = "OpenBassSynth"
 [open_cabinet_simulator]
 name = "OpenCabinetSimulator"
+[drum_synth]
+name = "DrumSynth"
