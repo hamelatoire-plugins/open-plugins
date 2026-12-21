@@ -50,3 +50,5 @@ name = "OpenClipper"
 name = "OpenCombFilter"
 [rotary]
 name = "OpenRotarySpeaker"
+[wah]
+name = "Wah"
