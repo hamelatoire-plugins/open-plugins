@@ -9,7 +9,7 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 - [ ] `build.yml`: the affected-set script, one job per platform, the weekly full run (ADR 0009).
 - [ ] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008).
 - [ ] A GitHub App on the organisation with contents write access to the plugin repositories, and its key as a secret here (ADR 0007).
-- [ ] The Pages push of `plugins/<repo>/site/` to each release home's `gh-pages` branch (ADR 0007).
+- [ ] The Pages push of `plugins/<repo>/site/` to each release home, keeping every address as it is (ADR 0007, ADR 0011).
 - [ ] A `scripts/move-plugin.sh` that runs ADR 0006's steps 2 to 4 for one repository.
 
 ## 1. Empty and one-commit repositories
@@ -51,5 +51,6 @@ Move each group, then make its shared crate (ADR 0005).
 
 - [ ] `identities_are_unique` (ADR 0010).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
-- [ ] Decide whether the bundle moves in (ADR 0010).
+- [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
+- [ ] Move the family rules and the identity registry here from the bundle (ADR 0011).
 - [ ] Retire each moved repository's own workflows and the `update-nice-plug` workflow.

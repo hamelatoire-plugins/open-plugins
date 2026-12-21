@@ -8,7 +8,7 @@ Moving a plugin's source changes nothing a host, an OS or an installer saved: it
 
 What changes is that every plugin's source is now in one place, so the identity registry (Open Plugins Bundle ADR 0008), a hand-kept table, can be checked. A test here, `identities_are_unique`, reads each plugin's CLAP ID, VST3 class ID, AU subtype and `AppId` from its source and fails if two plugins share one, or if a plugin's row in the registry disagrees with its source.
 
-The bundle stays in its own repository for now. It builds only from released plugins, and those are still in the plugin repositories ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)), so it needs no change. Whether it moves in, and the registry with it, is a later decision.
+The bundle moves in, and the registry with it ([ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md)).
 
 ## Consequences
 
