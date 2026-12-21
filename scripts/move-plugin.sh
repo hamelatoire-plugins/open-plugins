@@ -8,7 +8,8 @@
 #      <repo>/vX.Y.Z, so `git log -- plugins/<repo>` shows every commit it had;
 #   2. the workspace wiring: what the workspace holds once is deleted, the bundle name moves to
 #      the root bundler.toml, and the plugin's Cargo.toml takes the workspace's pins.
-# It changes no code. Merge the pull request with a merge commit, never a squash (ADR 0006).
+# It changes no code. Merge the pull request by hand with a merge commit, never a squash and never
+# with auto-merge: gh pr merge <n> --merge --author-email <noreply address> (ADR 0006).
 # Needs git-filter-repo (brew install git-filter-repo). Set TRAILER to add a trailer line, such as
 # a Co-Authored-By, to both commits.
 set -euo pipefail
