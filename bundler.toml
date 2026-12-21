@@ -34,3 +34,5 @@ name = "OpenFrequencyShifter"
 name = "GranularDelay"
 [phase_alignment]
 name = "PhaseAlignment"
+[shimmer]
+name = "OpenShimmerReverb"
