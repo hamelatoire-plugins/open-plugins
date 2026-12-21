@@ -433,6 +433,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "chord_generator"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+]
+
+[[package]]
 name = "clap"
 version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -489,6 +500,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "clipper"
+version = "0.1.0"
+dependencies = [
+ "nice-plug",
+]
+
+[[package]]
 name = "color"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -508,6 +526,16 @@ name = "com-scrape-types"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5ce183b975b8fc736a20919c4002717255fbd867df575c792aeefa9a56a73ad0"
+
+[[package]]
+name = "comb-filter"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+]
 
 [[package]]
 name = "concurrent-queue"
@@ -2372,6 +2400,16 @@ dependencies = [
  "crossbeam-utils",
  "portable-atomic",
  "portable-atomic-util",
+]
+
+[[package]]
+name = "rotary"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]

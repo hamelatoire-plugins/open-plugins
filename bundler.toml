@@ -44,9 +44,9 @@ name = "OpenStutter"
 name = "OpenVocoder"
 [chord_generator]
 name = "ChordGenerator"
-[saturator]
-name = "OpenSaturator"
-[flanger]
-name = "OpenFlanger"
+[clipper]
+name = "OpenClipper"
+[comb-filter]
+name = "OpenCombFilter"
 [rotary]
 name = "OpenRotarySpeaker"
