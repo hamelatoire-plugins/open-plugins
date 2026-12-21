@@ -80,6 +80,8 @@ impl Plugin for OpenVocoder {
     const MIDI_INPUT: MidiConfig = MidiConfig::None;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
 
+    /// No editor yet; the design's editor is a later step (ADR 0001).
+    type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
 
