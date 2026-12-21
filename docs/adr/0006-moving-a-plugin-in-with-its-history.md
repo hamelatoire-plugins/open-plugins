@@ -9,7 +9,7 @@ A plugin moves in one pull request, with every commit it had:
 1. Merge or close its open pull requests and check its last release built.
 2. In a fresh clone of the plugin's repository, `git filter-repo --to-subdirectory-filter plugins/<repo> --tag-rename '':'<repo>/'`. Its files move under `plugins/<repo>/`, and its `v0.3.0` tag becomes `<repo>/v0.3.0` ([ADR 0008](0008-per-plugin-releases-from-one-repository.md)).
 3. Here, on a branch: `git fetch <clone> main --tags`, then `git merge --allow-unrelated-histories FETCH_HEAD`.
-4. In the same pull request: add it to the workspace's `members`, delete what the workspace holds once (`xtask/`, `.github/`, `Cargo.lock`), point its nice-plug at `workspace = true`, and check that `cargo test -p <crate>` and `cargo xtask bundle <crate> --release` pass and that the bundles match the last release's names and layout.
+4. In the same pull request: add it to the workspace's `members`, delete what the workspace holds once (`xtask/`, `.github/`, `Cargo.lock`), point its nice-plug at `workspace = true`, and check that `cargo test -p <crate>` and `cargo xtask bundle <crate> --release` pass and that the bundles match the last release's names and layout. Merge the pull request with a merge commit, never a squash: every other pull request is squashed, and a squash would fold the plugin's history into one commit.
 5. Once merged, turn the plugin's repository into a release home ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)) and transfer its open issues here with `gh issue transfer`, labelled `plugin:<repo>`.
 
 Shared crates come after, in their own pull requests ([ADR 0005](0005-shared-crates-instead-of-copied-files.md)).

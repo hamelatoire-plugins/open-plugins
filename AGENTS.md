@@ -20,5 +20,6 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 
 ## Pull requests
 
+- **Squash every pull request**, including with auto-merge: `gh pr merge --auto --squash`. The one exception is a plugin's move (ADR 0006), which is merged with a merge commit so the plugin's history stays. Rebase merging is off.
 - Commit with the GitHub noreply address. The repository will be public, so personal email addresses, local paths and credentials stay out of commits.
 - Stage files by exact path.
