@@ -645,6 +645,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "correlation"
+version = "0.1.0"
+dependencies = [
+ "nice-plug",
+ "nice-plug-egui",
+]
+
+[[package]]
 name = "cpal"
 version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2077,6 +2085,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "octaver"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2096,6 +2112,15 @@ checksum = "8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95"
 dependencies = [
  "is-wsl",
  "libc",
+]
+
+[[package]]
+name = "open_amp_drive"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]
