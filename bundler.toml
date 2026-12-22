@@ -92,3 +92,5 @@ name = "OpenReverb"
 name = "OpenTremolo"
 [step_sequencer]
 name = "StepSequencer"
+[pad_sampler]
+name = "OpenPadSampler"
