@@ -10,6 +10,7 @@ Some hosts load only AUv3, which runs out of process in a sandbox. Ports Open Ba
 
 - `au/CMakeLists.txt` adds an appex and its host app when configured with the Xcode generator. `au/build-auv3.sh` builds `target/bundled/OpenDeEsser AUv3.app`, needs Xcode, and targets macOS 12.
 - `au/clap-wrapper-main-thread.patch`, applied to both Audio Units, makes clap-wrapper's thread check answer for the main thread only; without it the AUv3 can abort when the host restores state.
+- `au/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore. Around a reset the host saves and restores the AU's state, and clap-wrapper then refreshed its value cache from the plugin, which had snapped or rounded the value, so `auval` sometimes failed "Parameter did not retain set value when Initialized". The cache now keeps the host's value when the plugin shows it as it shows its own. Drop it once clap-wrapper does the same.
 - The entitlements are the sandbox and network client access (ADR 0016).
 - The macOS installer offers it as a choice, installed to `/Applications`. CI builds it and runs `auval -v aufx Des3 Hmlt`.
 
