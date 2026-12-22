@@ -80,3 +80,21 @@ name = "OpenLimiter"
 name = "OpenGate"
 [transient_shaper]
 name = "OpenTransientShaper"
+[saturator]
+name = "OpenSaturator"
+[auto_filter]
+name = "AutoFilter"
+[delay]
+name = "OpenDelay"
+[reverb]
+name = "OpenReverb"
+[tremolo]
+name = "OpenTremolo"
+[step_sequencer]
+name = "StepSequencer"
+[pad_sampler]
+name = "OpenPadSampler"
+[wave-editor]
+name = "OpenWaveEditor"
+[key_detector]
+name = "KeyDetector"
