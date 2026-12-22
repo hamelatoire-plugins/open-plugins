@@ -96,3 +96,5 @@ name = "StepSequencer"
 name = "OpenPadSampler"
 [wave-editor]
 name = "OpenWaveEditor"
+[key_detector]
+name = "KeyDetector"
