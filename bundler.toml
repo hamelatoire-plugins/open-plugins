@@ -70,3 +70,5 @@ name = "Open Loudness Meter"
 name = "SpectrumAnalyzer"
 [stereo_scope]
 name = "StereoScope"
+[stereo_expander]
+name = "StereoExpander"
