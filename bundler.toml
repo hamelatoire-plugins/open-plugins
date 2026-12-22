@@ -80,3 +80,5 @@ name = "OpenLimiter"
 name = "OpenGate"
 [transient_shaper]
 name = "OpenTransientShaper"
+[saturator]
+name = "OpenSaturator"
