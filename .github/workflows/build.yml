@@ -112,13 +112,13 @@ jobs:
           echo "packaged=$packaged" >> "$GITHUB_OUTPUT"
           echo "Packaged: ${packaged:-nothing}"
 
-      # Where each build runs, as in the plugin repositories: macOS on the org's Mac mini
-      # (macos-native) and Linux on the OrbStack VMs on it, never on GitHub's macOS or Linux
-      # runners. Pull requests from forks stay off those machines: their Linux builds use GitHub's
-      # runners and their macOS check passes on ubuntu-latest without building. The repository's
-      # setting that requires approval before running workflows from forks is what actually
-      # protects the machines. A pull request doesn't build Windows: its check passes on
-      # ubuntu-latest.
+      # Where each build runs: macOS on the org's Mac mini (macos-native) and x86_64 Linux on the
+      # OrbStack VM on it, never on GitHub's macOS or x86_64 Linux runners. ARM64 Linux always uses
+      # GitHub's runner, so it doesn't queue for the Mac mini (ADR 0009). Pull requests from forks
+      # stay off those machines: their Linux builds use GitHub's runners and their macOS check
+      # passes on ubuntu-latest without building. The repository's setting that requires approval
+      # before running workflows from forks is what actually protects the machines. A pull request
+      # doesn't build Windows: its check passes on ubuntu-latest.
       - id: runners
         env:
           SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -127,13 +127,12 @@ jobs:
             mac='["self-hosted","macos-native"]'
             macos=true
             linux='["self-hosted","linux-orbstack"]'
-            arm='["self-hosted","linux-orbstack-arm64"]'
           else
             mac='"ubuntu-latest"'
             macos=false
             linux='"ubuntu-22.04"'
-            arm='"ubuntu-22.04-arm"'
           fi
+          arm='"ubuntu-22.04-arm"'
           windows='"windows-latest"'
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             windows='"ubuntu-latest"'
