@@ -82,3 +82,5 @@ name = "OpenGate"
 name = "OpenTransientShaper"
 [saturator]
 name = "OpenSaturator"
+[auto_filter]
+name = "AutoFilter"
