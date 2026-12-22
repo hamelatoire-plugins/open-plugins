@@ -72,3 +72,5 @@ name = "SpectrumAnalyzer"
 name = "StereoScope"
 [stereo_expander]
 name = "StereoExpander"
+[open_utility]
+name = "OpenUtility"
