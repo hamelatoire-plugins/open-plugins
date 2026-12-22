@@ -86,3 +86,5 @@ name = "OpenSaturator"
 name = "AutoFilter"
 [delay]
 name = "OpenDelay"
+[reverb]
+name = "OpenReverb"
