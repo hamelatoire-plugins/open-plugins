@@ -232,6 +232,15 @@ jobs:
           # TEST_ARGS is -p a -p b: split on purpose.
           # shellcheck disable=SC2086
           cargo test $TEST_ARGS --lib
+          # The Mac runner is Apple Silicon, so the bundles' Intel half is tested under Rosetta.
+          if [[ "${{ runner.os }}" == macOS ]]; then
+            if arch -x86_64 /usr/bin/true 2>/dev/null; then
+              # shellcheck disable=SC2086
+              cargo test $TEST_ARGS --lib --target x86_64-apple-darwin
+            else
+              echo "::warning::Rosetta isn't installed on this runner, so the Intel tests were skipped"
+            fi
+          fi
 
       - name: Bundle VST3 and CLAP
         if: env.RUN == 'true' && env.PLUGINS != ''

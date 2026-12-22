@@ -47,15 +47,22 @@ def as_root(command):
     return command if os.name == "nt" or os.geteuid() == 0 else ["sudo", *command]
 
 
-def auval(codes, attempts=1):
-    """Runs auval on the codes, retrying while macOS registers a fresh extension."""
+def auval(codes, attempts=1, arch=None):
+    """Runs auval on the codes, retrying while macOS registers a fresh extension. With arch, runs
+    it as that architecture (arch -x86_64 under Rosetta), which loads that half of an AUv2."""
+    command = [*(["arch", f"-{arch}"] if arch else []), "auval", "-v", codes["type"], codes["subtype"], codes["manufacturer"]]
     for attempt in range(1, attempts + 1):
-        if run(["auval", "-v", codes["type"], codes["subtype"], codes["manufacturer"]], check=False).returncode == 0:
+        if run(command, check=False).returncode == 0:
             return
         if attempt < attempts:
             print(f"auval attempt {attempt} failed; waiting for the registration")
             time.sleep(10)
-    raise SystemExit(f"auval failed for {codes['type']} {codes['subtype']} {codes['manufacturer']}")
+    raise SystemExit(f"auval{' ' + arch if arch else ''} failed for {codes['type']} {codes['subtype']} {codes['manufacturer']}")
+
+
+def has_rosetta():
+    """Whether this Mac runs x86_64 code: Apple Silicon needs Rosetta for it."""
+    return subprocess.run(["arch", "-x86_64", "/usr/bin/true"], capture_output=True).returncode == 0
 
 
 def check_component_packages(packages):
@@ -81,6 +88,13 @@ def macos(info, folder, env, version, bundled, out, check):
             shutil.copytree(target / f"bundled/{name}.component", components / f"{name}.component", symlinks=True)
             run(["killall", "-9", "AudioComponentRegistrar"], check=False)
             auval(info["au"])
+            # The AUv2 loads into auval's own process, so this tests its Intel half too. An AUv3
+            # runs in its extension's process, native whatever the host, so it gets no Intel pass.
+            if os.uname().machine == "arm64":
+                if has_rosetta():
+                    auval(info["au"], arch="x86_64")
+                else:
+                    print("::warning::Rosetta isn't installed on this runner, so the AUv2 wasn't validated as Intel")
     if info["auv3"]:
         run(["./au/build-auv3.sh"], cwd=folder, env=env)
         if check:
