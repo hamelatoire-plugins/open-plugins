@@ -64,3 +64,5 @@ name = "OpenLofi"
 name = "OpenDeEsser"
 [parametric_eq]
 name = "ParametricEQ"
+[loudness]
+name = "Open Loudness Meter"
