@@ -74,3 +74,5 @@ name = "StereoScope"
 name = "StereoExpander"
 [open_utility]
 name = "OpenUtility"
+[limiter]
+name = "OpenLimiter"
