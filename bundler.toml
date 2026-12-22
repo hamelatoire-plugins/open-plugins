@@ -68,3 +68,5 @@ name = "ParametricEQ"
 name = "Open Loudness Meter"
 [spectrum_analyzer]
 name = "SpectrumAnalyzer"
+[stereo_scope]
+name = "StereoScope"
