@@ -84,3 +84,5 @@ name = "OpenTransientShaper"
 name = "OpenSaturator"
 [auto_filter]
 name = "AutoFilter"
+[delay]
+name = "OpenDelay"
