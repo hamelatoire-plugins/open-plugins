@@ -1,0 +1,26 @@
+[package]
+name = "open_utility"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A gain, pan, width, phase and mono utility plugin (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "utility-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# User presets (src/user_presets.rs, ADR 0016): JSON files in a per-user folder.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+

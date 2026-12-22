@@ -1195,6 +1195,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "gate"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "gethostname"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1593,6 +1606,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "limiter"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "linebender_resource_handle"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1637,6 +1663,15 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "loudness"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+]
 
 [[package]]
 name = "mach2"
@@ -2334,6 +2369,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "open_utility"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2960,6 +3007,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "spectrum_analyzer"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+]
+
+[[package]]
+name = "stereo_expander"
+version = "0.1.0"
+dependencies = [
+ "dirs 7.0.0",
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "stereo_scope"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+]
+
+[[package]]
 name = "strength_reduce"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3255,6 +3333,18 @@ version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
+]
+
+[[package]]
+name = "transient_shaper"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -38,7 +38,9 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 - [ ] open-lofi, released, fails two clap-validator tests its own workflow never ran: it reports a latency change outside `activate` (`param-fuzz-sample-accurate`), and Low cut doesn't round-trip through its text ('100 Hz' to 0.5345 to '100.0 Hz', `param-conversions`). Fix both in their own pull request after its move. Expect the same in other released plugins, whose workflows ran clap-validator on Linux and Windows only where they had a validate job.
 - [x] open-lofi (moved first, as the test of the release path: its assets matched its v0.4.0 release in CI; its tags `open-lofi/v0.1.0` to `v0.4.0` are pushed after the merge)
 - [x] open-de-esser and open-parametric-eq (the two with no open pull requests; their tags are pushed after the merge)
-- [ ] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-transient-shaper, open-saturator, open-auto-filter, open-delay, open-reverb, open-tremolo, open-step-sequencer, open-pad-sampler, open-wave-editor, open-key-detector
+- [x] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-transient-shaper (their open pull requests were closed first; their tags are pushed after the merge)
+- [ ] open-saturator, open-auto-filter, open-delay, open-reverb, open-tremolo, open-pad-sampler, open-wave-editor, open-key-detector
+- [ ] open-step-sequencer, after open-midi-humanizer gets an AU code of its own: it copied open-step-sequencer's `aumi Hmlt Sseq`, and open-step-sequencer is the released one
 
 ## 3. Plugins that share code with each other, by group
 

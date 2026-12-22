@@ -1,0 +1,22 @@
+[package]
+name = "loudness"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "An EBU R128 loudness meter plugin (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "loudness-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+

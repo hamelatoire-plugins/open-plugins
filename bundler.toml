@@ -64,3 +64,19 @@ name = "OpenLofi"
 name = "OpenDeEsser"
 [parametric_eq]
 name = "ParametricEQ"
+[loudness]
+name = "Open Loudness Meter"
+[spectrum_analyzer]
+name = "SpectrumAnalyzer"
+[stereo_scope]
+name = "StereoScope"
+[stereo_expander]
+name = "StereoExpander"
+[open_utility]
+name = "OpenUtility"
+[limiter]
+name = "OpenLimiter"
+[gate]
+name = "OpenGate"
+[transient_shaper]
+name = "OpenTransientShaper"
