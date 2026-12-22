@@ -58,3 +58,5 @@ name = "OpenAmpDrive"
 name = "OpenOctaver"
 [correlation]
 name = "OpenCorrelationMeter"
+[lofi]
+name = "OpenLofi"
