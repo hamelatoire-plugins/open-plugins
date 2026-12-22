@@ -88,3 +88,5 @@ name = "AutoFilter"
 name = "OpenDelay"
 [reverb]
 name = "OpenReverb"
+[tremolo]
+name = "OpenTremolo"
