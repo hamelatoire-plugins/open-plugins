@@ -1,0 +1,43 @@
+---
+status: proposed
+---
+
+# Every plugin is released from here, and only from here
+
+Once a plugin has moved in, its releases come only from this repository's release job ([ADR 0008](0008-per-plugin-releases-from-one-repository.md)), published to the plugin's own repository, its release home ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)). What that leaves to decide:
+
+- **One release App.** A GitHub App on the organisation, with contents write access to the release homes. Its client ID is the `RELEASE_APP_CLIENT_ID` variable and its key the `RELEASE_APP_PRIVATE_KEY` secret of the `release` environment here, which only `main` and `<repo>/v*` tags may use. The release job asks it for a token for one repository at a time. The Pages push uses the same App.
+- **A release home stops releasing on its own** when its plugin's first release from here is published. In that pull request to the release home: its `main` becomes the pointer README and `COPYING`, with the old `main` kept as `history` (ADR 0007); its workflows and `dependabot.yml` go, so a merge or a dependency bump there can't publish or open pull requests nobody will merge; and its ruleset blocks pushes to `main`. Until a plugin's first release from here, a fix that can't wait can still ship from its release home's own workflow, and the same change is made here.
+- **A plugin created here gets its release home before its first release.** Its repository, `hamelatoire-plugins/<repo>`, is created by hand with a README pointing here, and the App's installation covers it (all repositories, or the list it's given). The App isn't given the right to create repositories: that would let a release job make any repository in the organisation.
+- **A release is cut when a change is worth an update notice.** Every release shows an update notice in every installed copy, so there is no release train, and a pull request carries a release label only when a user would want what it changes. Release notes are the subjects of the commits that changed the plugin's directory since its last tag, which the release job writes; a pull request's title is its commit on `main`, so it's written for the people who read the notes.
+- **A shared-crate change releases nothing by default** (ADR 0008). One that fixes something users hear or hit, a crash, a wrong sound, a host refusing the plugin, is released on purpose with `release:all-affected`. Anything else reaches each plugin with its next release.
+- **The first release from here is a patch of one released plugin**, checked end to end: its update check sees `latest.json`, its site's download button gets the new assets, and the bundle picks it up in its next daily run. The others follow as they have changes worth releasing.
+
+## In the end, the release homes are archived, never deleted
+
+The goal is one repository with code, this one, and the release homes archived: read-only, with their releases, sites and stars still where users found them. Deleting one would break every installed copy's update check, which reads only that repository's releases, take its website down, and break every link to its old downloads, so they are never deleted.
+
+A release home can only be archived once nothing needs to write to it. In order:
+
+1. **The websites move out, keeping their addresses.** Each site is served from somewhere that keeps `hamelatoire-plugins.github.io/<repo>/`, such as the hub, which serves that path once the plugin's repository turns its own Pages off. That reverses part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md), which kept the sites in the release homes, so it gets its own ADR first, answering 0011's worry that one broken hub build would take every site down.
+2. **Releases move here, with a new update address.** Each plugin's releases are published here, tagged `<repo>/vX.Y.Z`, and its `latest.json` is served from an address that doesn't need a repository per plugin, such as the hub's `/<repo>/latest.json`. The update check in its next release reads that address, and accepts downloads from this repository. The bundle reads the same.
+3. **A last release in each release home**, the release that brings the new update check, so every copy that updates at all moves to the new address.
+4. **A wait of a year or more**, so that few installed copies still check the old address. A copy that is never updated keeps working; it just stops seeing new releases.
+5. **Archive each release home.** Its README says where the plugin is now.
+
+Until step 3, every release home stays live and takes each plugin's releases, as above.
+
+## Considered Options
+
+- **Keep each release home's own workflow alive as a fallback:** two places that can release one plugin would race for the same version, and the old one builds code that is no longer its `main`.
+- **Let the release job create a missing release home:** no step by hand, but the App would need administration rights on the whole organisation.
+- **A release train**, everything that changed released on a schedule: fewer decisions, but every user would see an update notice for changes they can't hear, every time.
+- **Delete the release homes once everything has moved:** one repository instead of about 70, but every installed copy would stop getting updates, and every site and old download link would break.
+- **Archive the release homes as soon as everything has moved:** an archived repository takes no new release, so every installed copy would stop getting updates the day it's archived.
+
+## Consequences
+
+- Until the App exists, a moved plugin can only be released from its release home's own workflow, from the code there, so any fix has to be made in both places. That's a reason to set up the App before the next fix that can't wait.
+- The first release of each plugin from here is also the pull request that retires its release home's workflows, so the switch happens one plugin at a time, in the order they get changes worth releasing.
+- Until the archive, the organisation keeps about 70 repositories with no code in their `main`; after it, they're read-only. Either way their releases, sites and stars stay where users found them.
+- Archiving needs a change to every plugin's update check and to the bundle, so it starts with one plugin, as the first release from here does.
