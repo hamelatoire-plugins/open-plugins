@@ -34,9 +34,11 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 
 ## 2. Released plugins with no copied code
 
+- [ ] open-de-esser's AUv3, released, sometimes fails `auval`'s "Parameter did not retain set value when Initialized": its booleans Filter, Mode and Relative Threshold come back as 0 after auval sets them between 0 and 1. Its own workflow hid this by retrying (it failed attempt 1 on its last `main` run and passed attempt 2); here it failed all three attempts once. Fix it in its own pull request.
 - [ ] open-lofi, released, fails two clap-validator tests its own workflow never ran: it reports a latency change outside `activate` (`param-fuzz-sample-accurate`), and Low cut doesn't round-trip through its text ('100 Hz' to 0.5345 to '100.0 Hz', `param-conversions`). Fix both in their own pull request after its move. Expect the same in other released plugins, whose workflows ran clap-validator on Linux and Windows only where they had a validate job.
 - [x] open-lofi (moved first, as the test of the release path: its assets matched its v0.4.0 release in CI; its tags `open-lofi/v0.1.0` to `v0.4.0` are pushed after the merge)
-- [ ] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-de-esser, open-transient-shaper, open-saturator, open-auto-filter, open-delay, open-reverb, open-tremolo, open-step-sequencer, open-pad-sampler, open-wave-editor, open-key-detector, open-parametric-eq
+- [x] open-de-esser and open-parametric-eq (the two with no open pull requests; their tags are pushed after the merge)
+- [ ] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-transient-shaper, open-saturator, open-auto-filter, open-delay, open-reverb, open-tremolo, open-step-sequencer, open-pad-sampler, open-wave-editor, open-key-detector
 
 ## 3. Plugins that share code with each other, by group
 
