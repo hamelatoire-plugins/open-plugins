@@ -94,3 +94,5 @@ name = "OpenTremolo"
 name = "StepSequencer"
 [pad_sampler]
 name = "OpenPadSampler"
+[wave-editor]
+name = "OpenWaveEditor"
