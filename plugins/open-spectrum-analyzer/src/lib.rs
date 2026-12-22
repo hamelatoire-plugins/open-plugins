@@ -150,6 +150,12 @@ fn format_octaves(octaves: f32) -> String {
     }
 }
 
+/// Display Gain as nice-plug writes a 0.5 dB step, but never "-0.0": a value just below zero
+/// snaps to -0.0, which read back is 0.0, so its text wouldn't round-trip.
+fn format_gain(db: f32) -> String {
+    format!("{:.1}", db + 0.0)
+}
+
 fn format_scale(scale: f32) -> String {
     if scale >= display::PIANO_SCALE {
         "Piano".to_owned()
@@ -204,7 +210,8 @@ impl Default for AnalyzerParams {
             resolution: EnumParam::new("Resolution", Resolution::Normal),
             gain: FloatParam::new("Display Gain", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 })
                 .with_step_size(0.5)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(Arc::new(format_gain)),
             sonogram_span: FloatParam::new(
                 "Sonogram Time",
                 10.0,
@@ -405,6 +412,31 @@ impl Vst3Plugin for SpectrumPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireSpctr";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What clap-validator's `param-conversions` checks: value to text to value to text gives
+    /// the same text, here across the whole range in steps finer than the parameter's.
+    #[test]
+    fn display_gain_text_round_trips() {
+        let gain = AnalyzerParams::default().gain;
+        for i in 0..=1000 {
+            let text = gain.normalized_value_to_string(i as f32 / 1000.0, true);
+            let back = gain.string_to_normalized_value(&text).expect("parses its own text");
+            assert_eq!(gain.normalized_value_to_string(back, true), text, "at {i}/1000");
+        }
+    }
+
+    #[test]
+    fn display_gain_text_matches_the_old_format_but_for_negative_zero() {
+        let gain = AnalyzerParams::default().gain;
+        assert_eq!(gain.normalized_value_to_string(0.494_949_5, true), "0.0 dB");
+        assert_eq!(gain.normalized_value_to_string(0.0, true), "-24.0 dB");
+        assert_eq!(gain.normalized_value_to_string(0.75, true), "12.0 dB");
+    }
 }
 
 nice_export_clap!(SpectrumPlugin);
