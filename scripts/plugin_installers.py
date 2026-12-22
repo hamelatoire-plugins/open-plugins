@@ -110,7 +110,9 @@ def macos(info, folder, env, version, bundled, out, check):
 
 def windows(info, folder, env, out):
     if info["windows_installer"]:
-        run(["pwsh", "-NoProfile", "-File", folder / "installer/windows/build.ps1"], cwd=folder, env=env)
+        # A self-hosted runner may only have Windows PowerShell, which refuses scripts by default.
+        shell = shutil.which("pwsh") or "powershell"
+        run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", folder / "installer/windows/build.ps1"], cwd=folder, env=env)
         collect(folder / "target/installer", "*-windows-setup.exe", out)
 
 

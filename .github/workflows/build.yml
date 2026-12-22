@@ -117,8 +117,8 @@ jobs:
       # runners. Pull requests from forks stay off those machines: their Linux builds use GitHub's
       # runners and their macOS check passes on ubuntu-latest without building. The repository's
       # setting that requires approval before running workflows from forks is what actually
-      # protects the machines. A pull request doesn't build Windows: its check passes on
-      # ubuntu-latest.
+      # protects the machines. Windows builds on a self-hosted PC (windows-native), but not on a
+      # pull request: its check passes on ubuntu-latest.
       - id: runners
         env:
           SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -134,7 +134,7 @@ jobs:
             linux='"ubuntu-22.04"'
             arm='"ubuntu-22.04-arm"'
           fi
-          windows='"windows-latest"'
+          windows='["self-hosted","windows-native"]'
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             windows='"ubuntu-latest"'
           fi
@@ -187,7 +187,7 @@ jobs:
       - name: Choose the target directory
         if: env.RUN == 'true'
         env:
-          SELF_HOSTED: ${{ contains(runner.name, 'orbstack') || contains(runner.name, 'mac-native') }}
+          SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
         run: |
           if [[ "$SELF_HOSTED" == true ]]; then
             dir="$HOME/.cache/open-plugins/target-${{ matrix.name }}"
@@ -195,6 +195,8 @@ jobs:
             dir="$GITHUB_WORKSPACE/target"
           fi
           mkdir -p "$dir"
+          # The steps that aren't bash, such as upload-artifact, need C:/... and not /c/...
+          if [[ "$RUNNER_OS" == Windows ]]; then dir=$(cygpath -m "$dir"); fi
           echo "CARGO_TARGET_DIR=$dir" >> "$GITHUB_ENV"
           echo "SELF_HOSTED=$SELF_HOSTED" >> "$GITHUB_ENV"
 
@@ -248,7 +250,7 @@ jobs:
 
       - name: Install Inno Setup
         if: env.RUN == 'true' && env.PACKAGED != '' && runner.os == 'Windows'
-        run: command -v iscc >/dev/null || choco install innosetup -y --no-progress
+        run: command -v iscc >/dev/null || [[ -f '/c/Program Files (x86)/Inno Setup 6/ISCC.exe' ]] || choco install innosetup -y --no-progress
 
       # Each packaged plugin's own au/ and installer/ scripts (ADR 0012), with the checks its own
       # workflow ran: auval on the Audio Units and the macOS packages' payloads. The Audio Units

@@ -4,6 +4,7 @@ self-hosted-runner:
     - linux-orbstack
     - linux-orbstack-arm64
     - macos-native
+    - windows-native
 
 paths:
   .github/workflows/build.yml:
