@@ -60,3 +60,5 @@ name = "OpenOctaver"
 name = "OpenCorrelationMeter"
 [lofi]
 name = "OpenLofi"
+[de_esser]
+name = "OpenDeEsser"
