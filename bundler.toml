@@ -90,3 +90,5 @@ name = "OpenDelay"
 name = "OpenReverb"
 [tremolo]
 name = "OpenTremolo"
+[step_sequencer]
+name = "StepSequencer"
