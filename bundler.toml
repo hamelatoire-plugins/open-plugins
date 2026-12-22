@@ -78,3 +78,5 @@ name = "OpenUtility"
 name = "OpenLimiter"
 [gate]
 name = "OpenGate"
+[transient_shaper]
+name = "OpenTransientShaper"
