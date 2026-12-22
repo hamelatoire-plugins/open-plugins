@@ -39,7 +39,7 @@ target_add_auv2_wrapper(
     INSTRUMENT_TYPE "aumi"
     MANUFACTURER_NAME "Hamelatoire"
     MANUFACTURER_CODE "Hmlt"
-    SUBTYPE_CODE "Sseq"
+    SUBTYPE_CODE "Hmnz"
 
     MACOS_EMBEDDED_CLAP_LOCATION "${PLUGIN_CLAP}"
 )
