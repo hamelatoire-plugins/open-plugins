@@ -76,3 +76,5 @@ name = "StereoExpander"
 name = "OpenUtility"
 [limiter]
 name = "OpenLimiter"
+[gate]
+name = "OpenGate"
