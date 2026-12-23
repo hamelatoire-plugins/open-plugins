@@ -12,7 +12,8 @@ pub const MAX_CROSSOVER_HZ: f32 = 6000.0;
 pub const MAX_DRIVE_DB: f32 = 24.0;
 
 fn format_hz(hz: f32) -> String {
-    if hz >= 1000.0 {
+    // Switch at the value that rounds up, so "1.00 kHz" is never also "1000 Hz".
+    if hz >= 999.5 {
         format!("{:.2} kHz", hz / 1000.0)
     } else {
         format!("{hz:.0} Hz")
@@ -49,7 +50,7 @@ impl Default for ExciterParams {
             .with_value_to_string(Arc::new(format_hz))
             .with_string_to_value(Arc::new(|text| {
                 let t = text.trim().to_lowercase();
-                let (number, scale) = match t.strip_suffix('k') {
+                let (number, scale) = match t.strip_suffix("khz").or_else(|| t.strip_suffix('k')) {
                     Some(k) => (k, 1000.0),
                     None => (t.strip_suffix("hz").unwrap_or(&t), 1.0),
                 };
@@ -69,7 +70,8 @@ impl Default for ExciterParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 6.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -211,3 +213,24 @@ impl Vst3Plugin for ExciterPlugin {
 
 nice_export_clap!(ExciterPlugin);
 nice_export_vst3!(ExciterPlugin);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = ExciterParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
+    }
+}

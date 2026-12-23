@@ -131,9 +131,10 @@ pub struct ReverbParams {
 }
 
 pub fn hz_to_string(v: f32) -> String {
-    if v >= 1000.0 {
+    // Switch at the values that round up, so "100 Hz" is never also "100.0 Hz".
+    if v >= 999.5 {
         format!("{:.2} kHz", v / 1000.0)
-    } else if v >= 100.0 {
+    } else if v >= 99.95 {
         format!("{v:.0} Hz")
     } else {
         format!("{v:.1} Hz")
@@ -152,9 +153,9 @@ fn string_to_hz(text: &str, off: f32) -> Option<f32> {
 }
 
 pub fn ms_to_string(v: f32) -> String {
-    if v >= 1000.0 {
+    if v >= 999.95 {
         format!("{:.3} s", v / 1000.0)
-    } else if v < 10.0 {
+    } else if v < 9.995 {
         format!("{v:.2} ms")
     } else {
         format!("{v:.1} ms")
@@ -173,7 +174,7 @@ fn string_to_ms(text: &str) -> Option<f32> {
 }
 
 pub fn seconds_to_string(v: f32) -> String {
-    if v < 10.0 {
+    if v < 9.995 {
         format!("{v:.2} s")
     } else {
         format!("{v:.1} s")
@@ -236,7 +237,8 @@ impl Default for ReverbParams {
                 FloatRange::Skewed { min: LOW_CUT_OFF_HZ, max: 1_000.0, factor: FloatRange::skew_factor(-1.5) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
-            .with_value_to_string(Arc::new(|v| if v <= LOW_CUT_OFF_HZ + 0.01 { "Off".to_owned() } else { hz_to_string(v) }))
+            // "Off" covers every value that would read "20.0 Hz", which is read back as off.
+            .with_value_to_string(Arc::new(|v| if v < LOW_CUT_OFF_HZ + 0.05 { "Off".to_owned() } else { hz_to_string(v) }))
             .with_string_to_value(Arc::new(|t| string_to_hz(t, LOW_CUT_OFF_HZ))),
             high_cut: FloatParam::new(
                 "High cut",
@@ -244,7 +246,8 @@ impl Default for ReverbParams {
                 FloatRange::Skewed { min: 1_000.0, max: HIGH_CUT_OFF_HZ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
-            .with_value_to_string(Arc::new(|v| if v >= HIGH_CUT_OFF_HZ - 0.5 { "Off".to_owned() } else { hz_to_string(v) }))
+            // "Off" covers every value that would read "20.00 kHz", which is read back as off.
+            .with_value_to_string(Arc::new(|v| if v >= HIGH_CUT_OFF_HZ - 5.0 { "Off".to_owned() } else { hz_to_string(v) }))
             .with_string_to_value(Arc::new(|t| string_to_hz(t, HIGH_CUT_OFF_HZ))),
             freeze: BoolParam::new("Freeze", false),
             duck: percent("Duck", 0.0, 0.0, 1.0),
@@ -253,7 +256,8 @@ impl Default for ReverbParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -539,5 +543,21 @@ mod tests {
     fn unity_output_gain_is_exact() {
         // Mix 0 is only bit-transparent if 0 dB is exactly 1.
         assert_eq!(util::db_to_gain(0.0), 1.0);
+    }
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = ReverbParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
     }
 }

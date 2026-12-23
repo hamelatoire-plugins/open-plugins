@@ -36,8 +36,9 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 ## 2. Released plugins with no copied code
 
 - [x] The AUv3s sometimes failed `auval`'s "Parameter did not retain set value when Initialized" (open-de-esser, open-delay and open-auto-filter were seen failing). It was clap-wrapper's bug, not the plugins': around a reset the host saves and restores the AU's state, and the wrapper then refreshed its value cache from the plugin, which had snapped or rounded the host's value. `clap-wrapper-stepped-values.patch`, in each plugin's `au/`, keeps the host's value when the plugin shows it as it shows its own.
-- [ ] Released plugins that fail clap-validator here (their own workflows ran it on Linux and Windows only where they had a validate job): open-limiter and open-transient-shaper report a latency change outside `activate`, as open-lofi does, which may be one fix in how they set their latency; open-spectrum-analyzer's Display Gain doesn't round-trip through its text ('-0.0 dB' to 0.5 to '0.0 dB'); open-stereo-expander writes subnormal samples after it goes quiet (`process-sleep-*`). Each fix is its own pull request.
-- [ ] open-lofi, released, fails two clap-validator tests its own workflow never ran: it reports a latency change outside `activate` (`param-fuzz-sample-accurate`), and Low cut doesn't round-trip through its text ('100 Hz' to 0.5345 to '100.0 Hz', `param-conversions`). Fix both in their own pull request after its move. Expect the same in other released plugins, whose workflows ran clap-validator on Linux and Windows only where they had a validate job.
+- [x] Parameters that didn't read back their own text (clap-validator's `param-conversions`): fixed in open-spectrum-analyzer, open-auto-filter, open-key-detector, open-lofi and open-reverb, and in the unreleased plugins that failed it. `every_parameter_text_round_trips` in each checks every parameter.
+- [ ] Released plugins that report a latency change outside `activate`, which clap-validator fails (`param-set-*`, `param-fuzz-*`): open-limiter, open-lofi, open-saturator and open-transient-shaper. It may be one fix in how they set their latency.
+- [ ] open-stereo-expander, released, writes subnormal samples after it goes quiet (`process-sleep-*`).
 - [x] open-lofi (moved first, as the test of the release path: its assets matched its v0.4.0 release in CI; its tags `open-lofi/v0.1.0` to `v0.4.0` are pushed after the merge)
 - [x] open-de-esser and open-parametric-eq (the two with no open pull requests; their tags are pushed after the merge)
 - [x] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-transient-shaper (their open pull requests were closed first; their tags are pushed after the merge)
@@ -67,7 +68,7 @@ Move each group, then make its shared crate (ADR 0005).
 ## 5. After the move
 
 - [x] `identities_are_unique` (ADR 0010): `scripts/identities.py`, run with the scripts' tests in every CI run. It checks the plugins here against each other; checking the registry's rows waits for the registry to move in with the bundle.
-- [ ] clap-validator fails one or two tests in 12 moved, unreleased plugins (open-amp-drive, open-band-splitter, open-clipper, open-comb-filter, open-dynamic-eq, open-exciter, open-frequency-shifter, open-polysynth, open-rotary-speaker, open-stutter, open-sidechain-ducker, open-tilt-eq), in the `Validate linux` job. Fix each in its own pull request before its first release.
+- [ ] open-clipper and open-rotary-speaker, unreleased, write subnormal samples after they go quiet (clap-validator's `process-sleep-*`). Fix each before its first release.
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).

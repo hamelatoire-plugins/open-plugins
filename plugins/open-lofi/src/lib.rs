@@ -201,9 +201,10 @@ pub struct LofiParams {
 }
 
 pub fn hz_to_string(v: f32) -> String {
-    if v >= 1000.0 {
+    // Switch at the values that round up, so "100 Hz" is never also "100.0 Hz".
+    if v >= 999.5 {
         format!("{:.2} kHz", v / 1000.0)
-    } else if v >= 100.0 {
+    } else if v >= 99.95 {
         format!("{v:.0} Hz")
     } else {
         format!("{v:.1} Hz")
@@ -238,6 +239,7 @@ fn db(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
         .with_smoother(SmoothingStyle::Linear(30.0))
         .with_step_size(0.1)
         .with_unit(" dB")
+        .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
 
 impl Default for LofiParams {

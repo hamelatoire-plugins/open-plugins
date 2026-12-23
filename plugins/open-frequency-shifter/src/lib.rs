@@ -36,9 +36,11 @@ impl Default for FrequencyShifterParams {
         Self {
             shift: FloatParam::new("Shift", 0.0, FloatRange::Linear { min: -MAX_SHIFT_HZ, max: MAX_SHIFT_HZ })
                 .with_unit(" Hz")
+                .with_value_to_string(formatters::v2s_f32_rounded(1))
                 .with_smoother(SmoothingStyle::Linear(30.0)),
             fine: FloatParam::new("Fine", 0.0, FloatRange::Linear { min: -MAX_FINE_HZ, max: MAX_FINE_HZ })
                 .with_unit(" Hz")
+                .with_value_to_string(formatters::v2s_f32_rounded(2))
                 .with_smoother(SmoothingStyle::Linear(30.0)),
             crossover: FloatParam::new(
                 "Lows below",
@@ -49,7 +51,8 @@ impl Default for FrequencyShifterParams {
                     factor: FloatRange::skew_factor(-1.0),
                 },
             )
-            .with_unit(" Hz"),
+            .with_unit(" Hz")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
@@ -57,6 +60,7 @@ impl Default for FrequencyShifterParams {
                 .with_smoother(SmoothingStyle::Linear(30.0)),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1))
                 .with_smoother(SmoothingStyle::Linear(30.0)),
         }
     }
@@ -201,5 +205,21 @@ mod tests {
         let p = FrequencyShifterParams::default();
         assert_eq!(p.crossover.preview_plain(0.0), MIN_CROSSOVER_HZ);
         assert_eq!(p.crossover.preview_plain(1.0), MAX_CROSSOVER_HZ);
+    }
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = FrequencyShifterParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
     }
 }

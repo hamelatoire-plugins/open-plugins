@@ -89,6 +89,18 @@ fn format_window(seconds: f32) -> String {
     }
 }
 
+/// Reads what `format_window` writes, and a plain number of seconds.
+fn parse_window(text: &str) -> Option<f32> {
+    let text = text.trim().to_lowercase();
+    if text == "whole track" {
+        return Some(WHOLE_TRACK_SECONDS);
+    }
+    if let Some((minutes, seconds)) = text.split_once(':') {
+        return Some(minutes.trim().parse::<f32>().ok()? * 60.0 + seconds.trim().parse::<f32>().ok()?);
+    }
+    text.trim_end_matches('s').trim().parse().ok()
+}
+
 impl DetectorParams {
     fn new() -> Self {
         Self {
@@ -102,7 +114,8 @@ impl DetectorParams {
                 },
             )
             .with_step_size(1.0)
-            .with_value_to_string(Arc::new(format_window)),
+            .with_value_to_string(Arc::new(format_window))
+            .with_string_to_value(Arc::new(parse_window)),
             profile: EnumParam::new("Profile", Profile::Shaath),
         }
     }
@@ -244,3 +257,24 @@ impl Vst3Plugin for KeyDetector {
 
 nice_export_clap!(KeyDetector);
 nice_export_vst3!(KeyDetector);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = DetectorParams::new();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
+    }
+}
