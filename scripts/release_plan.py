@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Which plugins a push to main or a tag releases, and as which version (ADR 0008).
 
-    scripts/release_plan.py --labels "release:minor" --base <rev>   # a merged pull request
-    scripts/release_plan.py --tag open-tilt-eq/v0.2.0               # a pushed tag
+    scripts/release_plan.py --base <rev> --repository <owner>/<name>   # a merge: its pull request's labels
+    scripts/release_plan.py --base <rev> --labels "release:minor"      # the same with labels given
+    scripts/release_plan.py --tag open-tilt-eq/v0.2.0                  # a pushed tag
 
 A merged pull request with release:patch, release:minor or release:major releases every plugin
 whose own directory it changed, each bumped from its newest <repo>/vX.Y.Z tag (0.1.0 if it has
 none). With release:all-affected as well, it also releases every plugin that uses a changed
-shared crate, or every plugin for a change to the workspace itself. A pushed tag releases that
-plugin at that version. Prints the plan as JSON; with --github-output writes `releases` (the
+shared crate, or every plugin for a change to the workspace itself. A plugin already tagged at
+this commit keeps that version, so running the workflow again doesn't release it twice, and one
+already released from a later commit is left out. A pushed tag releases that plugin at that
+version. A push with no pull request releases nothing; a lookup that fails is an error. Prints the plan as JSON; with --github-output writes `releases` (the
 JSON) and `any` to $GITHUB_OUTPUT.
 """
 
@@ -26,22 +29,47 @@ LEVELS = ["major", "minor", "patch"]
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
+def run(*cmd):
+    """The command's output. Stops with its error message if it fails."""
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+    if result.returncode:
+        sys.exit(f"::error::{' '.join(cmd)[:120]} failed: {' '.join((result.stderr or result.stdout).split())}")
+    return result.stdout
+
+
+def gh_json(*args):
+    """What `gh api` answers. Stops if it fails, so an error is never read as an empty answer."""
+    return json.loads(run("gh", "api", *args))
+
+
+def merged_labels(repository, commit):
+    """The labels of the pull request `commit` came from. None if it came from no pull request."""
+    pulls = gh_json(f"repos/{repository}/commits/{commit}/pulls")
+    return {label["name"] for label in pulls[0]["labels"]} if pulls else None
+
+
 def plugins_by_repo(packages):
     """{repository name: crate name} for every package under plugins/."""
     return {d.split("/", 1)[1]: name for name, (d, _) in packages.items() if d.startswith("plugins/")}
 
 
+def versions_of(tags, repo):
+    """The versions `repo` has a tag for, as tuples of numbers, oldest first."""
+    return sorted(tuple(map(int, m.groups())) for t in tags
+                  if t.startswith(repo + "/v") and (m := VERSION.fullmatch(t[len(repo) + 2:])))
+
+
 def bump(tags, repo, level):
     """The next version of `repo` from its tags, bumped by `level`."""
-    versions = sorted(tuple(map(int, m.groups())) for t in tags
-                      if t.startswith(repo + "/v") and (m := VERSION.fullmatch(t[len(repo) + 2:])))
+    versions = versions_of(tags, repo)
     if not versions:
         return "0.1.0"
     major, minor, patch = versions[-1]
     return {"major": f"{major + 1}.0.0", "minor": f"{major}.{minor + 1}.0", "patch": f"{major}.{minor}.{patch + 1}"}[level]
 
 
-def plan_for_merge(packages, changed, labels, tags):
+def plan_for_merge(packages, changed, labels, tags, here=(), containing=()):
+    """The releases of a merge. `here` are the tags at its commit, `containing` those at it or later."""
     level = next((lv for lv in LEVELS if f"release:{lv}" in labels), None)
     if level is None:
         return []
@@ -56,7 +84,20 @@ def plan_for_merge(packages, changed, labels, tags):
     if "release:all-affected" in labels:
         _, names = affected(packages, changed)
         released |= {repo for repo, crate in repos.items() if crate in names}
-    return [entry(repo, repos[repo], bump(tags, repo, level)) for repo in sorted(released)]
+    plan = []
+    for repo in sorted(released):
+        if done := versions_of(here, repo):
+            # Released from this commit already, by an earlier attempt or a pushed tag.
+            version = ".".join(map(str, done[-1]))
+            print(f"{repo}: this commit is already tagged v{version}", file=sys.stderr)
+        elif versions_of(containing, repo):
+            # A bump would publish this older code as the newest version.
+            print(f"::warning::{repo}: already released from a later commit, which has this change, so not released again", file=sys.stderr)
+            continue
+        else:
+            version = bump(tags, repo, level)
+        plan.append(entry(repo, repos[repo], version))
+    return plan
 
 
 def plan_for_tag(packages, tag):
@@ -87,19 +128,26 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--base", help="the commit before the merge")
     group.add_argument("--tag", help="a pushed tag, <repo>/vX.Y.Z")
-    parser.add_argument("--labels", default="", help="the merged pull request's labels, comma-separated")
+    labels_from = parser.add_mutually_exclusive_group()
+    labels_from.add_argument("--labels", default="", help="the merged pull request's labels, comma-separated")
+    labels_from.add_argument("--repository", help="<owner>/<name>: look up the labels of the pull request HEAD came from, with gh")
     parser.add_argument("--github-output", action="store_true")
     args = parser.parse_args(argv)
 
-    run = lambda *cmd: subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
     root = Path(run("git", "rev-parse", "--show-toplevel").strip())
     packages = packages_from_metadata(json.loads(run("cargo", "metadata", "--format-version", "1", "--no-deps")))
     if args.tag:
         plan = plan_for_tag(packages, args.tag)
     else:
-        labels = {label.strip() for label in args.labels.split(",") if label.strip()}
+        if args.repository:
+            labels = merged_labels(args.repository, run("git", "rev-parse", "HEAD").strip())
+            print("No pull request" if labels is None else f"Labels: {', '.join(sorted(labels)) or 'none'}", file=sys.stderr)
+            labels = labels or set()
+        else:
+            labels = {label.strip() for label in args.labels.split(",") if label.strip()}
         changed = run("git", "diff", "--name-only", args.base, "HEAD").split()
-        plan = plan_for_merge(packages, changed, labels, run("git", "tag", "--list").split())
+        tags = lambda *which: run("git", "tag", "--list", *which).split()
+        plan = plan_for_merge(packages, changed, labels, tags(), tags("--points-at", "HEAD"), tags("--contains", "HEAD"))
     for item in plan:
         item["title"] = title(root, item["repo"])
 

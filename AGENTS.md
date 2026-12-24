@@ -19,6 +19,7 @@ scripts/identities.py                            # no two plugins share an ident
 - `bundler.toml`: every plugin's bundle name, keyed by crate name. A move adds the plugin's entry.
 - `scripts/move-plugin.sh <repo>`: moves a plugin in with its history and wires it to the workspace (ADR 0006). Merge its pull request with a merge commit.
 - `scripts/release_plan.py`, `scripts/set_version.py`, `scripts/package.py` and `scripts/check_assets.py`: which plugins a merge or tag releases and as which version, the version stamp, each plugin's release zips and `latest.json`, and the check that a release never drops a kind of asset its last one had (ADR 0007, ADR 0008).
+- `scripts/publish_release.py`: publishes a plugin's release in its release home with its notes, then tags this repository; safe to rerun (ADR 0007, ADR 0008).
 - `scripts/identities.py`: fails if two plugins here share a CLAP ID, VST3 class ID, AU code, installer `AppId` or bundle name. Its test, `identities_are_unique`, runs with the scripts' tests in every CI run (ADR 0010).
 - `scripts/affected.py`: which plugins and crates a change affects; `.github/workflows/build.yml` builds and tests those, one job per platform (ADR 0009).
 - `scripts/plugin_root.py` and `scripts/plugin_installers.py`: run a plugin's own `au/` and `installer/` scripts from the workspace, as `build.yml` does for the plugins it packages (ADR 0012). To run one by hand: `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
