@@ -72,9 +72,11 @@ impl Default for DynamicEqParams {
             direction: EnumParam::new("Direction", DirectionParam::Cut),
             threshold: FloatParam::new("Threshold", defaults.threshold_db, FloatRange::Linear { min: -60.0, max: 0.0 })
                 .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1))
                 .with_step_size(0.1),
             ratio: FloatParam::new("Ratio", defaults.ratio, FloatRange::Skewed { min: 1.0, max: 20.0, factor: FloatRange::skew_factor(-1.5) })
-                .with_value_to_string(Arc::new(|r| format!("{r:.1}:1")))
+                .with_value_to_string(formatters::v2s_compression_ratio(1))
+                .with_string_to_value(formatters::s2v_compression_ratio())
                 .with_step_size(0.1),
             range: FloatParam::new("Range", defaults.range_db, FloatRange::Linear { min: 0.0, max: 24.0 })
                 .with_unit(" dB")
@@ -219,3 +221,24 @@ impl Vst3Plugin for DynamicEqPlugin {
 
 nice_export_clap!(DynamicEqPlugin);
 nice_export_vst3!(DynamicEqPlugin);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = DynamicEqParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
+    }
+}

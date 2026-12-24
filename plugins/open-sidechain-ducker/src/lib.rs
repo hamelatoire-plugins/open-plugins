@@ -8,11 +8,20 @@ use ducker::{Ducker, Settings, MIN_FREQUENCY_HZ};
 
 /// Frequencies in the editor and the host read in Hz or kHz.
 pub fn hz_to_string(v: f32) -> String {
-    if v >= 1000.0 {
+    // Switch at the value that rounds up, so "1.00 kHz" is never also "1000 Hz".
+    if v >= 999.5 {
         format!("{:.2} kHz", v / 1000.0)
     } else {
         format!("{v:.0} Hz")
     }
+}
+
+fn string_to_hz(text: &str) -> Option<f32> {
+    let t = text.trim().to_lowercase();
+    if let Some(k) = t.strip_suffix("khz").or_else(|| t.strip_suffix('k')) {
+        return k.trim().parse::<f32>().ok().map(|v| v * 1000.0);
+    }
+    t.trim_end_matches("hz").trim().parse().ok()
 }
 
 #[derive(Params)]
@@ -52,7 +61,8 @@ impl Default for DuckerParams {
                 350.0,
                 FloatRange::Skewed { min: MIN_FREQUENCY_HZ, max: 1_000.0, factor: FloatRange::skew_factor(-1.0) },
             )
-            .with_value_to_string(Arc::new(hz_to_string)),
+            .with_value_to_string(Arc::new(hz_to_string))
+            .with_string_to_value(Arc::new(string_to_hz)),
             q: FloatParam::new("Q", 1.0, FloatRange::Skewed { min: 0.3, max: 4.0, factor: FloatRange::skew_factor(-1.0) })
                 .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
             max_cut: FloatParam::new("Max cut", 6.0, FloatRange::Linear { min: 0.0, max: 12.0 })
@@ -60,7 +70,7 @@ impl Default for DuckerParams {
                 .with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
             threshold: FloatParam::new("Threshold", -30.0, FloatRange::Linear { min: -60.0, max: 0.0 })
                 .with_unit(" dBFS")
-                .with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             attack: milliseconds("Attack", 5.0, 0.5, 50.0),
             release: milliseconds("Release", 150.0, 20.0, 1_000.0),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
@@ -199,3 +209,24 @@ impl Vst3Plugin for SidechainDucker {
 
 nice_export_clap!(SidechainDucker);
 nice_export_vst3!(SidechainDucker);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = DuckerParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
+    }
+}

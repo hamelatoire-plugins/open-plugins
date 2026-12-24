@@ -27,7 +27,7 @@ pub const BAND_NAMES: [&str; BANDS] = ["Low", "Mid", "High"];
 fn freq_param(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min: MIN_FREQ, max: MAX_FREQ, factor: FloatRange::skew_factor(-2.2) })
         .with_smoother(SmoothingStyle::Logarithmic(FREQ_SMOOTHING_MS))
-        .with_unit(" Hz")
+        // This formatter writes the unit itself.
         .with_value_to_string(formatters::v2s_f32_hz_then_khz(0))
         .with_string_to_value(formatters::s2v_f32_hz_then_khz())
 }
@@ -237,5 +237,21 @@ mod tests {
             }
         }
         assert!((peak - 1.0).abs() < 0.02, "peak {peak}");
+    }
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = SplitterParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
     }
 }

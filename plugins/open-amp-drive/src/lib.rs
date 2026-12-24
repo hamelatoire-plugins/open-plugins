@@ -60,6 +60,10 @@ fn db_string(db: f32) -> String {
     }
 }
 
+fn parse_db(text: &str) -> Option<f32> {
+    text.trim().to_lowercase().trim_end_matches("db").trim().parse().ok()
+}
+
 fn unit_string(v: f32) -> String {
     format!("{:.0}%", v * 100.0)
 }
@@ -71,10 +75,12 @@ impl Default for AmpDriveParams {
             FloatParam::new(name, value, FloatRange::Linear { min: DRIVE_MIN_DB, max: DRIVE_MAX_DB })
                 .with_step_size(0.1)
                 .with_value_to_string(Arc::new(db_string))
+                .with_string_to_value(Arc::new(parse_db))
         };
         let unit = |name: &str, value: f32| {
             FloatParam::new(name, value, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_value_to_string(Arc::new(unit_string))
+                .with_string_to_value(formatters::s2v_f32_percentage())
         };
         Self {
             on: BoolParam::new("On", d.on),
@@ -266,6 +272,25 @@ mod tests {
             let mut frame = [x, -x];
             d.process(&mut frame);
             assert!(frame.iter().all(|v| v.is_finite()));
+        }
+    }
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        use super::AmpDriveParams;
+        use nice_plug::prelude::*;
+
+        let params = AmpDriveParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
         }
     }
 }

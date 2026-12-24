@@ -311,7 +311,7 @@ pub struct AutoFilterParams {
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 10.0 { format!("{v:.2}") } else if v < 100.0 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| if v < 9.995 { format!("{v:.2}") } else if v < 99.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
 }
 
 fn degrees(name: &str) -> FloatParam {
@@ -320,18 +320,20 @@ fn degrees(name: &str) -> FloatParam {
         .with_unit("°")
 }
 
+/// Adding 0.0 to the value turns -0.0 into 0.0, which would otherwise read "-0.00".
 fn octaves(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min, max })
         .with_smoother(SmoothingStyle::Linear(20.0))
         .with_step_size(0.01)
         .with_unit(" oct")
-        .with_value_to_string(Arc::new(|v| format!("{v:+.2}")))
+        .with_value_to_string(Arc::new(|v| format!("{:+.2}", v + 0.0)))
 }
 
 pub fn hz_to_string(v: f32) -> String {
-    if v >= 1000.0 {
+    // Switch at the values that round up, so "100 Hz" is never also "100.0 Hz".
+    if v >= 999.5 {
         format!("{:.2} kHz", v / 1000.0)
-    } else if v >= 100.0 {
+    } else if v >= 99.95 {
         format!("{v:.0} Hz")
     } else {
         format!("{v:.1} Hz")
@@ -378,13 +380,14 @@ impl Default for AutoFilterParams {
                 FloatRange::Skewed { min: 0.01, max: 40.0, factor: FloatRange::skew_factor(-2.2) },
             )
             .with_unit(" Hz")
-            .with_value_to_string(Arc::new(|v| if v < 1.0 { format!("{v:.3}") } else if v < 10.0 { format!("{v:.2}") } else { format!("{v:.1}") })),
+            .with_value_to_string(Arc::new(|v| if v < 0.9995 { format!("{v:.3}") } else if v < 9.995 { format!("{v:.2}") } else { format!("{v:.1}") })),
             lfo_division: EnumParam::new("LFO sync rate", DivisionParam::Quarter),
             lfo_depth: FloatParam::new("LFO depth", 2.0, FloatRange::Linear { min: 0.0, max: 6.0 })
                 .with_smoother(SmoothingStyle::Linear(20.0))
                 .with_step_size(0.01)
                 .with_unit(" oct")
-                .with_value_to_string(Arc::new(|v| format!("±{v:.2}"))),
+                .with_value_to_string(Arc::new(|v| format!("±{v:.2}")))
+                .with_string_to_value(Arc::new(|t| t.trim_start_matches('±').trim_end_matches("oct").trim().parse().ok())),
             lfo_phase: degrees("LFO phase"),
             lfo_stereo: degrees("LFO stereo phase"),
             lfo_retrigger: BoolParam::new("LFO retrigger", true),
@@ -402,7 +405,8 @@ impl Default for AutoFilterParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -824,5 +828,21 @@ mod tests {
     fn rate_follows_the_sync_switch() {
         let params = AutoFilterParams::default();
         assert_eq!(params.rate(), Rate::Hz(1.0));
+    }
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = AutoFilterParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
     }
 }

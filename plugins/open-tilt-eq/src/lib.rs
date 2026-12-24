@@ -42,13 +42,15 @@ impl Default for TiltEqParams {
             tilt_on: BoolParam::new("Tilt On", false),
             tilt_gain: FloatParam::new("Tilt", 0.0, FloatRange::Linear { min: -6.0, max: 6.0 })
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             tilt_pivot: FloatParam::new(
                 "Tilt Pivot",
                 500.0,
                 FloatRange::Skewed { min: 100.0, max: 5000.0, factor: FloatRange::skew_factor(-2.0) },
             )
-            .with_unit(" Hz"),
+            .with_unit(" Hz")
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
 
             passive_on: BoolParam::new("Passive On", false),
             passive_freq: FloatParam::new(
@@ -56,7 +58,8 @@ impl Default for TiltEqParams {
                 80.0,
                 FloatRange::Skewed { min: 20.0, max: 400.0, factor: FloatRange::skew_factor(-2.0) },
             )
-            .with_unit(" Hz"),
+            .with_unit(" Hz")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             passive_boost: FloatParam::new("Passive Boost", 0.0, FloatRange::Linear { min: 0.0, max: 12.0 })
                 .with_step_size(0.1)
                 .with_unit(" dB"),
@@ -316,6 +319,22 @@ mod tests {
                 mag *= ((num_re * num_re + num_im * num_im) / (den_re * den_re + den_im * den_im)).sqrt();
             }
             20.0 * mag.log10()
+        }
+    }
+
+    /// clap-validator's `param-conversions`, over more values.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = TiltEqParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
         }
     }
 }
