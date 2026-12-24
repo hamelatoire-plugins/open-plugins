@@ -6,7 +6,7 @@ status: accepted (built)
 
 With no lookahead the detector sees a hit on its first sample, but the gain can only follow from there, and the first fraction of a millisecond of the hit gets through unchanged. Cutting the attack of a snare leaves that click.
 
-**Lookahead** (0 to 5 ms, off by default) delays the audio, not the detector, so the gain is already moving when the hit reaches the output. The dry signal for the Mix is taken from the same delay line, so dry and shaped stay aligned. The delay lines are sized for 5 ms when the shaper is created, and whenever the lookahead in samples changes, `process` calls `set_latency_samples` so the host keeps the track in time.
+**Lookahead** (0 to 5 ms, off by default) delays the audio, not the detector, so the gain is already moving when the hit reaches the output. The dry signal for the Mix is taken from the same delay line, so dry and shaped stay aligned. The delay lines are sized for 5 ms when the shaper is created, and whenever the lookahead in samples changes, `process` calls `latency_changed` so the host keeps the track in time. CLAP lets a plugin report a new latency only from `activate`, so there `latency_changed` asks the host for a restart, and `activate` reports it (`a_latency_change_while_processing_restarts_a_clap_host`).
 
 ## Considered Options
 

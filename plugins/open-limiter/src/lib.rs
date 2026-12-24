@@ -277,6 +277,15 @@ impl OpenLimiter {
     }
 }
 
+/// Tells the host that the latency changed while processing. CLAP only lets a plugin report that
+/// from `activate`, so there it asks for a restart, and `activate` reports the new latency.
+fn latency_changed<P: Plugin>(context: &impl ProcessContext<P>, samples: u32) {
+    match context.plugin_api() {
+        PluginApi::Clap => context.request_restart(),
+        _ => context.set_latency_samples(samples),
+    }
+}
+
 impl Plugin for OpenLimiter {
     const NAME: &'static str = "Open Limiter";
     const VENDOR: &'static str = "hamelatoire";
@@ -356,7 +365,7 @@ impl Plugin for OpenLimiter {
         _aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
-        self.configure(|l| context.set_latency_samples(l));
+        self.configure(|l| latency_changed(context, l));
         let (Some(limiter), Some(meter)) = (self.limiter.as_mut(), self.meter.as_mut()) else {
             return ProcessStatus::Normal;
         };
@@ -547,5 +556,85 @@ mod tests {
         let ptr = params.ceiling.as_ptr();
         unsafe { ptr._internal_set_normalized_value(ptr.preview_normalized(-7.7)) };
         assert!(presets::current(&params).is_none());
+    }
+
+    /// Sets a parameter the way a host does.
+    fn set_plain<P: Param>(param: &P, value: P::Plain) {
+        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+    }
+
+    /// What the plugin asks of the host.
+    struct Host {
+        api: PluginApi,
+        transport: Transport,
+        latency: std::cell::Cell<Option<u32>>,
+        restarts: std::cell::Cell<u32>,
+    }
+
+    impl ActivateContext<OpenLimiter> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute(&self, _task: ()) {}
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    impl ProcessContext<OpenLimiter> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute_background(&self, _task: ()) {}
+        fn execute_gui(&self, _task: ()) {}
+        fn transport(&self) -> &Transport {
+            &self.transport
+        }
+        fn next_event(&mut self) -> Option<PluginNoteEvent<OpenLimiter>> {
+            None
+        }
+        fn try_send_event(&mut self, event: PluginNoteEvent<OpenLimiter>) -> Result<(), (PluginNoteEvent<OpenLimiter>, nice_plug::context::process::SendEventError)> {
+            Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
+        }
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn request_restart(&self) {
+            self.restarts.set(self.restarts.get() + 1);
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    /// CLAP lets a plugin report a latency change only from `activate`.
+    #[test]
+    fn a_latency_change_while_processing_restarts_a_clap_host() {
+        for api in [PluginApi::Clap, PluginApi::Vst3] {
+            let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
+            let mut plugin = OpenLimiter::default();
+            let layout = OpenLimiter::AUDIO_IO_LAYOUTS[0];
+            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            assert!(plugin.activate(&layout, &config, &mut host));
+            let before = host.latency.take().expect("activate reports the latency");
+
+            let run = |plugin: &mut OpenLimiter, host: &mut Host| {
+                let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+                plugin.process(&mut Buffer::default(), &mut aux, host);
+            };
+            run(&mut plugin, &mut host);
+            assert_eq!((host.latency.get(), host.restarts.get()), (None, 0), "nothing changed");
+
+            set_plain(&plugin.params.lookahead, 7.0);
+            run(&mut plugin, &mut host);
+            run(&mut plugin, &mut host);
+            if api == PluginApi::Clap {
+                assert_eq!((host.latency.get(), host.restarts.get()), (None, 1), "one restart, and no report from process");
+                assert!(plugin.activate(&layout, &config, &mut host));
+            } else {
+                assert_eq!(host.restarts.get(), 0);
+            }
+            assert!(host.latency.get().is_some_and(|after| after != before), "the new latency is reported");
+        }
     }
 }
