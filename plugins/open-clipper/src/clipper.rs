@@ -15,6 +15,17 @@ pub const OVERSAMPLE_LATENCY: usize = 3;
 const EVEN_COEFFS: [f32; 2] = [0.5726287, 0.0895902];
 const ODD_COEFFS: [f32; 2] = [0.8467317, 0.3099376];
 
+/// Flushes values too small to matter (under -400 dB), so an allpass decays to exact silence and
+/// never into subnormals.
+#[inline]
+fn flush(x: f32) -> f32 {
+    if x.abs() < 1e-20 || !x.is_finite() {
+        0.0
+    } else {
+        x
+    }
+}
+
 /// `y = a x + x[n-1] - a y[n-1]`: a first-order allpass at the host rate.
 #[derive(Clone, Copy, Debug, Default)]
 struct Allpass {
@@ -26,7 +37,7 @@ struct Allpass {
 impl Allpass {
     #[inline]
     fn process(&mut self, x: f32) -> f32 {
-        let y = self.a * x + self.x1 - self.a * self.y1;
+        let y = flush(self.a * x + self.x1 - self.a * self.y1);
         self.x1 = x;
         self.y1 = y;
         y
@@ -260,6 +271,33 @@ mod tests {
             if k >= 64 {
                 let delayed = 0.01 * (((k - OVERSAMPLE_LATENCY) as f32) * 0.02).sin();
                 assert!((y - delayed).abs() < 0.002, "sample {k}: {y} vs {delayed}");
+            }
+        }
+    }
+
+    /// After the input goes silent the output decays to exact zeros, never through the
+    /// subnormals. The limit sits above them (they're under 1.2e-38), so a decay toward them
+    /// fails here even on a CPU set to flush them to zero.
+    #[test]
+    fn a_silent_tail_decays_to_zero_not_to_subnormals() {
+        const QUIETEST: f32 = 1e-35;
+        for shape in [Shape::Soft, Shape::Hard] {
+            for drive_db in [0.0, 12.0, 36.0] {
+                for ceiling_db in [-24.0, -1.0, 0.0] {
+                    for mix in [0.0, 0.01, 0.5, 1.0] {
+                        let s = Settings { drive_db, ceiling_db, shape, mix };
+                        let mut c = Clipper::default();
+                        for k in 0..4_800 {
+                            c.process(0.8 * (k as f32 * 0.05).sin(), &s);
+                        }
+                        let mut last = 0.0;
+                        for k in 0..4_800 {
+                            last = c.process(0.0, &s);
+                            assert!(last == 0.0 || last.abs() >= QUIETEST, "{last:e} at {k}, {s:?}");
+                        }
+                        assert_eq!(last, 0.0, "{s:?}");
+                    }
+                }
             }
         }
     }

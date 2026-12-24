@@ -81,6 +81,10 @@ impl Default for Settings {
     }
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// A second-order biquad (RBJ cookbook), in direct form II transposed.
 #[derive(Debug, Clone, Copy, Default)]
 struct Biquad {
@@ -121,6 +125,11 @@ impl Biquad {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z1.abs() < SILENCE && self.z2.abs() < SILENCE {
+            self.z1 = 0.0;
+            self.z2 = 0.0;
+        }
         y
     }
 
@@ -441,6 +450,32 @@ mod tests {
                     engine.process(&settings, &[x, -x], &mut o);
                     assert!(o[0].is_finite() && o[1].is_finite());
                     assert!(o[0].abs() < 100.0 && o[1].abs() < 100.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_silent_tail_decays_to_zero_not_to_subnormals() {
+        // Nothing but exact zeros leaves below this. It sits above the subnormals (under 1.2e-38),
+        // so a decay toward them fails here even on a CPU set to flush them to zero.
+        const QUIETEST: f32 = 1e-35;
+        let tone = sine(220.0, SR, 4_800, 0.8);
+        for sample_rate in [SR, 192_000.0] {
+            for speed in [Speed::Stop, Speed::Slow, Speed::Fast] {
+                for crossover_hz in [MIN_CROSSOVER_HZ, 250.0, MAX_CROSSOVER_HZ] {
+                    for (depth, mix) in [(0.0, 1.0), (1.0, 1.0), (0.6, 0.01), (1.0, 0.0)] {
+                        // The quietest Output setting, -24 dB.
+                        let output_gain = 10f32.powf(-24.0 / 20.0);
+                        let settings = Settings { speed, horn_depth: depth, drum_depth: depth, crossover_hz, mix, output_gain };
+                        let mut engine = Rotary::new(sample_rate);
+                        run(&mut engine, &settings, &tone);
+                        let tail = run(&mut engine, &settings, &vec![0.0; sample_rate as usize / 2]);
+                        for (i, y) in tail.iter().flatten().enumerate() {
+                            assert!(*y == 0.0 || y.abs() >= QUIETEST, "{y:e} at {}, {settings:?}", i / 2);
+                        }
+                        assert_eq!(tail.last(), Some(&[0.0; 2]), "{settings:?}");
+                    }
                 }
             }
         }

@@ -38,7 +38,7 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 - [x] The AUv3s sometimes failed `auval`'s "Parameter did not retain set value when Initialized" (open-de-esser, open-delay and open-auto-filter were seen failing). It was clap-wrapper's bug, not the plugins': around a reset the host saves and restores the AU's state, and the wrapper then refreshed its value cache from the plugin, which had snapped or rounded the host's value. `clap-wrapper-stepped-values.patch`, in each plugin's `au/`, keeps the host's value when the plugin shows it as it shows its own.
 - [x] Parameters that didn't read back their own text (clap-validator's `param-conversions`): fixed in open-spectrum-analyzer, open-auto-filter, open-key-detector, open-lofi and open-reverb, and in the unreleased plugins that failed it. `every_parameter_text_round_trips` in each checks every parameter.
 - [x] Released plugins that reported a latency change outside `activate`, which clap-validator fails (`param-set-*`, `param-fuzz-*`): open-limiter, open-lofi, open-saturator and open-transient-shaper. In CLAP, `process` now asks the host for a restart and `activate` reports the latency.
-- [ ] open-stereo-expander, released, writes subnormal samples after it goes quiet (`process-sleep-*`).
+- [x] open-stereo-expander, released, wrote subnormal samples after it went quiet (`process-sleep-*`): its filters' states are flushed (`a_silent_tail_decays_to_zero_not_to_subnormals`).
 - [x] open-lofi (moved first, as the test of the release path: its assets matched its v0.4.0 release in CI; its tags `open-lofi/v0.1.0` to `v0.4.0` are pushed after the merge)
 - [x] open-de-esser and open-parametric-eq (the two with no open pull requests; their tags are pushed after the merge)
 - [x] open-loudness-meter, open-spectrum-analyzer, open-stereo-scope, open-stereo-expander, open-utility, open-limiter, open-gate, open-transient-shaper (their open pull requests were closed first; their tags are pushed after the merge)
@@ -68,7 +68,7 @@ Move each group, then make its shared crate (ADR 0005).
 ## 5. After the move
 
 - [x] `identities_are_unique` (ADR 0010): `scripts/identities.py`, run with the scripts' tests in every CI run. It checks the plugins here against each other; checking the registry's rows waits for the registry to move in with the bundle.
-- [ ] open-clipper and open-rotary-speaker, unreleased, write subnormal samples after they go quiet (clap-validator's `process-sleep-*`). Fix each before its first release.
+- [x] open-clipper and open-rotary-speaker, unreleased, wrote subnormal samples after they went quiet (clap-validator's `process-sleep-*`): the clipper's oversampler and the rotary speaker's crossover flush their states (`a_silent_tail_decays_to_zero_not_to_subnormals` in each).
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
