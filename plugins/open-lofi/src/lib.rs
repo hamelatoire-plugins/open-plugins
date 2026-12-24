@@ -390,6 +390,15 @@ const fn layout(channels: u32) -> AudioIOLayout {
     }
 }
 
+/// Tells the host that the latency changed while processing. CLAP only lets a plugin report that
+/// from `activate`, so there it asks for a restart, and `activate` reports the new latency.
+fn latency_changed<P: Plugin>(context: &impl ProcessContext<P>, samples: u32) {
+    match context.plugin_api() {
+        PluginApi::Clap => context.request_restart(),
+        _ => context.set_latency_samples(samples),
+    }
+}
+
 impl Plugin for OpenLofi {
     const NAME: &'static str = "Open Lo-fi";
     const VENDOR: &'static str = "hamelatoire";
@@ -452,7 +461,7 @@ impl Plugin for OpenLofi {
         let factor = params.oversampling.value().factor();
         if factor != engine.oversampling() {
             engine.set_oversampling(factor);
-            context.set_latency_samples(engine.latency() as u32);
+            latency_changed(context, engine.latency() as u32);
             shared.latency.store(engine.latency(), Ordering::Relaxed);
         }
 

@@ -10,5 +10,5 @@ The curve adds harmonics above the host's Nyquist frequency, which would fold ba
 
 ## Consequences
 
-- Changing the oversampling changes the latency and clears the oversampler's filters, which clicks. It's a setup choice, not something to automate.
+- Changing the oversampling changes the latency and clears the oversampler's filters, which clicks. CLAP hosts are asked for a restart, since only `activate` may report a new latency there (`latency_changed`, `a_latency_change_while_processing_restarts_a_clap_host`). It's a setup choice, not something to automate.
 - With Saturate off its bypass is a pure delay of the oversampler's latency, so switching it doesn't shift the signal in time.

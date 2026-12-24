@@ -277,6 +277,15 @@ impl TransientShaperPlugin {
     }
 }
 
+/// Tells the host that the latency changed while processing. CLAP only lets a plugin report that
+/// from `activate`, so there it asks for a restart, and `activate` reports the new latency.
+fn latency_changed<P: Plugin>(context: &impl ProcessContext<P>, samples: u32) {
+    match context.plugin_api() {
+        PluginApi::Clap => context.request_restart(),
+        _ => context.set_latency_samples(samples),
+    }
+}
+
 impl Plugin for TransientShaperPlugin {
     const NAME: &'static str = "Open Transient Shaper";
     const VENDOR: &'static str = "hamelatoire";
@@ -357,7 +366,7 @@ impl Plugin for TransientShaperPlugin {
         let latency = shaper.latency();
         shaper.set(&self.params.settings());
         if shaper.latency() != latency {
-            context.set_latency_samples(shaper.latency() as u32);
+            latency_changed(context, shaper.latency() as u32);
             self.shared
                 .latency
                 .store(shaper.latency() as u32, Ordering::Relaxed);
@@ -533,6 +542,80 @@ mod tests {
         }
         set_plain(&params.attack, 33.3);
         assert!(presets::current(&params).is_none());
+    }
+
+    /// What the plugin asks of the host.
+    struct Host {
+        api: PluginApi,
+        transport: Transport,
+        latency: std::cell::Cell<Option<u32>>,
+        restarts: std::cell::Cell<u32>,
+    }
+
+    impl ActivateContext<TransientShaperPlugin> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute(&self, _task: ()) {}
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    impl ProcessContext<TransientShaperPlugin> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute_background(&self, _task: ()) {}
+        fn execute_gui(&self, _task: ()) {}
+        fn transport(&self) -> &Transport {
+            &self.transport
+        }
+        fn next_event(&mut self) -> Option<PluginNoteEvent<TransientShaperPlugin>> {
+            None
+        }
+        fn try_send_event(&mut self, event: PluginNoteEvent<TransientShaperPlugin>) -> Result<(), (PluginNoteEvent<TransientShaperPlugin>, nice_plug::context::process::SendEventError)> {
+            Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
+        }
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn request_restart(&self) {
+            self.restarts.set(self.restarts.get() + 1);
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    /// CLAP lets a plugin report a latency change only from `activate`.
+    #[test]
+    fn a_latency_change_while_processing_restarts_a_clap_host() {
+        for api in [PluginApi::Clap, PluginApi::Vst3] {
+            let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
+            let mut plugin = TransientShaperPlugin::default();
+            let layout = TransientShaperPlugin::AUDIO_IO_LAYOUTS[0];
+            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            assert!(plugin.activate(&layout, &config, &mut host));
+            let before = host.latency.take().expect("activate reports the latency");
+
+            let run = |plugin: &mut TransientShaperPlugin, host: &mut Host| {
+                let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+                plugin.process(&mut Buffer::default(), &mut aux, host);
+            };
+            run(&mut plugin, &mut host);
+            assert_eq!((host.latency.get(), host.restarts.get()), (None, 0), "nothing changed");
+
+            set_plain(&plugin.params.lookahead, 2.0);
+            run(&mut plugin, &mut host);
+            run(&mut plugin, &mut host);
+            if api == PluginApi::Clap {
+                assert_eq!((host.latency.get(), host.restarts.get()), (None, 1), "one restart, and no report from process");
+                assert!(plugin.activate(&layout, &config, &mut host));
+            } else {
+                assert_eq!(host.restarts.get(), 0);
+            }
+            assert!(host.latency.get().is_some_and(|after| after != before), "the new latency is reported");
+        }
     }
 }
 

@@ -23,5 +23,5 @@ The minimum is a monotonic queue and the average a running sum (recomputed from 
 
 ## Consequences
 
-- The latency is the lookahead (plus the true-peak span, [ADR 0004](0004-true-peak-detection.md)), reported to the host whenever it changes. Lookahead and True peak aren't automatable, since hosts only pick up a new latency between buffers.
+- The latency is the lookahead (plus the true-peak span, [ADR 0004](0004-true-peak-detection.md)), reported to the host whenever it changes. CLAP allows that only from `activate`, so there `process` asks for a restart instead (`latency_changed`, `a_latency_change_while_processing_restarts_a_clap_host`). Lookahead and True peak aren't automatable, since hosts only pick up a new latency between buffers.
 - `sample_peaks_never_pass_the_ceiling` runs loud sines, an inter-sample sine, noise bursts, clicks, square edges, fast level jumps and one-sided material through every combination of ceiling, lookahead, release mode, link and detection mode. `latency_matches_the_lookahead` checks that an impulse comes out exactly a reported latency later. Keep both passing.

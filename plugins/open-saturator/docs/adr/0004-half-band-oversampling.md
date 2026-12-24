@@ -13,7 +13,7 @@ A half-band filter has every other tap zero and its centre tap exactly ½. The i
 
 ## Latency
 
-The filters are linear-phase, so the delay is exact and known: stage `k` (from 0) delays by its centre tap `c` samples at its own input rate, which is `c / 2^k` host samples. That's 39 at 2x, 44.5 at 4x and 47.25 at 8x. A short delay at the highest rate rounds the total up to whole host samples: **0, 39, 45 and 48 samples** at 1x, 2x, 4x and 8x. The plugin reports this latency to the host, updates it when the factor changes, and delays the dry signal by the same amount, so the dry/wet mix never comb-filters.
+The filters are linear-phase, so the delay is exact and known: stage `k` (from 0) delays by its centre tap `c` samples at its own input rate, which is `c / 2^k` host samples. That's 39 at 2x, 44.5 at 4x and 47.25 at 8x. A short delay at the highest rate rounds the total up to whole host samples: **0, 39, 45 and 48 samples** at 1x, 2x, 4x and 8x. The plugin reports this latency to the host, updates it when the factor changes (for CLAP by asking for a restart, since only `activate` may report it: `latency_changed`, `a_latency_change_while_processing_restarts_a_clap_host`), and delays the dry signal by the same amount, so the dry/wet mix never comb-filters.
 
 ## Considered Options
 

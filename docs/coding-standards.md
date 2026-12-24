@@ -9,7 +9,7 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 - **No NaNs, infinities or denormals out.** Non-finite input is silence. Feedback paths and filter states are flushed. Each plugin has a test at extreme settings that checks every output sample is finite.
 - **No `unwrap`, `expect` or indexing that can panic in `process`.** A panic in a host takes the host down with it. Outside `process`, return errors to the caller; the editor shows them.
 - **Parameters are smoothed** where a jump would click. Footswitches fade.
-- **Latency is reported**, and only what the plugin's ADRs allow adds any. A change in latency is reported from `activate`, never mid-stream (Open Bass Pedalboard ADR 0078).
+- **Latency is reported**, and only what the plugin's ADRs allow adds any. In CLAP a change in latency is reported from `activate`, never mid-stream (Open Bass Pedalboard ADR 0078): `process` calls `request_restart` instead, as `latency_changed` in Open Limiter does.
 
 ## Saved identities
 
