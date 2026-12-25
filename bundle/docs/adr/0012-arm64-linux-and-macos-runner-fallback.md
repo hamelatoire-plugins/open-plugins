@@ -27,6 +27,8 @@ Most repositories build macOS on the org's self-hosted Mac (labels `self-hosted,
 - The macOS steps already work on both. Where `sudo` needs no password (GitHub's runner), the installer checks also install the package. On the Mac they check it without installing.
 - The repositories that already built on `macos-latest` are unchanged.
 
+**The bundle no longer does this.** It always builds on `macos-latest`. It compiles nothing, so the Mac's kept build files don't help it, the runner is free for a public repository, and the checks can install the package there.
+
 ## Considered Options
 
 - **Cross-compiling ARM64 on the x86_64 runner:** needs an ARM64 sysroot with ALSA, X11, GL and JACK for linking, and the tests couldn't run. GitHub's ARM runner is free for public repositories and builds natively.

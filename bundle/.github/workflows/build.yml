@@ -29,6 +29,9 @@ jobs:
   # - The daily run (and a manual run) releases a patch when the plugins' latest releases differ
   #   from the ones in the latest bundle (ADR 0004).
   # - Pushing a tag such as v0.2.0 releases that version as is.
+  # It also decides whether to build anything: a run that releases nothing builds only for a manual
+  # run or a pull request that changes more than docs or the bots. GitHub counts a skipped job as
+  # passed, so `Build windows` still satisfies the ruleset.
   version:
     name: Version
     runs-on: ubuntu-latest
@@ -38,6 +41,7 @@ jobs:
     outputs:
       version: ${{ steps.next.outputs.version }}
       release: ${{ steps.next.outputs.release }}
+      build: ${{ steps.next.outputs.build }}
       manifest: ${{ steps.manifest.outputs.manifest }}
     steps:
       - uses: actions/checkout@v4
@@ -51,13 +55,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           manifest='{}'
-          for repo in $(jq -r '.[].repo' plugins.json); do
+          repos=$(jq -r '.[].repo' plugins.json)
+          for repo in $repos; do
             if tag=$(gh api "repos/$ORG/$repo/releases/latest" --jq .tag_name 2>/dev/null); then
               manifest=$(jq -c --arg r "$repo" --arg t "$tag" '. + {($r): $t}' <<< "$manifest")
             else
               echo "::warning::$repo has no release yet, so it isn't in the bundle."
             fi
           done
+          if [[ "$manifest" == '{}' ]]; then
+            echo "::error::No plugin's latest release was found, so there is nothing to bundle"
+            exit 1
+          fi
           echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
           echo "Plugins: $manifest"
 
@@ -103,13 +112,27 @@ jobs:
               *) version="$major.$minor.$((patch + 1))" ;;
             esac
           fi
+
+          # A pull request's checkout is the pull request merged into its base, so HEAD^1 is the base.
+          build=$release
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            build=true
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            if grep -qvE '^(docs/.*|[^/]+\.md|\.gitignore|installer/find_new_plugins\.py|\.github/workflows/(release-bot|auto-author-assign)\.yml)$' <<< "$changed"; then
+              build=true
+            fi
+          fi
+
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "Version: $version (released: $release)"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Version: $version (built: $build, released: $release)"
 
   build:
     name: Build windows
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -139,9 +162,8 @@ jobs:
   build-macos:
     name: Build macos
     needs: version
-    # The org's self-hosted Mac (label macos-native), which needs Xcode installed. The job waits
-    # while that Mac is offline.
-    runs-on: [self-hosted, macos-native]
+    if: needs.version.outputs.build == 'true'
+    runs-on: macos-latest
     env:
       # Signing and notarization run only when these secrets are set (see the README).
       MACOS_APP_CERT_P12: ${{ secrets.MACOS_APP_CERT_P12 }}
@@ -196,10 +218,8 @@ jobs:
             --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
           xcrun stapler staple "$pkg"
 
-      # Each component package holds one bundle. Then, where sudo needs no password (a
-      # throwaway runner), installing the pkg puts every bundle in its folder under
-      # /Library/Audio/Plug-Ins. The self-hosted Mac asks for a password, and installing
-      # there would change that Mac.
+      # Each component package holds one bundle. Then installing the pkg puts every bundle in its
+      # folder under /Library/Audio/Plug-Ins.
       - name: Check the payload
         run: |
           pkg=$(ls build/macos/installer/*.pkg)
@@ -209,19 +229,14 @@ jobs:
           for component in build/macos/packages/*.pkg; do
             id=com.hamelatoire.bundle.$(basename "$component" .pkg)
             echo "== $id"
-            # On the self-hosted Mac every file carries com.apple.provenance, which can't be removed,
-            # and pkgbuild records it as a ._<Name> entry. The installer applies that entry back as
-            # an extended attribute and leaves no ._ file, so it isn't a second bundle.
+            # A Mac can put com.apple.provenance on every file, which can't be removed, and pkgbuild
+            # records it as a ._<Name> entry. The installer applies that entry back as an extended
+            # attribute and leaves no ._ file, so it isn't a second bundle.
             pkgutil --payload-files "$component" | grep -E '^\./[^/]+$' | grep -v '^\./\._' | tee "$RUNNER_TEMP/top.txt"
             [[ $(grep -cE '\.(vst3|clap|component)$' "$RUNNER_TEMP/top.txt") -eq 1 ]] ||
               { echo "::error::$id should hold exactly one bundle"; exit 1; }
             packages=$((packages + 1))
           done
-
-          if ! sudo -n true 2>/dev/null; then
-            echo "::notice::No passwordless sudo on this runner: the payload was checked without installing it"
-            exit 0
-          fi
 
           # Untick the Audio Unit format and the first plugin: only the other plugins' VST3 and
           # CLAP packages may be installed.
@@ -278,6 +293,7 @@ jobs:
   packages-deb:
     name: Linux package (.deb)
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -311,6 +327,7 @@ jobs:
   packages-rpm:
     name: Linux package (.rpm)
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     container: fedora:latest
     steps:
@@ -346,6 +363,7 @@ jobs:
   packages-arch:
     name: Linux package (Arch)
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     container: archlinux:latest
     steps:
@@ -391,6 +409,7 @@ jobs:
     name: Linux package (.deb, ARM64)
     continue-on-error: true
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -425,6 +444,7 @@ jobs:
     name: Linux package (.rpm, ARM64)
     continue-on-error: true
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04-arm
     container: fedora:latest
     steps:
@@ -461,6 +481,7 @@ jobs:
     name: Linux package (Arch, ARM64)
     continue-on-error: true
     needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     container: archlinux:latest
     steps:
