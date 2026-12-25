@@ -127,6 +127,12 @@ impl Default for Kit {
 }
 
 impl Kit {
+    /// Locks the sample table once, from `activate`: on macOS the first lock of a `Mutex`
+    /// allocates it, and otherwise that would be `sync`, on the audio thread.
+    pub fn prepare(&self) {
+        drop(self.samples.lock());
+    }
+
     pub fn sample(&self, pad: usize) -> Option<Arc<Sample>> {
         self.samples.lock().ok()?.get(pad)?.clone()
     }
