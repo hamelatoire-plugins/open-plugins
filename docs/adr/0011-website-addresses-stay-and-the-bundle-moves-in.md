@@ -12,7 +12,7 @@ Every address a user, a search engine or another site has for the family keeps w
 - the hub, `https://hamelatoire-plugins.github.io/`, and its card for each plugin;
 - each plugin's and the bundle's GitHub releases page and `releases/latest/download/...` links ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)).
 
-A plugin's site source moves here with the plugin, to `plugins/<repo>/site/`, but is still served from the plugin's repository: CI here publishes it to that repository's Pages ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)). No site moves under this repository's own Pages address (`/open-plugins/<repo>/`), and no address is replaced by a redirect. The same goes for every way of serving the sites that comes later: whatever does it has to keep these addresses.
+A plugin's site source moves here with the plugin, to `plugins/<repo>/site/`, but is still served from the plugin's repository: CI here publishes it to that repository's `gh-pages` branch ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)). No site moves under this repository's own Pages address (`/open-plugins/<repo>/`), and no address is replaced by a redirect. The same goes for every way of serving the sites that comes later: whatever does it has to keep these addresses.
 
 ## The bundle moves in
 

@@ -1,0 +1,105 @@
+name: Pages
+
+# Publishes each plugin's website to the gh-pages branch of its own repository, its release home,
+# which serves it at the address it has always had (ADR 0007, ADR 0011). A merge publishes the
+# sites it changed; a manual run publishes the plugin it names. Never runs for a pull request.
+# scripts/publish_site.py does the work.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - plugins/*/site/**
+      # The sites show these; they're copied in when a site is published.
+      - plugins/*/docs/screenshots/**
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: The plugin whose site to publish, by repository name (open-lofi)
+        required: true
+        type: string
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+jobs:
+  # The App check is here, not in the publish job, so that job never runs without the App: a job
+  # that names an environment that doesn't exist creates it, with no protection.
+  plan:
+    name: Plan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    outputs:
+      sites: ${{ steps.plan.outputs.sites }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_APP_CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          BEFORE: ${{ github.event.before }}
+          PLUGIN: ${{ inputs.plugin }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            scripts/publish_site.py plan --plugin="$PLUGIN" --github-output
+          else
+            scripts/publish_site.py plan --base="$BEFORE" --github-output
+          fi
+
+  # One job per site, each with a token for that one repository. The GitHub App's key is only in
+  # the release environment, as in build.yml's release job.
+  publish:
+    name: Publish ${{ matrix.repo }}
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    environment: release
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # One at a time per site. GitHub drops all but the newest waiting run, and a rerun can come
+    # late, so each run publishes main as it is now, not the commit that started it.
+    concurrency:
+      group: pages-${{ matrix.repo }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.plan.outputs.sites) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.repo }}
+          permission-contents: write
+
+      - id: push
+        name: Push the site to gh-pages
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPO: ${{ matrix.repo }}
+        run: scripts/publish_site.py push "$REPO" --github-output
+
+      # Reads public deployments, so this repository's own token is enough.
+      - name: Wait for GitHub Pages
+        if: steps.push.outputs.commit != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ matrix.repo }}
+          COMMIT: ${{ steps.push.outputs.commit }}
+        run: scripts/publish_site.py wait "$REPO" "$COMMIT"

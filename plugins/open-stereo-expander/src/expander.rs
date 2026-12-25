@@ -27,6 +27,10 @@ pub fn resonance_to_q(resonance: f32) -> f32 {
     MIN_Q * (MAX_Q / MIN_Q).powf(resonance.clamp(0.0, 1.0))
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// A two-pole state-variable filter in its topology-preserving form (Zavalishin, Simper), so
 /// its cutoff can move every few samples without clicks.
 #[derive(Clone, Copy, Default)]
@@ -69,6 +73,11 @@ impl Svf {
         let v2 = self.ic2 + self.g * v1;
         self.ic1 = 2.0 * v1 - self.ic1;
         self.ic2 = 2.0 * v2 - self.ic2;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.ic1.abs() < SILENCE && self.ic2.abs() < SILENCE {
+            self.ic1 = 0.0;
+            self.ic2 = 0.0;
+        }
         SvfOut { low: v2, high: x - self.k * v1 - v2 }
     }
 }
@@ -340,6 +349,45 @@ mod tests {
         assert!((full / half - 2.0).abs() < 0.01, "{half} {full}");
         // A sine in the middle of the band comes out at about its own level.
         assert!((full - 1.0 / 2f32.sqrt()).abs() < 0.05, "{full}");
+    }
+
+    /// Nothing but exact zeros leaves below this. It sits above the subnormals (under 1.2e-38), so
+    /// a decay toward them fails here even on a CPU set to flush them to zero.
+    const QUIETEST: f32 = 1e-35;
+
+    #[test]
+    fn a_silent_tail_decays_to_zero_not_to_subnormals() {
+        // The quietest Output setting.
+        let output_gain = 10f32.powf(-24.0 / 20.0);
+        for (sample_rate, high_pass, low_pass) in [(48_000.0, 150.0, 8000.0), (48_000.0, 20.0, 1000.0), (192_000.0, 2000.0, 20_000.0)] {
+            for resonance in [0.0, 1.0] {
+                for (depth, width, delay_ms, delay_depth) in [(0.5, 1.0, 8.0, 0.0), (0.01, 0.0, 0.5, 1.0), (1.0, 2.0, 30.0, 1.0)] {
+                    let mut e = Expander::new(sample_rate);
+                    e.set_band(high_pass, low_pass, resonance_to_q(resonance));
+                    let s = Settings { depth, width, delay_ms, delay_depth };
+                    for i in 0..4_800 {
+                        e.process(sine(440.0, i), 0.5 * sine(1000.0, i), s);
+                    }
+                    // The slowest band here, 20 Hz at full resonance, would take about 9 s to reach the subnormals.
+                    let silence = 10 * sample_rate as usize;
+                    let mut last = 0.0f32;
+                    for i in 0..silence {
+                        let (l, r) = e.process(0.0, 0.0, s);
+                        for listen in [Listen::Stereo, Listen::Mono, Listen::Side] {
+                            let (l, r) = listen.apply(l, r);
+                            for y in [l * output_gain, r * output_gain] {
+                                assert!(
+                                    y == 0.0 || y.abs() >= QUIETEST,
+                                    "{y:e} at {i}, {listen:?}, band {high_pass} to {low_pass} Hz, resonance {resonance}, {s:?}"
+                                );
+                                last = y;
+                            }
+                        }
+                    }
+                    assert_eq!(last, 0.0, "still sounding after {silence} samples");
+                }
+            }
+        }
     }
 
     #[test]

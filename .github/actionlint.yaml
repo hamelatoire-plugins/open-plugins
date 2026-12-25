@@ -12,3 +12,7 @@ paths:
       - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'
       # actionlint 1.7.12 predates `queue`, which GitHub documents for `concurrency`.
       - 'unexpected key "queue" for "concurrency" section'
+  .github/workflows/pages.yml:
+    ignore:
+      - 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"'
+      - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'
