@@ -106,3 +106,5 @@ name = "OpenMultibandCompressor"
 name = "ChannelStrip"
 [chorus]
 name = "OpenChorus"
+[vibrato]
+name = "OpenVibrato"
