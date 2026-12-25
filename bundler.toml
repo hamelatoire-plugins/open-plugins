@@ -100,3 +100,5 @@ name = "OpenWaveEditor"
 name = "KeyDetector"
 [compressor]
 name = "Compressor"
+[multiband_compressor]
+name = "OpenMultibandCompressor"
