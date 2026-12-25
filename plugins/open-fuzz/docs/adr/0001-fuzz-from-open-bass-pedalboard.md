@@ -11,7 +11,8 @@ Open Fuzz is the fuzz from Open Bass Pedalboard (ADR 0018 there, with the bias f
 - A transistor-style asymmetric clipper (`fuzz_curve`, soft on the positive side, hard at -0.75 on the negative), run through first-order ADAA and a 2x polyphase IIR half-band (`Oversampler`, 3 samples of latency).
 - **Bias** (`bias`, 0 to 100 %, default 100 %): the coupling capacitor's charge follows the clipper's output, 5 ms up and 250 ms down, and shifts the operating point, so a loud note sags and a decaying one sputters. At 0 the clipper is the static curve. A low-pass at 9 kHz after the clip keeps the even harmonics the bias adds from folding back.
 - Fuzz, Tone (a low-pass from 500 Hz to 8 kHz), Blend (clean fundamental below 250 Hz under the fuzz) and Level.
-- A bit-exact bypass when off, nothing added to the latency, no NaNs or denormals out.
+- A constant latency of 3 samples, the oversampler's, reported from `activate`. Off, the fuzz is a bit-exact bypass delayed by the same 3 samples: CLAP forbids a latency change outside `activate`, so the footswitch can't be allowed to change it. Leaving it unreported would put the track 3 samples late in the host.
+- No NaNs or denormals out.
 
 ## Why a separate plugin
 
@@ -19,7 +20,7 @@ The pedalboard is one plugin with seven slots. A fuzz on its own is what a bass 
 
 ## Built in this first version
 
-The DSP, the parameters and the plugin shell. The library builds and three tests pass (the bit-exact bypass, finite output at the extremes, and the bias changing a steady note). There is no editor yet: the plugin has no window, so it is driven from the host's generic parameter view.
+The DSP, the parameters and the plugin shell. The library builds and its tests cover the bypass, the latency, the footswitch's fade, finite output at the extremes and the bias changing a steady note. There is no editor yet: the plugin has no window, so it is driven from the host's generic parameter view.
 
 ## Next
 
