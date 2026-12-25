@@ -10,6 +10,7 @@ A pull request builds and tests the **affected** plugins: those whose directory 
 - **macOS builds on the Mac mini, which keeps `target/`** between runs, so most runs compile only the changed crates. Linux and Windows build on GitHub's runners, which are free for a public repository and don't queue behind the Mac mini. A hosted runner restores `target/` from the Actions cache keyed on `Cargo.lock`.
 - **A weekly run builds and tests every plugin,** so a plugin that nothing has touched for months still builds on the current toolchain.
 - Pushes to `main` build the affected plugins, and only the released ones ([ADR 0008](0008-per-plugin-releases-from-one-repository.md)) are packaged with installers and uploaded.
+- **Linting is its own workflow,** `lint.yml`, on a hosted Linux runner: actionlint on the workflows, and rustfmt and Clippy, through `scripts/lint.py`, on `xtask`, every shared crate and the plugins cleaned up so far. It runs in full on every pull request, so a change to it, to `scripts/lint.py` or to `.github/actionlint.yaml` affects no plugin.
 
 ## Considered Options
 

@@ -1,0 +1,58 @@
+name: Lint
+
+# Checks the workflows with actionlint, and the formatting and Clippy warnings of the packages
+# scripts/lint.py lists: xtask, the shared crates and the plugins cleaned up so far (ADR 0009).
+# Apart from build.yml, so a change here doesn't build every plugin and a complaint shows in a
+# minute. It has no path filter: a required check that never starts blocks its pull request.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The version .github/actionlint.yaml's ignores are written for. The checksum is the release's
+      # own: change both together. actionlint runs the runner's shellcheck on every `run:` script.
+      - name: actionlint
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v$VERSION/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml
+
+      # The toolchain build.yml uses. xtask needs no system libraries. The first plugin listed in
+      # scripts/lint.py, or a shared crate that uses egui, may need build.yml's "Install Linux
+      # dependencies" step here.
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !cancelled() }}
+        with:
+          components: rustfmt, clippy
+
+      - name: rustfmt and Clippy
+        if: ${{ !cancelled() }}
+        run: scripts/lint.py

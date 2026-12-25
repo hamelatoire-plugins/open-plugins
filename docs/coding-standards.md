@@ -28,7 +28,8 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 
 - **Edition 2021**, the stable toolchain. No nightly features.
 - **Format with rustfmt** using the root `rustfmt.toml` (`max_width = 140`, `use_small_heuristics = "Max"`, close to how the plugins are written now). A plugin is formatted in its own pull request after it moves, never in the move (ADR 0006).
-- **Clippy is clean** with `cargo clippy --workspace --all-targets -- -D warnings` for shared crates and new code. A plugin's existing warnings are fixed or allowed, with a reason, in its own pull request after it moves. `#[allow(...)]` names the lint and sits on the item, not the module.
+- **Clippy is clean** with `cargo clippy --all-targets -- -D warnings` for shared crates and new code. A plugin's existing warnings are fixed or allowed, with a reason, in its own pull request after it moves. `#[allow(...)]` names the lint and sits on the item, not the module.
+- **CI checks both** (`scripts/lint.py`, run by `lint.yml`) on `xtask`, every shared crate and the plugins in its `LINTED_PLUGINS`. The pull request that leaves a plugin clean adds it to the list.
 - **`unsafe` only where nice-plug or an FFI needs it,** with a `// SAFETY:` comment saying why it holds.
 - **`f32` for audio, `f64` for coefficient maths** where precision matters (filter design, long phase accumulators), as `dsp.rs` does.
 - **Units in names** when a value isn't obvious: `cutoff_hz`, `attack_ms`, `gain_db`, `delay_samples`.

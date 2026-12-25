@@ -69,6 +69,8 @@ Move each group, then make its shared crate (ADR 0005).
 
 - [x] `identities_are_unique` (ADR 0010): `scripts/identities.py`, run with the scripts' tests in every CI run. It checks the plugins here against each other; checking the registry's rows waits for the registry to move in with the bundle.
 - [x] open-clipper and open-rotary-speaker, unreleased, wrote subnormal samples after they went quiet (clap-validator's `process-sleep-*`): the clipper's oversampler and the rotary speaker's crossover flush their states (`a_silent_tail_decays_to_zero_not_to_subnormals` in each).
+- [x] Linters in CI (`lint.yml`, ADR 0009): actionlint on the workflows, rustfmt and Clippy on `xtask` and every shared crate.
+- [ ] Every plugin formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`. The first one also adds the Linux libraries it needs to `lint.yml`.
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
