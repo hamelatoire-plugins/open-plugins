@@ -112,3 +112,5 @@ name = "OpenVibrato"
 name = "OpenFlanger"
 [phaser]
 name = "OpenPhaser"
+[ring_modulator]
+name = "OpenRingModulator"
