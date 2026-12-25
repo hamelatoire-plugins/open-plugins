@@ -23,6 +23,8 @@ Adding a delayed copy to one channel and subtracting it from the other gives the
 
 The filters' cutoffs are recomputed every 16 samples while a knob turns, and the delay is read with linear interpolation, so turning Delay glides rather than clicks.
 
+Each filter is cleared once both its states are below 1e-20 (-400 dB), so after the input goes silent the new side decays to exact zeros rather than to subnormal samples, which clap-validator rejects (`a_silent_tail_decays_to_zero_not_to_subnormals`). Clearing the states one at a time would leave a tiny constant instead: each needs the other to decay.
+
 ## Considered Options
 
 - **A Haas delay on one channel:** wide, but it shifts the image to one side and its mono fold-down is a comb filter.
