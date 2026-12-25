@@ -48,11 +48,11 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 
 Move each group, then make its shared crate (ADR 0005).
 
-- [ ] Dynamics: open-compressor, open-multiband-compressor, open-channel-strip → `crates/dynamics`
-- [ ] Modulation: open-chorus, open-vibrato, open-flanger, open-phaser → `crates/lfo` (two versions to merge)
+- [ ] Dynamics: open-compressor, open-multiband-compressor, open-channel-strip (all moved) → `crates/dynamics`
+- [ ] Modulation: open-chorus, open-vibrato, open-flanger, open-phaser (all moved) → `crates/lfo` (two versions to merge)
 - [ ] Pitch and MIDI: open-pitch-shifter, open-pitch-to-midi, open-auto-pitch → `crates/notes` (two versions to merge)
-- [ ] open-ring-modulator with open-frequency-shifter → `crates/hilbert`
-- [ ] open-band-splitter with open-multiband-compressor → `crates/crossover`
+- [ ] open-ring-modulator with open-frequency-shifter (both moved) → `crates/hilbert`
+- [ ] open-band-splitter with open-multiband-compressor (both moved) → `crates/crossover`
 - [ ] IR: open-ir-loader, open-convolution-reverb → `crates/convolution`
 - [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
 
