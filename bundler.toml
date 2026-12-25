@@ -98,3 +98,5 @@ name = "OpenPadSampler"
 name = "OpenWaveEditor"
 [key_detector]
 name = "KeyDetector"
+[compressor]
+name = "Compressor"
