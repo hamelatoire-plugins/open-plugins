@@ -36,5 +36,5 @@ The ruleset covers only `main`, so it doesn't block `gh-pages`.
 
 - Nothing a user has installed, bookmarked or saved changes. The bundle needs no change.
 - Stars and watchers stay on the plugin repositories. Watching a release home still notifies of its releases.
-- Every plugin's release costs one extra API upload per asset. A release that fails half-way, here or there, is rerun from the workflow, which skips assets that are already uploaded.
+- Every plugin's release costs one extra API upload per asset. A release that fails half-way is rerun from the workflow. The rerun skips a release that is already published, but only if its notes name the same source commit and it has every asset; it never overwrites one ([ADR 0008](0008-per-plugin-releases-from-one-repository.md)). A draft left by an upload that stopped is deleted by hand first.
 - The release homes still count as 70 repositories in the organisation, with no code.

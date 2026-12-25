@@ -22,5 +22,8 @@ Open Bass Pedalboard ADR 0006, the same in every plugin: a merged pull request w
 
 - To release one plugin, keep the pull request to that plugin's directory. A pull request that changes two plugins and carries a label releases both.
 - A shared-crate fix that matters for sound or stability is released on purpose, with `release:all-affected`, or later with each plugin's next release.
-- Pushes to `main` still run one at a time, so two releases of one plugin can't take the same version.
+- Pushes to `main` still run one at a time, so two releases of one plugin can't take the same version. They wait in a queue of up to 100 (`queue: max`), because GitHub's default cancels a waiting run when a newer one arrives, and its release with it.
+- **A release can be rerun.** Each release's notes hold an invisible line with this repository and the full source commit, `<!-- built-from: … -->`, so don't remove it when editing them. `scripts/publish_release.py` skips publishing a complete release from the same commit and still tags it, and stops at the same version from any other commit. A short commit in the text wouldn't do: it can be ambiguous, and a commit's subject could contain it. Comparing the files wouldn't either, because a rebuild gives different bytes.
+- **A plugin already tagged at a commit keeps that version** when the commit's run is repeated, or when a label and a pushed tag name the same commit; the pushed tag wins if it comes first. A plugin already released from a later commit is left out, since that release has the change.
+- **A failed lookup stops the run.** Only an empty answer means no pull request, or no earlier release.
 - The bundle sees each plugin's new release in its repository, as today, and releases itself the next day (Open Plugins Bundle ADR 0004).

@@ -22,14 +22,21 @@ defaults:
   run:
     shell: bash
 
-# Pushes to main run one at a time.
+# Pushes to main run one at a time, and wait in a queue: by default a newer waiting run cancels an
+# older one, and the release its label asked for is lost (ADR 0008). GitHub refuses `queue: max` with
+# `cancel-in-progress: true`, and doesn't say whether an expression counts, so nothing here has both.
+# A pull request's runs each get a group of their own here, and its jobs have one per job instead,
+# where a newer run's job cancels the older run's. On other runs those groups are unique.
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: build-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  queue: max
 
 jobs:
   affected:
     name: Affected
+    concurrency:
+      group: affected-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -64,9 +71,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             scripts/release_plan.py --tag "${GITHUB_REF#refs/tags/}" --github-output
           elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
-            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[0].labels[].name]|join(",")' 2>/dev/null || true)
-            echo "Labels: ${labels:-none}"
-            scripts/release_plan.py --base "$BEFORE" --labels "$labels" --github-output
+            scripts/release_plan.py --base "$BEFORE" --repository "$GITHUB_REPOSITORY" --github-output
           else
             echo 'releases=[]' >> "$GITHUB_OUTPUT"
             echo 'any=false' >> "$GITHUB_OUTPUT"
@@ -152,6 +157,9 @@ jobs:
           - { name: linux-arm64 }
           - { name: macos-universal }
     name: Build ${{ matrix.name }}
+    concurrency:
+      group: build-job-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
     runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.macos_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
     env:
       RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name == 'linux' || matrix.name == 'linux-arm64' || (matrix.name == 'macos-universal' && needs.affected.outputs.macos == 'true')) }}
@@ -211,9 +219,7 @@ jobs:
         if: env.RUN == 'true' && needs.affected.outputs.release == 'true'
         run: |
           py=$(command -v python3 || command -v python)
-          "$py" -c 'import json, os; [print(r["repo"], r["version"]) for r in json.loads(os.environ["RELEASES"])]' | while read -r repo version; do
-            "$py" scripts/set_version.py "$repo" "$version"
-          done
+          "$py" scripts/set_version.py --releases "$RELEASES"
 
       - name: Test
         if: env.RUN == 'true'
@@ -288,6 +294,9 @@ jobs:
   # only x86_64 packages gets no ARM64 ones, as before.
   linux-packages:
     name: Linux package (${{ matrix.format }}, ${{ matrix.arch }})
+    concurrency:
+      group: linux-package-${{ matrix.format }}-${{ matrix.arch }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
     needs: [affected, build]
     if: needs.affected.outputs.packaged != ''
     strategy:
@@ -345,6 +354,9 @@ jobs:
   # Windows isn't built on a pull request, so it's validated on the other runs only.
   validate:
     name: Validate ${{ matrix.name }}
+    concurrency:
+      group: validate-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
     needs: [affected, build]
     if: needs.affected.outputs.packaged != ''
     continue-on-error: true
@@ -424,6 +436,9 @@ jobs:
   # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
   package:
     name: Package
+    concurrency:
+      group: package-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
     needs: [affected, build, linux-packages]
     # The Linux packages are skipped when nothing is packaged, which mustn't skip this.
     if: >-
@@ -461,12 +476,16 @@ jobs:
   # vX.Y.Z, with the same asset names as before, so installed plugins' update check, each site's
   # download button and the bundle keep working (ADR 0007), then tags this repository <repo>/vX.Y.Z
   # (ADR 0008). The GitHub App's key is only in the release environment, which only main and
-  # release tags can use.
+  # release tags can use. Every step can be run again (scripts/publish_release.py). A label and a
+  # pushed tag run in different workflow groups, so one plugin's release jobs share a group here.
   release:
     name: Release ${{ matrix.repo }}
     needs: [affected, package]
     if: needs.affected.outputs.release == 'true'
     environment: release
+    concurrency:
+      group: release-${{ matrix.repo }}
+      queue: max
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -476,6 +495,19 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.affected.outputs.releases) }}
     steps:
+      - name: Check that the release App is set up
+        env:
+          CLIENT_ID: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY != '' }}
+        run: |
+          missing=()
+          [[ -n "$CLIENT_ID" ]] || missing+=("the RELEASE_APP_CLIENT_ID variable")
+          [[ "$HAS_KEY" == true ]] || missing+=("the release environment's RELEASE_APP_PRIVATE_KEY secret")
+          if [[ ${#missing[@]} -gt 0 ]]; then
+            for m in "${missing[@]}"; do echo "::error::Nothing was published: $m isn't set (ADR 0013)"; done
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -493,51 +525,21 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: ${{ matrix.repo }}
 
-      - name: Refuse a release with fewer kinds of asset than the last one
-        env:
-          GH_TOKEN: ${{ steps.token.outputs.token }}
-          HOME_REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
-          VERSION: ${{ matrix.version }}
-        run: |
-          previous=$(gh release view -R "$HOME_REPO" --json tagName --jq .tagName 2>/dev/null || true)
-          if [[ -z "$previous" ]]; then
-            echo "No earlier release in $HOME_REPO"
-            exit 0
-          fi
-          if [[ "$previous" == "v$VERSION" ]]; then
-            echo "::error::$HOME_REPO already has v$VERSION"
-            exit 1
-          fi
-          mapfile -t old < <(gh release view "$previous" -R "$HOME_REPO" --json assets --jq '.assets[].name')
-          mapfile -t new < <(ls "release/${{ matrix.repo }}")
-          scripts/check_assets.py "${previous#v}" "$VERSION" "${old[@]}" -- "${new[@]}"
-
+      # Refuses a release with fewer kinds of asset than the last one, and skips one that an earlier
+      # attempt already published from this commit.
       - name: Publish the release in ${{ matrix.repo }}
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           HOME_REPO: ${{ github.repository_owner }}/${{ matrix.repo }}
-          VERSION: ${{ matrix.version }}
-          TITLE: ${{ matrix.title }}
           REPO: ${{ matrix.repo }}
+          TITLE: ${{ matrix.title }}
+          VERSION: ${{ matrix.version }}
         run: |
-          previous=$(git tag --list "$REPO/v*" --sort=-v:refname | grep -vx "$REPO/v$VERSION" | head -n 1 || true)
-          {
-            echo "Built from [${GITHUB_REPOSITORY}@${GITHUB_SHA::7}](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/plugins/$REPO), where this plugin's source now lives."
-            echo
-            echo "## Changes"
-            echo
-            git log --format='- %s' ${previous:+"$previous"..}HEAD -- "plugins/$REPO" | head -n 50
-          } > notes.md
-          gh release create "v$VERSION" release/"$REPO"/* -R "$HOME_REPO" \
-            --title "$TITLE v$VERSION" --notes-file notes.md
+          scripts/publish_release.py publish --repo "$REPO" --version "$VERSION" --title "$TITLE" \
+            --assets "release/$REPO" --home "$HOME_REPO" --source "$GITHUB_REPOSITORY"
 
       - name: Tag this repository ${{ matrix.tag }}
         env:
-          TAG: ${{ matrix.tag }}
-        run: |
-          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-            echo "$TAG already exists"
-          else
-            git tag "$TAG" "$GITHUB_SHA"
-            git push origin "refs/tags/$TAG"
-          fi
+          REPO: ${{ matrix.repo }}
+          VERSION: ${{ matrix.version }}
+        run: scripts/publish_release.py tag --repo "$REPO" --version "$VERSION"
