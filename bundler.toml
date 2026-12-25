@@ -102,3 +102,5 @@ name = "KeyDetector"
 name = "Compressor"
 [multiband_compressor]
 name = "OpenMultibandCompressor"
+[channel_strip]
+name = "ChannelStrip"
