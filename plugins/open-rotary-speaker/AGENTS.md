@@ -6,7 +6,7 @@ A rotary speaker plugin (VST3 and CLAP) in Rust, built with nice-plug and egui. 
 ## Commands
 
 ```sh
-cargo test --lib
+cargo test -p rotary --lib
 cargo xtask bundle rotary --release
 cargo run --release --bin rotary-standalone -- --input-device ""
 ```
@@ -19,7 +19,6 @@ cargo run --release --bin rotary-standalone -- --input-device ""
 
 ## Rules
 
-- `process` allocates nothing and never locks (`assert_process_allocs`).
 - The lows below the crossover are never delayed; the bass stays solid.
 - Mix 0 is a bit-exact bypass, and nothing adds latency.
 - Parameter ids, enum ids and the CLAP and VST3 ids are saved by hosts: never rename them.

@@ -9,7 +9,7 @@ changing the tracker.
 ## Commands
 
 ```sh
-cargo test --lib                              # tracker, voices and bypass tests
+cargo test -p open_bass_synth --lib  # tracker, voices and bypass tests
 cargo run --release --bin bass-synth-standalone -- --input-device ""
 ```
 
@@ -27,5 +27,4 @@ cargo run --release --bin bass-synth-standalone -- --input-device ""
 - **Bit-exact bypass when off:** `synth_is_silent_and_exact_when_off`.
 - **No latency:** the pitch check only reads past samples, so `activate` reports zero.
 - **Saved identities are permanent:** parameter `#[id]`s, enum variant `#[id]`s and the CLAP and VST3
-  ids. Add new ones beside the old ones.
-- **GPL-3.0-or-later:** the project's licence.
+  ids.
