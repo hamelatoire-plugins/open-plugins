@@ -110,3 +110,5 @@ name = "OpenChorus"
 name = "OpenVibrato"
 [flanger]
 name = "OpenFlanger"
+[phaser]
+name = "OpenPhaser"
