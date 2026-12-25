@@ -104,3 +104,5 @@ name = "Compressor"
 name = "OpenMultibandCompressor"
 [channel_strip]
 name = "ChannelStrip"
+[chorus]
+name = "OpenChorus"
