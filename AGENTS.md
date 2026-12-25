@@ -1,50 +1,61 @@
 # Open Plugins
 
-The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace, with the code they used to copy as shared crates. It is being set up: the workspace and CI are built (ADRs 0001, 0002, 0004, 0009), the other ADRs are `proposed`, and the plugins are moving in. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. `docs/roadmap.md` is the plan and what's left: work from it, and tick items off in the pull request that does them. `docs/coding-standards.md` is how code, tests and docs are written here: follow it. `docs/glossary.md` says what the words in these docs mean.
+The monorepo for the hamelatoire-plugins family: every plugin's source in one Cargo workspace. Plugins are still moving in, and the files they copied from each other are becoming shared crates.
+
+## Read before you start
+
+- **Changing a plugin:** `plugins/<repo>/AGENTS.md`. Its rules add to these.
+- **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
+- **Writing code, tests, an ADR or other docs:** `docs/coding-standards.md`.
+- **Picking what to do next, or finishing something on the plan:** `docs/roadmap.md`. Its opening line says how to record a finished item.
+- **An unfamiliar word,** such as release home, move or saved identity: `docs/glossary.md`.
 
 ## Commands
+
+Run from the root. A crate's name is in its `Cargo.toml` and often differs from its directory's: `plugins/open-loudness-meter` is `loudness`.
 
 ```sh
 cargo test -p <crate> --lib                      # one plugin's or shared crate's tests
 cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
-python3 -m unittest discover -s scripts          # the scripts' tests
+python3 -m unittest discover -s scripts          # the scripts' tests, and that no two plugins share an identity
 actionlint .github/workflows/*.yml               # the workflows
 scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
 scripts/affected.py --base main                  # what CI would build for this branch
-scripts/identities.py                            # no two plugins share an identity
 ```
 
 ## Where things are
 
-- `Cargo.toml`: the workspace, its members (`xtask`, `plugins/*`, `crates/*`), the one nice-plug pin under `[workspace.dependencies]` and the release profile (ADR 0001, ADR 0004).
-- `bundler.toml`: every plugin's bundle name, keyed by crate name. A move adds the plugin's entry.
-- `scripts/move-plugin.sh <repo>`: moves a plugin in with its history and wires it to the workspace (ADR 0006). Merge its pull request with a merge commit.
-- `scripts/release_plan.py`, `scripts/set_version.py`, `scripts/package.py` and `scripts/check_assets.py`: which plugins a merge or tag releases and as which version, the version stamp, each plugin's release zips and `latest.json`, and the check that a release never drops a kind of asset its last one had (ADR 0007, ADR 0008).
-- `scripts/publish_release.py`: publishes a plugin's release in its release home with its notes, then tags this repository; safe to rerun (ADR 0007, ADR 0008).
-- `scripts/publish_site.py`: commits a plugin's `site/` and screenshots to the `gh-pages` branch of its release home; `.github/workflows/pages.yml` runs it for the sites a merge to `main` changed, or for one plugin by hand (ADR 0007, ADR 0011). To try it, `scripts/publish_site.py push <repo> --remote <a bare repository>`.
-- `scripts/identities.py`: fails if two plugins here share a CLAP ID, VST3 class ID, AU code, installer `AppId` or bundle name. Its test, `identities_are_unique`, runs with the scripts' tests in every CI run (ADR 0010).
-- `scripts/affected.py`: which plugins and crates a change affects; `.github/workflows/build.yml` builds and tests those, one job per platform (ADR 0009).
-- `.github/workflows/lint.yml` and `scripts/lint.py`: actionlint on the workflows, and rustfmt and Clippy on `xtask`, every shared crate and the plugins in `LINTED_PLUGINS`. A plugin joins that list in the pull request that cleans it up (ADR 0009).
-- `scripts/plugin_root.py` and `scripts/plugin_installers.py`: run a plugin's own `au/` and `installer/` scripts from the workspace, as `build.yml` does for the plugins it packages (ADR 0012). To run one by hand: `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
-- `plugins/<repo>/`: one plugin, named after its repository, with its own `AGENTS.md`, `docs/adr/`, `site/` and installers (ADR 0004). Read the plugin's `AGENTS.md` before changing it; its rules still apply.
+Each script's docstring and each workflow's opening comment say what it does and how to run it.
+
+- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, `au/` and `installer/` (ADR 0004).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
-- `docs/adr/`: decisions about the repository as a whole. A plugin's own ADRs stay in its directory with their old numbers.
+- `bundler.toml`: every plugin's bundle name, keyed by crate name.
+- **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
+- **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
+- **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
+- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011). After a release, the `update-website` skill brings a plugin's `site/` up to date.
+- **A plugin's own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 
 ## Rules
 
+- **The audio thread is real-time safe:** nothing in `process` allocates, locks, waits or does I/O.
+- **Saved identities never change,** in a move or after it: CLAP and VST3 IDs, AU codes, parameter, enum variant and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010). Renaming one breaks saved sessions and installs, so add new ones beside the old ones.
+- **`src/user_presets.rs` is one file copied into 13 plugins** until it becomes `crates/presets` (ADR 0005): make a fix in every copy, in one pull request, and keep plugin-specific code out of it. Open Pad Sampler's is a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
-- **Releases go to the plugin's own repository**, tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads. Never archive or delete a plugin's repository: installed plugins check it for updates (ADR 0007). Archiving waits for roadmap stage 6, and deleting never comes (ADR 0013). Once a plugin is released from here, only this repository releases it.
+- **Shared DSP crates don't depend on nice-plug** (ADR 0005).
+- **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).
+- **Release homes stay live:** installed plugins check them for updates. They are never deleted, and archived only at roadmap stage 6 (ADR 0013).
 - **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate (ADR 0008). Leave labels to the user unless they name one.
-- **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/`, published to its release home (ADR 0011).
-- **Saved identities never change** in a move: CLAP and VST3 IDs, AU codes, parameter and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010).
-- **Shared DSP crates don't depend on nice-plug** and are real-time safe (ADR 0005).
+- **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/` (ADR 0011).
 - **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).
 - **GPL-3.0-or-later**, and only GPL-compatible dependencies (ADR 0002).
 
 ## Pull requests
 
-- **Squash every pull request**, including with auto-merge: `gh pr merge --auto --squash`. The one exception is a plugin's move (ADR 0006), which is merged with a merge commit so the plugin's history stays. Rebase merging is off.
-- **Never turn on auto-merge for a move.** Auto-merge uses the method picked last, which is squash here; PR #5 was squashed that way. Merge a move by hand: `gh pr merge <n> --merge`.
-- **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub authors a merge it makes with the account's commit email, which put a personal address in public commits.
-- Commit with the GitHub noreply address. The repository will be public, so personal email addresses, local paths and credentials stay out of commits.
-- Stage files by exact path.
+- **Squash every pull request**, including with auto-merge: `gh pr merge --auto --squash`. The one exception is a plugin's move: merge it by hand with `gh pr merge <n> --merge`, which keeps its history (ADR 0006). Auto-merge would squash it, as it did PR #5.
+- **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub otherwise authors the merge with the account's commit email, which put a personal address in public commits.
+- **Commit with the GitHub noreply address.** The repository is public: personal email addresses, local paths and credentials stay out of commits.
+- **Stage files by exact path.**
+- **Show visible changes with screenshots** in the description, or say there's nothing visible.
+- **`Build windows` passes on a pull request without building Windows** (ADR 0012). For a change that could break it, run `build.yml` by hand on the branch; that builds every plugin.
+- **The "Protect main" ruleset requires `Build windows`, `Build linux` and `Build macos-universal` by name.** Renaming one of those jobs means updating the ruleset.

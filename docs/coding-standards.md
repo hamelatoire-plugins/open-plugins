@@ -4,7 +4,7 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 
 ## Real-time code
 
-- **Nothing on the audio thread allocates, locks, waits or does I/O.** Buffers are sized when the sample rate is set (`initialize`, or a `prepare`/`new` taking the maximum block size). Every plugin keeps nice-plug's `assert_process_allocs` feature on, and a test named `processing_never_allocates` (or `*_never_allocates` in a shared crate) runs `process` inside `nice_assert_no_alloc::assert_no_alloc`.
+- **Everything on the audio thread is real-time safe:** it never allocates, locks, waits or does I/O. Buffers are sized when the sample rate is set (`initialize`, or a `prepare`/`new` taking the maximum block size). Every plugin keeps nice-plug's `assert_process_allocs` feature on, which makes a debug build fail when `process` allocates, and a test named `processing_never_allocates` (or `*_never_allocates` in a shared crate) runs `process` inside `nice_assert_no_alloc::assert_no_alloc`.
 - **Hand work to and from other threads without locking on the audio side:** atomics, a mailbox or a `try_lock` that skips the work when it fails. Things built off the audio thread are retired, not dropped, on it.
 - **No NaNs, infinities or denormals out.** Non-finite input is silence. Feedback paths and filter states are flushed. Each plugin has a test at extreme settings that checks every output sample is finite.
 - **No `unwrap`, `expect` or indexing that can panic in `process`.** A panic in a host takes the host down with it. Outside `process`, return errors to the caller; the editor shows them.
@@ -55,5 +55,6 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 - **ADRs are short:** the decision first, then "Considered Options" and "Consequences". Status in the front matter: `proposed`, `accepted` or `accepted (built)`.
 - **Plain, British English** (licence, colour, normalise), short sentences, the active voice. Name the file, function or test rather than describing it.
 - **Comments say why,** not what the next line does.
-- **Commits** are in the imperative ("Add the octave down to the freeze"), from the GitHub noreply address, with no personal email, local paths or credentials. Stage files by exact path. Pull requests are squashed, so the pull request's title is the commit on `main`; a plugin's move is the one merge commit (ADR 0006). A merge made by GitHub is authored with the account's commit email, so `gh pr merge` always passes `--author-email` with the noreply address, and a merge on the website picks the noreply address in the merge box.
-- **Pull requests show visible changes with screenshots,** or say there's nothing visible.
+- **Commits** are in the imperative ("Add the octave down to the freeze"). Pull requests are squashed, so a pull request's title is the commit on `main` and a line in the release notes (ADR 0013).
+- **Merging, addresses and screenshots:** the pull request rules in the root `AGENTS.md`. Merging on the website, pick the noreply address in the merge box.
+- **Each fact has one home.** What holds for every plugin goes in the root `AGENTS.md` or here, and a plugin's `AGENTS.md` holds only what is particular to it: its map, its own rules and the tests that hold them, and which of its identities are saved. Beside each `AGENTS.md`, a `CLAUDE.md` with the one line `@AGENTS.md` makes Claude Code load it.

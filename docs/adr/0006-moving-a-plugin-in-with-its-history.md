@@ -11,6 +11,7 @@ A plugin moves in one pull request, with every commit it had:
 3. Here, on a branch: `git fetch <clone> main --tags`, then `git merge --allow-unrelated-histories FETCH_HEAD`.
 4. In the same pull request: add it to the workspace's `members`, delete what the workspace holds once (`xtask/`, `.github/`, `Cargo.lock`, `.cargo/`), move its `bundler.toml` entry into the root one, point its nice-plug at `workspace = true`, and check that `cargo test -p <crate>` and `cargo xtask bundle <crate> --release` pass and that the bundles match the last release's names and layout. Merge the pull request with a merge commit, never a squash: every other pull request is squashed, and a squash would fold the plugin's history into one commit. Merge it by hand (`gh pr merge <n> --merge --author-email <noreply address>`), never with auto-merge, which uses whichever method was picked last.
 5. Once merged, turn the plugin's repository into a release home ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)) and transfer its open issues here with `gh issue transfer`, labelled `plugin:<repo>`.
+6. In a pull request after the move, delete what the root now says for every plugin: its `.claude/skills/update-website/`, and in its `AGENTS.md` the pull request, licence and general real-time rules. Point its `cargo test` at `-p <crate>`.
 
 Shared crates come after, in their own pull requests ([ADR 0005](0005-shared-crates-instead-of-copied-files.md)).
 

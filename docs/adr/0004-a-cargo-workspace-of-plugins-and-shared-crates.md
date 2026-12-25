@@ -15,7 +15,7 @@ docs/adr/               decisions about the repository as a whole
 .github/workflows/      one build.yml and one pages job for every plugin
 ```
 
-A plugin's directory is its old repository minus what the workspace now holds once: `xtask/`, `.github/`, `.github/set_version.py`, `Cargo.lock` and the release profile. Everything else stays with the plugin, including its own `docs/adr/` with its old numbers, its `AGENTS.md` and its `README.md`. Claude Code and other agents read the root `AGENTS.md` and the plugin's own when working in `plugins/<repo>/`.
+A plugin's directory is its old repository minus what the workspace now holds once: `xtask/`, `.github/`, `.github/set_version.py`, `Cargo.lock`, the release profile and the `update-website` skill (`.claude/skills/`). Everything else stays with the plugin, including its own `docs/adr/` with its old numbers, its `AGENTS.md` and its `README.md`. Claude Code and other agents read the root `AGENTS.md` and the plugin's own when working in `plugins/<repo>/`.
 
 The crate names don't change (`bass_pedalboard`, `chorus`, …), so `cargo xtask bundle bass-pedalboard --release` works as before and writes to the shared `target/bundled/`.
 
