@@ -11,7 +11,7 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 - [x] Each plugin's Audio Unit, installers, Linux packages and host validators in `build.yml`, built with the plugin's own scripts for the plugins being released, and the affected ones on a pull request (ADR 0012).
 - [x] The release job: per-plugin tags `<repo>/vX.Y.Z`, version stamping, and publishing to the plugin's own repository with `latest.json` (ADR 0007, ADR 0008). It refuses a release with fewer kinds of asset than the plugin's last one.
 - [ ] The release App (yours to create): a GitHub App on the organisation with contents write access to the release homes, its client ID as the `RELEASE_APP_CLIENT_ID` variable and its key as the `RELEASE_APP_PRIVATE_KEY` secret of a `release` environment that only `main` and `<repo>/v*` tags may use (ADR 0007, ADR 0013).
-- [ ] The Pages push of `plugins/<repo>/site/` to each release home, keeping every address as it is (ADR 0007, ADR 0011).
+- [x] The Pages push of `plugins/<repo>/site/` to each release home, keeping every address as it is (ADR 0007, ADR 0011).
 - [ ] A first release through it: a patch of one released plugin, checked end to end (its update check sees `latest.json`, its site's download button gets the new assets, the bundle picks it up the next day), with its release home's workflows retired in the same step (ADR 0013).
 - [ ] Release homes for the plugins created here, before their first release: open-amp-drive, open-octaver and open-correlation-meter have no repository yet (ADR 0013).
 - [x] A `scripts/move-plugin.sh` that runs ADR 0006's steps 2 to 4 for one repository.
