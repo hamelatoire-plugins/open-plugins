@@ -108,3 +108,5 @@ name = "ChannelStrip"
 name = "OpenChorus"
 [vibrato]
 name = "OpenVibrato"
+[flanger]
+name = "OpenFlanger"
