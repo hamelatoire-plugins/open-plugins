@@ -47,6 +47,10 @@ class Affected(unittest.TestCase):
                     ".github/workflows/pages.yml", ".github/workflows/auto-author-assign.yml",
                     "plugins/.gitkeep"], False, [])
 
+    def test_the_linters_affect_nothing(self):
+        self.check([".github/workflows/lint.yml", ".github/actionlint.yaml", "scripts/lint.py",
+                    "scripts/test_lint.py", "rustfmt.toml"], False, [])
+
     def test_the_workspace_and_the_build_affect_everything(self):
         for path in ["Cargo.toml", "Cargo.lock", "xtask/src/main.rs", "bundler.toml",
                      ".github/workflows/build.yml", "scripts/affected.py", ".cargo/config.toml"]:

@@ -27,7 +27,10 @@ IGNORED = [
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    re.compile(r"^\.github/workflows/(pages|auto-author-assign)\.yml$"),
+    re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint)\.yml$"),
+    # The linters' settings and lists: lint.yml runs in full on every change.
+    re.compile(r"^\.github/actionlint\.yaml$"),
+    re.compile(r"^scripts/(test_)?lint\.py$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
 ]

@@ -9,6 +9,7 @@ cargo test -p <crate> --lib                      # one plugin's or shared crate'
 cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
 python3 -m unittest discover -s scripts          # the scripts' tests
 actionlint .github/workflows/*.yml               # the workflows
+scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
 scripts/affected.py --base main                  # what CI would build for this branch
 scripts/identities.py                            # no two plugins share an identity
 ```
@@ -22,6 +23,7 @@ scripts/identities.py                            # no two plugins share an ident
 - `scripts/publish_site.py`: commits a plugin's `site/` and screenshots to the `gh-pages` branch of its release home; `.github/workflows/pages.yml` runs it for the sites a merge to `main` changed, or for one plugin by hand (ADR 0007, ADR 0011). To try it, `scripts/publish_site.py push <repo> --remote <a bare repository>`.
 - `scripts/identities.py`: fails if two plugins here share a CLAP ID, VST3 class ID, AU code, installer `AppId` or bundle name. Its test, `identities_are_unique`, runs with the scripts' tests in every CI run (ADR 0010).
 - `scripts/affected.py`: which plugins and crates a change affects; `.github/workflows/build.yml` builds and tests those, one job per platform (ADR 0009).
+- `.github/workflows/lint.yml` and `scripts/lint.py`: actionlint on the workflows, and rustfmt and Clippy on `xtask`, every shared crate and the plugins in `LINTED_PLUGINS`. A plugin joins that list in the pull request that cleans it up (ADR 0009).
 - `scripts/plugin_root.py` and `scripts/plugin_installers.py`: run a plugin's own `au/` and `installer/` scripts from the workspace, as `build.yml` does for the plugins it packages (ADR 0012). To run one by hand: `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `AGENTS.md`, `docs/adr/`, `site/` and installers (ADR 0004). Read the plugin's `AGENTS.md` before changing it; its rules still apply.
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
