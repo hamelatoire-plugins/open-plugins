@@ -122,3 +122,5 @@ name = "Pitch to MIDI"
 name = "IRLoader"
 [open_bitcrusher]
 name = "OpenBitcrusher"
+[nam_player]
+name = "NAMPlayer"
