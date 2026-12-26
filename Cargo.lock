@@ -3215,6 +3215,7 @@ dependencies = [
 name = "open_test_tone"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4322,6 +4323,7 @@ dependencies = [
 name = "tap_tempo_clock"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4330,6 +4332,7 @@ dependencies = [
 name = "tape-stop"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4411,6 +4414,7 @@ dependencies = [
 name = "tilt_eq"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -4577,6 +4581,7 @@ dependencies = [
 name = "trance-gate"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4813,6 +4818,7 @@ dependencies = [
 name = "vocoder"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4832,6 +4838,7 @@ dependencies = [
 name = "wah"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4901,6 +4908,7 @@ dependencies = [
 name = "wave-editor"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "hound",
  "nice-assert-no-alloc",

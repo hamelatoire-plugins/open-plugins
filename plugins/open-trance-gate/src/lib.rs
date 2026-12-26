@@ -155,6 +155,9 @@ nice_export_clap!(TranceGate);
 nice_export_vst3!(TranceGate);
 
 #[cfg(test)]
+conformance::conforms!(TranceGate);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

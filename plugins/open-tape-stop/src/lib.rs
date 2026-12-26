@@ -174,6 +174,9 @@ nice_export_clap!(TapeStop);
 nice_export_vst3!(TapeStop);
 
 #[cfg(test)]
+conformance::conforms!(TapeStop);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

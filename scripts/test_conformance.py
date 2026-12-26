@@ -38,17 +38,9 @@ open-reverb
 open-ring-modulator
 open-step-sequencer
 open-stereo-expander
-open-tap-tempo-midi-clock
-open-tape-stop
-open-test-tone
-open-tilt-eq
-open-trance-gate
 open-tremolo
 open-utility
 open-vibrato
-open-vocoder
-open-wah
-open-wave-editor
 """.split()
 
 

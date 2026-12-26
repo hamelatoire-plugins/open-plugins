@@ -117,3 +117,6 @@ impl Vst3Plugin for TapTempoClock {
 
 nice_export_clap!(TapTempoClock);
 nice_export_vst3!(TapTempoClock);
+
+#[cfg(test)]
+conformance::conforms!(TapTempoClock);

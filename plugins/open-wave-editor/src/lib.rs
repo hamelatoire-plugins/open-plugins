@@ -202,6 +202,9 @@ nice_export_clap!(OpenWaveEditor);
 nice_export_vst3!(OpenWaveEditor);
 
 #[cfg(test)]
+conformance::conforms!(OpenWaveEditor);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

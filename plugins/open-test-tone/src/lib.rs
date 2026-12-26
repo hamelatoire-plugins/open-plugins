@@ -204,3 +204,6 @@ impl Vst3Plugin for TestToneGenerator {
 
 nice_export_clap!(TestToneGenerator);
 nice_export_vst3!(TestToneGenerator);
+
+#[cfg(test)]
+conformance::conforms!(TestToneGenerator);

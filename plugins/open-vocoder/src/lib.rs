@@ -125,6 +125,9 @@ nice_export_clap!(OpenVocoder);
 nice_export_vst3!(OpenVocoder);
 
 #[cfg(test)]
+conformance::conforms!(OpenVocoder);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
