@@ -224,6 +224,13 @@ class Dry(unittest.TestCase):
         self.assertIn("v0.10.0", self.refused(self.publish, "open-a", "0.9.1"))
         self.assertEqual(self.home("open-a"), before)
 
+    def test_a_plugin_whose_tags_were_never_pushed_here_cannot_go_back_to_the_first_version(self):
+        self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
+        self.home("open-a", [release(OTHER, version="0.7.0")])
+        self.assertEqual(self.plan()["open-a"], "0.1.0")
+        self.assertIn("v0.7.0", self.refused(self.publish, "open-a", "0.1.0"))
+        self.assertEqual(len(self.home("open-a")), 1)
+
     def test_a_rerun_after_a_failed_tag_push_only_tags(self):
         self.publish("open-a", "0.1.1")
         before = self.home("open-a")
