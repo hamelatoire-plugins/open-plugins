@@ -216,10 +216,15 @@ impl Phaser {
     }
 
     /// Takes the block's settings. A new stage count starts a crossfade, unless one is running;
-    /// the next block after it ends picks the change up.
+    /// then it waits for that one to end.
     pub fn set_block(&mut self, block: &BlockSettings, transport: &Transport) {
         self.block = BlockSettings { stages: valid_stages(block.stages), stereo_phase: block.stereo_phase.clamp(0.0, 0.5), ..*block };
         self.lfo.begin_block(self.block.rate, transport, false, self.sample_rate);
+        self.follow_stages();
+    }
+
+    /// Starts a crossfade to the wanted stage count, unless it's there or one is running.
+    fn follow_stages(&mut self) {
         if self.fade == 0.0 && self.block.stages != self.stages[self.active] {
             let (from, to) = (self.active, 1 - self.active);
             for chains in &mut self.chains {
@@ -264,6 +269,8 @@ impl Phaser {
             if self.fade >= 1.0 {
                 self.active = 1 - self.active;
                 self.fade = 0.0;
+                // A change that waited starts here, not at the next block, so the block size changes nothing.
+                self.follow_stages();
             }
         }
         frame
