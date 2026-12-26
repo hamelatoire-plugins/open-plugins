@@ -272,10 +272,12 @@ impl Plugin for UtilityPlugin {
             }
             self.countdown -= 1;
 
-            let Some(l) = samples.get_mut(0).copied() else {
+            // Non-finite input is silence.
+            let clean = |x: f32| if x.is_finite() { x } else { 0.0 };
+            let Some(l) = samples.get_mut(0).copied().map(clean) else {
                 continue;
             };
-            let r = if self.mono_input { l } else { samples.get_mut(1).copied().unwrap_or(l) };
+            let r = if self.mono_input { l } else { samples.get_mut(1).copied().map_or(l, clean) };
             let (out_l, out_r) = utility.process(l, r);
             if measure {
                 self.meter.push(out_l, out_r);
