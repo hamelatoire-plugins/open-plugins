@@ -4,22 +4,22 @@ status: accepted (built)
 
 # Linux installers are .deb, .rpm and Arch packages that install system-wide
 
-Linux users got zipped bundles and had to copy them into `~/.vst3` and `~/.clap` by hand. CI now also builds one package per distribution family from the same bundles: `open-ir-loader-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-ir-loader-<version>-linux-x86_64.rpm` for Fedora, and `open-ir-loader-<version>-linux-x86_64.pkg.tar.zst` for Arch. They join the zips and the Windows installer on each release. The packages are built by `installer/linux/build.sh`.
+From a zip, Linux users have to copy the bundles into `~/.vst3` and `~/.clap` by hand. So CI also builds one package per distribution family from the same bundles: `open-convolution-reverb-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-convolution-reverb-<version>-linux-x86_64.rpm` for Fedora, and `open-convolution-reverb-<version>-linux-x86_64.pkg.tar.zst` for Arch. A release carries them next to the zips and the Windows installer. The packages are built by `installer/linux/build.sh`.
 
 ## Where the files go
 
 The packages install to the system-wide folders that hosts scan by default:
 
-- `/usr/lib/vst3/IRLoader.vst3`
-- `/usr/lib/clap/IRLoader.clap`
-- `/usr/share/licenses/open-ir-loader/COPYING`
+- `/usr/lib/vst3/ConvolutionReverb.vst3`
+- `/usr/lib/clap/ConvolutionReverb.clap`
+- `/usr/share/licenses/open-convolution-reverb/COPYING`
 
-Installing a package needs root, as every package manager does. A per-user install (`~/.vst3`, `~/.clap`) can't come from a package, so the README keeps the manual copy for people without root.
+Installing a package needs root, as every package manager does. A per-user install (`~/.vst3`, `~/.clap`) can't come from a package, so people without root copy the bundles from the zip.
 
 ## The packages
 
 - One payload, staged once by `build.sh` in `target/linux/root` from `target/bundled`, then wrapped three ways. The packages hold no code of their own.
-- **Package names are `open-ir-loader` in every format.** Like the Windows installer's `AppId` ([ADR 0008](0008-windows-installer-with-inno-setup.md)), never change them once published: the package manager uses them to upgrade and remove the plugin.
+- **Package names are `open-convolution-reverb` in every format.** Like the Windows installer's `AppId` ([ADR 0008](0008-windows-installer-with-inno-setup.md)), never change them once published: the package manager uses them to upgrade and remove the plugin.
 - The version comes from `Cargo.toml`, or from `--version` as CI passes it. It must be `x.y.z`, so it is valid in all three formats. Debian and RPM use `Release 1`, and Arch `pkgrel=1`.
 - Runtime dependencies are the libraries the editor links against. They are listed by hand, once per format:
 
@@ -35,7 +35,7 @@ Installing a package needs root, as every package manager does. A per-user insta
 
 ## Building and testing
 
-- **Debian** is built with `dpkg-deb` on `ubuntu-22.04`, the runner that builds the Linux bundles, so the library requirements stay low.
+- **Debian** is built with `dpkg-deb` inside an `ubuntu:22.04` container, the same release as the runner that builds the Linux bundles, so the library requirements stay low.
 - **Fedora** is built with `rpmbuild` inside a `fedora` container.
 - **Arch** is built with `makepkg` inside an `archlinux` container, as a normal user, since `makepkg` refuses to run as root.
 - Each packaging job installs its package on the same runner or container, checks that the bundles are in `/usr/lib/vst3` and `/usr/lib/clap`, then removes the package and checks they are gone.
@@ -43,7 +43,7 @@ Installing a package needs root, as every package manager does. A per-user insta
 
 ## Considered Options
 
-- **Per-user installs to `~/.vst3` and `~/.clap`:** no root, but a package can't do it for every user, and a tarball plus script would be a second installer to maintain. Left as a manual step in the README.
+- **Per-user installs to `~/.vst3` and `~/.clap`:** no root, but a package can't do it for every user, and a tarball plus script would be a second installer to maintain. Left as a manual copy.
 - **`/usr/local/lib`:** the convention for software installed by hand rather than by a distribution's package manager, so packages don't use it.
 - **One AppImage or tarball for all distributions:** works everywhere, but the hosts can't see it without setup, and it doesn't upgrade or uninstall through the package manager.
 - **Dependencies found with `dpkg-shlibdeps` or `rpm`'s automatic detection:** more exact, but it adds a dependency on the packaging tools. The hand-written list is short and changes rarely.

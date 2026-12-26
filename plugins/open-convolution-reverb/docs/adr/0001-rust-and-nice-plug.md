@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Rust and nice-plug for the plugin
 
-Open IR Loader ships as VST3 and CLAP plugins for Windows, macOS and Linux, plus a standalone app. We chose Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug), the RustAudio community's maintained fork of nih-plug, and an egui editor: the same stack as the other plugins in the family, so they share their build, release and installer setup. nice-plug builds both formats and the standalone from one crate. egui redraws every frame, which suits a waveform and a frequency response that follow the Start, Length and filter knobs as they turn.
+Open Convolution Reverb is built as VST3 and CLAP plugins for Windows, macOS and Linux, plus a standalone app. It isn't released yet. We chose Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug), the RustAudio community's maintained fork of nih-plug, and an egui editor: the same stack as the other plugins in the family, so they share their build, release and installer setup. nice-plug builds both formats and the standalone from one crate. egui redraws every frame, which suits a waveform and a frequency response that follow the Start, Length and filter knobs as they turn.
 
 ## Considered Options
 
@@ -14,5 +14,5 @@ Open IR Loader ships as VST3 and CLAP plugins for Windows, macOS and Linux, plus
 ## Consequences
 
 - No native AU or AAX. The Audio Unit is the CLAP wrapped by clap-wrapper ([ADR 0009](0009-audio-unit-through-clap-wrapper.md)).
-- nice-plug isn't on crates.io, so it's pinned to a git commit on Codeberg in `Cargo.toml`, the same commit as the other plugins.
-- egui is a direct dependency, kept on the version nice-plug-egui uses (0.37).
+- nice-plug isn't on crates.io, so it's pinned to a git commit on Codeberg, one for every plugin, in the root `Cargo.toml`.
+- egui is a direct dependency, kept in the root `Cargo.toml` on the version nice-plug-egui uses (0.37).
