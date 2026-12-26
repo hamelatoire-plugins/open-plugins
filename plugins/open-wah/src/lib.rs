@@ -177,6 +177,9 @@ nice_export_clap!(OpenWah);
 nice_export_vst3!(OpenWah);
 
 #[cfg(test)]
+conformance::conforms!(OpenWah);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

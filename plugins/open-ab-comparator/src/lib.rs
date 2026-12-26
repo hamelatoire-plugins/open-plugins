@@ -140,7 +140,8 @@ impl Plugin for ComparatorPlugin {
         let gain = db_to_gain(gain_db);
         for channel in buffer.as_slice() {
             for sample in channel.iter_mut() {
-                *sample *= gain;
+                // Non-finite input is silence.
+                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
             }
         }
         ProcessStatus::Normal
@@ -160,13 +161,16 @@ impl ClapPlugin for ComparatorPlugin {
 }
 
 impl Vst3Plugin for ComparatorPlugin {
-    const VST3_CLASS_ID: [u8; 16] = *b"OpenABCompareHml";
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireABCmp";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(ComparatorPlugin);
 nice_export_vst3!(ComparatorPlugin);
+
+#[cfg(test)]
+conformance::conforms!(ComparatorPlugin);
 
 #[cfg(test)]
 mod tests {

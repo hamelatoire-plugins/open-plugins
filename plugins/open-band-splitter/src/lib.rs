@@ -8,7 +8,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-
 use crossover::{Crossover, BANDS, MAX_FREQ, MIN_FREQ};
 
 /// The quietest a band's gain can go; at or below it the band is silent.
@@ -181,7 +180,9 @@ impl Plugin for OpenBandSplitter {
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
                 if let Some(sample) = samples.get_mut(c) {
-                    let bands = crossover.split(c, *sample);
+                    // Non-finite input is silence: in a filter it would stay for good.
+                    let input = if sample.is_finite() { *sample } else { 0.0 };
+                    let bands = crossover.split(c, input);
                     let sum: f32 = bands.iter().zip(gains.iter()).map(|(b, g)| b * g).sum();
                     *sample = if sum.is_finite() { sum * output_gain } else { 0.0 };
                 }
@@ -210,6 +211,9 @@ nice_export_clap!(OpenBandSplitter);
 nice_export_vst3!(OpenBandSplitter);
 
 #[cfg(test)]
+conformance::conforms!(OpenBandSplitter);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -236,21 +240,5 @@ mod tests {
             }
         }
         assert!((peak - 1.0).abs() < 0.02, "peak {peak}");
-    }
-
-    /// clap-validator's `param-conversions`, over more values.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = SplitterParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
     }
 }
