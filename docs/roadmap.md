@@ -46,7 +46,7 @@ Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channe
 
 ## 5. After the move
 
-Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; `crates/conformance`, in the first eight plugins.
+Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; `crates/conformance`, in 43 plugins.
 
 - [ ] The conformance test (ADR 0014) in the plugins still in `NOT_YET` in `scripts/test_conformance.py`, then the exceptions fixed, one group of plugins at a time.
 - [ ] Block size as a conformance rule, with a tolerance for plugins that update once per block.

@@ -15,7 +15,8 @@ impl Default for LooperParams {
         Self {
             gain: FloatParam::new("Gain", 0.0, FloatRange::Linear { min: -24.0, max: 6.0 })
                 .with_unit(" dB")
-                .with_step_size(0.1),
+                .with_step_size(0.1)
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -65,7 +66,8 @@ impl Plugin for OpenLooper {
         for mut samples in buffer.iter_samples() {
             let gain = util::db_to_gain_fast(self.params.gain.smoothed.next());
             for sample in samples.iter_mut() {
-                *sample *= gain;
+                // Non-finite input is silence.
+                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
             }
         }
         ProcessStatus::Normal
@@ -91,3 +93,6 @@ impl Vst3Plugin for OpenLooper {
 
 nice_export_clap!(OpenLooper);
 nice_export_vst3!(OpenLooper);
+
+#[cfg(test)]
+conformance::conforms!(OpenLooper);

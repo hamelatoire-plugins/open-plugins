@@ -158,7 +158,8 @@ impl Plugin for OpenSpringReverb {
             let channels = frame.len().min(MAX_CHANNELS);
             let mut input = [0.0f32; MAX_CHANNELS];
             for c in 0..channels {
-                input[c] = *frame.get_mut(c).unwrap_or(&mut 0.0);
+                // Non-finite input is silence, on the dry path too.
+                input[c] = frame.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
             let wet = engine.process(low_cut, high_cut, &input[..channels]);
             for c in 0..channels {
@@ -189,6 +190,9 @@ impl Vst3Plugin for OpenSpringReverb {
 
 nice_export_clap!(OpenSpringReverb);
 nice_export_vst3!(OpenSpringReverb);
+
+#[cfg(test)]
+conformance::conforms!(OpenSpringReverb);
 
 #[cfg(test)]
 mod tests {

@@ -385,6 +385,13 @@ impl Plugin for SpectrumPlugin {
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
+
         // Measuring only matters while someone can see the result.
         if !self.editor_state.is_open() {
             return ProcessStatus::Normal;
@@ -451,23 +458,6 @@ impl Vst3Plugin for SpectrumPlugin {
 mod tests {
     use super::*;
 
-    /// What clap-validator's `param-conversions` checks: value to text to value to text gives
-    /// the same text, here across the whole range in steps finer than the parameter's.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = AnalyzerParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
-    }
-
     #[test]
     fn half_step_text_matches_the_old_format_but_for_negative_zero() {
         let params = AnalyzerParams::default();
@@ -482,3 +472,6 @@ mod tests {
 
 nice_export_clap!(SpectrumPlugin);
 nice_export_vst3!(SpectrumPlugin);
+
+#[cfg(test)]
+conformance::conforms!(SpectrumPlugin);

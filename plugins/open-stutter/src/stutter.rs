@@ -21,6 +21,10 @@ pub const LOOP_FADE_MS: f32 = 2.0;
 pub const EDGE_FADE_MS: f32 = 2.0;
 pub const MAX_CHANNELS: usize = 2;
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// One second-order low-pass (RBJ cookbook), Butterworth Q.
 #[derive(Clone, Copy, Default)]
 struct Biquad {
@@ -73,6 +77,11 @@ impl Biquad {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z1.abs() < SILENCE && self.z2.abs() < SILENCE {
+            self.z1 = 0.0;
+            self.z2 = 0.0;
+        }
         y
     }
 }

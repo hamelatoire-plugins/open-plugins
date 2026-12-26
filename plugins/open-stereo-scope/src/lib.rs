@@ -205,6 +205,8 @@ impl Plugin for ScopePlugin {
             else {
                 continue;
             };
+            // Non-finite input is silence.
+            let [l, r] = [l, r].map(|x| if x.is_finite() { x } else { 0.0 });
             if measure {
                 self.shared.ring.push(l, r);
                 if let Some(meter) = self.meter.as_mut() {
@@ -247,3 +249,6 @@ impl Vst3Plugin for ScopePlugin {
 
 nice_export_clap!(ScopePlugin);
 nice_export_vst3!(ScopePlugin);
+
+#[cfg(test)]
+conformance::conforms!(ScopePlugin);

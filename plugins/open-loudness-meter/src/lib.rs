@@ -325,7 +325,8 @@ impl Plugin for LoudnessMeter {
         for mut samples in buffer.iter_samples() {
             let gain = util::db_to_gain(self.params.gain.smoothed.next());
             for s in samples.iter_mut() {
-                *s *= gain;
+                // Non-finite input is silence.
+                *s = if s.is_finite() { *s * gain } else { 0.0 };
             }
             if meter.push_frame(samples.iter_mut().map(|s| *s)) {
                 self.shared.publish(meter);
@@ -364,3 +365,6 @@ impl Vst3Plugin for LoudnessMeter {
 
 nice_export_clap!(LoudnessMeter);
 nice_export_vst3!(LoudnessMeter);
+
+#[cfg(test)]
+conformance::conforms!(LoudnessMeter);

@@ -254,6 +254,9 @@ nice_export_clap!(ChordGenerator);
 nice_export_vst3!(ChordGenerator);
 
 #[cfg(test)]
+conformance::conforms!(ChordGenerator);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

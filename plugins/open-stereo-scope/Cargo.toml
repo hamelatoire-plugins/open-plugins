@@ -20,3 +20,5 @@ nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 
+[dev-dependencies]
+conformance = { workspace = true }

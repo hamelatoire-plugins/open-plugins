@@ -118,8 +118,9 @@ impl Plugin for OpenAutoGain {
         for (i, mut samples) in buffer.iter_samples().enumerate() {
             let channels = samples.len().min(2);
             for c in 0..channels {
-                dry[c] = reference[c].get(i).copied().unwrap_or(0.0);
-                wet[c] = samples.get_mut(c).map_or(0.0, |s| *s);
+                // Non-finite input is silence.
+                dry[c] = reference[c].get(i).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
+                wet[c] = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
             engine.listen_in(&dry[..channels]);
             let gain = engine.listen_out(&wet[..channels]);
@@ -154,6 +155,9 @@ impl Vst3Plugin for OpenAutoGain {
 
 nice_export_clap!(OpenAutoGain);
 nice_export_vst3!(OpenAutoGain);
+
+#[cfg(test)]
+conformance::conforms!(OpenAutoGain);
 
 #[cfg(test)]
 mod tests {
