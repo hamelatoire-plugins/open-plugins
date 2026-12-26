@@ -125,11 +125,14 @@ fn block_size_does_not_change_the_output() {
     }
 }
 
+/// One part of the engine: its name, and what turns it on.
+type Part = (&'static str, fn(&DelayParams));
+
 /// Each part alone, so a dependence can be pinned on the part that causes it.
 #[test]
 fn block_size_does_not_change_any_single_part() {
     let input = pluck(1.0, SR);
-    let parts: [(&str, fn(&DelayParams)); 7] = [
+    let parts: [Part; 7] = [
         ("free time", |p| set(&p.sync, false)),
         ("filters", |p| set(&p.low_cut, 300.0)),
         ("wow", |p| set(&p.wobble, 1.0)),
