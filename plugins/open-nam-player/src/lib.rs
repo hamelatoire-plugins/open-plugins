@@ -214,6 +214,9 @@ pub struct NamPlayer {
     dc_coefficients: Coefficients,
     tone: [Biquad; 3],
     tone_coefficients: [Coefficients; 3],
+    /// Samples until the tone controls are read again. Kept between blocks, so a glide takes as
+    /// long at any block size.
+    until_tone_update: usize,
     latency: u32,
     /// The tuner, which reads the input before the model. Replaced in `activate()` for the rate.
     tuner: Analyzer,
@@ -239,6 +242,7 @@ impl Default for NamPlayer {
             dc_coefficients: Coefficients::IDENTITY,
             tone: [Biquad::default(); 3],
             tone_coefficients: [Coefficients::IDENTITY; 3],
+            until_tone_update: 0,
             latency: 0,
             tuner: Analyzer::new(48_000.0),
             tuner_listening: false,
@@ -393,6 +397,7 @@ impl Plugin for NamPlayer {
         for f in &mut self.tone {
             f.reset();
         }
+        self.until_tone_update = 0;
         self.tuner.reset();
     }
 
@@ -454,9 +459,11 @@ impl Plugin for NamPlayer {
 
             for t in 0..n {
                 let i = start + t;
-                if i % TONE_UPDATE == 0 {
+                if self.until_tone_update == 0 {
                     self.update_tone(TONE_UPDATE as u32);
+                    self.until_tone_update = TONE_UPDATE;
                 }
+                self.until_tone_update -= 1;
                 let output_gain = self.params.output.smoothed.next();
                 let level = |m: &ModelEngine| if normalize && !m.is_empty() { m.normalize_gain } else { 1.0 };
                 let mut y = ys[t] * level(&model);
