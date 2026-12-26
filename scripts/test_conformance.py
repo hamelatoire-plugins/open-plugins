@@ -12,7 +12,6 @@ CONFORMS = re.compile(r"^#\[cfg\(test\)\]\nconformance::conforms!\(\w+", re.M)
 NOT_YET = """
 open-bass-pedalboard
 open-formant-shifter
-open-ir-loader
 open-nam-player
 open-octaver
 """.split()

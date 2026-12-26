@@ -2007,6 +2007,7 @@ dependencies = [
 name = "ir_loader"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "convolution",
  "dirs 6.0.0",
  "egui",
