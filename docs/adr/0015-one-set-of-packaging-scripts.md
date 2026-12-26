@@ -107,7 +107,7 @@ When the registry moves in ([ADR 0011](0011-website-addresses-stay-and-the-bundl
 
 Each step is one pull request without a release label.
 
-1. **Fix the wrong files** in the three unreleased plugins, so the record doesn't keep a mistake. Proof: the identity check, extended to bundle identifiers.
+1. **Fix the wrong files** in the three unreleased plugins, so the record doesn't keep a mistake. Open MIDI Humanizer's AU becomes `com.hamelatoire.open-midi-humanizer`, its `CLAP_ID`, as in every other plugin (agreed 2026-12-26). Proof: the identity check, extended to bundle identifiers.
 2. **Add the record and its check.** No package changes. Proof: tests that change one value of each kind and expect a failure, and the comparison with the published releases.
 3. **Add `packaging/` and switch Open Limiter,** which is released and has no AUv3. `plugin_installers.py` uses the shared scripts for a plugin with a `packaging.toml`, and its own scripts otherwise. This also adds the comparison workflow.
 4. **Switch Open Gate,** which has everything: an AUv3, file access and ARM64 packages.
@@ -145,11 +145,10 @@ A workflow started by hand builds a plugin's bundles once, then packages them tw
 
 ## Questions for the user
 
-1. **What identifier should Open MIDI Humanizer's AU have?** Suggested: `com.hamelatoire.open-midi-humanizer`, its `CLAP_ID`, as every other plugin does. It is free to change only until the first release.
-2. **Should the 25 plugins with only an AUv2 get the main-thread patch?** Suggested: not in this work. It changes how they run and needs a check in Logic.
-3. **Should four AUv3s lose the file access they don't seem to use?** Suggested: yes, later and in its own pull request, after trying their presets in a host.
-4. **Should Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3?** Its ADR 0018 leaves the AUv3 out "yet". After the merge each is a few lines of data, but it is a new download to support.
-5. **Is Open Pitch Shifter's AU type right?** It takes MIDI notes but is an `aufx`, and Apple's type for an effect that takes MIDI is `aumf`. Whether its MIDI works in Logic hasn't been tested. The type is a saved identity, so a fix would be a second AU beside the first. This work keeps `aufx`.
+1. **Should the 25 plugins with only an AUv2 get the main-thread patch?** Suggested: not in this work. It changes how they run and needs a check in Logic.
+2. **Should four AUv3s lose the file access they don't seem to use?** Suggested: yes, later and in its own pull request, after trying their presets in a host.
+3. **Should Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3?** Its ADR 0018 leaves the AUv3 out "yet". After the merge each is a few lines of data, but it is a new download to support.
+4. **Is Open Pitch Shifter's AU type right?** It takes MIDI notes but is an `aufx`, and Apple's type for an effect that takes MIDI is `aumf`. Whether its MIDI works in Logic hasn't been tested. The type is a saved identity, so a fix would be a second AU beside the first. This work keeps `aufx`.
 
 ## Consequences
 
