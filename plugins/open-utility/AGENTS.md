@@ -12,6 +12,10 @@ cargo run --release --bin utility-standalone -- --input-device ""
 
 Check changes to the editor in a host or the standalone, since the tests only cover the processing and the meter.
 
+## Where things are
+
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+
 ## Rules the code depends on
 
 - **Nothing clicks:** every stage is coefficients that glide to their targets (ADR 0004), switches included. A new parameter goes through a `Glide` in `Utility`, never straight into the audio. `every_switch_glides_instead_of_jumping` checks it; add new settings to it.

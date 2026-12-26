@@ -1,0 +1,65 @@
+---
+status: proposed
+---
+
+# One look for every window
+
+The windows share one set of colours and one set of controls, from `crates/look`. **A plugin chooses its accent, its layout and its graphs. Everything else that two windows draw alike is the crate's.** Built so far: the crate, Open Utility and Open Vibrato. The rest wait for this ADR to be accepted.
+
+## What the windows look like today
+
+39 of the 74 plugins have a window, each drawn by its own `editor.rs` with a copy of the same controls. They already look like one family. What differs, as counted on 26 December 2026:
+
+| | Most windows | The others |
+|---|---|---|
+| Background, panel, graph | (18, 22, 28), (27, 34, 43), (13, 17, 23) in 28 to 30 | Drift: Open Limiter, Open Loudness Meter, Open Pitch to MIDI, Open Wave Editor's panel. Tinted: Open Lo-fi, Open NAM Player, Open Reverb, Open Saturator, Open Tremolo. A board: Open Bass Pedalboard |
+| Accent | the family's blue in 20 | 12 other accents in 15 windows. Open Limiter, Open Loudness Meter, Open Pitch to MIDI and Open Bass Pedalboard name none |
+| Quiet text | grey 136 or a little lighter where contrast was checked | grey 80 to 90 in 14 windows, 2 to 2.7:1, where text needs 4.5:1 |
+| Knob | 44 points, a ring open at the bottom, name and value under it. 200 points of drag is the whole range, Shift is five times finer, a double click resets | 48 points in Open Limiter. Name beside the knob in a few. Below its origin the ring is amber, blue or the accent |
+| Turning a knob from the keyboard | 13 windows, the ones with an update notice | none in the other 26, whose controls also have no name for a screen reader and don't show the focus |
+| A lit switch | light blue text on 60% of the accent, 2.9 to 3.5:1 on the accents measured | text in the accent on that fill in Open Utility, 2:1 |
+| Title | capitals, 17 points | "Open Limiter" and "Open Loudness Meter" at 20 points |
+| Preset menu | the same everywhere, from `crates/presets` | |
+| Level meter | green, yellow from -6 dB, red over 0 dB | no yellow in some, such as Open Utility and Open Stereo Scope. Two greens, three reds, and a fall of 24 or 30 dB a second in most |
+| Resizing | a corner to drag, and a smallest size of its own | Open Limiter, Open Loudness Meter, Open Pitch to MIDI and Open Guitar Tuner have a fixed size |
+
+No plugin's ADRs give a reason for its colours. Two come close: Open Channel Strip's ADR 0009 says its window "keeps the family's single look", and Open Wave Editor's ADR 0014 explains its rows and painted icons. So the greys, the greens, the title sizes and the missing keyboard control are drift. An accent that tells a plugin apart, and a pedal drawn as a pedal, are choices.
+
+## What is shared
+
+- **Colours:** `Theme`. The backgrounds, text, grid, meter and warning colours are the same in every window. Every text colour reads at 4.5:1 on every background, and white reads on every lit switch, for every accent in use today. The crate's tests hold that.
+- **Controls:** the knob, the switch, a row of choices, the title, a panel and its title, and a meter's bar.
+- **Behaviour:** what most knobs do today, plus the keyboard control the 13 accessible windows have: Tab reaches a knob, the arrows turn it by 1%, Page Up and Down by 10%, Shift a tenth as far, and Delete resets it.
+- **A click doesn't take the keyboard focus.** The host loses its space bar while anything in the window has it, so only Tab gives it.
+
+## What a plugin chooses
+
+- **Its accent,** and with a warm one, a cool colour for a knob below its origin.
+- **Its layout,** window sizes, graphs, and the colours that mean something in them, such as the left and right channels.
+- **How fast its meters fall and their scale,** which suit what it measures.
+
+## Which stay different
+
+- **Open Bass Pedalboard** keeps its board, its pedals and their colours, and takes the text greys and the keyboard code.
+- **Open Wave Editor** keeps its small type and dense rows, **Open Guitar Tuner** its large note display, and **Open Step Sequencer** and **Open Pad Sampler** their grids. All four take the colours, switches and title.
+- **The tinted five** take the shared backgrounds and keep their accents. Their tints have no recorded reason, and they are the most visible change here, so this is the choice to confirm.
+
+## How it rolls out
+
+One group of similar plugins to a pull request, with before and after pictures. The windows with the least drift go first, then the tinted five, then the four with displays of their own. The 13 with the update notice wait for [ADR 0017](0017-one-update-notice-for-every-plugin.md) to land. Its notice then needs no change in the plugins: `Theme::apply` sets egui's own widgets, which its button and menu are made of, and its yellow for a new version can become `Theme::warn`.
+
+Each plugin's test draws its whole window at its smallest size and checks that Tab reaches every control by name (`look::headless`). With `LOOK_PICTURES` set to a folder, it also writes the picture there. README and website screenshots are retaken with each plugin's next release.
+
+## Considered Options
+
+- **Write the look down and leave the copies:** they'd drift again, as the 13 copies of the update check's menu did.
+- **Put it in `crates/presets`:** Open Bass Pedalboard and the plugins without user presets need one and not the other.
+- **Share the whole window, with its header and layout:** the headers hold different things, and a layout is what makes a plugin quick to use.
+- **One accent for all:** the accent is how you tell two open windows apart.
+
+## Consequences
+
+- A change to the look builds and tests every plugin that uses it (ADR 0009), and reaches users with each plugin's next release. Until all are released, a user sees both looks.
+- Nothing saved changes: no parameter, ID, preset or window size (ADR 0010).
+- A screen reader still hears nothing, because egui-baseview has no bridge to the system. The names are ready for one.
+- The 35 plugins with no window can get one with much less code. Whether they should isn't decided here.
