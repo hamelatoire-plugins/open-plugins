@@ -303,7 +303,7 @@ impl Fade {
     }
 
     #[inline]
-    pub fn next(&mut self) -> f32 {
+    pub fn advance(&mut self) -> f32 {
         if self.value < self.target {
             self.value = (self.value + self.step).min(self.target);
         } else if self.value > self.target {
@@ -417,7 +417,7 @@ mod tests {
         let mut f = Fade::new(false, 48_000.0);
         assert!(f.off());
         f.set(true);
-        let n = (0..1000).take_while(|_| f.next() < 1.0).count();
+        let n = (0..1000).take_while(|_| f.advance() < 1.0).count();
         assert!((470..=490).contains(&n), "{n}");
     }
 }

@@ -99,7 +99,7 @@ impl BassOverdrive {
     }
 
     pub fn process(&mut self, frame: &mut [f32], n: usize) {
-        let fade = self.fade.next();
+        let fade = self.fade.advance();
         if fade == 0.0 {
             return;
         }
