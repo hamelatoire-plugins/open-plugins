@@ -1,18 +1,17 @@
-use lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::{OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
+use lfo::shape_value;
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::collections::VecDeque;
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -145,35 +144,33 @@ impl NiceEguiApp for VibratoEditor {
         let (meters, history) = (&self.meters, &self.history);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, &mut self.presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, &mut self.presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
-                    let lfo_rect = Rect::from_min_max(
-                        Pos2::new(meters_rect.left() - gap - 230.0, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let motion_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let lfo_rect = Rect::from_min_max(
+                    Pos2::new(meters_rect.left() - gap - 230.0, top.top()),
+                    Pos2::new(meters_rect.left() - gap, top.bottom()),
+                );
+                let motion_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
 
-                    motion_view(ui, motion_rect, params, shared, history);
-                    lfo_view(ui, lfo_rect, params, shared);
-                    level_meters(ui, meters_rect, meters, shared);
-                    if params.advanced_view.load(Ordering::Relaxed) {
-                        controls(ui, setter, bottom, params, shared);
-                    } else {
-                        simple_controls(ui, setter, bottom, params);
-                    }
-                });
+                motion_view(ui, motion_rect, params, shared, history);
+                lfo_view(ui, lfo_rect, params, shared);
+                level_meters(ui, meters_rect, meters, shared);
+                if params.advanced_view.load(Ordering::Relaxed) {
+                    controls(ui, setter, bottom, params, shared);
+                } else {
+                    simple_controls(ui, setter, bottom, params);
+                }
             });
+        });
     }
 }
 
@@ -183,14 +180,7 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &VibratoParams,
-    shared: &Shared,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &VibratoParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN VIBRATO").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(14.0);
@@ -242,7 +232,15 @@ fn motion_view(ui: &mut egui::Ui, rect: Rect, params: &VibratoParams, shared: &S
     let plot = Rect::from_min_max(rect.min + Vec2::new(44.0, 32.0), rect.max - Vec2::new(14.0, 24.0));
     // The range is a round number of cents a little over the depth, the same both ways.
     let depth = params.depth.value();
-    let step = if depth > 60.0 { 50.0 } else if depth > 25.0 { 20.0 } else if depth > 10.0 { 10.0 } else { 5.0 };
+    let step = if depth > 60.0 {
+        50.0
+    } else if depth > 25.0 {
+        20.0
+    } else if depth > 10.0 {
+        10.0
+    } else {
+        5.0
+    };
     let limit = ((depth * 1.1 + step * 0.5) / step).ceil().max(1.0) * step;
     let y_of = |cents: f32| plot.center().y - (cents / limit).clamp(-1.0, 1.0) * plot.height() * 0.5;
     let mut cents = -limit;
@@ -341,7 +339,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -355,14 +359,16 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
 
 const RATE_HOVER: &str = "The LFO's speed in cycles per second";
 const DIVISION_HOVER: &str = "The LFO's cycle as a note length at the host's tempo. A bar is four beats";
-const DEPTH_HOVER: &str = "How far the pitch goes up, in cents (100 is a semitone). It holds at any rate, down to the longest sweep the delay allows";
+const DEPTH_HOVER: &str =
+    "How far the pitch goes up, in cents (100 is a semitone). It holds at any rate, down to the longest sweep the delay allows";
 
 /// The two sections of knobs along the bottom.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &VibratoParams, shared: &Shared) {
     let gap = 10.0;
     let cell = (rect.width() - 2.0 * gap) / 12.0;
     let mod_rect = Rect::from_min_max(rect.min, Pos2::new(rect.left() + 7.0 * cell, rect.bottom()));
-    let out_rect = Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), Pos2::new(mod_rect.right() + gap + 2.0 * cell, rect.bottom()));
+    let out_rect =
+        Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), Pos2::new(mod_rect.right() + gap + 2.0 * cell, rect.bottom()));
     let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
 
     for (r, title) in [(mod_rect, "MODULATION"), (out_rect, "OUTPUT")] {
@@ -378,9 +384,21 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Vibrat
         knob(ui, setter, &params.rate, "RATE", RATE_HOVER, true, 0.0, knob_area(mod_rect, 0));
     }
     knob(ui, setter, &params.depth, "DEPTH", DEPTH_HOVER, true, 0.0, knob_area(mod_rect, 1));
-    knob(ui, setter, &params.spread, "SPREAD", "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions", stereo, 0.0, knob_area(mod_rect, 2));
+    knob(
+        ui,
+        setter,
+        &params.spread,
+        "SPREAD",
+        "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions",
+        stereo,
+        0.0,
+        knob_area(mod_rect, 2),
+    );
     {
-        let area = Rect::from_min_max(Pos2::new(mod_rect.left() + cell * 3.0 + 8.0, mod_rect.top() + 34.0), Pos2::new(mod_rect.left() + cell * 4.0 + 8.0, mod_rect.top() + 100.0));
+        let area = Rect::from_min_max(
+            Pos2::new(mod_rect.left() + cell * 3.0 + 8.0, mod_rect.top() + 34.0),
+            Pos2::new(mod_rect.left() + cell * 4.0 + 8.0, mod_rect.top() + 100.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
         let w = area.width();
@@ -437,7 +455,6 @@ fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     }
 }
 
-
 /// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
 /// steps), double-click to reset it. The arc fills from `origin`, a normalized value.
 #[allow(clippy::too_many_arguments)]
@@ -473,9 +490,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {
