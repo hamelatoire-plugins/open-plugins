@@ -3262,6 +3262,7 @@ name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
  "cabinet",
+ "conformance",
  "nice-plug",
  "pedal-blocks",
 ]
