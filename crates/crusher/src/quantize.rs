@@ -1,22 +1,19 @@
 //! Bit-depth reduction: the quantizer, its dither and the noise source both use.
 
-use nice_plug::prelude::Enum;
-
 /// Where the quantizer puts its levels.
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuantizeMode {
     /// A level at zero, like an integer converter: `n` bits give the levels `k * q` for
     /// `k = -2^(n-1) ..= 2^(n-1) - 1`, with `q = 2 / 2^n`. Silence stays silent.
-    #[name = "Mid-tread"]
     MidTread,
     /// Levels between the steps, symmetric around zero: `(k + 1/2) * q` for the same `k`.
     /// There is no zero level, so silence sits half a step off zero.
-    #[name = "Mid-rise"]
     MidRise,
 }
 
-/// The bit depth's range.
+/// The lowest bit depth.
 pub const MIN_BITS: f32 = 1.0;
+/// The highest bit depth.
 pub const MAX_BITS: f32 = 24.0;
 
 /// The size of one step at `bits` bits over the range -1..1. `bits` may be fractional: the
@@ -43,9 +40,7 @@ pub fn quantize(x: f64, bits: f64, mode: QuantizeMode) -> f64 {
             (k + 0.0) * q
         }
         QuantizeMode::MidRise => {
-            let k = (x / q)
-                .floor()
-                .clamp(-(half + 0.5).floor(), (half - 0.5).floor());
+            let k = (x / q).floor().clamp(-(half + 0.5).floor(), (half - 0.5).floor());
             (k + 0.5) * q
         }
     }
@@ -58,6 +53,7 @@ pub struct Noise {
 }
 
 impl Noise {
+    /// A source that gives the same noise for the same `seed`.
     pub fn new(seed: u32) -> Self {
         Self { state: seed.max(1) }
     }
@@ -93,10 +89,7 @@ mod tests {
     /// The distinct outputs for a dense sweep from -1.5 to 1.5.
     fn levels(bits: f64, mode: QuantizeMode) -> BTreeSet<u64> {
         let n = 200_000;
-        (0..=n)
-            .map(|i| -1.5 + 3.0 * i as f64 / n as f64)
-            .map(|x| quantize(x, bits, mode).to_bits())
-            .collect()
+        (0..=n).map(|i| -1.5 + 3.0 * i as f64 / n as f64).map(|x| quantize(x, bits, mode).to_bits()).collect()
     }
 
     #[test]
@@ -122,17 +115,11 @@ mod tests {
 
     #[test]
     fn one_bit_levels() {
-        let tread: Vec<f64> = levels(1.0, QuantizeMode::MidTread)
-            .into_iter()
-            .map(f64::from_bits)
-            .collect();
+        let tread: Vec<f64> = levels(1.0, QuantizeMode::MidTread).into_iter().map(f64::from_bits).collect();
         let mut tread = tread;
         tread.sort_by(f64::total_cmp);
         assert_eq!(tread, vec![-1.0, 0.0]);
-        let mut rise: Vec<f64> = levels(1.0, QuantizeMode::MidRise)
-            .into_iter()
-            .map(f64::from_bits)
-            .collect();
+        let mut rise: Vec<f64> = levels(1.0, QuantizeMode::MidRise).into_iter().map(f64::from_bits).collect();
         rise.sort_by(f64::total_cmp);
         assert_eq!(rise, vec![-0.5, 0.5]);
     }

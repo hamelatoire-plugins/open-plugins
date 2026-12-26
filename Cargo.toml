@@ -25,6 +25,7 @@ conformance = { path = "crates/conformance" }
 # Shared DSP (ADR 0005).
 convolution = { path = "crates/convolution" }
 crossover = { path = "crates/crossover" }
+crusher = { path = "crates/crusher" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }

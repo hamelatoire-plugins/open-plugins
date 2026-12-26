@@ -1,5 +1,6 @@
 //! The filters around the crusher: a four-pole low pass for the anti-alias and smoothing
-//! filters, and the DC blocker.
+//! filters, an optional eight-pole low pass ahead of the anti-alias (ADR 0021), and the DC
+//! blocker.
 
 use std::f64::consts::PI;
 
@@ -45,6 +46,7 @@ const BUTTERWORTH_Q: [f64; 2] = [0.541_196_100_146_197, 1.306_562_964_876_376_5]
 
 /// The highest cutoff, as a fraction of the sample rate. `tan` blows up at half.
 const MAX_CUTOFF: f64 = 0.45;
+/// The lowest cutoff, in Hz.
 pub const MIN_CUTOFF_HZ: f64 = 10.0;
 
 /// The coefficients of a fourth-order Butterworth low pass (24 dB per octave), shared by every
@@ -55,14 +57,10 @@ pub struct LowPassCoefficients {
 }
 
 impl LowPassCoefficients {
+    /// For a cutoff in Hz, clamped to what the filter can do at `sample_rate`.
     pub fn new(cutoff: f64, sample_rate: f64) -> Self {
-        let cutoff = cutoff.clamp(
-            MIN_CUTOFF_HZ.min(sample_rate * 0.25),
-            sample_rate * MAX_CUTOFF,
-        );
-        Self {
-            sections: BUTTERWORTH_Q.map(|q| SvfCoefficients::low_pass(cutoff, sample_rate, q)),
-        }
+        let cutoff = cutoff.clamp(MIN_CUTOFF_HZ.min(sample_rate * 0.25), sample_rate * MAX_CUTOFF);
+        Self { sections: BUTTERWORTH_Q.map(|q| SvfCoefficients::low_pass(cutoff, sample_rate, q)) }
     }
 }
 
@@ -73,11 +71,50 @@ pub struct LowPass {
 }
 
 impl LowPass {
+    /// Filters one sample.
     pub fn process(&mut self, c: &LowPassCoefficients, x: f64) -> f64 {
         let y = self.sections[0].process(&c.sections[0], x);
         self.sections[1].process(&c.sections[1], y)
     }
 
+    /// Clears the state.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// The Q of the four sections of an eighth-order Butterworth low pass (ADR 0021).
+const STEEP_BUTTERWORTH_Q: [f64; 4] = [0.509_795_579_104_159, 0.601_344_886_935_045, 0.899_976_223_136_415_7, 2.562_915_447_741_505];
+
+/// The coefficients of an eighth-order Butterworth low pass (48 dB per octave), shared by every
+/// channel's filter. Run ahead of the four-pole anti-alias, at the same cutoff, it cuts what
+/// would fold back about 40 dB further (ADR 0021).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SteepLowPassCoefficients {
+    sections: [SvfCoefficients; 4],
+}
+
+impl SteepLowPassCoefficients {
+    /// For a cutoff in Hz, clamped to what the filter can do at `sample_rate`.
+    pub fn new(cutoff: f64, sample_rate: f64) -> Self {
+        let cutoff = cutoff.clamp(MIN_CUTOFF_HZ.min(sample_rate * 0.25), sample_rate * MAX_CUTOFF);
+        Self { sections: STEEP_BUTTERWORTH_Q.map(|q| SvfCoefficients::low_pass(cutoff, sample_rate, q)) }
+    }
+}
+
+/// One channel's eighth-order low pass.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SteepLowPass {
+    sections: [Svf; 4],
+}
+
+impl SteepLowPass {
+    /// Filters one sample.
+    pub fn process(&mut self, c: &SteepLowPassCoefficients, x: f64) -> f64 {
+        self.sections.iter_mut().zip(&c.sections).fold(x, |y, (section, c)| section.process(c, y))
+    }
+
+    /// Clears the state.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -100,6 +137,7 @@ impl DcBlocker {
         (-2.0 * PI * DC_BLOCKER_HZ / sample_rate).exp()
     }
 
+    /// Filters one sample.
     pub fn process(&mut self, pole: f64, x: f64) -> f64 {
         let y = x - self.x1 + pole * self.y1;
         self.x1 = x;
@@ -107,6 +145,7 @@ impl DcBlocker {
         y
     }
 
+    /// Clears the state.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -139,6 +178,30 @@ mod tests {
         assert!((gain_at(1000.0, 1000.0) - std::f64::consts::FRAC_1_SQRT_2).abs() < 0.01);
         // 24 dB per octave: two octaves up is about -48 dB.
         assert!(gain_at(1000.0, 4000.0) < 0.005);
+    }
+
+    /// The eighth-order low pass's gain at `freq` once settled.
+    fn steep_gain_at(cutoff: f64, freq: f64) -> f64 {
+        let c = SteepLowPassCoefficients::new(cutoff, RATE);
+        let mut f = SteepLowPass::default();
+        let n = 48_000;
+        let mut peak: f64 = 0.0;
+        for i in 0..n {
+            let y = f.process(&c, (2.0 * PI * freq * i as f64 / RATE).sin());
+            if i > n / 2 {
+                peak = peak.max(y.abs());
+            }
+        }
+        peak
+    }
+
+    #[test]
+    fn steep_low_pass_is_eighth_order_butterworth() {
+        assert!((steep_gain_at(1000.0, 100.0) - 1.0).abs() < 0.01);
+        assert!((steep_gain_at(1000.0, 1000.0) - std::f64::consts::FRAC_1_SQRT_2).abs() < 0.01);
+        // 48 dB per octave: one octave up is about -48 dB, twice what the four-pole gives.
+        assert!(steep_gain_at(1000.0, 2000.0) < 0.005);
+        assert!(gain_at(1000.0, 2000.0) > 0.05);
     }
 
     #[test]

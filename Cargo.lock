@@ -381,6 +381,7 @@ name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
  "convolution",
+ "crusher",
  "dirs 7.0.0",
  "egui",
  "hound",
@@ -1030,6 +1031,13 @@ name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
+
+[[package]]
+name = "crusher"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
 
 [[package]]
 name = "crypto-common"
@@ -2289,6 +2297,7 @@ name = "lofi"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "crusher",
  "dirs 7.0.0",
  "egui",
  "nice-assert-no-alloc",
@@ -3188,9 +3197,9 @@ dependencies = [
 name = "open_bitcrusher"
 version = "0.1.0"
 dependencies = [
+ "crusher",
  "dirs 6.0.0",
  "egui",
- "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "serde",

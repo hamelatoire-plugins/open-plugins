@@ -4,18 +4,17 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 pub mod accessibility;
-pub mod crusher;
 mod editor;
-pub mod filter;
 #[cfg(test)]
 mod host_tests;
+pub mod modes;
 pub mod presets;
-pub mod quantize;
 pub mod update_check;
 pub mod user_presets;
 
-use crusher::{period_for_hz, Crusher, Dither, PeakMeter, RateMode, Settings, Tap};
-use quantize::{QuantizeMode, MAX_BITS, MIN_BITS};
+use crusher::quantize::{MAX_BITS, MIN_BITS};
+use crusher::{period_for_hz, Crusher, PeakMeter, Settings, Tap};
+use modes::{Dither, QuantizeMode, RateMode};
 
 pub const DRIVE_MIN_DB: f32 = -12.0;
 pub const DRIVE_MAX_DB: f32 = 24.0;
@@ -285,7 +284,7 @@ impl BitcrusherParams {
             drive: util::db_to_gain(self.drive.value()),
             bits: self.bits.value(),
             fractional: self.fractional.value(),
-            mode: self.quantize.value(),
+            mode: self.quantize.value().into(),
             dither: self.dither.value() == Dither::Tpdf,
             period: self.period(self.downsample.value(), self.rate.value(), sample_rate),
             jitter: self.jitter.value(),

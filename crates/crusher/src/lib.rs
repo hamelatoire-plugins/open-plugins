@@ -1,13 +1,20 @@
-//! The whole effect: drive, anti-alias filter, sample and hold, quantizer with dither,
-//! smoothing filter, DC blocker, dry/wet mix and output gain, for one or two channels.
+//! Bit-depth and sample-rate reduction, for Open Bitcrusher and Open Bass Pedalboard's
+//! bitcrusher. Open Lo-fi uses only the [`quantize`] module. ADR numbers in this crate are Open
+//! Bitcrusher's.
+//!
+//! [`Crusher`] is the whole effect: drive, anti-alias filter, sample and hold, quantizer with
+//! dither, smoothing filter, DC blocker, dry/wet mix and output gain, for one or two channels.
+//! Nothing here allocates.
 //!
 //! Every switch fades over `FADE_SECONDS` instead of cutting, and a change of whole bit depth
 //! crossfades between the old and the new quantizer, so nothing clicks. The knobs arrive
 //! already smoothed by the plugin.
 
-use crate::filter::{DcBlocker, LowPass, LowPassCoefficients};
+pub mod filter;
+pub mod quantize;
+
+use crate::filter::{DcBlocker, LowPass, LowPassCoefficients, SteepLowPass, SteepLowPassCoefficients};
 use crate::quantize::{quantize, step, Noise, QuantizeMode};
-use nice_plug::prelude::Enum;
 
 /// How long the switches and the bit-depth crossfade take.
 pub const FADE_SECONDS: f64 = 0.01;
@@ -20,27 +27,6 @@ pub const CUTOFF_RATIO: f64 = 0.45;
 /// crossfade. The smoother moves it far less than this per sample.
 const GLIDE_LIMIT: f64 = 0.05;
 
-/// How the reduced sample rate is set.
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RateMode {
-    /// Hold each sample for a number of host samples.
-    #[name = "Factor"]
-    Factor,
-    /// Hold samples at a target rate in hertz, whatever the host's rate.
-    #[name = "Hz"]
-    Hertz,
-}
-
-/// The dither added before the quantizer. There is no noise shaping: the noise stays white.
-#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Dither {
-    #[name = "Off"]
-    Off,
-    /// Triangular, one step peak to peak each way.
-    #[name = "TPDF"]
-    Tpdf,
-}
-
 /// The effect's settings, with the knobs already smoothed.
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
@@ -48,7 +34,9 @@ pub struct Settings {
     pub drive: f32,
     /// The bit depth, from 1 to 24. Rounded to a whole number unless `fractional`.
     pub bits: f32,
+    /// Whether `bits` can fall between whole numbers.
     pub fractional: bool,
+    /// Where the quantizer's levels are.
     pub mode: QuantizeMode,
     /// TPDF dither of one step, added before the quantizer.
     pub dither: bool,
@@ -56,8 +44,15 @@ pub struct Settings {
     pub period: f64,
     /// From 0 to 1: how much each hold's length varies at random, up to ±50 %.
     pub jitter: f32,
+    /// The anti-alias filter: a low pass on what goes into the hold, just under half the reduced rate.
     pub pre_filter: bool,
+    /// An eighth-order low pass ahead of the anti-alias filter, at the same cutoff (ADR 0021).
+    /// It cuts the alias about 40 dB further, and darkens the top just under the cutoff. Only
+    /// heard while `pre_filter` is on.
+    pub steep_filter: bool,
+    /// The smoothing filter: the same low pass on the held steps.
     pub post_filter: bool,
+    /// Removes the offset low bit depths leave.
     pub dc_blocker: bool,
     /// From 0 (dry) to 1 (wet).
     pub mix: f32,
@@ -76,6 +71,7 @@ impl Default for Settings {
             period: 1.0,
             jitter: 0.0,
             pre_filter: false,
+            steep_filter: false,
             post_filter: false,
             dc_blocker: false,
             mix: 1.0,
@@ -111,19 +107,12 @@ struct Fade {
 
 impl Fade {
     fn new(on: bool, step: f64) -> Self {
-        Self {
-            value: if on { 1.0 } else { 0.0 },
-            step,
-        }
+        Self { value: if on { 1.0 } else { 0.0 }, step }
     }
 
     fn next(&mut self, on: bool) -> f64 {
         let target = if on { 1.0 } else { 0.0 };
-        self.value = if self.value < target {
-            (self.value + self.step).min(target)
-        } else {
-            (self.value - self.step).max(target)
-        };
+        self.value = if self.value < target { (self.value + self.step).min(target) } else { (self.value - self.step).max(target) };
         self.value
     }
 
@@ -145,6 +134,8 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 /// What one channel keeps between samples.
 #[derive(Debug, Clone)]
 struct Channel {
+    /// Always run, so switching it on doesn't start from stale state.
+    steep: SteepLowPass,
     pre: LowPass,
     post: LowPass,
     dc: DcBlocker,
@@ -158,6 +149,7 @@ struct Channel {
 impl Channel {
     fn new(seed: u32) -> Self {
         Self {
+            steep: SteepLowPass::default(),
             pre: LowPass::default(),
             post: LowPass::default(),
             dc: DcBlocker::default(),
@@ -168,6 +160,7 @@ impl Channel {
     }
 
     fn reset(&mut self) {
+        self.steep.reset();
         self.pre.reset();
         self.post.reset();
         self.dc.reset();
@@ -180,10 +173,13 @@ impl Channel {
 /// and what comes out of it before the mix, averaged over the channels.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Tap {
+    /// The signal after the drive.
     pub input: f32,
+    /// The crushed signal before the mix.
     pub crushed: f32,
 }
 
+/// The effect, with the state of both channels.
 pub struct Crusher {
     sample_rate: f64,
     channels: [Channel; 2],
@@ -196,14 +192,17 @@ pub struct Crusher {
     bits_fade: f64,
     fade_step: f64,
     pre: Fade,
+    steep: Fade,
     post: Fade,
     dc: Fade,
     filter_period: f64,
     filter: LowPassCoefficients,
+    steep_filter: SteepLowPassCoefficients,
     dc_pole: f64,
 }
 
 impl Crusher {
+    /// A crusher at `sample_rate` Hz, starting at `settings` without fading.
     pub fn new(sample_rate: f32, settings: &Settings) -> Self {
         let sample_rate = sample_rate as f64;
         let fade_step = 1.0 / (FADE_SECONDS * sample_rate).max(1.0);
@@ -219,14 +218,17 @@ impl Crusher {
             bits_fade: 1.0,
             fade_step,
             pre: Fade::new(settings.pre_filter, fade_step),
+            steep: Fade::new(settings.steep_filter, fade_step),
             post: Fade::new(settings.post_filter, fade_step),
             dc: Fade::new(settings.dc_blocker, fade_step),
             filter_period: period,
             filter: LowPassCoefficients::new(CUTOFF_RATIO * sample_rate / period, sample_rate),
+            steep_filter: SteepLowPassCoefficients::new(CUTOFF_RATIO * sample_rate / period, sample_rate),
             dc_pole: DcBlocker::pole(sample_rate),
         }
     }
 
+    /// The sample rate it was made for, in Hz.
     pub fn sample_rate(&self) -> f32 {
         self.sample_rate as f32
     }
@@ -240,6 +242,7 @@ impl Crusher {
         let bits = settings.target_bits();
         (self.from_bits, self.to_bits, self.bits_fade) = (bits, bits, 1.0);
         self.pre.settle(settings.pre_filter);
+        self.steep.settle(settings.steep_filter);
         self.post.settle(settings.post_filter);
         self.dc.settle(settings.dc_blocker);
     }
@@ -280,11 +283,7 @@ impl Crusher {
         }
         let period = settings.period.max(1.0);
         let jitter = settings.jitter.clamp(0.0, 1.0) as f64;
-        let next = if jitter > 0.0 {
-            (period * (1.0 + jitter * self.clock_noise.uniform())).max(1.0)
-        } else {
-            period
-        };
+        let next = if jitter > 0.0 { (period * (1.0 + jitter * self.clock_noise.uniform())).max(1.0) } else { period };
         self.countdown += next;
         // A sudden drop of the period can't leave a backlog of samples to take.
         if self.countdown <= 0.0 {
@@ -300,12 +299,12 @@ impl Crusher {
         let period = settings.period.max(1.0);
         if period != self.filter_period {
             self.filter_period = period;
-            self.filter = LowPassCoefficients::new(
-                CUTOFF_RATIO * self.sample_rate / period,
-                self.sample_rate,
-            );
+            let cutoff = CUTOFF_RATIO * self.sample_rate / period;
+            self.filter = LowPassCoefficients::new(cutoff, self.sample_rate);
+            self.steep_filter = SteepLowPassCoefficients::new(cutoff, self.sample_rate);
         }
         let pre = self.pre.next(settings.pre_filter);
+        let steep = self.steep.next(settings.steep_filter);
         let post = self.post.next(settings.post_filter);
         let dc = self.dc.next(settings.dc_blocker);
         let (from, to, fade) = (self.from_bits, self.to_bits, self.bits_fade);
@@ -319,23 +318,14 @@ impl Crusher {
         for (sample, channel) in frame.iter_mut().zip(self.channels.iter_mut()) {
             let dry = *sample;
             let driven = dry as f64 * drive;
-            let filtered = channel.pre.process(&self.filter, driven);
+            let steeper = channel.steep.process(&self.steep_filter, driven);
+            let filtered = channel.pre.process(&self.filter, lerp(driven, steeper, steep));
             if take {
                 channel.held = lerp(driven, filtered, pre);
-                channel.dither = if settings.dither {
-                    channel.noise.triangular()
-                } else {
-                    0.0
-                };
+                channel.dither = if settings.dither { channel.noise.triangular() } else { 0.0 };
             }
-            let crush = |bits: f64, q: f64| {
-                quantize(channel.held + channel.dither * q, bits, settings.mode)
-            };
-            let crushed = if fade >= 1.0 {
-                crush(to, q_to)
-            } else {
-                lerp(crush(from, q_from), crush(to, q_to), fade)
-            };
+            let crush = |bits: f64, q: f64| quantize(channel.held + channel.dither * q, bits, settings.mode);
+            let crushed = if fade >= 1.0 { crush(to, q_to) } else { lerp(crush(from, q_from), crush(to, q_to), fade) };
             let smoothed = lerp(crushed, channel.post.process(&self.filter, crushed), post);
             let wet = lerp(smoothed, channel.dc.process(self.dc_pole, smoothed), dc) as f32;
 
@@ -365,16 +355,23 @@ pub struct PeakMeter {
 }
 
 impl PeakMeter {
+    /// Counts one frame.
     pub fn push(&mut self, frame: &[f32]) {
         for (peak, sample) in self.peaks.iter_mut().zip(frame) {
             *peak = peak.max(sample.abs());
         }
     }
 
+    /// The peaks since the last call, starting over from zero.
     pub fn take(&mut self) -> [f32; 2] {
         std::mem::take(&mut self.peaks)
     }
 }
+
+/// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it.
+#[cfg(test)]
+#[global_allocator]
+static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;
 
 #[cfg(test)]
 mod tests {
@@ -417,17 +414,10 @@ mod tests {
     fn whole_bit_depths_give_exactly_two_to_the_n_levels() {
         for mode in [QuantizeMode::MidTread, QuantizeMode::MidRise] {
             for n in 1..=10 {
-                let settings = Settings {
-                    bits: n as f32,
-                    mode,
-                    ..Settings::default()
-                };
+                let settings = Settings { bits: n as f32, mode, ..Settings::default() };
                 let mut c = crusher(48_000.0, &settings);
                 let sweep = (0..=100_000).map(|i| -1.5 + 3.0 * i as f32 / 100_000.0);
-                let levels: BTreeSet<u32> = run(&mut c, &settings, sweep)
-                    .into_iter()
-                    .map(f32::to_bits)
-                    .collect();
+                let levels: BTreeSet<u32> = run(&mut c, &settings, sweep).into_iter().map(f32::to_bits).collect();
                 assert_eq!(levels.len(), 1 << n, "{n} bits, {mode:?}");
             }
         }
@@ -435,16 +425,10 @@ mod tests {
 
     #[test]
     fn fractional_mode_is_off_rounds_the_bit_depth() {
-        let settings = Settings {
-            bits: 3.4,
-            ..Settings::default()
-        };
+        let settings = Settings { bits: 3.4, ..Settings::default() };
         let mut c = crusher(48_000.0, &settings);
         let sweep = (0..=50_000).map(|i| -1.0 + 2.0 * i as f32 / 50_000.0);
-        let levels: BTreeSet<u32> = run(&mut c, &settings, sweep)
-            .into_iter()
-            .map(f32::to_bits)
-            .collect();
+        let levels: BTreeSet<u32> = run(&mut c, &settings, sweep).into_iter().map(f32::to_bits).collect();
         assert_eq!(levels.len(), 8);
     }
 
@@ -456,18 +440,11 @@ mod tests {
     #[test]
     fn hold_lasts_the_factor() {
         for factor in [1.0, 2.0, 4.0, 7.0, 32.0] {
-            let settings = Settings {
-                bits: 24.0,
-                period: factor,
-                ..Settings::default()
-            };
+            let settings = Settings { bits: 24.0, period: factor, ..Settings::default() };
             let mut c = crusher(48_000.0, &settings);
             let out = run(&mut c, &settings, ramp(20_000));
             let runs = runs(&out);
-            assert!(
-                runs.iter().all(|&r| r == factor as usize),
-                "factor {factor}: {runs:?}"
-            );
+            assert!(runs.iter().all(|&r| r == factor as usize), "factor {factor}: {runs:?}");
         }
     }
 
@@ -476,27 +453,16 @@ mod tests {
         for host in [44_100.0, 48_000.0, 88_200.0, 96_000.0, 192_000.0] {
             for target in [8_000.0, 11_025.0, 3_000.0] {
                 let period = period_for_hz(target, host);
-                let settings = Settings {
-                    bits: 24.0,
-                    period,
-                    ..Settings::default()
-                };
+                let settings = Settings { bits: 24.0, period, ..Settings::default() };
                 let mut c = crusher(host as f32, &settings);
                 let n = host as usize; // one second
                 let out = run(&mut c, &settings, ramp(n));
                 let runs = runs(&out);
                 let (lo, hi) = (period.floor() as usize, period.ceil() as usize);
-                assert!(
-                    runs.iter().all(|&r| r == lo || r == hi),
-                    "{target} Hz at {host} Hz: period {period}, runs {:?}",
-                    &runs[..10]
-                );
+                assert!(runs.iter().all(|&r| r == lo || r == hi), "{target} Hz at {host} Hz: period {period}, runs {:?}", &runs[..10]);
                 // One second holds `target` samples.
                 let taken = runs.len() as f64 + 2.0;
-                assert!(
-                    (taken - target).abs() <= 2.0,
-                    "{target} at {host}: took {taken}"
-                );
+                assert!((taken - target).abs() <= 2.0, "{target} at {host}: took {taken}");
                 if period.fract() == 0.0 {
                     assert!(runs.iter().all(|&r| r == lo));
                 }
@@ -506,12 +472,7 @@ mod tests {
 
     #[test]
     fn jitter_varies_the_hold_around_the_same_rate() {
-        let settings = Settings {
-            bits: 24.0,
-            period: 10.0,
-            jitter: 1.0,
-            ..Settings::default()
-        };
+        let settings = Settings { bits: 24.0, period: 10.0, jitter: 1.0, ..Settings::default() };
         let mut c = crusher(48_000.0, &settings);
         let runs = runs(&run(&mut c, &settings, ramp(48_000)));
         let mean = runs.iter().sum::<usize>() as f64 / runs.len() as f64;
@@ -529,6 +490,7 @@ mod tests {
             dither: true,
             drive: 4.0,
             pre_filter: true,
+            steep_filter: true,
             post_filter: true,
             dc_blocker: true,
             mix: 0.0,
@@ -536,9 +498,7 @@ mod tests {
         };
         let mut c = crusher(48_000.0, &settings);
         let mut noise = Noise::new(7);
-        let mut input: Vec<f32> = (0..20_000)
-            .map(|_| noise.triangular() as f32 * 0.7)
-            .collect();
+        let mut input: Vec<f32> = (0..20_000).map(|_| noise.triangular() as f32 * 0.7).collect();
         input.extend([0.0, -0.0, 1.0, -1.0, 1e-30, f32::MIN_POSITIVE]);
         for pair in input.chunks(2) {
             let mut frame = [pair[0], pair[1]];
@@ -557,25 +517,14 @@ mod tests {
         let level = 0.25_f32;
         let input = level + 0.3 * q;
         for mode in [QuantizeMode::MidTread, QuantizeMode::MidRise] {
-            let offset = if mode == QuantizeMode::MidRise {
-                0.5 * q
-            } else {
-                0.0
-            };
+            let offset = if mode == QuantizeMode::MidRise { 0.5 * q } else { 0.0 };
             let x = input + offset;
-            let plain = Settings {
-                bits,
-                mode,
-                ..Settings::default()
-            };
+            let plain = Settings { bits, mode, ..Settings::default() };
             let mut c = crusher(48_000.0, &plain);
             let out = run(&mut c, &plain, std::iter::repeat_n(x, 1000));
             assert!(out.iter().all(|&y| y == out[0]));
 
-            let dithered = Settings {
-                dither: true,
-                ..plain
-            };
+            let dithered = Settings { dither: true, ..plain };
             let mut c = crusher(48_000.0, &dithered);
             let n = 400_000;
             let out = run(&mut c, &dithered, std::iter::repeat_n(x, n));
@@ -583,26 +532,17 @@ mod tests {
             let error = (mean - x as f64) / q as f64;
             assert!(error.abs() < 0.01, "{mode:?}: mean off by {error} steps");
             // The error noise itself averages to zero on silence too.
-            let silence = Settings {
-                dither: true,
-                mode,
-                ..Settings::default()
-            };
+            let silence = Settings { dither: true, mode, ..Settings::default() };
             let mut c = crusher(48_000.0, &silence);
             let out = run(&mut c, &silence, std::iter::repeat_n(offset, n));
             let mean = out.iter().map(|&y| (y - offset) as f64).sum::<f64>() / n as f64;
-            assert!(
-                (mean / q as f64).abs() < 0.01,
-                "{mode:?}: silence mean {mean}"
-            );
+            assert!((mean / q as f64).abs() < 0.01, "{mode:?}: silence mean {mean}");
         }
     }
 
     /// The largest jump between neighbouring samples.
     fn largest_jump(out: &[f32]) -> f32 {
-        out.windows(2)
-            .map(|w| (w[1] - w[0]).abs())
-            .fold(0.0, f32::max)
+        out.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max)
     }
 
     #[test]
@@ -610,24 +550,14 @@ mod tests {
         // A slow, quiet sine at 1 bit only toggles between -1 and 0. Jumping to 16 bits at once
         // would be a step of up to a whole level; the crossfade spreads it out.
         let sine = |i: usize| (i as f32 * 0.001).sin() * 0.3;
-        let low = Settings {
-            bits: 2.0,
-            ..Settings::default()
-        };
-        let high = Settings {
-            bits: 16.0,
-            ..Settings::default()
-        };
+        let low = Settings { bits: 2.0, ..Settings::default() };
+        let high = Settings { bits: 16.0, ..Settings::default() };
         let mut c = crusher(48_000.0, &low);
         run(&mut c, &low, (0..100).map(sine));
         let fading = run(&mut c, &high, (100..2000).map(sine));
         // Without the fade the first sample would jump by about 0.2 (from the level 0.5 or 0
         // to the sine). Over 480 samples each step is tiny.
-        assert!(
-            largest_jump(&fading) < 0.01,
-            "jump {}",
-            largest_jump(&fading)
-        );
+        assert!(largest_jump(&fading) < 0.01, "jump {}", largest_jump(&fading));
         // And it settles on the 16-bit signal.
         let last = *fading.last().unwrap();
         assert!((last - sine(1999)).abs() < 1e-4);
@@ -636,17 +566,8 @@ mod tests {
     #[test]
     fn switches_fade() {
         let sine = |i: usize| (i as f32 * 0.05).sin() * 0.8;
-        let off = Settings {
-            bits: 24.0,
-            period: 8.0,
-            ..Settings::default()
-        };
-        let on = Settings {
-            post_filter: true,
-            pre_filter: true,
-            dc_blocker: true,
-            ..off
-        };
+        let off = Settings { bits: 24.0, period: 8.0, ..Settings::default() };
+        let on = Settings { post_filter: true, pre_filter: true, steep_filter: true, dc_blocker: true, ..off };
         let mut c = crusher(48_000.0, &off);
         let before = run(&mut c, &off, (0..2000).map(sine));
         let after = run(&mut c, &on, (2000..4000).map(sine));
@@ -664,17 +585,10 @@ mod tests {
         let period = period_for_hz(8_000.0, host as f64);
         let tone = |i: usize| (2.0 * std::f32::consts::PI * 15_000.0 * i as f32 / host).sin() * 0.5;
         let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
-        let raw = Settings {
-            bits: 24.0,
-            period,
-            ..Settings::default()
-        };
+        let raw = Settings { bits: 24.0, period, ..Settings::default() };
         let mut c = crusher(host, &raw);
         let aliased = rms(&run(&mut c, &raw, (0..48_000).map(tone))[24_000..]);
-        let filtered = Settings {
-            pre_filter: true,
-            ..raw
-        };
+        let filtered = Settings { pre_filter: true, ..raw };
         let mut c = crusher(host, &filtered);
         let clean = rms(&run(&mut c, &filtered, (0..48_000).map(tone))[24_000..]);
         assert!(aliased > 0.2, "aliased {aliased}");
@@ -682,22 +596,89 @@ mod tests {
     }
 
     #[test]
-    fn mix_and_gains() {
+    fn the_steep_filter_cuts_the_alias_further() {
+        // A 4.7 kHz tone held at 6 kHz folds to 1.3 kHz (ADR 0021). The anti-alias filter alone
+        // leaves it about 20 dB down; the steep filter ahead of it takes about 40 dB more.
+        let host = 48_000.0_f32;
+        let period = period_for_hz(6_000.0, host as f64);
+        let tone = |i: usize| (2.0 * std::f32::consts::PI * 4_700.0 * i as f32 / host).sin() * 0.5;
+        let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+        let anti_alias = Settings { bits: 24.0, period, pre_filter: true, ..Settings::default() };
+        let mut c = crusher(host, &anti_alias);
+        let plain = rms(&run(&mut c, &anti_alias, (0..48_000).map(tone))[24_000..]);
+        let steep = Settings { steep_filter: true, ..anti_alias };
+        let mut c = crusher(host, &steep);
+        let steeper = rms(&run(&mut c, &steep, (0..48_000).map(tone))[24_000..]);
+        let db = |x: f32| 20.0 * (x / (0.5 / 2.0_f32.sqrt())).log10();
+        assert!(db(plain) > -30.0, "anti-alias alone: {:.1} dB", db(plain));
+        assert!(db(steeper) < db(plain) - 30.0, "steep {:.1} dB, plain {:.1} dB", db(steeper), db(plain));
+        // Without the anti-alias the steep switch changes nothing: it only adds to that filter.
+        let raw = Settings { bits: 24.0, period, ..Settings::default() };
+        let mut a = crusher(host, &raw);
+        let mut b = crusher(host, &Settings { steep_filter: true, ..raw });
+        let with = run(&mut b, &Settings { steep_filter: true, ..raw }, (0..4_800).map(tone));
+        assert_eq!(run(&mut a, &raw, (0..4_800).map(tone)), with);
+    }
+
+    #[test]
+    fn the_pedalboards_settings_give_what_its_own_copy_gave() {
+        // Open Bass Pedalboard had its own copy, from before the steep filter (ADR 0021). It never
+        // turns that filter on, so it must hear nothing of it. These are its copy's outputs, every
+        // 250 samples, at its pedal's settings.
+        #[rustfmt::skip]
+        let expected = [
+            [0.28125, -0.1875], [0.375, -0.25], [-0.375, 0.28125], [-0.40625, 0.28125],
+            [0.34375, -0.25], [0.3125, -0.21875], [-0.09375, 0.0625], [-0.21875, 0.15625],
+            [-0.28125, 0.1875], [0.1875, -0.125], [0.5, -0.34375], [-0.21875, 0.15625],
+            [-0.53125, 0.375], [0.1875, -0.125], [0.34375, -0.25], [0.03125, -0.03125],
+        ];
+        let settings =
+            Settings { bits: 6.0, fractional: true, period: period_for_hz(6_000.0, 44_100.0), pre_filter: true, ..Settings::default() };
+        let mut c = crusher(44_100.0, &settings);
+        let mut got = Vec::new();
+        for i in 0..4_000 {
+            let x = 0.4 * (i as f32 * 0.0054).sin() + 0.2 * (i as f32 * 0.31).sin();
+            let mut frame = [x, -x * 0.7];
+            c.process(&settings, &mut frame);
+            if i % 250 == 249 {
+                got.push(frame);
+            }
+        }
+        assert_eq!(got, expected);
+    }
+
+    #[test]
+    fn processing_never_allocates() {
         let settings = Settings {
-            bits: 24.0,
-            drive: 2.0,
-            mix: 1.0,
-            output: 0.5,
+            bits: 5.5,
+            fractional: true,
+            period: 7.3,
+            jitter: 0.4,
+            dither: true,
+            pre_filter: true,
+            steep_filter: true,
+            post_filter: true,
+            dc_blocker: true,
+            mix: 0.7,
             ..Settings::default()
         };
         let mut c = crusher(48_000.0, &settings);
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            for i in 0..4_800 {
+                let x = (i as f32 * 0.01).sin();
+                let mut frame = [x, -x];
+                c.process(&Settings { period: 7.3 + (i % 5) as f64, ..settings }, &mut frame);
+            }
+        });
+    }
+
+    #[test]
+    fn mix_and_gains() {
+        let settings = Settings { bits: 24.0, drive: 2.0, mix: 1.0, output: 0.5, ..Settings::default() };
+        let mut c = crusher(48_000.0, &settings);
         let out = run(&mut c, &settings, [0.25_f32, -0.25]);
         assert!((out[0] - 0.25).abs() < 1e-6 && (out[1] + 0.25).abs() < 1e-6);
-        let half = Settings {
-            bits: 1.0,
-            mix: 0.5,
-            ..Settings::default()
-        };
+        let half = Settings { bits: 1.0, mix: 0.5, ..Settings::default() };
         let mut c = crusher(48_000.0, &half);
         // 0.3 at 1 bit (mid tread) is 0, so half of it is 0.15.
         let out = run(&mut c, &half, [0.3_f32]);

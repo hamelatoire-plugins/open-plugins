@@ -21,7 +21,7 @@ use crate::cabinet;
 use crate::accessibility::key_step;
 use convolution::ir::response_frequency;
 use crate::loading::{Loader, RESPONSE_POINTS};
-use crate::quantize::{quantize, QuantizeMode};
+use crusher::quantize::{quantize, QuantizeMode};
 use crate::effects::{fuzz_curve, fuzz_gain, tremolo_gain, wah_hz, wah_q_at, FREEZE_SECONDS, WAH_RANGES};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as Path, Stroke, StrokeKind, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};

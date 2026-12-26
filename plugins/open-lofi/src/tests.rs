@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::dsp::engine::Module;
-use crate::dsp::quantize::{quantize, QuantizeMode};
+use crusher::quantize::{quantize, QuantizeMode};
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::{current, PRESETS};
 use std::collections::BTreeMap;

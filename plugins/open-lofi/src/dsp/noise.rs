@@ -10,7 +10,7 @@
 //! the music and sinks away in the gaps, the way a noisy channel only shows while it plays.
 
 use super::delay::{flush, OnePoleLowPass};
-use super::quantize::Noise;
+use crusher::quantize::Noise;
 use std::f64::consts::TAU;
 
 pub const MAX_CHANNELS: usize = 2;

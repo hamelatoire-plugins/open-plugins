@@ -6,15 +6,15 @@ status: accepted (built)
 
 The board needs a bitcrusher: fewer bits and a lower sample rate, for the grit and aliasing a bass player
 expects from a crusher. Open Bitcrusher already has a tested one, with bit depth, sample-rate reduction,
-an anti-alias filter and a dither. This ADR copies its DSP into this repo instead of writing another, and
+an anti-alias filter and a dither. This ADR takes its DSP instead of writing another, and
 adds what a bass needs on top: clean lows under the crush, so the fundamental stays solid.
 
-## What is copied
+## What is shared
 
-`src/crusher.rs`, `src/quantize.rs` and `src/filter.rs` are copied unchanged from Open Bitcrusher at commit
-`700b6c8`, with their tests. They're the crusher itself (bit depth, hold, the anti-alias and smoothing
+The DSP is `crates/crusher`, shared with Open Bitcrusher. It was a copy of it, taken at commit `700b6c8`; the
+crate has since gained a steep filter that this pedal leaves off, and gives the same output. It's the crusher itself (bit depth, hold, the anti-alias and smoothing
 filters, the DC blocker, the mix and output), the quantizer and its noise, and the low-pass and DC-blocker
-filters. A fix to any of them goes to Open Bitcrusher too, as with the other copied files (ADR 0021).
+filters.
 
 The pedal, in `src/effects.rs`, sets the crusher's controls and does the rest:
 
@@ -65,7 +65,6 @@ It adds no latency, runs a frame at a time, and is a bit-exact bypass when off (
   the boards that don't use the pedal.
 - `Settings` has a `bitcrusher` field and `BassPedalboardParams` a `bitcrusher` group, with the ids above.
   All are saved in sessions and presets from now on, so renaming them breaks saved work.
-- The three copied files are a second copy of Open Bitcrusher's code. A fix there goes to Open Bitcrusher
-  too.
+- A fix to `crates/crusher` reaches Open Bitcrusher too.
 - The site and the README count the effects as twenty. The Linux package descriptions in
   `installer/linux/build.sh` still say nineteen; they change with the next release.

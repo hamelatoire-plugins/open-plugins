@@ -26,10 +26,6 @@ pub mod preset_menu;
 pub mod user_presets;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
-// The bitcrusher's DSP (ADR 0025), copied unchanged from Open Bitcrusher.
-pub mod crusher;
-pub mod filter;
-pub mod quantize;
 pub mod cabinet;
 // The bass overdrive (ADR 0072): a stompbox with dry lows, beside the amp drive and the fuzz.
 pub mod bass_overdrive;

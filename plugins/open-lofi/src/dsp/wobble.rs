@@ -7,7 +7,7 @@
 //! reports (the centre) stays honest.
 
 use super::delay::DelayLine;
-use super::quantize::Noise;
+use crusher::quantize::Noise;
 use std::f64::consts::TAU;
 
 /// The delay the line sits at with no modulation. Part of the plugin's latency.
