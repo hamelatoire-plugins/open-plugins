@@ -146,12 +146,14 @@ A workflow started by hand builds a plugin's bundles once, then packages them tw
 - **Keep the copies and test that they match:** no risk to identities, but the same repeated work.
 - **Rewrite everything in Python during the merge:** one language, but it changes how packages are built at the same time as where they are built, so a difference would be harder to explain.
 
-## Questions for the user
+## Settled questions
 
-1. **Should the 25 plugins with only an AUv2 get the main-thread patch?** Suggested: not in this work. It changes how they run and needs a check in Logic.
-2. **Should four AUv3s lose the file access they don't seem to use?** Suggested: yes, later and in its own pull request, after trying their presets in a host.
-3. **Should Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3?** Its ADR 0018 leaves the AUv3 out "yet". After the merge each is a few lines of data, but it is a new download to support.
-4. **Is Open Pitch Shifter's AU type right?** It takes MIDI notes but is an `aufx`, and Apple's type for an effect that takes MIDI is `aumf`. Whether its MIDI works in Logic hasn't been tested. The type is a saved identity, so a fix would be a second AU beside the first. This work keeps `aufx`.
+The user decided these on 2026-12-26. None is part of the merge, which changes no package beyond the differences listed above; the later work is on the roadmap.
+
+1. **The 25 plugins with only an AUv2 don't get the main-thread patch in this work.** It changes how they run and needs a check in Logic.
+2. **Four AUv3s lose the file access they don't seem to use, later:** Open Compressor, Open Flanger, Open Gate and Open Guitar Tuner, in a pull request of their own, after trying their presets in a host.
+3. **Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3, after the merge.** Each is then a few lines of data, but a new download to support. The tuner's ADR 0018 leaves the AUv3 out "yet".
+4. **Open Pitch Shifter's AU stays an `aufx`.** It takes MIDI notes, and Apple's type for an effect that takes MIDI is `aumf`, so its MIDI is to be tested in Logic. If it doesn't work, a second AU is added beside the first, because the type is a saved identity.
 
 ## Consequences
 
