@@ -124,3 +124,7 @@ name = "IRLoader"
 name = "OpenBitcrusher"
 [nam_player]
 name = "NAMPlayer"
+[looper]
+name = "OpenLooper"
+[open_ab_comparator]
+name = "OpenABComparator"

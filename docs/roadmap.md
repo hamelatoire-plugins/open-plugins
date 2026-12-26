@@ -14,10 +14,10 @@ Done: the repository, its labels and ruleset; the workspace; `build.yml` with ea
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
-Done: open-amp-drive, open-octaver and open-correlation-meter (created here), open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-drum-synth, open-dynamic-eq, open-exciter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
+Done: open-amp-drive, open-octaver and open-correlation-meter (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-drum-synth, open-dynamic-eq, open-exciter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
 
 - [ ] open-convolution-reverb: only on this machine, not on GitHub. Create its repository, or create it here.
-- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`) and open-vocoder (`OpenVocoderHmlt!`) don't start with `Hamelatoire`. open-convolution-reverb's AU code, `aufx Hmlt Irld`, is open-ir-loader's: the unreleased one changes. (open-midi-humanizer's, a copy of open-step-sequencer's `aumi Hmlt Sseq`, is now `aumi Hmlt Hmnz`.)
+- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`), open-vocoder (`OpenVocoderHmlt!`) and open-ab-comparator (`OpenABCompareHml`) don't start with `Hamelatoire`. open-convolution-reverb's AU code, `aufx Hmlt Irld`, is open-ir-loader's: the unreleased one changes. (open-midi-humanizer's, a copy of open-step-sequencer's `aumi Hmlt Sseq`, is now `aumi Hmlt Hmnz`.)
 - [ ] open-tap-tempo-midi-clock: only on this machine, not on GitHub, like open-convolution-reverb.
 - [ ] open-tape-stop (not a git repository yet: check what's there first)
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
@@ -40,7 +40,7 @@ Move each group, then make its shared crate (ADR 0005).
 
 ## 4. The pedalboard and what it copies from
 
-- [ ] open-guitar-tuner → `crates/pitch-detect`
+- [ ] open-guitar-tuner → `crates/pitch-detect`. Its move also needs CI to build `tuner-mic`, a desktop app and not a plugin, and its release archives.
 - [ ] open-bitcrusher (moved) → `crates/crusher`
 - [ ] open-nam-player (moved) → `crates/nam`, and its convolver into `crates/convolution`
 - [ ] open-cabinet-simulator's `cabinet.rs` → `crates/cabinet`
