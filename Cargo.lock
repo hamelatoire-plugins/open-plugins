@@ -825,6 +825,7 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -1637,6 +1638,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -2200,6 +2202,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
@@ -2478,6 +2481,7 @@ dependencies = [
  "crossover",
  "dynamics",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3444,6 +3448,7 @@ dependencies = [
  "conformance",
  "egui",
  "lfo",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3490,6 +3495,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3813,6 +3819,7 @@ dependencies = [
  "conformance",
  "egui",
  "hilbert",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -4210,6 +4217,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
@@ -4249,6 +4257,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",
@@ -4260,6 +4269,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -4686,6 +4696,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",

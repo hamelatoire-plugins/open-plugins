@@ -41,19 +41,28 @@ pub fn choice(ui: &mut Ui, selected: bool, text: &str, hover: &str, width: f32) 
     let button = Button::selectable(selected, text).min_size(Vec2::new(0.0, SWITCH_HEIGHT)).wrap_mode(TextWrapMode::Extend);
     // `add_sized` centres the text, which `min_size` leaves at the left in a column.
     let response = if width > 0.0 { ui.add_sized([width, SWITCH_HEIGHT], button) } else { ui.add(button) };
-    response.on_hover_text(hover)
+    if hover.is_empty() {
+        response
+    } else {
+        response.on_hover_text(hover)
+    }
+}
+
+/// A [`choice`] lit in `color` while `selected`, for one that should stand out, such as listening
+/// to one channel.
+pub fn lit_choice(ui: &mut Ui, theme: &Theme, color: Color32, selected: bool, text: &str, hover: &str) -> Response {
+    ui.scope(|ui| {
+        ui.visuals_mut().selection.bg_fill = theme.lit(color);
+        choice(ui, selected, text, hover, 0.0)
+    })
+    .inner
 }
 
 /// An on/off switch, lit in `color` while on: `theme.accent`, or `theme.warn` or `theme.clip` for
 /// a switch that should stand out.
 pub fn toggle(ui: &mut Ui, setter: &ParamSetter, theme: &Theme, param: &BoolParam, text: &str, hover: &str, color: Color32) -> Response {
     let on = param.value();
-    let response = ui
-        .scope(|ui| {
-            ui.visuals_mut().selection.bg_fill = theme.lit(color);
-            choice(ui, on, text, hover, 0.0)
-        })
-        .inner;
+    let response = lit_choice(ui, theme, color, on, text, hover);
     if response.clicked() {
         set(setter, param, !on);
     }

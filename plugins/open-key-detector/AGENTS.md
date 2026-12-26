@@ -7,6 +7,7 @@ A plugin that listens to a track or a mix and names its key and scale (VST3 and 
 - `src/chroma.rs` runs on the audio thread: an FFT ten times a second, its peaks from 55 Hz to 5 kHz added up in 120 bins around the octave (10 cents each), faded by the Window (ADR 0003).
 - `src/key.rs` runs in the editor: it finds the tuning from the fine bins, folds them into 12 pitch classes and correlates them with 24 rotated key profiles (ADR 0004, ADR 0005).
 - `src/editor.rs` draws the key, the runners-up, the notes heard and a circle of fifths.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0012).
 
 ## Commands

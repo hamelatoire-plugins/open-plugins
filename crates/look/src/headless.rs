@@ -2,7 +2,7 @@
 
 use egui::epaint::{ImageData, Mesh, Primitive};
 use egui::output::OutputEvent;
-use egui::{Color32, Event, Key, Modifiers, Pos2, RawInput, Rect, TextureId, Ui, Vec2};
+use egui::{Color32, Event, Key, Modifiers, Pos2, RawInput, Rect, Shape, TextureId, Ui, Vec2};
 use nice_plug::context::gui::{GuiContext, GuiContextInner};
 use nice_plug::context::PluginApi;
 use nice_plug::prelude::{ParamPtr, PluginState};
@@ -103,7 +103,8 @@ impl Headless {
         self.focused.as_deref()
     }
 
-    /// Runs one frame, a sixtieth of a second after the last.
+    /// Runs one frame, a sixtieth of a second after the last. Panics if two controls share an ID,
+    /// since dragging one would move the other.
     pub fn frame(&mut self, events: Vec<Event>, ui: impl FnMut(&mut Ui)) {
         self.time += 1.0 / 60.0;
         let mut input = RawInput {
@@ -125,6 +126,9 @@ impl Headless {
             if let OutputEvent::FocusGained(info) = event {
                 self.focused.clone_from(&info.label);
             }
+        }
+        for shape in &output.shapes {
+            assert_no_id_clash(&shape.shape);
         }
         self.drawn = self.ctx.tessellate(output.shapes, output.pixels_per_point);
     }
@@ -201,6 +205,15 @@ impl Headless {
     }
 }
 
+/// egui paints a warning, "First use of widget ID", over controls that share one.
+fn assert_no_id_clash(shape: &Shape) {
+    match shape {
+        Shape::Vec(shapes) => shapes.iter().for_each(assert_no_id_clash),
+        Shape::Text(text) => assert!(!text.galley.text().contains(" use of "), "two controls share an ID: {}", text.galley.text()),
+        _ => {}
+    }
+}
+
 /// Paints a mesh as egui's own renderers do: the texture times the vertex colour, both with
 /// premultiplied alpha, blended in gamma space.
 fn draw(pixels: &mut [[f32; 3]], width: usize, height: usize, clip: Rect, mesh: &Mesh, stride: usize, texture: &[Color32]) {
@@ -269,5 +282,21 @@ fn draw(pixels: &mut [[f32; 3]], width: usize, height: usize, clip: Rect, mesh: 
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "two controls share an ID")]
+    fn two_controls_with_one_id_are_caught() {
+        Headless::new(100.0, 100.0).frame(vec![], |ui| {
+            for x in [0.0, 50.0] {
+                let rect = Rect::from_min_size(Pos2::new(x, 40.0), Vec2::splat(20.0));
+                ui.interact(rect, egui::Id::unique("knob"), egui::Sense::click());
+            }
+        });
     }
 }
