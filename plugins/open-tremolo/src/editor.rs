@@ -327,6 +327,8 @@ fn gain_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Sha
     let harmonic = shared.harmonic.load(Ordering::Relaxed) > 0.0 || params.harmonic.value();
     let bars = Rect::from_min_max(rect.min + Vec2::new(12.0, 32.0), rect.max - Vec2::new(12.0, 28.0));
     let column = bars.width() / channels as f32;
+    // `c` is a channel: it places the column and names it, and indexes the second level of `gain`.
+    #[allow(clippy::needless_range_loop)]
     for c in 0..channels {
         let area = Rect::from_min_size(Pos2::new(bars.left() + column * c as f32, bars.top()), Vec2::new(column, bars.height()));
         let bands: &[(usize, Color32)] = if harmonic { &[(0, ACCENT), (1, HIGH)] } else { &[(0, ACCENT)] };
