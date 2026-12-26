@@ -127,7 +127,7 @@ jobs:
           SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           if [[ "$SAME_REPO" == true ]]; then
-            mac='["self-hosted","macos-native"]'
+            mac='"macos-26"'
             macos=true
           else
             mac='"ubuntu-latest"'
@@ -152,9 +152,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows }
-          - { name: linux }
-          - { name: linux-arm64 }
           - { name: macos-universal }
     name: Build ${{ matrix.name }}
     concurrency:
@@ -233,7 +230,7 @@ jobs:
               # shellcheck disable=SC2086
               cargo test $TEST_ARGS --lib --target x86_64-apple-darwin
             else
-              echo "::warning::Rosetta isn't installed on this runner, so the Intel tests were skipped"
+              echo "::error::Rosetta isn't installed on this runner, so the Intel tests can't run"; exit 1
             fi
           fi
 
@@ -298,7 +295,7 @@ jobs:
       group: linux-package-${{ matrix.format }}-${{ matrix.arch }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
     needs: [affected, build]
-    if: needs.affected.outputs.packaged != ''
+    if: false # trial: only the Mac build
     strategy:
       fail-fast: false
       matrix:
@@ -358,7 +355,7 @@ jobs:
       group: validate-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
     needs: [affected, build]
-    if: needs.affected.outputs.packaged != ''
+    if: false # trial: only the Mac build
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -442,7 +439,7 @@ jobs:
     needs: [affected, build, linux-packages]
     # The Linux packages are skipped when nothing is packaged, which mustn't skip this.
     if: >-
-      always() && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
+      false && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.linux-packages.result)
     runs-on: ubuntu-22.04
     steps:
@@ -481,7 +478,7 @@ jobs:
   release:
     name: Release ${{ matrix.repo }}
     needs: [affected, package]
-    if: needs.affected.outputs.release == 'true'
+    if: false # trial: only the Mac build
     environment: release
     concurrency:
       group: release-${{ matrix.repo }}
