@@ -8,18 +8,16 @@ Done: the repository, its labels and ruleset; the workspace; `build.yml` with ea
 
 - [ ] The release App (yours to create): a GitHub App on the organisation with contents write access to the release homes, its client ID as the `RELEASE_APP_CLIENT_ID` variable and its key as the `RELEASE_APP_PRIVATE_KEY` secret of a `release` environment that only `main` and `<repo>/v*` tags may use (ADR 0007, ADR 0013).
 - [ ] A first release through it: a patch of one released plugin, checked end to end (its update check sees `latest.json`, its site's download button gets the new assets, the bundle picks it up the next day), with its release home's workflows retired in the same step (ADR 0013).
-- [ ] Release homes for the plugins created here, before their first release: open-amp-drive, open-octaver and open-correlation-meter have no repository yet (ADR 0013).
+- [ ] Release homes for the plugins with no repository, before their first release: open-amp-drive, open-octaver, open-correlation-meter, open-convolution-reverb, open-tap-tempo-midi-clock and open-tape-stop have no repository yet (ADR 0013).
 
 ## 1. Empty and one-commit repositories
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
-Done: open-amp-drive, open-octaver and open-correlation-meter (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-drum-synth, open-dynamic-eq, open-exciter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
+Done: open-amp-drive, open-octaver, open-correlation-meter and open-tape-stop (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-stutter, open-tap-tempo-midi-clock, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
 
-- [ ] open-convolution-reverb: only on this machine, not on GitHub. Create its repository, or create it here.
-- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`), open-vocoder (`OpenVocoderHmlt!`) and open-ab-comparator (`OpenABCompareHml`) don't start with `Hamelatoire`. open-convolution-reverb's AU code, `aufx Hmlt Irld`, is open-ir-loader's: the unreleased one changes. (open-midi-humanizer's, a copy of open-step-sequencer's `aumi Hmlt Sseq`, is now `aumi Hmlt Hmnz`.)
-- [ ] open-tap-tempo-midi-clock: only on this machine, not on GitHub, like open-convolution-reverb.
-- [ ] open-tape-stop (not a git repository yet: check what's there first)
+- [ ] open-convolution-reverb is still a skeleton made from open-ir-loader: its `site/`, `AGENTS.md`, ADRs, screenshot and editor title describe Open IR Loader. Rewrite them before it gets a release home, which would publish that site.
+- [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`), open-vocoder (`OpenVocoderHmlt!`) and open-ab-comparator (`OpenABCompareHml`) don't start with `Hamelatoire`. (Two copied AU codes are settled: open-midi-humanizer's is now `aumi Hmlt Hmnz`, and open-convolution-reverb's `aufx Hmlt Cvrb`.)
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
 
 ## 2. Released plugins with no copied code
@@ -35,7 +33,7 @@ Move each group, then make its shared crate (ADR 0005).
 - [ ] Pitch and MIDI: open-pitch-shifter, open-pitch-to-midi (both moved), open-auto-pitch → `crates/notes` (two versions to merge)
 - [ ] open-ring-modulator with open-frequency-shifter (both moved) → `crates/hilbert`
 - [ ] open-band-splitter with open-multiband-compressor (both moved) → `crates/crossover`
-- [ ] IR: open-ir-loader (moved), open-convolution-reverb → `crates/convolution`
+- [ ] IR: open-ir-loader, open-convolution-reverb (both moved) → `crates/convolution`
 - [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
 
 ## 4. The pedalboard and what it copies from
