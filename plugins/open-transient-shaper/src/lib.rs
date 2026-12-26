@@ -89,10 +89,11 @@ pub struct ShaperParams {
     pub user_preset: Arc<RwLock<String>>,
 }
 
+/// Each switch to fewer decimals is where the rounded text reaches it, so the text reads back as itself.
 fn format_ms(ms: f32) -> String {
-    if ms < 10.0 {
+    if ms < 9.995 {
         format!("{ms:.2} ms")
-    } else if ms < 100.0 {
+    } else if ms < 99.95 {
         format!("{ms:.1} ms")
     } else {
         format!("{ms:.0} ms")
@@ -128,8 +129,11 @@ fn amount(name: &str) -> FloatParam {
     .with_step_size(0.1)
     .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
     .with_value_to_string(Arc::new(|v| {
-        if v > 0.0 {
+        if v >= 0.05 {
             format!("+{v:.1} %")
+        } else if v > -0.05 {
+            // Never "-0.0 %", which the step size makes of a value just under zero.
+            "0.0 %".to_owned()
         } else {
             format!("{v:.1} %")
         }
@@ -151,6 +155,7 @@ fn gain(name: &str) -> FloatParam {
     .with_step_size(0.1)
     .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
     .with_unit(" dB")
+    .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
 
 impl Default for ShaperParams {
@@ -377,7 +382,9 @@ impl Plugin for TransientShaperPlugin {
         for i in 0..samples.first().map_or(0, |c| c.len()) {
             let mut audio = [0.0; MAX_CHANNELS];
             for (c, sample) in audio.iter_mut().enumerate().take(channels) {
-                *sample = samples[c][i];
+                // Non-finite input is silence.
+                let x = samples[c][i];
+                *sample = if x.is_finite() { x } else { 0.0 };
             }
             let amounts = self.params.next_amounts();
             let f = shaper.process(&mut audio[..channels], &amounts);
@@ -449,6 +456,18 @@ mod tests {
                     ptr._internal_set_normalized_value(t);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn an_amount_just_under_zero_shows_no_minus_sign() {
+        let params = ShaperParams::default();
+        for param in [&params.attack, &params.sustain] {
+            let text = |v| param.normalized_value_to_string(param.preview_normalized(v), true);
+            assert_eq!(text(-0.04), "0.0 %");
+            assert_eq!(text(0.0), "0.0 %");
+            assert_eq!(text(-0.1), "-0.1 %");
+            assert_eq!(text(0.1), "+0.1 %");
         }
     }
 
@@ -622,7 +641,4 @@ nice_export_clap!(TransientShaperPlugin);
 nice_export_vst3!(TransientShaperPlugin);
 
 #[cfg(test)]
-conformance::conforms!(TransientShaperPlugin, except: [
-    (Rule::ParameterText, "100 ms and -0.0 dB read back as another text"),
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-]);
+conformance::conforms!(TransientShaperPlugin);
