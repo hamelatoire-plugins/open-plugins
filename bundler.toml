@@ -114,3 +114,5 @@ name = "OpenFlanger"
 name = "OpenPhaser"
 [ring_modulator]
 name = "OpenRingModulator"
+[pitch_shifter]
+name = "PitchShifter"
