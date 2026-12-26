@@ -628,6 +628,9 @@ nice_export_clap!(OpenChannelStrip);
 nice_export_vst3!(OpenChannelStrip);
 
 #[cfg(test)]
+conformance::conforms!(OpenChannelStrip);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

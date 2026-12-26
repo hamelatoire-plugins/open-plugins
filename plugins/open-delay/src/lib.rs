@@ -497,6 +497,9 @@ nice_export_clap!(OpenDelay);
 nice_export_vst3!(OpenDelay);
 
 #[cfg(test)]
+conformance::conforms!(OpenDelay);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

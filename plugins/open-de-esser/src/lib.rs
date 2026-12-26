@@ -493,3 +493,6 @@ mod tests;
 
 nice_export_clap!(DeEsserPlugin);
 nice_export_vst3!(DeEsserPlugin);
+
+#[cfg(test)]
+conformance::conforms!(DeEsserPlugin);

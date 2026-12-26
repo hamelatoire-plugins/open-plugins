@@ -29,3 +29,5 @@ dirs = "6"
 # The opt-in update check (ADR 0016). MIT OR Apache-2.0.
 ureq = "3"
 
+[dev-dependencies]
+conformance = { workspace = true }

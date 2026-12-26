@@ -507,6 +507,9 @@ nice_export_clap!(OpenFlanger);
 nice_export_vst3!(OpenFlanger);
 
 #[cfg(test)]
+conformance::conforms!(OpenFlanger);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

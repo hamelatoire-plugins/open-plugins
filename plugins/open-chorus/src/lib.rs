@@ -544,6 +544,9 @@ nice_export_clap!(OpenChorus);
 nice_export_vst3!(OpenChorus);
 
 #[cfg(test)]
+conformance::conforms!(OpenChorus);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

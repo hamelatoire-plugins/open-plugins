@@ -259,6 +259,7 @@ dependencies = [
 name = "auto_filter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
@@ -282,6 +283,7 @@ dependencies = [
 name = "auto_pitch"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
@@ -599,6 +601,7 @@ dependencies = [
 name = "channel_strip"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "dynamics",
  "egui",
@@ -626,6 +629,7 @@ dependencies = [
 name = "chorus"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "egui",
  "lfo",
@@ -1064,6 +1068,7 @@ checksum = "0c87e182de0887fd5361989c677c4e8f5000cd9491d6d563161a8f3a5519fc7f"
 name = "de_esser"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "egui",
  "nice-plug",
@@ -1079,6 +1084,7 @@ dependencies = [
 name = "delay"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
@@ -1513,6 +1519,7 @@ checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
 name = "flanger"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 6.0.0",
  "egui",
  "lfo",

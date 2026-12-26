@@ -372,6 +372,9 @@ nice_export_clap!(AutoPitch);
 nice_export_vst3!(AutoPitch);
 
 #[cfg(test)]
+conformance::conforms!(AutoPitch);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
