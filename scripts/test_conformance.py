@@ -35,6 +35,7 @@ open-drum-synth
 open-dynamic-eq
 open-exciter
 open-flanger
+open-formant-shifter
 open-freeze
 open-frequency-shifter
 open-gate
