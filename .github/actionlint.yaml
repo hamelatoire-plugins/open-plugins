@@ -1,8 +1,3 @@
-# The organization's self-hosted runners, so actionlint knows their labels.
-self-hosted-runner:
-  labels:
-    - macos-native
-
 paths:
   .github/workflows/build.yml:
     ignore:
