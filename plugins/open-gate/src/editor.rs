@@ -2,16 +2,15 @@ use crate::accessibility::key_step;
 use crate::dsp::RANGE_MIN_DB;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use user_presets::{Factory, PresetMenu};
 use crate::{Column, GateParams, Mains, Mode, Shared, COLUMNS_PER_SECOND, HISTORY_COLUMNS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -44,11 +43,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<GateParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<GateParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -131,74 +126,72 @@ impl NiceEguiApp for GateEditor {
         let params = self.params.clone();
         let params = &*params;
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    let advanced = params.advanced_view.load(Ordering::Relaxed);
-                    if top_bar(ui, &gui, params, &mut self.paused, &mut self.presets, advanced) {
-                        ui.add_space(4.0);
-                        ui.horizontal(|ui| switches(ui, setter, params));
-                    }
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                let advanced = params.advanced_view.load(Ordering::Relaxed);
+                if top_bar(ui, &gui, params, &mut self.paused, &mut self.presets, advanced) {
+                    ui.add_space(4.0);
+                    ui.horizontal(|ui| switches(ui, setter, params));
+                }
+                ui.add_space(6.0);
+                let expander = params.mode.value() == Mode::Expander;
+                if advanced {
+                    knob_row(
+                        ui,
+                        setter,
+                        &[
+                            (&params.threshold, "THRESHOLD", true),
+                            (&params.hysteresis, "HYSTERESIS", !expander),
+                            (&params.range, "RANGE", true),
+                            (&params.ratio, "RATIO", expander),
+                            (&params.lookahead, "LOOKAHEAD", true),
+                        ],
+                    );
                     ui.add_space(6.0);
-                    let expander = params.mode.value() == Mode::Expander;
-                    if advanced {
-                        knob_row(
-                            ui,
-                            setter,
-                            &[
-                                (&params.threshold, "THRESHOLD", true),
-                                (&params.hysteresis, "HYSTERESIS", !expander),
-                                (&params.range, "RANGE", true),
-                                (&params.ratio, "RATIO", expander),
-                                (&params.lookahead, "LOOKAHEAD", true),
-                            ],
-                        );
-                        ui.add_space(6.0);
-                        knob_row(
-                            ui,
-                            setter,
-                            &[
-                                (&params.attack, "ATTACK", true),
-                                (&params.hold, "HOLD", true),
-                                (&params.release, "RELEASE", true),
-                                (&params.sc_hpf, "SC HPF", true),
-                                (&params.sc_lpf, "SC LPF", true),
-                                (&params.link, "LINK", true),
-                            ],
-                        );
-                    } else {
-                        // One row of knobs, so the waveform gets the other row's height.
-                        knob_row(
-                            ui,
-                            setter,
-                            &[
-                                (&params.threshold, "THRESHOLD", true),
-                                (&params.range, "RANGE", true),
-                                (&params.ratio, "RATIO", expander),
-                                (&params.attack, "ATTACK", true),
-                                (&params.release, "RELEASE", true),
-                            ],
-                        );
-                    }
-                    ui.add_space(8.0);
+                    knob_row(
+                        ui,
+                        setter,
+                        &[
+                            (&params.attack, "ATTACK", true),
+                            (&params.hold, "HOLD", true),
+                            (&params.release, "RELEASE", true),
+                            (&params.sc_hpf, "SC HPF", true),
+                            (&params.sc_lpf, "SC LPF", true),
+                            (&params.link, "LINK", true),
+                        ],
+                    );
+                } else {
+                    // One row of knobs, so the waveform gets the other row's height.
+                    knob_row(
+                        ui,
+                        setter,
+                        &[
+                            (&params.threshold, "THRESHOLD", true),
+                            (&params.range, "RANGE", true),
+                            (&params.ratio, "RATIO", expander),
+                            (&params.attack, "ATTACK", true),
+                            (&params.release, "RELEASE", true),
+                        ],
+                    );
+                }
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    let side = Rect::from_min_max(Pos2::new(full.right() - SIDE_WIDTH, full.top()), full.max);
-                    let graph = Rect::from_min_max(full.min, Pos2::new(side.left() - 10.0, full.bottom()));
-                    if ui.allocate_rect(graph, Sense::click()).clicked_by(egui::PointerButton::Middle) {
-                        self.paused = !self.paused;
-                    }
-                    waveform(ui, graph, params, &self.columns);
-                    status(ui, side, params, &self.shared);
-                    // The update menu (ADR 0017) sits at the foot of the side panel, where
-                    // there is room for it at every window size.
-                    let foot = Rect::from_min_max(Pos2::new(side.left(), side.bottom() - 28.0), side.max);
-                    let layout = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
-                    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(foot.shrink2(Vec2::new(20.0, 3.0))).layout(layout));
-                    update_menu(&mut child, &mut self.updates);
-                });
+                let full = ui.available_rect_before_wrap();
+                let side = Rect::from_min_max(Pos2::new(full.right() - SIDE_WIDTH, full.top()), full.max);
+                let graph = Rect::from_min_max(full.min, Pos2::new(side.left() - 10.0, full.bottom()));
+                if ui.allocate_rect(graph, Sense::click()).clicked_by(egui::PointerButton::Middle) {
+                    self.paused = !self.paused;
+                }
+                waveform(ui, graph, params, &self.columns);
+                status(ui, side, params, &self.shared);
+                // The update menu (ADR 0017) sits at the foot of the side panel, where
+                // there is room for it at every window size.
+                let foot = Rect::from_min_max(Pos2::new(side.left(), side.bottom() - 28.0), side.max);
+                let layout = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(foot.shrink2(Vec2::new(20.0, 3.0))).layout(layout));
+                update_menu(&mut child, &mut self.updates);
             });
+        });
     }
 }
 
@@ -220,14 +213,7 @@ const SWITCHES_WIDTH: f32 = 450.0;
 
 /// Draws the header, and returns whether the advanced view's switches didn't fit on it and
 /// need a row of their own.
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    params: &GateParams,
-    paused: &mut bool,
-    presets: &mut PresetMenu,
-    advanced: bool,
-) -> bool {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mut bool, presets: &mut PresetMenu, advanced: bool) -> bool {
     let setter = &gui.param_setter();
     let mut wrapped = false;
     ui.horizontal(|ui| {
@@ -237,18 +223,13 @@ fn top_bar(
             ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
             ("ADVANCED", true, "Every control: hysteresis, hold, lookahead, flip, stereo link and the sidechain"),
         ] {
-            if ui
-                .add_sized([84.0, 22.0], egui::Button::selectable(advanced == value, text))
-                .on_hover_text(hover)
-                .clicked()
-            {
+            if ui.add_sized([84.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
         ui.separator();
         ui.label(RichText::new("PRESET").color(LABEL));
-        let factory: Vec<Factory> =
-            PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
@@ -282,11 +263,7 @@ fn top_bar(
                 ui.add_space(8.0);
                 let text = format!("Also set in Advanced: {}", hidden.join(", "));
                 let label = egui::Label::new(RichText::new(text).size(12.0).color(WARNING)).truncate().sense(Sense::click());
-                if ui
-                    .add(label)
-                    .on_hover_text("These controls are hidden here but still shape the sound. Click to show them")
-                    .clicked()
-                {
+                if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
                     params.advanced_view.store(true, Ordering::Relaxed);
                 }
             }
@@ -297,13 +274,7 @@ fn top_bar(
 
 /// The advanced view's switches: Flip, and the sidechain's External and Listen.
 fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
-    toggle(
-        ui,
-        setter,
-        &params.flip,
-        "Flip",
-        "Ducks instead: turns the signal down by the range while the key is above the threshold",
-    );
+    toggle(ui, setter, &params.flip, "Flip", "Ducks instead: turns the signal down by the range while the key is above the threshold");
     ui.separator();
     ui.label(RichText::new("Sidechain").color(LABEL));
     toggle(
@@ -314,13 +285,7 @@ fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
         "Listens to the sidechain input instead of the track itself. Route a signal to the \
          plugin's sidechain input in the host.",
     );
-    toggle(
-        ui,
-        setter,
-        &params.listen,
-        "🎧 Listen",
-        "Plays the filtered key signal, to set the sidechain filters by ear",
-    );
+    toggle(ui, setter, &params.listen, "🎧 Listen", "Plays the filtered key signal, to set the sidechain filters by ear");
     ui.separator();
     ui.label(RichText::new("Hum").color(LABEL));
     let mains = params.sc_mains.value();
@@ -328,9 +293,7 @@ fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
         let response = ui
             .selectable_label(mains == value, label)
             .on_hover_text("Keeps mains hum from holding the gate open. Filters only what the gate hears");
-        response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::Role::Button, true, mains == value, format!("Mains hum filter {label}"))
-        });
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, mains == value, format!("Mains hum filter {label}")));
         if response.clicked() {
             set(setter, &params.sc_mains, value);
         }
@@ -380,10 +343,7 @@ fn knob_row(ui: &mut egui::Ui, setter: &ParamSetter, knobs: &[(&FloatParam, &str
     ui.painter().rect_filled(rect, 6.0, PANEL);
     let cell = rect.width() / knobs.len() as f32;
     for (i, &(param, label, enabled)) in knobs.iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0),
-            Vec2::new(cell - 20.0, 44.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 44.0));
         knob(ui, setter, param, label, area, enabled);
     }
 }
@@ -417,7 +377,11 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
             let normalized = param.unmodulated_normalized_value();
             let mut next = (normalized + step).clamp(0.0, 1.0);
             if param.preview_plain(next) == param.unmodulated_plain_value() {
-                next = if step > 0.0 { param.next_normalized_step(normalized, false) } else { param.previous_normalized_step(normalized, false) };
+                next = if step > 0.0 {
+                    param.next_normalized_step(normalized, false)
+                } else {
+                    param.previous_normalized_step(normalized, false)
+                };
             }
             setter.begin_set_parameter(param);
             setter.set_parameter_normalized(param, next);
@@ -481,13 +445,7 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
         FontId::proportional(13.0),
         dim(Color32::from_gray(225)),
     );
-    painter.text(
-        Pos2::new(text_x, area.center().y + 2.0),
-        Align2::LEFT_TOP,
-        param.to_string(),
-        FontId::proportional(13.0),
-        dim(LABEL),
-    );
+    painter.text(Pos2::new(text_x, area.center().y + 2.0), Align2::LEFT_TOP, param.to_string(), FontId::proportional(13.0), dim(LABEL));
 }
 
 /// How far from the centre line a level sits, from 0 at the floor to 1 at 0 dBFS.
@@ -518,13 +476,7 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, params: &GateParams, columns: &[Colum
         for y in [mid - h, mid + h] {
             painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, GRID));
         }
-        painter.text(
-            Pos2::new(rect.left() + 4.0, mid - h),
-            Align2::LEFT_CENTER,
-            format!("{level:.0}"),
-            FontId::proportional(11.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(rect.left() + 4.0, mid - h), Align2::LEFT_CENTER, format!("{level:.0}"), FontId::proportional(11.0), LABEL);
     }
     painter.line_segment([Pos2::new(plot.left(), mid), Pos2::new(plot.right(), mid)], Stroke::new(1.0, GRID));
     // The gain envelope's scale, on the right.
@@ -616,39 +568,20 @@ fn status(ui: &mut egui::Ui, rect: Rect, params: &GateParams, shared: &Shared) {
     let center = Pos2::new(rect.center().x, rect.top() + 56.0);
     let closed = if params.mode.value() == Mode::Expander { "EXPANDING" } else { "CLOSED" };
     let (color, text) = if open { (OPEN, "OPEN") } else { (CLOSED, closed) };
-    ui.interact(rect, ui.scope_id().with("status"), Sense::hover()).widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Label, true, format!("Gate {}, gain {gain:.0} dB", text.to_lowercase()))
-    });
+    ui.interact(rect, ui.scope_id().with("status"), Sense::hover())
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("Gate {}, gain {gain:.0} dB", text.to_lowercase())));
     painter.circle_filled(center, 34.0, color.gamma_multiply(0.25));
     painter.circle_filled(center, 26.0, color);
-    painter.text(
-        Pos2::new(center.x, center.y + 44.0),
-        Align2::CENTER_TOP,
-        text,
-        FontId::proportional(18.0),
-        color,
-    );
+    painter.text(Pos2::new(center.x, center.y + 44.0), Align2::CENTER_TOP, text, FontId::proportional(18.0), color);
 
     // The gain as a bar going down from 0 dB.
-    let meter = Rect::from_min_max(
-        Pos2::new(rect.center().x - 10.0, rect.top() + 140.0),
-        Pos2::new(rect.center().x + 10.0, rect.bottom() - 96.0),
-    );
+    let meter =
+        Rect::from_min_max(Pos2::new(rect.center().x - 10.0, rect.top() + 140.0), Pos2::new(rect.center().x + 10.0, rect.bottom() - 96.0));
     if meter.height() > 20.0 {
         painter.rect_filled(meter, 2.0, GRAPH);
         let depth = (gain.clamp(GAIN_FLOOR_DB, 0.0) / GAIN_FLOOR_DB) * meter.height();
-        painter.rect_filled(
-            Rect::from_min_max(meter.min, Pos2::new(meter.right(), meter.top() + depth)),
-            2.0,
-            ENVELOPE,
-        );
-        painter.text(
-            Pos2::new(meter.right() + 6.0, meter.top()),
-            Align2::LEFT_TOP,
-            "0",
-            FontId::proportional(11.0),
-            LABEL,
-        );
+        painter.rect_filled(Rect::from_min_max(meter.min, Pos2::new(meter.right(), meter.top() + depth)), 2.0, ENVELOPE);
+        painter.text(Pos2::new(meter.right() + 6.0, meter.top()), Align2::LEFT_TOP, "0", FontId::proportional(11.0), LABEL);
         painter.text(
             Pos2::new(meter.right() + 6.0, meter.bottom()),
             Align2::LEFT_BOTTOM,
@@ -668,13 +601,7 @@ fn status(ui: &mut egui::Ui, rect: Rect, params: &GateParams, shared: &Shared) {
     let latency = shared.latency.load(Ordering::Relaxed);
     let ms = latency as f32 / shared.sample_rate.load(Ordering::Relaxed) * 1000.0;
     let source = if params.external.value() { "Key: sidechain" } else { "Key: input" };
-    painter.text(
-        Pos2::new(rect.center().x, rect.bottom() - 58.0),
-        Align2::CENTER_CENTER,
-        source,
-        FontId::proportional(12.0),
-        LABEL,
-    );
+    painter.text(Pos2::new(rect.center().x, rect.bottom() - 58.0), Align2::CENTER_CENTER, source, FontId::proportional(12.0), LABEL);
     painter.text(
         Pos2::new(rect.center().x, rect.bottom() - 40.0),
         Align2::CENTER_CENTER,
