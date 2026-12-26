@@ -9,7 +9,6 @@ mod editor;
 mod host_tests;
 pub mod modes;
 pub mod presets;
-pub mod update_check;
 
 use crusher::quantize::{MAX_BITS, MIN_BITS};
 use crusher::{period_for_hz, Crusher, PeakMeter, Settings, Tap};

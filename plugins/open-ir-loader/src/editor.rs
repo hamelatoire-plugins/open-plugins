@@ -3,7 +3,6 @@ use crate::cabinet::{self, Mic, Speaker};
 use crate::filters::Coefficients;
 use convolution::ir::response_frequency;
 use crate::loader::{Loader, Status};
-use crate::update_check::{self, Notice, Updates};
 use crate::{CabinetParam, IrLoader, IrLoaderParams, MicParam, Task};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -15,6 +14,7 @@ use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use update_notice::{Product, Updates};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -26,9 +26,9 @@ const TEXT: Color32 = Color32::from_gray(220);
 const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
 const WARM: Color32 = Color32::from_rgb(240, 130, 70);
 const DIM: Color32 = Color32::from_gray(136);
-/// The state of a pass or fail: a warm colour for "couldn't load it" and new versions.
-const NEGATIVE: Color32 = WARM;
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-ir-loader", name: "OpenIRLoader", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 540.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 500.0);
 
@@ -55,7 +55,7 @@ pub fn create(
             gui: None,
             picked: Arc::new(Mutex::new(None)),
             dialog_open: Arc::new(AtomicBool::new(false)),
-            updates: Mutex::new(Updates::new()),
+            updates: Mutex::new(Updates::new(PRODUCT)),
         },
     )
 }
@@ -195,7 +195,7 @@ impl NiceEguiApp for IrLoaderEditor {
                                 "The start of the response is convolved directly and the rest by FFT, so nothing is delayed",
                             );
                             if let Ok(mut updates) = self.updates.lock() {
-                                update_menu(ui, &mut updates);
+                                updates.menu(ui);
                             }
                         });
                     });
@@ -606,38 +606,6 @@ fn cabinet_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
                 }
             }
         });
-    });
-}
-
-/// The header's update menu (ADR 0012): the notice when a newer release is out, and the opt-in
-/// setting. The text says what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(NEGATIVE).strong(),
-        None => RichText::new("Updates"),
-    };
-    egui::ComboBox::from_id_salt("update-menu").width(90.0).selected_text(label).show_ui(ui, |ui| {
-        ui.set_max_width(280.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        let note = "Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.";
-        ui.add(egui::Label::new(RichText::new(note).small()).wrap());
     });
 }
 

@@ -12,7 +12,6 @@ pub mod filter;
 mod host_tests;
 pub mod lfo;
 pub mod presets;
-pub mod update_check;
 
 use auto_filter::{AutoFilter, BlockSettings, SampleSettings, MAX_CHANNELS, MAX_DRIVE_DB};
 use lfo::{Division, Rate, Shape};

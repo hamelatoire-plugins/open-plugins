@@ -14,7 +14,6 @@ mod host_tests;
 mod presets;
 pub mod stereo;
 pub mod strip;
-pub mod update_check;
 
 use crate::dynamics::{gain_to_db, FLOOR_DB};
 use gate::GateSettings;

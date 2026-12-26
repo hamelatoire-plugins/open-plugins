@@ -3,7 +3,6 @@ use crate::presets::{current, KEPT, PRESETS};
 use user_presets::{Factory, PresetMenu};
 use crate::scale::{Key, NoteSet, Scale};
 use crate::tracker::Range;
-use crate::update_check::{self, Notice, Updates};
 use crate::{AutoPitch, AutoPitchParams, Shared, GRAPH_LENGTH, NO_NOTE};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -14,6 +13,7 @@ use nice_plug_egui::{
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -45,8 +45,10 @@ const GRAPH_HALF_SPAN: f32 = 7.0;
 const METER_CENTS: f32 = 50.0;
 
 /// The update menu's width: room for "New version" and the arrow.
-const UPDATE_MENU_WIDTH: f32 = 96.0;
+const UPDATE_MENU_WIDTH: f32 = update_notice::MENU_WIDTH;
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-auto-pitch", name: "OpenAutoPitch", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(920.0, 600.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(820.0, 560.0);
 
@@ -80,7 +82,7 @@ pub fn create(
             shared,
             gui: None,
             state: State { graph_centre: 60.0 },
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -160,7 +162,7 @@ impl NiceEguiApp for AutoPitchEditor {
                     // In the scale panel's free corner: the top bar is full (ADR 0016).
                     let corner = Rect::from_min_max(scale_rect.max - Vec2::new(UPDATE_MENU_WIDTH + 24.0, 34.0), scale_rect.max - Vec2::splat(10.0));
                     let layout = egui::Layout::right_to_left(egui::Align::Max);
-                    update_menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner).layout(layout)), &mut self.updates);
+                    self.updates.menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner).layout(layout)));
                     knobs(ui, setter, knobs_rect, params, advanced);
                 });
             });
@@ -238,37 +240,6 @@ fn top_bar(
                 }
             }
         });
-    });
-}
-
-/// The update menu (ADR 0016): the notice when a newer release is out, and the opt-in setting.
-/// The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(HEARD).strong(),
-        None => RichText::new("Updates"),
-    };
-    egui::ComboBox::from_id_salt("update-menu").width(UPDATE_MENU_WIDTH).selected_text(label).show_ui(ui, |ui| {
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.label(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small());
     });
 }
 

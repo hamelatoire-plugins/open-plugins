@@ -1,7 +1,6 @@
 use crate::accessibility::key_step;
 use crate::flanger::{magnitude, reference_delay_ms, MAX_CHANNELS};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use crate::{FlangerParams, ModeParam, OpenFlanger, ShapeParam, Shared, SweepParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
@@ -14,6 +13,7 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
@@ -32,6 +32,8 @@ const HOT: Color32 = Color32::from_rgb(235, 80, 70);
 /// The smallest grey that passes 4.5:1 as text on every panel (ADR 0018).
 const DIM: Color32 = Color32::from_gray(136);
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-flanger", name: "OpenFlanger", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 660.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(940.0, 620.0);
 
@@ -61,7 +63,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<FlangerParams>, sh
             presets: PresetMenu::new(OpenFlanger::NAME, OpenFlanger::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
             shared,
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
             gui: None,
             meters: Meters::default(),
             history: VecDeque::with_capacity(HISTORY),
@@ -242,7 +244,6 @@ fn top_bar(
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            update_menu(ui, updates);
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };
@@ -258,38 +259,8 @@ fn top_bar(
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
-    });
-}
-
-/// The top bar's update menu (ADR 0015): the notice when a newer release is out, and the opt-in
-/// setting. The text says what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(NEGATIVE).strong(),
-        None => RichText::new("Updates"),
-    };
-    egui::ComboBox::from_id_salt("update-menu").width(90.0).selected_text(label).show_ui(ui, |ui| {
-        ui.set_max_width(280.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        let note = "Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.";
-        ui.add(egui::Label::new(RichText::new(note).small()).wrap());
+        ui.add_space(8.0);
+        updates.menu(ui);
     });
 }
 

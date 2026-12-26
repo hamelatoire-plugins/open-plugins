@@ -1,7 +1,6 @@
 use crate::accessibility::key_step;
 use crate::dsp::RANGE_MIN_DB;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use crate::{Column, GateParams, Mains, Mode, Shared, COLUMNS_PER_SECOND, HISTORY_COLUMNS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -10,6 +9,7 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
@@ -34,6 +34,8 @@ const GAIN_FLOOR_DB: f32 = -60.0;
 const SPAN_SECONDS: f32 = 5.0;
 const SIDE_WIDTH: f32 = 150.0;
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-gate", name: "OpenGate", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 560.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 480.0);
 
@@ -56,7 +58,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<GateParams>, share
             columns: vec![Column::default(); HISTORY_COLUMNS],
             written: 0,
             paused: false,
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -187,9 +189,9 @@ impl NiceEguiApp for GateEditor {
                 // The update menu (ADR 0017) sits at the foot of the side panel, where
                 // there is room for it at every window size.
                 let foot = Rect::from_min_max(Pos2::new(side.left(), side.bottom() - 28.0), side.max);
-                let layout = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
+                let layout = egui::Layout::top_down(egui::Align::Center);
                 let mut child = ui.new_child(egui::UiBuilder::new().max_rect(foot.shrink2(Vec2::new(20.0, 3.0))).layout(layout));
-                update_menu(&mut child, &mut self.updates);
+                self.updates.menu(&mut child);
             });
         });
     }
@@ -298,44 +300,6 @@ fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
             set(setter, &params.sc_mains, value);
         }
     }
-}
-
-/// The update menu (ADR 0017): the notice when a newer release is out, and the opt-in
-/// setting. The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release changes the menu's words, not just its colour.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(ENVELOPE).strong(),
-        None => RichText::new("Updates"),
-    };
-    ui.menu_button(label, |ui| {
-        ui.set_max_width(260.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.label(
-            RichText::new(
-                "Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your \
-                 IP address and this plugin's version. Nothing is downloaded or installed.",
-            )
-            .small(),
-        );
-    });
 }
 
 fn knob_row(ui: &mut egui::Ui, setter: &ParamSetter, knobs: &[(&FloatParam, &str, bool)]) {

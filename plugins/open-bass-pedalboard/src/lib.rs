@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex, RwLock};
 
 mod editor;
 // The update notice (ADR 0051): opt-in, off by default, one request a day at most.
-pub mod update_check;
 pub mod amp;
 pub mod analogue;
 pub mod auto_gain;

@@ -13,7 +13,6 @@ pub mod presets;
 pub mod scale;
 pub mod shifter;
 pub mod tracker;
-pub mod update_check;
 
 use corrector::{Corrector, MAX_CHANNELS};
 use scale::{Key, NoteSet, Scale};

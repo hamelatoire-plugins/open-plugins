@@ -4,6 +4,8 @@ status: accepted (built)
 
 # An opt-in notice when a newer version is out
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017).
+
 The design is Open Bass Pedalboard's ADR 0051, pointed at this repository. **Off by default.** When the user ticks "Check for updates" in the header's Updates menu, opening the editor starts a background thread that, at most once a day, reads `latest.json` from the latest GitHub release (the release job writes it), falling back to GitHub's API if the file is missing. A newer version shows as "New version", with a link to the release page. Nothing is downloaded or installed.
 
 - **Sent:** the IP address, as with any request, and the user agent `OpenCompressor/<version>`. No identifiers.
