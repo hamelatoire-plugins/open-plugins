@@ -6,6 +6,16 @@ use std::f32::consts::TAU;
 
 pub const MAX_CHANNELS: usize = 2;
 
+/// Clears a filter state under 1e-20 (-400 dB), so it decays to exact silence and never into
+/// subnormals.
+fn flush(x: f32) -> f32 {
+    if x.abs() < 1e-20 {
+        0.0
+    } else {
+        x
+    }
+}
+
 pub struct Spring {
     sample_rate: f32,
     /// One-pole low-pass state for the high-pass (low cut) and the low-pass (high cut), per channel.
@@ -34,9 +44,9 @@ impl Spring {
         let mut out = [0.0; MAX_CHANNELS];
         for (c, &x) in input.iter().enumerate().take(MAX_CHANNELS) {
             let x = if x.is_finite() { x } else { 0.0 };
-            self.low_state[c] += a_low * (x - self.low_state[c]);
+            self.low_state[c] = flush(self.low_state[c] + a_low * (x - self.low_state[c]));
             let highpassed = x - self.low_state[c];
-            self.high_state[c] += a_high * (highpassed - self.high_state[c]);
+            self.high_state[c] = flush(self.high_state[c] + a_high * (highpassed - self.high_state[c]));
             out[c] = if self.high_state[c].is_finite() { self.high_state[c] } else { 0.0 };
         }
         out

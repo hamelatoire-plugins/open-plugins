@@ -172,3 +172,6 @@ impl Vst3Plugin for PhaseAlignment {
 
 nice_export_clap!(PhaseAlignment);
 nice_export_vst3!(PhaseAlignment);
+
+#[cfg(test)]
+conformance::conforms!(PhaseAlignment);

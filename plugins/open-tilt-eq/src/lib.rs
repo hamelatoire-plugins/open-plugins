@@ -187,7 +187,8 @@ impl Plugin for TiltEq {
             for ch in 0..samples.len().min(2) {
                 if let Some(s) = samples.get_mut(ch) {
                     let ch_state = &mut self.channels[ch];
-                    let mut x = *s;
+                    // Non-finite input is silence: in a filter it would stay for good.
+                    let mut x = if s.is_finite() { *s } else { 0.0 };
                     x = ch_state.tilt_low.process(&c_tilt_low, x);
                     x = ch_state.tilt_high.process(&c_tilt_high, x);
                     x = ch_state.boost.process(&c_boost, x);
@@ -222,6 +223,9 @@ impl Vst3Plugin for TiltEq {
 
 nice_export_clap!(TiltEq);
 nice_export_vst3!(TiltEq);
+
+#[cfg(test)]
+conformance::conforms!(TiltEq);
 
 #[cfg(test)]
 mod tests {
@@ -319,22 +323,6 @@ mod tests {
                 mag *= ((num_re * num_re + num_im * num_im) / (den_re * den_re + den_im * den_im)).sqrt();
             }
             20.0 * mag.log10()
-        }
-    }
-
-    /// clap-validator's `param-conversions`, over more values.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = TiltEqParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
         }
     }
 }
