@@ -135,7 +135,7 @@ impl Sample {
     pub fn insert_silence(&mut self, at: usize, frames: usize) {
         let at = at.min(self.len());
         for c in &mut self.channels {
-            c.splice(at..at, std::iter::repeat(0.0).take(frames));
+            c.splice(at..at, std::iter::repeat_n(0.0, frames));
         }
     }
 

@@ -163,7 +163,7 @@ pub struct WaveEditor {
 
 impl WaveEditor {
     fn new(params: Arc<WaveEditorParams>, shared: Arc<Shared>) -> Self {
-        let me = Self {
+        Self {
             params,
             shared,
             gui: None,
@@ -188,8 +188,7 @@ impl WaveEditor {
             pending: Arc::new(Mutex::new(Vec::new())),
             dialog_open: Arc::new(AtomicBool::new(false)),
             anchor: 0,
-        };
-        me
+        }
     }
 
     fn len(&self) -> usize {
@@ -242,7 +241,7 @@ impl WaveEditor {
         self.say(label.to_owned());
     }
 
-    fn run(&mut self, cmd: Cmd, ctx: &egui::Context) {
+    fn run(&mut self, cmd: Cmd) {
         let shared = self.shared.clone();
         let sel = shared.selection();
         let len = self.len();
@@ -280,7 +279,7 @@ impl WaveEditor {
                 let clip = shared.lock().sample.copy(r.clone());
                 *clipboard().lock().unwrap() = Some(clip);
                 if cmd == Cmd::Cut {
-                    self.run(Cmd::Delete, ctx);
+                    self.run(Cmd::Delete);
                 } else {
                     self.say(format!("Copied {} frames", r.len()));
                 }
@@ -899,7 +898,7 @@ impl NiceEguiApp for WaveEditor {
         });
 
         for cmd in cmds {
-            self.run(cmd, &ctx);
+            self.run(cmd);
         }
     }
 }
