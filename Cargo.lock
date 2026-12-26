@@ -186,6 +186,7 @@ dependencies = [
 name = "arpeggiator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -275,6 +276,7 @@ dependencies = [
 name = "auto_gain"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -632,6 +634,7 @@ dependencies = [
 name = "chord_generator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -716,6 +719,7 @@ dependencies = [
 name = "clipper"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -762,6 +766,7 @@ checksum = "5ce183b975b8fc736a20919c4002717255fbd867df575c792aeefa9a56a73ad0"
 name = "comb-filter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -932,6 +937,7 @@ dependencies = [
 name = "correlation"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -1233,6 +1239,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 name = "drum_synth"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -1247,6 +1254,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 name = "dynamic_eq"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -1491,6 +1499,7 @@ dependencies = [
 name = "exciter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -1644,6 +1653,7 @@ checksum = "8878864ba14bb86e818a412bfd6f18f9eabd4ec0f008a28e8f7eb61db532fcf9"
 name = "freeze"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -1652,6 +1662,7 @@ dependencies = [
 name = "frequency_shifter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "hilbert",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -1872,6 +1883,7 @@ dependencies = [
 name = "granular_delay"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -2183,6 +2195,7 @@ dependencies = [
 name = "key_detector"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -2342,6 +2355,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "looper"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -2350,6 +2364,7 @@ dependencies = [
 name = "loudness"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -3184,6 +3199,7 @@ dependencies = [
 name = "open_ab_comparator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3202,6 +3218,7 @@ dependencies = [
 name = "open_band_splitter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3211,6 +3228,7 @@ dependencies = [
 name = "open_bass_overdrive"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3219,6 +3237,7 @@ dependencies = [
 name = "open_bass_synth"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3259,6 +3278,7 @@ dependencies = [
 name = "open_test_tone"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3393,6 +3413,7 @@ dependencies = [
 name = "phase_alignment"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3529,6 +3550,7 @@ dependencies = [
 name = "polysynth"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3794,6 +3816,7 @@ dependencies = [
 name = "rotary"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4056,6 +4079,7 @@ dependencies = [
 name = "shimmer"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4165,6 +4189,7 @@ dependencies = [
 name = "spectrum_analyzer"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -4175,6 +4200,7 @@ dependencies = [
 name = "spring"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4213,6 +4239,7 @@ dependencies = [
 name = "stereo_scope"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -4234,6 +4261,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 name = "stutter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4370,6 +4398,7 @@ dependencies = [
 name = "tap_tempo_clock"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4378,6 +4407,7 @@ dependencies = [
 name = "tape-stop"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4459,6 +4489,7 @@ dependencies = [
 name = "tilt_eq"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -4625,6 +4656,7 @@ dependencies = [
 name = "trance-gate"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4870,6 +4902,7 @@ dependencies = [
 name = "vocoder"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4889,6 +4922,7 @@ dependencies = [
 name = "wah"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4958,6 +4992,7 @@ dependencies = [
 name = "wave-editor"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "hound",
  "nice-assert-no-alloc",

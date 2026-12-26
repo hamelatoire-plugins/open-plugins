@@ -83,7 +83,12 @@ pub struct Output {
     pub non_finite: Option<usize>,
     /// The first sample that was subnormal.
     pub subnormal: Option<usize>,
+    /// Whether any sample was loud enough to call a sound.
+    pub sound: bool,
 }
+
+/// -120 dB: anything quieter is silence.
+const AUDIBLE: f32 = 1e-6;
 
 pub struct Host<P: Plugin> {
     pub plugin: P,
@@ -178,6 +183,7 @@ impl<P: Plugin> Host<P> {
             let outputs = self.layout.main_output_channels.map_or(0, |c| c.get() as usize);
             for channel in self.main[..outputs].iter().chain(self.aux_outputs.iter().flatten()) {
                 for (i, x) in channel[..n].iter().enumerate() {
+                    output.sound |= x.is_finite() && x.abs() > AUDIBLE;
                     if !x.is_finite() {
                         output.non_finite.get_or_insert(done + i);
                     } else if x.is_subnormal() {

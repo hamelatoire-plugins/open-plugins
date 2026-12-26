@@ -267,7 +267,7 @@ impl ClapPlugin for CabinetPlugin {
 }
 
 impl Vst3Plugin for CabinetPlugin {
-    const VST3_CLASS_ID: [u8; 16] = *b"OpenCabinetSimlt";
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireCabSm";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
