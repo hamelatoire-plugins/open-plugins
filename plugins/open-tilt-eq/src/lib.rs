@@ -172,17 +172,14 @@ impl Plugin for TiltEq {
             since_update += 1;
 
             let [c_tilt_low, c_tilt_high, c_boost, c_cut] = self.coeffs;
-            for ch in 0..samples.len().min(2) {
-                if let Some(s) = samples.get_mut(ch) {
-                    let ch_state = &mut self.channels[ch];
-                    // Non-finite input is silence: in a filter it would stay for good.
-                    let mut x = if s.is_finite() { *s } else { 0.0 };
-                    x = ch_state.tilt_low.process(&c_tilt_low, x);
-                    x = ch_state.tilt_high.process(&c_tilt_high, x);
-                    x = ch_state.boost.process(&c_boost, x);
-                    x = ch_state.cut.process(&c_cut, x);
-                    *s = if x.is_finite() { x } else { 0.0 };
-                }
+            for (s, ch_state) in samples.iter_mut().zip(&mut self.channels) {
+                // Non-finite input is silence: in a filter it would stay for good.
+                let mut x = if s.is_finite() { *s } else { 0.0 };
+                x = ch_state.tilt_low.process(&c_tilt_low, x);
+                x = ch_state.tilt_high.process(&c_tilt_high, x);
+                x = ch_state.boost.process(&c_boost, x);
+                x = ch_state.cut.process(&c_cut, x);
+                *s = if x.is_finite() { x } else { 0.0 };
             }
         }
 
