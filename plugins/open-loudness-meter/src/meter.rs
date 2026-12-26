@@ -89,14 +89,8 @@ impl KWeighting {
         let q = 0.500_327_037_323_877_3;
         let k = (PI * f0 / sample_rate).tan();
         let a0 = 1.0 + k / q + k * k;
-        let high_pass = Biquad {
-            b0: 1.0,
-            b1: -2.0,
-            b2: 1.0,
-            a1: 2.0 * (k * k - 1.0) / a0,
-            a2: (1.0 - k / q + k * k) / a0,
-            ..Default::default()
-        };
+        let high_pass =
+            Biquad { b0: 1.0, b1: -2.0, b2: 1.0, a1: 2.0 * (k * k - 1.0) / a0, a2: (1.0 - k / q + k * k) / a0, ..Default::default() };
 
         Self { shelf, high_pass }
     }
@@ -131,11 +125,7 @@ impl TruePeak {
         let mut proto: Vec<f64> = (0..len)
             .map(|n| {
                 let t = n as f64 - center;
-                let sinc = if t == 0.0 {
-                    2.0 * cutoff
-                } else {
-                    (2.0 * PI * cutoff * t).sin() / (PI * t)
-                };
+                let sinc = if t == 0.0 { 2.0 * cutoff } else { (2.0 * PI * cutoff * t).sin() / (PI * t) };
                 let r = t / (center + 1.0);
                 sinc * bessel_i0(beta * (1.0 - r * r).max(0.0).sqrt()) / bessel_i0(beta)
             })
@@ -161,17 +151,7 @@ impl TruePeak {
     /// The largest absolute value between the previous sample and the newest one in `history`,
     /// where `history[0]` is the newest sample.
     fn peak(&self, history: &[f64; TRUE_PEAK_TAPS]) -> f64 {
-        self.phases
-            .iter()
-            .map(|phase| {
-                phase
-                    .iter()
-                    .zip(history)
-                    .map(|(h, x)| h * x)
-                    .sum::<f64>()
-                    .abs()
-            })
-            .fold(0.0, f64::max)
+        self.phases.iter().map(|phase| phase.iter().zip(history).map(|(h, x)| h * x).sum::<f64>().abs()).fold(0.0, f64::max)
     }
 }
 
@@ -200,12 +180,7 @@ struct Histogram {
 
 impl Histogram {
     fn new() -> Self {
-        Self {
-            counts: vec![0; HIST_BINS],
-            energies: vec![0.0; HIST_BINS],
-            total: 0,
-            total_energy: 0.0,
-        }
+        Self { counts: vec![0; HIST_BINS], energies: vec![0.0; HIST_BINS], total: 0, total_energy: 0.0 }
     }
 
     fn bin(lufs: f64) -> usize {
@@ -424,10 +399,7 @@ impl Meter {
     }
 
     fn mean_of_last(&self, n: usize) -> f64 {
-        (0..n)
-            .map(|i| self.steps[(self.step_count - 1 - i) % SHORT_TERM_STEPS])
-            .sum::<f64>()
-            / n as f64
+        (0..n).map(|i| self.steps[(self.step_count - 1 - i) % SHORT_TERM_STEPS]).sum::<f64>() / n as f64
     }
 
     /// The peaks of a channel since this was last called.
@@ -467,10 +439,7 @@ mod tests {
     }
 
     fn assert_near(actual: f64, expected: f64, tolerance: f64, what: &str) {
-        assert!(
-            (actual - expected).abs() <= tolerance,
-            "{what}: expected {expected} ± {tolerance}, got {actual}"
-        );
+        assert!((actual - expected).abs() <= tolerance, "{what}: expected {expected} ± {tolerance}, got {actual}");
     }
 
     // EBU Tech 3341 case 1: a stereo 1 kHz sine at -23 dBFS reads -23 LUFS.
@@ -547,8 +516,7 @@ mod tests {
             let mut meter = Meter::new(rate, 2);
             let quarter = rate as f64 / 4.0;
             for n in 0..(rate as usize) {
-                let x =
-                    (0.5 * (2.0 * PI * quarter * n as f64 / rate as f64 + PI / 4.0).sin()) as f32;
+                let x = (0.5 * (2.0 * PI * quarter * n as f64 / rate as f64 + PI / 4.0).sin()) as f32;
                 meter.push_frame([x, x]);
             }
             let peaks = meter.max_peaks(0);
@@ -562,12 +530,7 @@ mod tests {
         let mut meter = Meter::new(RATE, 2);
         let mut phase = 0.0;
         sine(&mut meter, RATE, 997.0, -6.0, 2.0, &mut phase);
-        assert_near(
-            amp_to_db(meter.max_peaks(0).true_peak),
-            -6.0,
-            0.05,
-            "true peak",
-        );
+        assert_near(amp_to_db(meter.max_peaks(0).true_peak), -6.0, 0.05, "true peak");
     }
 
     #[test]
