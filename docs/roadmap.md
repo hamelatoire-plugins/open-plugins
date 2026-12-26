@@ -67,3 +67,15 @@ New features for plugins already here. They aren't part of the move and can be d
   - What the Audio Unit does. The VST3 and CLAP already have a stereo output, silent today, but the AU is a MIDI processor (`aumi`), and its type can't change. Samples in Logic may need a second AU beside it.
   - Whether samples are embedded in the session, as in Open Pad Sampler (its ADR 0004), and whether the two share its loading and playback code as a crate (ADR 0005).
   - Whatever is chosen, saved sessions open and play as before, and the plugin IDs, the `patterns` format and the audio layouts still work (ADR 0010).
+- [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
+  1. Volume wear and dropouts, as on worn tape: slow random level changes, a faster flutter, and short drops, the same or different in each channel. Nothing in the plugin does this today.
+  2. Random movement in every module, with one control each. Only the wobble has it, as drift.
+  3. A choice of noises with a character of their own, starting with vinyl: louder and more varied crackle, the rumble the Vinyl preset's description already promises, and scratches that come round once per turn. Noise can also duck under the input, not only follow it. To settle first: keep synthesising it, as its ADR 0006 chose, or use recordings, which need a GPL-compatible licence and make the plugin bigger.
+  4. More kinds of distortion, starting with a broken speaker and a cassette four-track.
+  5. Many more factory presets, built around the four targets, and a default sound that shows what the plugin does.
+
+  Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
+- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Eighteen plugins have both views.
+  - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
+  - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
+  - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
