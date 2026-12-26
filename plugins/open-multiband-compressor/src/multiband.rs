@@ -220,7 +220,10 @@ impl MultibandCompressor {
         // Soloing is for listening to a band, so it hears the band alone, whatever the mix.
         let mix = if s.any_solo() { 1.0 } else { s.mix };
         for c in 0..channels {
-            output[c] = (dry[c] * (1.0 - mix) + wet[c] * mix) * out_gain;
+            let y = (dry[c] * (1.0 - mix) + wet[c] * mix) * out_gain;
+            // `flush` runs once a block, and a high crossover decays into subnormals sooner than
+            // that. Under -400 dB is silence.
+            output[c] = if y.abs() < 1e-20 { 0.0 } else { y };
         }
         frame
     }

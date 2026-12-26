@@ -8,7 +8,7 @@ A stiff bass string's upper partials are stretched sharp, and the fast tracker l
 
 ## Decision
 
-- **Fast needle unchanged.** `src/analyzer.rs` and `src/pitch.rs` are not changed, so the needle still moves on the shipped tracker (and Open Bass Pedalboard's copies stay identical).
+- **Fast needle unchanged.** The analyzer and the pitch detector (`crates/pitch-detect`, shared with Open Bass Pedalboard) are not changed, so the needle still moves on the shipped tracker.
 - **Stretch fit beside them.** `src/stretch_fit.rs` takes the last 0.4 s, Hann-windowed and zero-padded four times, finds each partial near `k` times the fast reading, refines it by parabolic interpolation, and fits `(f_k / k)^2 = f0^2 (1 + B k^2)` by least squares. All buffers are made in `new`, so it allocates nothing on the audio thread.
 - **When it runs.** `src/measure.rs` runs it only after the fast note has held for 0.4 s (24 analyses), then twice a second. It starts again on a new note (more than a semitone away) and when the note stops. The cents it reads are shown to a tenth of a cent, as `--` until it has settled.
 - **Colour bands.** Green within ±0.5 cent, amber within ±5, red beyond (were 2 and 15). They colour the needle, the note and the readout.

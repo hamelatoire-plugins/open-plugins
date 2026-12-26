@@ -10,11 +10,10 @@ pub mod presets;
 pub mod reverb;
 pub mod space;
 pub mod sync;
-pub mod user_presets;
 
 use reverb::{
-    BlockSettings, Reverb, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DECAY_S, MAX_MOD_HZ,
-    MAX_PREDELAY_MS, MIN_DECAY_S, MIN_MOD_HZ,
+    BlockSettings, Reverb, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DECAY_S, MAX_MOD_HZ, MAX_PREDELAY_MS,
+    MIN_DECAY_S, MIN_MOD_HZ,
 };
 use space::Space;
 use sync::{tempo_or_default, Division};
@@ -397,12 +396,7 @@ impl Plugin for OpenReverb {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -455,12 +449,7 @@ impl ClapPlugin for OpenReverb {
         Some("An algorithmic stereo reverb: rooms, chambers, halls, plates, spaces and a gated mode, with freeze and ducking");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Reverb,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenReverb {
@@ -470,6 +459,9 @@ impl Vst3Plugin for OpenReverb {
 
 nice_export_clap!(OpenReverb);
 nice_export_vst3!(OpenReverb);
+
+#[cfg(test)]
+conformance::conforms!(OpenReverb);
 
 #[cfg(test)]
 mod tests {
@@ -543,21 +535,5 @@ mod tests {
     fn unity_output_gain_is_exact() {
         // Mix 0 is only bit-transparent if 0 dB is exactly 1.
         assert_eq!(util::db_to_gain(0.0), 1.0);
-    }
-
-    /// clap-validator's `param-conversions`, over more values.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = ReverbParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
     }
 }

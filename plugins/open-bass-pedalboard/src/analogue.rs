@@ -13,7 +13,7 @@
 //!   sample-and-hold clocking. The chorus rolls its top end off with this low-pass.
 //! - **Tape loop saturation** (`tape_saturate`): the repeats in a tape loop round off their peaks.
 
-use crate::dsp::{Biquad, Coeffs};
+use pedal_blocks::{Biquad, Coeffs};
 use std::f32::consts::LN_2;
 use std::f64::consts::TAU;
 

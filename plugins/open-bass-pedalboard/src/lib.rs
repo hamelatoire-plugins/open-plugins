@@ -8,36 +8,22 @@ mod editor;
 pub mod update_check;
 pub mod amp;
 pub mod analogue;
-pub mod analyzer;
 pub mod auto_gain;
 pub mod output_tools;
-pub mod convolver;
-pub mod engine;
-pub mod ir;
 pub mod loading;
-pub mod nam;
-pub mod resample;
 pub mod chain;
 pub mod effects;
 pub mod multiband;
-pub mod pitch;
-// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, beside the tuner's `pitch.rs`.
+// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
 pub mod pitch_shift;
-// The tuner's stretch fit (ADR 0049): beside `pitch.rs` and `analyzer.rs`, which stay unchanged.
+// The tuner's stretch fit (ADR 0049): beside `crates/pitch-detect`, which stays unchanged.
 pub mod stretch_fit;
 pub mod layout;
 pub mod pages;
-pub mod dsp;
 pub mod pedals;
 pub mod preset_menu;
-pub mod user_presets;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
-// The bitcrusher's DSP (ADR 0025), copied unchanged from Open Bitcrusher.
-pub mod crusher;
-pub mod filter;
-pub mod quantize;
-pub mod cabinet;
 // The bass overdrive (ADR 0072): a stompbox with dry lows, beside the amp drive and the fuzz.
 pub mod bass_overdrive;
 // 2x oversampling for the overdrive and fuzz clippers (ADR 0053).
@@ -182,11 +168,12 @@ fn percent(name: &str, default: f32) -> FloatParam {
         .with_string_to_value(Arc::new(|s| s.trim().trim_end_matches('%').trim().parse::<f32>().ok().map(|v| v / 100.0)))
 }
 
-/// A time in ms on a log-like knob, shown with a decimal below 10 ms.
+/// A time in ms on a log-like knob, shown with a decimal below 10 ms. The switch is where the
+/// rounded text reaches 10, so the text reads back.
 fn time_param(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| if v < 9.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
 }
 
 /// A graphic EQ slider: Â±15 dB in half-dB steps.
@@ -194,11 +181,27 @@ fn eq_param(name: &str, default: f32) -> FloatParam {
     db_param(name, default, -EQ_RANGE_DB, EQ_RANGE_DB).with_step_size(0.5)
 }
 
+/// Zero for a value that shows as zero with `decimals`, so nothing shows as "-0.0".
+fn no_minus_zero(v: f32, decimals: i32) -> f32 {
+    if v.abs() < 0.5 * 10f32.powi(-decimals) {
+        0.0
+    } else {
+        v
+    }
+}
+
+/// A level in dB, in whole steps.
+fn whole_db_param(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
+    db_param(name, default, min, max).with_step_size(1.0).with_value_to_string(formatters::v2s_f32_rounded(0))
+}
+
+/// A level in dB, in steps of a tenth.
 fn db_param(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min, max })
         .with_smoother(SmoothingStyle::Linear(30.0))
         .with_step_size(0.1)
         .with_unit(" dB")
+        .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
 
 
@@ -1378,7 +1381,9 @@ impl Default for BassPedalboardParams {
                 low_filter: FloatParam::new("Low filter", d.chorus.low_filter, FloatRange::Linear { min: 0.0, max: 1.0 })
                     .with_smoother(SmoothingStyle::Linear(30.0))
                     .with_value_to_string(Arc::new(|v| {
-                        if v >= 0.999 { "flat".to_owned() } else { format!("{:.0} Hz", pedals::chorus_low_cut_hz(v)) }
+                        // Also where it would show as "20 Hz", which reads back as "flat".
+                        let hz = pedals::chorus_low_cut_hz(v);
+                        if hz < 20.5 { "flat".to_owned() } else { format!("{hz:.0} Hz") }
                     }))
                     .with_string_to_value(Arc::new(|s| {
                         if s.trim().eq_ignore_ascii_case("flat") { Some(1.0) } else { parse_hz(s).map(|hz| log_knob(hz, 500.0, 20.0 / 500.0)) }
@@ -1466,9 +1471,9 @@ impl Default for BassPedalboardParams {
             },
             gate: GateParams {
                 on: BoolParam::new("Noise gate", d.gate.on),
-                threshold: db_param("Gate threshold", d.gate.threshold_db, -90.0, -20.0).with_step_size(1.0),
+                threshold: whole_db_param("Gate threshold", d.gate.threshold_db, -90.0, -20.0),
                 release: time_param("Gate release", d.gate.release_ms, 10.0, 500.0),
-                range: db_param("Gate range", d.gate.range_db, GATE_SILENCE_DB, 0.0).with_step_size(1.0),
+                range: whole_db_param("Gate range", d.gate.range_db, GATE_SILENCE_DB, 0.0),
                 hold: time_param("Gate hold", d.gate.hold_ms, 0.0, 200.0),
                 mains: EnumParam::new("Gate mains", MainsParam::Off),
             },
@@ -1563,7 +1568,7 @@ impl Default for BassPedalboardParams {
                 )
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" st")
-                .with_value_to_string(Arc::new(|v| format!("{v:+.1}"))),
+                .with_value_to_string(Arc::new(|v| format!("{:+.1}", no_minus_zero(v, 1)))),
                 mix: percent("Pitch shifter mix", d.pitch.mix),
                 level: db_param("Pitch shifter level", d.pitch.level_db, -24.0, 12.0),
             },
@@ -1580,7 +1585,7 @@ impl Default for BassPedalboardParams {
                 amount: db_param("Multiband amount", d.multiband.amount_db, 0.0, 24.0),
                 balance: FloatParam::new("Multiband balance", d.multiband.balance, FloatRange::Linear { min: -1.0, max: 1.0 })
                     .with_smoother(SmoothingStyle::Linear(30.0))
-                    .with_value_to_string(Arc::new(|v| format!("{v:+.2}"))),
+                    .with_value_to_string(Arc::new(|v| format!("{:+.2}", no_minus_zero(v, 2)))),
                 blend: percent("Multiband blend", d.multiband.blend),
                 output: db_param("Multiband output", d.multiband.output_db, -24.0, 12.0),
             },
@@ -2178,6 +2183,9 @@ nice_export_clap!(OpenBassPedalboard);
 nice_export_vst3!(OpenBassPedalboard);
 
 #[cfg(test)]
+conformance::conforms!(OpenBassPedalboard);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2215,23 +2223,6 @@ mod tests {
         for id in ["eq_b50", "eq_b120", "eq_b400", "eq_b500", "eq_b800", "eq_b4k5", "eq_b10k"] {
             let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{id} is gone"));
             assert!(unsafe { ptr.flags() }.contains(ParamFlags::HIDDEN), "{id}");
-        }
-    }
-
-    #[test]
-    fn every_parameter_reads_back_the_text_it_shows() {
-        // What clap-validator's param-conversions test does: show each value as text, with its
-        // unit, and read that text back. A host does the same when you type into a parameter.
-        let params = BassPedalboardParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=20 {
-                let v = i as f32 / 20.0;
-                let text = unsafe { ptr.normalized_value_to_string(v, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) };
-                assert!(back.is_some(), "{id}: '{text}' doesn't read back");
-                let again = unsafe { ptr.normalized_value_to_string(back.unwrap(), true) };
-                assert_eq!(again, text, "{id}: '{text}' reads back as '{again}'");
-            }
         }
     }
 

@@ -214,6 +214,10 @@ impl Glide {
     }
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// A second-order Butterworth high pass, as a transposed direct form II biquad.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HighPass {
@@ -248,6 +252,10 @@ impl HighPass {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z1.abs() < SILENCE && self.z2.abs() < SILENCE {
+            self.reset();
+        }
         y
     }
 }
@@ -337,7 +345,7 @@ impl Utility {
         for (x, (x1, y1)) in input.iter_mut().zip(self.dc_state.iter_mut()) {
             let y = *x - *x1 + self.dc_pole * *y1;
             *x1 = *x;
-            *y1 = y;
+            *y1 = if y.abs() < SILENCE { 0.0 } else { y };
             *x += (y - *x) * dc_mix;
         }
 

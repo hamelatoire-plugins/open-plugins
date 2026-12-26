@@ -184,7 +184,7 @@ negative feedback, that nothing produces NaNs or denormals at extreme settings o
 infinite input, mono input, the synced rates and the phase locked to the song position, that
 processing never allocates, and that every factory preset names real parameters within their
 ranges, stays free of NaNs and is recognised by the menu until a knob moves. The user presets
-are checked by their own tests in `src/user_presets.rs`: saving and loading round-trip, unknown
+are checked by their own tests in `crates/presets`: saving and loading round-trip, unknown
 and missing parameters are handled, bad files are skipped, and names are made safe for file
 names.
 

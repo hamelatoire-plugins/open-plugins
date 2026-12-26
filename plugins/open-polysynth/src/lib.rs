@@ -289,6 +289,9 @@ nice_export_clap!(Polysynth);
 nice_export_vst3!(Polysynth);
 
 #[cfg(test)]
+conformance::conforms!(Polysynth);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -415,21 +418,5 @@ mod tests {
             top / signal
         };
         assert!(top_share(300.0) < top_share(20_000.0) * 0.2);
-    }
-
-    /// clap-validator's `param-conversions`, over more values.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = PolysynthParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
     }
 }

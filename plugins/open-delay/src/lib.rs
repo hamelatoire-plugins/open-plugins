@@ -14,11 +14,10 @@ pub mod presets;
 pub mod sync;
 pub mod tape;
 pub mod update_check;
-pub mod user_presets;
 
 use echo::{
-    BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS,
-    MAX_DUCK_RELEASE_MS, MAX_FEEDBACK, MAX_MOD_HZ, MAX_MOD_MS, MAX_TIME_MS, MIN_DUCK_RELEASE_MS, MIN_MOD_HZ, MIN_TIME_MS,
+    BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DUCK_RELEASE_MS,
+    MAX_FEEDBACK, MAX_MOD_HZ, MAX_MOD_MS, MAX_TIME_MS, MIN_DUCK_RELEASE_MS, MIN_MOD_HZ, MIN_TIME_MS,
 };
 use sync::{tempo_or_default, Division};
 
@@ -276,7 +275,8 @@ impl Default for DelayParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             trails: BoolParam::new("Trails", true),
             bypass: BoolParam::new("Bypass", false).make_bypass(),
             user_preset: Arc::new(RwLock::new(String::new())),
@@ -426,12 +426,7 @@ impl Plugin for OpenDelay {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -480,12 +475,7 @@ impl ClapPlugin for OpenDelay {
         Some("A tempo-synced stereo, ping-pong and dual delay with filtered, tape-style feedback, ducking and width");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Delay,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Delay, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenDelay {
@@ -495,6 +485,9 @@ impl Vst3Plugin for OpenDelay {
 
 nice_export_clap!(OpenDelay);
 nice_export_vst3!(OpenDelay);
+
+#[cfg(test)]
+conformance::conforms!(OpenDelay);
 
 #[cfg(test)]
 mod tests {

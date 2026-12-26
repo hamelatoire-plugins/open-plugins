@@ -3,7 +3,7 @@
 //! follows its lowest note; a level gate closes the octaves when the note has gone. One octave
 //! up is a rectified note with no flip. Nothing is delayed and nothing is allocated per sample.
 
-use crate::dsp::{flush, Biquad, Coeffs, Fade};
+use pedal_blocks::{flush, Biquad, Coeffs, Fade};
 
 pub const MAX_CHANNELS: usize = 2;
 

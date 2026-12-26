@@ -67,6 +67,10 @@ impl Coeffs {
     }
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// The filter state of one section for one channel.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Biquad {
@@ -80,6 +84,10 @@ impl Biquad {
         let y = c.b0 * x + self.z1;
         self.z1 = c.b1 * x - c.a1 * y + self.z2;
         self.z2 = c.b2 * x - c.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z1.abs() < SILENCE && self.z2.abs() < SILENCE {
+            self.reset();
+        }
         y
     }
 

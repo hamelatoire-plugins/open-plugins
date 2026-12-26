@@ -19,6 +19,6 @@ An effect (`aufx`) from manufacturer `Hmlt` with subtype **`Dly3`**, not the AUv
 
 ## Consequences
 
-- The sandbox gives the AUv3 its own container, so its user presets and update setting are separate from the other formats', and presets can't be shared through the usual folder. Fixing that needs a change to `user_presets.rs` in every plugin.
+- The sandbox gives the AUv3 its own container, so its user presets and update setting are separate from the other formats', and presets can't be shared through the usual folder. Fixing that needs a change to `crates/presets`.
 - Builds are ad-hoc signed, like the other formats.
 - A clap-wrapper bump now affects two wrappers and has to carry the patch.

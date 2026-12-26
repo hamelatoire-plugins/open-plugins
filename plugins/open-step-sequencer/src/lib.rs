@@ -454,3 +454,6 @@ impl Vst3Plugin for StepSequencer {
 
 nice_export_clap!(StepSequencer);
 nice_export_vst3!(StepSequencer);
+
+#[cfg(test)]
+conformance::conforms!(StepSequencer);

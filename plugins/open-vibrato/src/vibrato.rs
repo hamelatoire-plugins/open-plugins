@@ -313,7 +313,9 @@ mod tests {
     #[test]
     fn no_nans_or_denormals_at_extreme_settings() {
         for shape in [VibratoShape::Sine, VibratoShape::Triangle] {
-            for &(depth_cents, hz) in &[(MAX_DEPTH_CENTS, MAX_RATE_HZ), (MAX_DEPTH_CENTS, MIN_RATE_HZ), (0.0, 1.0), (f32::NAN, f32::NAN), (f32::INFINITY, 0.0)] {
+            for &(depth_cents, hz) in
+                &[(MAX_DEPTH_CENTS, MAX_RATE_HZ), (MAX_DEPTH_CENTS, MIN_RATE_HZ), (0.0, 1.0), (f32::NAN, f32::NAN), (f32::INFINITY, 0.0)]
+            {
                 let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(hz), spread: 0.5 });
                 let s = SampleSettings { depth_cents, output_gain: 1.0 };
                 let mut input = noise(24_000, 5);

@@ -3,10 +3,9 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
-mod editor;
 pub mod delay;
+mod editor;
 pub mod presets;
-pub mod user_presets;
 pub mod vibrato;
 
 use lfo::{Division, Rate};
@@ -220,13 +219,12 @@ impl Default for VibratoParams {
                 .with_step_size(0.1)
                 .with_unit(" cents")
                 .with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
-            spread: FloatParam::new("Spread", 0.0, FloatRange::Linear { min: 0.0, max: 180.0 })
-                .with_step_size(1.0)
-                .with_unit("°"),
+            spread: FloatParam::new("Spread", 0.0, FloatRange::Linear { min: 0.0, max: 180.0 }).with_step_size(1.0).with_unit("°"),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -337,12 +335,7 @@ impl Plugin for OpenVibrato {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -407,6 +400,9 @@ impl Vst3Plugin for OpenVibrato {
 
 nice_export_clap!(OpenVibrato);
 nice_export_vst3!(OpenVibrato);
+
+#[cfg(test)]
+conformance::conforms!(OpenVibrato);
 
 #[cfg(test)]
 mod tests {
@@ -509,8 +505,7 @@ mod tests {
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!presets::KEPT.contains(&id), "{}: sets kept parameter {id}", preset.name);
-                let (_, ptr, _) =
-                    map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
                 assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }

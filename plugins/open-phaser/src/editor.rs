@@ -1,19 +1,18 @@
-use lfo::shape_value;
 use crate::phaser::{notch_frequencies, response, MAX_DEPTH_OCTAVES};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
 use crate::{OpenPhaser, PhaserParams, ShapeParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
+use lfo::shape_value;
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::collections::VecDeque;
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -140,31 +139,29 @@ impl NiceEguiApp for PhaserEditor {
         let presets = &mut self.presets;
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, params, shared, presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, params, shared, presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
-                    let lfo_rect = Rect::from_min_max(
-                        Pos2::new(meters_rect.left() - gap - 210.0, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let spectrum_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let lfo_rect = Rect::from_min_max(
+                    Pos2::new(meters_rect.left() - gap - 210.0, top.top()),
+                    Pos2::new(meters_rect.left() - gap, top.bottom()),
+                );
+                let spectrum_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
 
-                    spectrum_view(ui, spectrum_rect, params, shared, history);
-                    lfo_view(ui, lfo_rect, params, shared);
-                    level_meters(ui, meters_rect, meters, shared, params);
-                    controls(ui, setter, bottom, params, shared);
-                });
+                spectrum_view(ui, spectrum_rect, params, shared, history);
+                lfo_view(ui, lfo_rect, params, shared);
+                level_meters(ui, meters_rect, meters, shared, params);
+                controls(ui, setter, bottom, params, shared);
             });
+        });
     }
 }
 
@@ -357,17 +354,47 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Phaser
 
     let sync = params.sync.value();
     if sync {
-        knob(ui, setter, &params.division, "RATE", "The LFO's cycle as a note length at the host's tempo. A bar is four beats", true, 0.0, knob_area(mod_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.division,
+            "RATE",
+            "The LFO's cycle as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            knob_area(mod_rect, 0),
+        );
     } else {
         knob(ui, setter, &params.rate, "RATE", "The LFO's speed in cycles per second", true, 0.0, knob_area(mod_rect, 0));
     }
-    knob(ui, setter, &params.depth, "DEPTH", "How far the LFO sweeps the notches: 100% is three octaves either side of the center", true, 0.0, knob_area(mod_rect, 1));
+    knob(
+        ui,
+        setter,
+        &params.depth,
+        "DEPTH",
+        "How far the LFO sweeps the notches: 100% is three octaves either side of the center",
+        true,
+        0.0,
+        knob_area(mod_rect, 1),
+    );
     if advanced {
-        knob(ui, setter, &params.stereo, "STEREO", "How far ahead the right channel's LFO runs of the left's. 180° sweeps them in opposite directions", stereo, 0.0, knob_area(mod_rect, 2));
+        knob(
+            ui,
+            setter,
+            &params.stereo,
+            "STEREO",
+            "How far ahead the right channel's LFO runs of the left's. 180° sweeps them in opposite directions",
+            stereo,
+            0.0,
+            knob_area(mod_rect, 2),
+        );
     }
     {
         let buttons_cell = if advanced { 3.0 } else { 2.0 };
-        let area = Rect::from_min_max(Pos2::new(mod_rect.left() + cell * buttons_cell + 8.0, mod_rect.top() + 34.0), Pos2::new(mod_rect.right() - 12.0, mod_rect.top() + 100.0));
+        let area = Rect::from_min_max(
+            Pos2::new(mod_rect.left() + cell * buttons_cell + 8.0, mod_rect.top() + 34.0),
+            Pos2::new(mod_rect.right() - 12.0, mod_rect.top() + 100.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(6.0, 8.0);
         let w = (area.width() - 6.0) / 2.0;
@@ -401,18 +428,52 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Phaser
 
     knob(ui, setter, &params.stages, "STAGES", "How many all-pass stages: every two make one notch", true, 0.0, knob_area(phaser_rect, 0));
     if advanced {
-        knob(ui, setter, &params.center, "CENTER", "The stages' frequency in the middle of the sweep", true, 0.0, knob_area(phaser_rect, 1));
+        knob(
+            ui,
+            setter,
+            &params.center,
+            "CENTER",
+            "The stages' frequency in the middle of the sweep",
+            true,
+            0.0,
+            knob_area(phaser_rect, 1),
+        );
     }
     let zero = params.feedback.preview_normalized(0.0);
     let feedback_cell = if advanced { 2 } else { 1 };
-    knob(ui, setter, &params.feedback, "FEEDBACK", "Feeds the stages' output back into them: sharper notches and resonant peaks between them. Negative moves the peaks", true, zero, knob_area(phaser_rect, feedback_cell));
+    knob(
+        ui,
+        setter,
+        &params.feedback,
+        "FEEDBACK",
+        "Feeds the stages' output back into them: sharper notches and resonant peaks between them. Negative moves the peaks",
+        true,
+        zero,
+        knob_area(phaser_rect, feedback_cell),
+    );
 
-    knob(ui, setter, &params.mix, "MIX", "The phased sound against the dry one. 50% makes the deepest notches, 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, 0));
+    knob(
+        ui,
+        setter,
+        &params.mix,
+        "MIX",
+        "The phased sound against the dry one. 50% makes the deepest notches, 0% is the dry signal untouched",
+        true,
+        0.0,
+        knob_area(out_rect, 0),
+    );
     let zero = params.output.preview_normalized(0.0);
     knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, 1));
 
     if !advanced {
-        hidden_note(ui, Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 26.0), Pos2::new(phaser_rect.right() - 12.0, rect.bottom() - 6.0)), params);
+        hidden_note(
+            ui,
+            Rect::from_min_max(
+                Pos2::new(rect.left() + 12.0, rect.bottom() - 26.0),
+                Pos2::new(phaser_rect.right() - 12.0, rect.bottom() - 6.0),
+            ),
+            params,
+        );
     }
 }
 
@@ -436,7 +497,8 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     painter.rect_filled(rect, 6.0, PANEL);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
-    let mix_bar = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
+    let mix_bar =
+        Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
     let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_bar.top() - 44.0));
     let column = bars.width() / 2.0;
     let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
@@ -447,7 +509,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -499,9 +567,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {

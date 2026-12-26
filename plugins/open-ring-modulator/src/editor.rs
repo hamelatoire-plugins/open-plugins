@@ -1,13 +1,11 @@
 use crate::modulator::{MAX_FREQUENCY_HZ, MIN_FREQUENCY_HZ};
 use crate::oscillator::waveform_value;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
 use crate::{hz_to_string, shift_to_string, ModSourceParam, ModeParam, OpenRingModulator, RingModParams, Shared, WaveformParam};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings,
-    NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use realfft::num_complex::Complex;
 use realfft::{RealFftPlanner, RealToComplex};
@@ -15,6 +13,7 @@ use std::f32::consts::{PI, TAU};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -165,30 +164,28 @@ impl NiceEguiApp for RingModEditor {
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, &mut self.presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, &mut self.presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let side = Rect::from_min_max(Pos2::new(top.right() - 250.0, top.top()), top.max);
-                    let spectrum_rect = Rect::from_min_max(top.min, Pos2::new(side.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let side = Rect::from_min_max(Pos2::new(top.right() - 250.0, top.top()), top.max);
+                let spectrum_rect = Rect::from_min_max(top.min, Pos2::new(side.left() - gap, top.bottom()));
 
-                    spectrum_view(ui, spectrum_rect, params, shared, spectrum);
-                    carrier_view(ui, side, params, shared);
-                    if advanced {
-                        controls(ui, setter, bottom, params, shared);
-                    } else {
-                        simple_controls(ui, setter, bottom, params);
-                    }
-                });
+                spectrum_view(ui, spectrum_rect, params, shared, spectrum);
+                carrier_view(ui, side, params, shared);
+                if advanced {
+                    controls(ui, setter, bottom, params, shared);
+                } else {
+                    simple_controls(ui, setter, bottom, params);
+                }
             });
+        });
     }
 }
 
@@ -219,14 +216,7 @@ fn choice<T: Enum + PartialEq + Copy + 'static>(
     }
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &RingModParams,
-    shared: &Shared,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &RingModParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN RING MODULATOR").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(20.0);
@@ -236,7 +226,11 @@ fn top_bar(
             &params.mode,
             &[
                 (ModeParam::Ring, "RING", "Multiply the input by the carrier: every frequency splits into a sum and a difference"),
-                (ModeParam::Shift, "SHIFT", "Move every frequency by the same number of Hz, up or down, with a Hilbert single-sideband shifter"),
+                (
+                    ModeParam::Shift,
+                    "SHIFT",
+                    "Move every frequency by the same number of Hz, up or down, with a Hilbert single-sideband shifter",
+                ),
             ],
             Vec2::new(70.0, 22.0),
         );
@@ -274,9 +268,8 @@ fn x_of_hz(plot: Rect, hz: f32) -> f32 {
 
 /// The spectrum as a curve, taking the loudest bin under each pixel column.
 fn spectrum_curve(plot: Rect, bins: &[f32], bin_hz: f32) -> Vec<Pos2> {
-    let y_of = |db: f32| {
-        plot.bottom() - ((db - SPECTRUM_BOTTOM_DB) / (SPECTRUM_TOP_DB - SPECTRUM_BOTTOM_DB)).clamp(0.0, 1.0) * plot.height()
-    };
+    let y_of =
+        |db: f32| plot.bottom() - ((db - SPECTRUM_BOTTOM_DB) / (SPECTRUM_TOP_DB - SPECTRUM_BOTTOM_DB)).clamp(0.0, 1.0) * plot.height();
     let columns = (plot.width() / 2.0).max(2.0) as usize;
     let ratio = SPECTRUM_MAX_HZ / SPECTRUM_MIN_HZ;
     (0..=columns)
@@ -312,12 +305,26 @@ fn spectrum_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: 
     while db >= SPECTRUM_BOTTOM_DB {
         let y = y_of(db);
         painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, FAINT));
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, if db == SPECTRUM_TOP_DB { "0 dB".to_owned() } else { format!("{db:.0}") }, small.clone(), DIM);
+        painter.text(
+            Pos2::new(plot.left() - 6.0, y),
+            Align2::RIGHT_CENTER,
+            if db == SPECTRUM_TOP_DB { "0 dB".to_owned() } else { format!("{db:.0}") },
+            small.clone(),
+            DIM,
+        );
         db -= 15.0;
     }
     for (hz, label) in [
-        (20.0, "20"), (50.0, "50"), (100.0, "100"), (200.0, "200"), (500.0, "500"),
-        (1_000.0, "1k"), (2_000.0, "2k"), (5_000.0, "5k"), (10_000.0, "10k"), (20_000.0, "20k"),
+        (20.0, "20"),
+        (50.0, "50"),
+        (100.0, "100"),
+        (200.0, "200"),
+        (500.0, "500"),
+        (1_000.0, "1k"),
+        (2_000.0, "2k"),
+        (5_000.0, "5k"),
+        (10_000.0, "10k"),
+        (20_000.0, "20k"),
     ] {
         let x = x_of_hz(plot, hz);
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, FAINT));
@@ -350,7 +357,13 @@ fn spectrum_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: 
                 SECOND,
                 Stroke::NONE,
             ));
-            painter.text(Pos2::new(x0, y + 8.0), Align2::CENTER_TOP, format!("{} {}", hz_to_string(from), shift_to_string(hz)), small.clone(), SECOND);
+            painter.text(
+                Pos2::new(x0, y + 8.0),
+                Align2::CENTER_TOP,
+                format!("{} {}", hz_to_string(from), shift_to_string(hz)),
+                small.clone(),
+                SECOND,
+            );
         }
     }
 
@@ -384,10 +397,17 @@ fn carrier_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: &
     match mode {
         ModeParam::Ring => {
             painter.text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "CARRIER", FontId::proportional(12.0), LABEL);
-            painter.text(rect.right_top() + Vec2::new(-12.0, 8.0), Align2::RIGHT_TOP, params.waveform.to_string(), FontId::proportional(12.0), TEXT);
+            painter.text(
+                rect.right_top() + Vec2::new(-12.0, 8.0),
+                Align2::RIGHT_TOP,
+                params.waveform.to_string(),
+                FontId::proportional(12.0),
+                TEXT,
+            );
             let waveform = params.waveform.value().waveform();
             let y_of = |v: f32| shape_rect.center().y - v * shape_rect.height() * 0.42;
-            painter.line_segment([Pos2::new(shape_rect.left(), y_of(0.0)), Pos2::new(shape_rect.right(), y_of(0.0))], Stroke::new(1.0, GRID));
+            painter
+                .line_segment([Pos2::new(shape_rect.left(), y_of(0.0)), Pos2::new(shape_rect.right(), y_of(0.0))], Stroke::new(1.0, GRID));
             let points: Vec<Pos2> = (0..=240)
                 .map(|i| {
                     let p = i as f32 / 240.0 * 2.0;
@@ -425,7 +445,13 @@ fn carrier_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: &
                 painter.line_segment([centre, tip], Stroke::new(1.2, SECOND.gamma_multiply(0.4)));
                 painter.text(Pos2::new(shape_rect.right(), shape_rect.bottom()), Align2::RIGHT_BOTTOM, "faint: right", small.clone(), DIM);
             }
-            let text = if hz > 0.004 { "up" } else if hz < -0.004 { "down" } else { "still" };
+            let text = if hz > 0.004 {
+                "up"
+            } else if hz < -0.004 {
+                "down"
+            } else {
+                "still"
+            };
             painter.text(rect.right_top() + Vec2::new(-12.0, 8.0), Align2::RIGHT_TOP, text, FontId::proportional(12.0), TEXT);
         }
     }
@@ -433,7 +459,13 @@ fn carrier_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: &
     // The modulation: the frequency's sweep range on a log scale, and where it is now.
     let bar = Rect::from_min_max(Pos2::new(rect.left() + 14.0, rect.bottom() - 40.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 32.0));
     painter.text(Pos2::new(bar.left(), bar.top() - 22.0), Align2::LEFT_TOP, "MODULATION", FontId::proportional(12.0), LABEL);
-    painter.text(Pos2::new(bar.right(), bar.top() - 22.0), Align2::RIGHT_TOP, params.mod_source.to_string(), FontId::proportional(12.0), TEXT);
+    painter.text(
+        Pos2::new(bar.right(), bar.top() - 22.0),
+        Align2::RIGHT_TOP,
+        params.mod_source.to_string(),
+        FontId::proportional(12.0),
+        TEXT,
+    );
     painter.rect_filled(bar, 3.0, PANEL);
     let source = params.mod_source.value();
     let depth = params.mod_depth.value();
@@ -494,11 +526,26 @@ impl Sections {
 
 fn panel(ui: &egui::Ui, r: Rect, title: &str, active: bool) {
     ui.painter().rect_filled(r, 6.0, PANEL);
-    ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), if active { LABEL } else { DIM });
+    ui.painter().text(
+        r.left_top() + Vec2::new(12.0, 8.0),
+        Align2::LEFT_TOP,
+        title,
+        FontId::proportional(12.0),
+        if active { LABEL } else { DIM },
+    );
 }
 
 fn frequency_knob(ui: &mut egui::Ui, setter: &ParamSetter, params: &RingModParams, ring: bool, area: Rect) {
-    knob(ui, setter, &params.frequency, "FREQUENCY", "The carrier's frequency. Below about 20 Hz it's a tremolo, above it a clangy, metallic ring", ring, 0.0, area);
+    knob(
+        ui,
+        setter,
+        &params.frequency,
+        "FREQUENCY",
+        "The carrier's frequency. Below about 20 Hz it's a tremolo, above it a clangy, metallic ring",
+        ring,
+        0.0,
+        area,
+    );
 }
 
 fn waveform_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &RingModParams, area: Rect) {
@@ -547,16 +594,31 @@ fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     panel(ui, note_rect, "ADVANCED", false);
 
     frequency_knob(ui, setter, params, ring, sections.knob(ring_rect, 0.25));
-    waveform_buttons(ui, setter, params, Rect::from_min_max(Pos2::new(ring_rect.left() + cell * 1.5 + 4.0, ring_rect.top() + 28.0), Pos2::new(ring_rect.right() - 10.0, ring_rect.bottom() - 10.0)));
+    waveform_buttons(
+        ui,
+        setter,
+        params,
+        Rect::from_min_max(
+            Pos2::new(ring_rect.left() + cell * 1.5 + 4.0, ring_rect.top() + 28.0),
+            Pos2::new(ring_rect.right() - 10.0, ring_rect.bottom() - 10.0),
+        ),
+    );
     shift_knob(ui, setter, params, ring, sections.knob(shift_rect, 0.5));
     mix_and_output(ui, setter, params, sections.knob(out_rect, 0.5), sections.knob(out_rect, 1.5));
 
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(note_rect.min + Vec2::new(12.0, 34.0), note_rect.max - Vec2::new(12.0, 10.0))));
+    let mut child = ui.new_child(
+        egui::UiBuilder::new().max_rect(Rect::from_min_max(note_rect.min + Vec2::new(12.0, 34.0), note_rect.max - Vec2::new(12.0, 10.0))),
+    );
     let ui = &mut child;
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
     let hidden = params.hidden_changes();
     if hidden.is_empty() {
-        ui.add(egui::Label::new(RichText::new("Fine shift, stereo, modulation and feedback are in Advanced. Nothing there is set.").size(12.0).color(DIM)).wrap());
+        ui.add(
+            egui::Label::new(
+                RichText::new("Fine shift, stereo, modulation and feedback are in Advanced. Nothing there is set.").size(12.0).color(DIM),
+            )
+            .wrap(),
+        );
     } else {
         let text = format!("Also set in Advanced: {}", hidden.join(", "));
         let label = egui::Label::new(RichText::new(text).size(12.0).color(ACCENT)).wrap().sense(Sense::click());
@@ -579,20 +641,42 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RingMo
     let ring = mode == ModeParam::Ring;
     let stereo_available = shared.channels.load(Ordering::Relaxed) > 1;
 
-    for (r, title, active) in [(ring_rect, "RING", ring), (shift_rect, "SHIFT", !ring), (mod_rect, "MODULATION", true), (out_rect, "OUTPUT", true)] {
+    for (r, title, active) in
+        [(ring_rect, "RING", ring), (shift_rect, "SHIFT", !ring), (mod_rect, "MODULATION", true), (out_rect, "OUTPUT", true)]
+    {
         panel(ui, r, title, active);
     }
 
     // Ring: frequency and waveform.
     frequency_knob(ui, setter, params, ring, knob_area(ring_rect, 0.0));
-    waveform_buttons(ui, setter, params, Rect::from_min_max(Pos2::new(ring_rect.left() + cell + 4.0, ring_rect.top() + 28.0), Pos2::new(ring_rect.right() - 10.0, ring_rect.bottom() - 10.0)));
+    waveform_buttons(
+        ui,
+        setter,
+        params,
+        Rect::from_min_max(
+            Pos2::new(ring_rect.left() + cell + 4.0, ring_rect.top() + 28.0),
+            Pos2::new(ring_rect.right() - 10.0, ring_rect.bottom() - 10.0),
+        ),
+    );
 
     // Shift: coarse, fine and stereo.
     shift_knob(ui, setter, params, ring, knob_area(shift_rect, 0.0));
     let zero = params.fine.preview_normalized(0.0);
-    knob(ui, setter, &params.fine, "FINE", "Added to the shift, for slow beating and phasing effects", !ring, zero, knob_area(shift_rect, 1.0));
+    knob(
+        ui,
+        setter,
+        &params.fine,
+        "FINE",
+        "Added to the shift, for slow beating and phasing effects",
+        !ring,
+        zero,
+        knob_area(shift_rect, 1.0),
+    );
     {
-        let area = Rect::from_min_max(Pos2::new(shift_rect.left() + cell * 2.0 + 4.0, shift_rect.top() + 40.0), Pos2::new(shift_rect.right() - 10.0, shift_rect.top() + 66.0));
+        let area = Rect::from_min_max(
+            Pos2::new(shift_rect.left() + cell * 2.0 + 4.0, shift_rect.top() + 40.0),
+            Pos2::new(shift_rect.right() - 10.0, shift_rect.top() + 66.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         let on = params.stereo.value();
         let hover = if ring {
@@ -611,7 +695,10 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RingMo
 
     // Modulation: source, depth and LFO rate.
     {
-        let area = Rect::from_min_max(Pos2::new(mod_rect.left() + 10.0, mod_rect.top() + 28.0), Pos2::new(mod_rect.left() + cell * 1.5 - 4.0, mod_rect.bottom() - 10.0));
+        let area = Rect::from_min_max(
+            Pos2::new(mod_rect.left() + 10.0, mod_rect.top() + 28.0),
+            Pos2::new(mod_rect.left() + cell * 1.5 - 4.0, mod_rect.bottom() - 10.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
         let w = area.width();
@@ -629,10 +716,37 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RingMo
     }
     let source = params.mod_source.value();
     let zero = params.mod_depth.preview_normalized(0.0);
-    knob(ui, setter, &params.mod_depth, "DEPTH", "How far the modulation moves the frequency, in octaves. Negative moves the other way", source != ModSourceParam::Off, zero, knob_area(mod_rect, 1.5));
-    knob(ui, setter, &params.lfo_rate, "LFO RATE", "The LFO's speed in cycles per second", source == ModSourceParam::Lfo, 0.0, knob_area(mod_rect, 2.5));
+    knob(
+        ui,
+        setter,
+        &params.mod_depth,
+        "DEPTH",
+        "How far the modulation moves the frequency, in octaves. Negative moves the other way",
+        source != ModSourceParam::Off,
+        zero,
+        knob_area(mod_rect, 1.5),
+    );
+    knob(
+        ui,
+        setter,
+        &params.lfo_rate,
+        "LFO RATE",
+        "The LFO's speed in cycles per second",
+        source == ModSourceParam::Lfo,
+        0.0,
+        knob_area(mod_rect, 2.5),
+    );
 
-    knob(ui, setter, &params.feedback, "FEEDBACK", "Feeds the effect's output back into its input, through a soft limiter. In shift mode it makes rising or falling spirals", true, 0.0, knob_area(out_rect, 0.0));
+    knob(
+        ui,
+        setter,
+        &params.feedback,
+        "FEEDBACK",
+        "Feeds the effect's output back into its input, through a soft limiter. In shift mode it makes rising or falling spirals",
+        true,
+        0.0,
+        knob_area(out_rect, 0.0),
+    );
     mix_and_output(ui, setter, params, knob_area(out_rect, 1.0), knob_area(out_rect, 2.0));
 }
 
@@ -671,9 +785,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {

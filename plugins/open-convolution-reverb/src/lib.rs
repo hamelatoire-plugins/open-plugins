@@ -2,16 +2,13 @@ use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::{Arc, Mutex};
 
-pub mod convolver;
 mod editor;
-pub mod engine;
 pub mod filters;
-pub mod ir;
 pub mod loader;
 
-use engine::{Engine, MAX_CHANNELS};
+use convolution::engine::{Engine, MAX_CHANNELS};
 use filters::{Biquad, Coefficients, HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ};
-use ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
+use convolution::ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
 use loader::Loader;
 
 /// How long a new response crossfades with the old one, in seconds.
@@ -322,7 +319,8 @@ impl Plugin for ConvolutionReverb {
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
                 let Some(sample) = samples.get_mut(c) else { continue };
-                let dry = *sample;
+                // Non-finite input is silence, on the dry path too.
+                let dry = if sample.is_finite() { *sample } else { 0.0 };
                 let mut wet = engine.process(c, dry);
                 if let Some(old) = fading.as_mut() {
                     let old_wet = old.process(c, dry);
@@ -376,12 +374,13 @@ nice_export_clap!(ConvolutionReverb);
 nice_export_vst3!(ConvolutionReverb);
 
 #[cfg(test)]
+conformance::conforms!(ConvolutionReverb);
+
+#[cfg(test)]
 mod tests {
-    use super::convolver::{Convolver, Kernel};
-    use super::engine::{block_for, Engine, Mailbox};
+    use convolution::convolver::{Convolver, Kernel};
+    use convolution::engine::{block_for, Engine, Mailbox};
     use super::filters::{Biquad, Coefficients};
-    use super::ConvolutionReverbParams;
-    use nice_plug::prelude::Params;
 
     fn noise(len: usize) -> Vec<f32> {
         let mut state = 0x1234_5678u32;
@@ -426,21 +425,5 @@ mod tests {
             engine.reset();
         });
         assert!(sum.is_finite());
-    }
-
-    /// What a parameter shows can be typed back in and shows the same.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = ConvolutionReverbParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
     }
 }

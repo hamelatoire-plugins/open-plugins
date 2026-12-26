@@ -51,11 +51,7 @@ fn run_as_host(input: &[Frame], channels: usize, host_block: usize, sr: f32, tem
     let mut out = input.to_vec();
     let mut start = 0usize;
     for frames in out.chunks_mut(host_block) {
-        let transport = Transport {
-            playing: true,
-            tempo,
-            pos_beats: tempo.map(|t| start as f64 * t / 60.0 / sr as f64),
-        };
+        let transport = Transport { playing: true, tempo, pos_beats: tempo.map(|t| start as f64 * t / 60.0 / sr as f64) };
         chorus.set_block(block, &transport);
         for frame in frames.iter_mut() {
             let mut y = [0.0; MAX_CHANNELS];

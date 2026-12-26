@@ -20,7 +20,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tuner::analyzer::Analyzer;
+use pitch_detect::Analyzer;
 use tuner::notes::{self, Tuning};
 
 /// Within this many cents a string counts as in tune.

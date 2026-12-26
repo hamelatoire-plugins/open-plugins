@@ -19,7 +19,9 @@ nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone
 nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
-# User presets are JSON files (ADR 0016).
+# User presets: JSON files in a per-user folder.
+user_presets = { workspace = true }
+# The update check's settings and answer.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "6"
@@ -27,6 +29,7 @@ dirs = "6"
 ureq = "3"
 
 [dev-dependencies]
+conformance = { workspace = true }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 

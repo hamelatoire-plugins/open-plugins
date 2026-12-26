@@ -1,21 +1,20 @@
 use crate::accessibility::key_step;
 use crate::flanger::{magnitude, reference_delay_ms, MAX_CHANNELS};
-use lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use crate::user_presets::{Factory, PresetMenu};
 use crate::{FlangerParams, ModeParam, OpenFlanger, ShapeParam, Shared, SweepParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
+use lfo::shape_value;
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::collections::VecDeque;
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -157,44 +156,42 @@ impl NiceEguiApp for FlangerEditor {
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, presets, updates);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, presets, updates);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    // The simple view has one row of five knobs, so the graphs get the rest.
-                    let bottom_height = if advanced { 150.0 } else { 120.0 };
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
-                    let lfo_rect = Rect::from_min_max(
-                        Pos2::new(meters_rect.left() - gap - 230.0, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let graphs = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
-                    let split = graphs.top() + (graphs.height() - gap) * 0.55;
-                    let response_rect = Rect::from_min_max(graphs.min, Pos2::new(graphs.right(), split));
-                    let sweep_rect = Rect::from_min_max(Pos2::new(graphs.left(), split + gap), graphs.max);
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                // The simple view has one row of five knobs, so the graphs get the rest.
+                let bottom_height = if advanced { 150.0 } else { 120.0 };
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let lfo_rect = Rect::from_min_max(
+                    Pos2::new(meters_rect.left() - gap - 230.0, top.top()),
+                    Pos2::new(meters_rect.left() - gap, top.bottom()),
+                );
+                let graphs = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
+                let split = graphs.top() + (graphs.height() - gap) * 0.55;
+                let response_rect = Rect::from_min_max(graphs.min, Pos2::new(graphs.right(), split));
+                let sweep_rect = Rect::from_min_max(Pos2::new(graphs.left(), split + gap), graphs.max);
 
-                    response_view(ui, response_rect, params, shared, history.back());
-                    sweep_view(ui, sweep_rect, params, shared, history);
-                    lfo_view(ui, lfo_rect, params, shared);
-                    level_meters(ui, meters_rect, meters, shared, params);
-                    if advanced {
-                        controls(ui, setter, bottom, params, shared, true);
-                    } else {
-                        let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 300.0, bottom.top()), bottom.max);
-                        let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
-                        controls(ui, setter, knobs_rect, params, shared, false);
-                        simple_toggles(ui, setter, toggles_rect, params);
-                    }
-                });
+                response_view(ui, response_rect, params, shared, history.back());
+                sweep_view(ui, sweep_rect, params, shared, history);
+                lfo_view(ui, lfo_rect, params, shared);
+                level_meters(ui, meters_rect, meters, shared, params);
+                if advanced {
+                    controls(ui, setter, bottom, params, shared, true);
+                } else {
+                    let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 300.0, bottom.top()), bottom.max);
+                    let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
+                    controls(ui, setter, knobs_rect, params, shared, false);
+                    simple_toggles(ui, setter, toggles_rect, params);
+                }
             });
+        });
     }
 }
 
@@ -308,10 +305,13 @@ fn response_view(ui: &mut egui::Ui, rect: Rect, params: &FlangerParams, shared: 
     let y_of = |db: f32| plot.bottom() - ((db - RESPONSE_MIN_DB) / (RESPONSE_MAX_DB - RESPONSE_MIN_DB)).clamp(0.0, 1.0) * plot.height();
     for db in [-36.0, -24.0, -12.0, 0.0, 12.0] {
         let y = y_of(db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
+        painter
+            .line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
         painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(10.0), DIM);
     }
-    for (freq, text) in [(50.0, "50"), (100.0, "100"), (200.0, "200"), (500.0, "500"), (1_000.0, "1k"), (2_000.0, "2k"), (5_000.0, "5k"), (10_000.0, "10k")] {
+    for (freq, text) in
+        [(50.0, "50"), (100.0, "100"), (200.0, "200"), (500.0, "500"), (1_000.0, "1k"), (2_000.0, "2k"), (5_000.0, "5k"), (10_000.0, "10k")]
+    {
         let x = freq_to_x(freq, plot);
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, FAINT));
         painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(10.0), DIM);
@@ -377,7 +377,15 @@ fn hz_text(v: f32) -> String {
 /// The range of delays the trace shows, in ms, and its grid step.
 fn scale(params: &FlangerParams) -> (f32, f32) {
     let most = params.manual.value() + params.depth.value();
-    let step = if most > 5.0 { 1.0 } else if most > 2.0 { 0.5 } else if most > 1.0 { 0.25 } else { 0.1 };
+    let step = if most > 5.0 {
+        1.0
+    } else if most > 2.0 {
+        0.5
+    } else if most > 1.0 {
+        0.25
+    } else {
+        0.1
+    };
     let top = ((most + step * 0.5) / step).ceil() * step;
     (top, step)
 }
@@ -407,7 +415,13 @@ fn sweep_view(ui: &mut egui::Ui, rect: Rect, params: &FlangerParams, shared: &Sh
     if through_zero {
         let y = y_of(reference_delay_ms(manual, depth, params.sweep.value().sweep().amount()));
         painter.add(Path::dashed_line(&[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.5, REFERENCE), 6.0, 4.0));
-        painter.text(Pos2::new(plot.right() - 16.0, y - 3.0), Align2::RIGHT_BOTTOM, "reference (zero point)", FontId::proportional(10.0), REFERENCE);
+        painter.text(
+            Pos2::new(plot.right() - 16.0, y - 3.0),
+            Align2::RIGHT_BOTTOM,
+            "reference (zero point)",
+            FontId::proportional(10.0),
+            REFERENCE,
+        );
     }
 
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
@@ -483,7 +497,8 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     painter.rect_filled(rect, 6.0, PANEL);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
-    let mix_bar = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
+    let mix_bar =
+        Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
     let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_bar.top() - 44.0));
     let column = bars.width() / 2.0;
     let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
@@ -494,7 +509,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -594,11 +615,29 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Flange
 
     let sync = params.sync.value();
     if sync {
-        knob(ui, setter, &params.division, "RATE", "The LFO's cycle as a note length at the host's tempo. A bar is four beats", true, 0.0, knob_area(mod_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.division,
+            "RATE",
+            "The LFO's cycle as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            knob_area(mod_rect, 0),
+        );
     } else {
         knob(ui, setter, &params.rate, "RATE", "The LFO's speed in cycles per second", true, 0.0, knob_area(mod_rect, 0));
     }
-    knob(ui, setter, &params.depth, "DEPTH", "How far the LFO sweeps the delay up from the manual delay, in ms. 0 is a static comb", true, 0.0, knob_area(mod_rect, 1));
+    knob(
+        ui,
+        setter,
+        &params.depth,
+        "DEPTH",
+        "How far the LFO sweeps the delay up from the manual delay, in ms. 0 is a static comb",
+        true,
+        0.0,
+        knob_area(mod_rect, 1),
+    );
     if advanced {
         knob(
             ui,
@@ -632,7 +671,16 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Flange
             set(setter, &params.shape, if i == 0 { ShapeParam::Triangle } else { ShapeParam::Sine });
         }
 
-        knob(ui, setter, &params.manual, "MANUAL", "The shortest delay, the bottom of the sweep, in ms. Shorter moves the notches up", true, 0.0, knob_area(delay_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.manual,
+            "MANUAL",
+            "The shortest delay, the bottom of the sweep, in ms. Shorter moves the notches up",
+            true,
+            0.0,
+            knob_area(delay_rect, 0),
+        );
     }
     let zero = params.feedback.preview_normalized(0.0);
     knob(
@@ -652,7 +700,11 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Flange
             button_area(delay_rect, 2),
             [
                 ("NORMAL", "The swept delay as it is", !invert),
-                ("INVERT", "Flip the swept delay's polarity: the notches move to where the peaks were, and through zero cancels at the zero point", invert),
+                (
+                    "INVERT",
+                    "Flip the swept delay's polarity: the notches move to where the peaks were, and through zero cancels at the zero point",
+                    invert,
+                ),
             ],
         ) {
             set(setter, &params.invert, i == 1);
@@ -663,14 +715,27 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Flange
             button_area(delay_rect, 3),
             [
                 ("LINEAR", "The delay sweeps evenly in milliseconds", sweep == SweepParam::Linear),
-                ("LOG", "The delay sweeps evenly in octaves, so the notches move at an even pace and linger less at the long end", sweep == SweepParam::Log),
+                (
+                    "LOG",
+                    "The delay sweeps evenly in octaves, so the notches move at an even pace and linger less at the long end",
+                    sweep == SweepParam::Log,
+                ),
             ],
         ) {
             set(setter, &params.sweep, if i == 0 { SweepParam::Linear } else { SweepParam::Log });
         }
     }
 
-    knob(ui, setter, &params.mix, "MIX", "The flanged sound against the dry one. 50% gives the deepest notches; 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, 0));
+    knob(
+        ui,
+        setter,
+        &params.mix,
+        "MIX",
+        "The flanged sound against the dry one. 50% gives the deepest notches; 0% is the dry signal untouched",
+        true,
+        0.0,
+        knob_area(out_rect, 0),
+    );
     let zero = params.output.preview_normalized(0.0);
     knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, 1));
 }
@@ -723,9 +788,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {

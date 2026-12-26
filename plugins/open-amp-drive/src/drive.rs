@@ -5,7 +5,7 @@
 //! Not yet ported: the 2x oversampling the pedalboard runs the clipper through (ADR 0053), so
 //! the clipper aliases here. Its latency is 0 for now.
 
-use crate::dsp::{db_to_gain, Biquad, Coeffs};
+use pedal_blocks::{db_to_gain, Biquad, Coeffs};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DriveSettings {
@@ -163,8 +163,11 @@ impl AmpDrive {
     }
 
     /// Processes one frame of `channels` samples (1 or 2). When the drive is off the frame
-    /// passes through bit-exact (ADR 0003).
+    /// passes through bit-exact (ADR 0003). Non-finite input is silence, on or off.
     pub fn process(&mut self, frame: &mut [f32]) {
+        for x in frame.iter_mut().filter(|x| !x.is_finite()) {
+            *x = 0.0;
+        }
         if !self.on {
             return;
         }

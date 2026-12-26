@@ -6,7 +6,7 @@
 //! cuts its audio into blocks (ADR 0013).
 
 use crate::cabinet::{Cabinet, Mic, Speaker};
-use crate::engine::MAX_CHANNELS;
+use convolution::engine::MAX_CHANNELS;
 use crate::filters::{Biquad, Coefficients};
 
 /// How often the cutoffs and the cabinet choice are taken, in frames.

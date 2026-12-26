@@ -1,21 +1,20 @@
 use crate::accessibility::{key_step, param_step};
 use crate::chorus::{voice_delay_ms, MAX_VOICES};
-use lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
 use crate::update_check::{self, Notice, Updates};
 use crate::{CharacterParam, ChorusParams, ModeParam, OpenChorus, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
+use lfo::shape_value;
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::collections::VecDeque;
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -34,12 +33,8 @@ const DIM: Color32 = Color32::from_gray(136);
 /// controls are exempt from the contrast minimum, and they should read as off.
 const DISABLED: Color32 = Color32::from_gray(80);
 /// One colour per voice.
-const VOICE: [Color32; MAX_VOICES] = [
-    Color32::from_rgb(110, 200, 220),
-    Color32::from_rgb(190, 130, 240),
-    Color32::from_rgb(240, 170, 90),
-    Color32::from_rgb(120, 220, 140),
-];
+const VOICE: [Color32; MAX_VOICES] =
+    [Color32::from_rgb(110, 200, 220), Color32::from_rgb(190, 130, 240), Color32::from_rgb(240, 170, 90), Color32::from_rgb(120, 220, 140)];
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
@@ -169,35 +164,33 @@ impl NiceEguiApp for ChorusEditor {
         let (meters, history) = (&self.meters, &self.history);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
-                    let lfo_rect = Rect::from_min_max(
-                        Pos2::new(meters_rect.left() - gap - 250.0, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let motion_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let lfo_rect = Rect::from_min_max(
+                    Pos2::new(meters_rect.left() - gap - 250.0, top.top()),
+                    Pos2::new(meters_rect.left() - gap, top.bottom()),
+                );
+                let motion_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
 
-                    motion_view(ui, motion_rect, params, shared, history);
-                    lfo_view(ui, lfo_rect, params, shared, history.back());
-                    level_meters(ui, meters_rect, meters, shared, params);
-                    if params.advanced_view.load(Ordering::Relaxed) {
-                        controls(ui, setter, bottom, params, shared);
-                    } else {
-                        simple_controls(ui, setter, bottom, params, shared);
-                    }
-                });
+                motion_view(ui, motion_rect, params, shared, history);
+                lfo_view(ui, lfo_rect, params, shared, history.back());
+                level_meters(ui, meters_rect, meters, shared, params);
+                if params.advanced_view.load(Ordering::Relaxed) {
+                    controls(ui, setter, bottom, params, shared);
+                } else {
+                    simple_controls(ui, setter, bottom, params, shared);
+                }
             });
+        });
     }
 }
 
@@ -325,7 +318,15 @@ fn scale(params: &ChorusParams) -> (f32, f32, f32) {
     let delay = params.delay.value();
     let most = voice_delay_ms(mode, voices - 1, voices, delay, params.depth.value(), 1.0, 1.0);
     let span = most - delay;
-    let step = if span > 12.0 { 5.0 } else if span > 5.0 { 2.0 } else if span > 2.0 { 1.0 } else { 0.5 };
+    let step = if span > 12.0 {
+        5.0
+    } else if span > 5.0 {
+        2.0
+    } else if span > 2.0 {
+        1.0
+    } else {
+        0.5
+    };
     let bottom = (((delay - step) / step).floor() * step).max(0.0);
     let top = ((most + step * 0.5) / step).ceil() * step;
     (bottom, top, step)
@@ -452,7 +453,13 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &ChorusParams, shared: &Share
     let tempo = shared.tempo.load(Ordering::Relaxed);
     let playing = shared.playing.load(Ordering::Relaxed);
     let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo".to_owned() };
-    painter.text(rect.left_top() + Vec2::new(46.0, 8.0), Align2::LEFT_TOP, text, FontId::proportional(12.0), if playing { ACCENT } else { DIM });
+    painter.text(
+        rect.left_top() + Vec2::new(46.0, 8.0),
+        Align2::LEFT_TOP,
+        text,
+        FontId::proportional(12.0),
+        if playing { ACCENT } else { DIM },
+    );
     let rate = if params.sync.value() { params.division.to_string() } else { params.rate.to_string() };
     painter.text(rect.right_top() + Vec2::new(-12.0, 8.0), Align2::RIGHT_TOP, rate, FontId::proportional(12.0), TEXT);
     let legend = if stereo { "dots: left   rings: right" } else { "one dot per voice" };
@@ -464,7 +471,8 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     painter.rect_filled(rect, 6.0, PANEL);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
-    let mix_bar = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
+    let mix_bar =
+        Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
     let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_bar.top() - 44.0));
     let column = bars.width() / 2.0;
     let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
@@ -475,7 +483,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -515,15 +529,54 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Chorus
 
     let sync = params.sync.value();
     if sync {
-        knob(ui, setter, &params.division, "RATE", "The LFO's cycle as a note length at the host's tempo. A bar is four beats", true, 0.0, knob_area(mod_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.division,
+            "RATE",
+            "The LFO's cycle as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            knob_area(mod_rect, 0),
+        );
     } else {
         knob(ui, setter, &params.rate, "RATE", "The LFO's speed in cycles per second", true, 0.0, knob_area(mod_rect, 0));
     }
-    knob(ui, setter, &params.depth, "DEPTH", "How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy", true, 0.0, knob_area(mod_rect, 1));
-    knob(ui, setter, &params.voices, "VOICES", "How many delayed copies, spread evenly through the LFO's cycle", true, 0.0, knob_area(mod_rect, 2));
-    knob(ui, setter, &params.spread, "SPREAD", "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions", stereo, 0.0, knob_area(mod_rect, 3));
+    knob(
+        ui,
+        setter,
+        &params.depth,
+        "DEPTH",
+        "How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy",
+        true,
+        0.0,
+        knob_area(mod_rect, 1),
+    );
+    knob(
+        ui,
+        setter,
+        &params.voices,
+        "VOICES",
+        "How many delayed copies, spread evenly through the LFO's cycle",
+        true,
+        0.0,
+        knob_area(mod_rect, 2),
+    );
+    knob(
+        ui,
+        setter,
+        &params.spread,
+        "SPREAD",
+        "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions",
+        stereo,
+        0.0,
+        knob_area(mod_rect, 3),
+    );
     {
-        let area = Rect::from_min_max(Pos2::new(mod_rect.left() + cell * 4.0 + 8.0, mod_rect.top() + 34.0), Pos2::new(mod_rect.right() - 12.0, mod_rect.top() + 100.0));
+        let area = Rect::from_min_max(
+            Pos2::new(mod_rect.left() + cell * 4.0 + 8.0, mod_rect.top() + 34.0),
+            Pos2::new(mod_rect.right() - 12.0, mod_rect.top() + 100.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
         let w = area.width();
@@ -542,13 +595,57 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Chorus
 
     knob(ui, setter, &params.delay, "DELAY", "The shortest delay the voices sweep up from, in ms", true, 0.0, knob_area(delay_rect, 0));
     let zero = params.feedback.preview_normalized(0.0);
-    knob(ui, setter, &params.feedback, "FEEDBACK", "Feeds the voices back into the delay, through a high-cut. Negative flips the polarity", true, zero, knob_area(delay_rect, 1));
-    knob(ui, setter, &params.low_cut, "LOW CUT", "A high-pass on the chorused sound only, so the low end stays tight and mono. 12 dB/octave, 24 with BBD", true, 0.0, knob_area(delay_rect, 2));
-    character_buttons(ui, setter, params, Rect::from_min_max(Pos2::new(delay_rect.left() + cell * 3.0 + 4.0, delay_rect.top() + 34.0), Pos2::new(delay_rect.right() - 12.0, delay_rect.top() + 100.0)));
+    knob(
+        ui,
+        setter,
+        &params.feedback,
+        "FEEDBACK",
+        "Feeds the voices back into the delay, through a high-cut. Negative flips the polarity",
+        true,
+        zero,
+        knob_area(delay_rect, 1),
+    );
+    knob(
+        ui,
+        setter,
+        &params.low_cut,
+        "LOW CUT",
+        "A high-pass on the chorused sound only, so the low end stays tight and mono. 12 dB/octave, 24 with BBD",
+        true,
+        0.0,
+        knob_area(delay_rect, 2),
+    );
+    character_buttons(
+        ui,
+        setter,
+        params,
+        Rect::from_min_max(
+            Pos2::new(delay_rect.left() + cell * 3.0 + 4.0, delay_rect.top() + 34.0),
+            Pos2::new(delay_rect.right() - 12.0, delay_rect.top() + 100.0),
+        ),
+    );
 
     let unity = params.width.preview_normalized(1.0);
-    knob(ui, setter, &params.width, "WIDTH", "The chorused sound's stereo width. 0% is mono, 200% twice as wide", stereo, unity, knob_area(out_rect, 0));
-    knob(ui, setter, &params.mix, "MIX", "The chorused sound against the dry one. 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, 1));
+    knob(
+        ui,
+        setter,
+        &params.width,
+        "WIDTH",
+        "The chorused sound's stereo width. 0% is mono, 200% twice as wide",
+        stereo,
+        unity,
+        knob_area(out_rect, 0),
+    );
+    knob(
+        ui,
+        setter,
+        &params.mix,
+        "MIX",
+        "The chorused sound against the dry one. 0% is the dry signal untouched",
+        true,
+        0.0,
+        knob_area(out_rect, 1),
+    );
     let zero = params.output.preview_normalized(0.0);
     knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, 2));
 }
@@ -560,8 +657,10 @@ fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     // The same knob spacing as the advanced view, so knobs don't jump when switching.
     let cell = (rect.width() - 2.0 * gap) / CELLS;
     let mod_rect = Rect::from_min_max(rect.min, Pos2::new(rect.left() + 3.0 * cell, rect.bottom()));
-    let out_rect = Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), Pos2::new(mod_rect.right() + gap + 2.0 * cell, rect.bottom()));
-    let char_rect = Rect::from_min_max(Pos2::new(out_rect.right() + gap, rect.top()), Pos2::new(out_rect.right() + gap + 1.6 * cell, rect.bottom()));
+    let out_rect =
+        Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), Pos2::new(mod_rect.right() + gap + 2.0 * cell, rect.bottom()));
+    let char_rect =
+        Rect::from_min_max(Pos2::new(out_rect.right() + gap, rect.top()), Pos2::new(out_rect.right() + gap + 1.6 * cell, rect.bottom()));
     let note_rect = Rect::from_min_max(Pos2::new(char_rect.right() + gap, rect.top()), rect.max);
     let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
 
@@ -572,16 +671,66 @@ fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
 
     if params.sync.value() {
-        knob(ui, setter, &params.division, "RATE", "The LFO's cycle as a note length at the host's tempo. A bar is four beats", true, 0.0, knob_area(mod_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.division,
+            "RATE",
+            "The LFO's cycle as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            knob_area(mod_rect, 0),
+        );
     } else {
         knob(ui, setter, &params.rate, "RATE", "The LFO's speed in cycles per second", true, 0.0, knob_area(mod_rect, 0));
     }
-    knob(ui, setter, &params.depth, "DEPTH", "How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy", true, 0.0, knob_area(mod_rect, 1));
-    knob(ui, setter, &params.voices, "VOICES", "How many delayed copies, spread evenly through the LFO's cycle", true, 0.0, knob_area(mod_rect, 2));
+    knob(
+        ui,
+        setter,
+        &params.depth,
+        "DEPTH",
+        "How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy",
+        true,
+        0.0,
+        knob_area(mod_rect, 1),
+    );
+    knob(
+        ui,
+        setter,
+        &params.voices,
+        "VOICES",
+        "How many delayed copies, spread evenly through the LFO's cycle",
+        true,
+        0.0,
+        knob_area(mod_rect, 2),
+    );
     let unity = params.width.preview_normalized(1.0);
-    knob(ui, setter, &params.width, "WIDTH", "The chorused sound's stereo width. 0% is mono, 200% twice as wide", stereo, unity, knob_area(out_rect, 0));
-    knob(ui, setter, &params.mix, "MIX", "The chorused sound against the dry one. 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, 1));
-    character_buttons(ui, setter, params, Rect::from_min_max(char_rect.min + Vec2::new(12.0, 34.0), Pos2::new(char_rect.right() - 12.0, char_rect.top() + 100.0)));
+    knob(
+        ui,
+        setter,
+        &params.width,
+        "WIDTH",
+        "The chorused sound's stereo width. 0% is mono, 200% twice as wide",
+        stereo,
+        unity,
+        knob_area(out_rect, 0),
+    );
+    knob(
+        ui,
+        setter,
+        &params.mix,
+        "MIX",
+        "The chorused sound against the dry one. 0% is the dry signal untouched",
+        true,
+        0.0,
+        knob_area(out_rect, 1),
+    );
+    character_buttons(
+        ui,
+        setter,
+        params,
+        Rect::from_min_max(char_rect.min + Vec2::new(12.0, 34.0), Pos2::new(char_rect.right() - 12.0, char_rect.top() + 100.0)),
+    );
 
     let area = Rect::from_min_max(note_rect.min + Vec2::new(12.0, 34.0), note_rect.max - Vec2::new(12.0, 12.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
@@ -647,9 +796,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     }
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {
@@ -716,9 +863,9 @@ mod tests {
         // CIE76 difference of at least 10 for every pair, for normal vision and under full
         // protanopia, deuteranopia and tritanopia. The closest is cyan and green for a
         // tritanope, at about 10.3.
-        for i in 0..MAX_VOICES {
-            for j in i + 1..MAX_VOICES {
-                let (a, b) = (rgb(VOICE[i]), rgb(VOICE[j]));
+        let voices = VOICE.map(rgb);
+        for (i, &a) in voices.iter().enumerate() {
+            for (j, &b) in voices.iter().enumerate().skip(i + 1) {
                 assert!(delta_e(linear(a), linear(b)) >= 10.0, "voices {i} and {j}");
                 for kind in ["protan", "deutan", "tritan"] {
                     let d = delta_e(simulate(a, kind), simulate(b, kind));

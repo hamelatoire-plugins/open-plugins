@@ -350,6 +350,10 @@ impl Plugin for PitchToMidi {
 
         for (i, mut samples) in buffer.iter_samples().enumerate() {
             let channels = samples.len() as f32;
+            // Non-finite input is silence.
+            for s in samples.iter_mut().filter(|s| !s.is_finite()) {
+                *s = 0.0;
+            }
             let mono = samples.iter_mut().map(|s| *s).sum::<f32>() / channels;
             if mute {
                 for s in samples.iter_mut() {
@@ -400,3 +404,6 @@ impl Vst3Plugin for PitchToMidi {
 
 nice_export_clap!(PitchToMidi);
 nice_export_vst3!(PitchToMidi);
+
+#[cfg(test)]
+conformance::conforms!(PitchToMidi);

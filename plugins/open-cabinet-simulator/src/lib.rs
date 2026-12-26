@@ -5,10 +5,7 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-pub mod cabinet;
-pub mod dsp;
-
-use dsp::Biquad;
+use pedal_blocks::Biquad;
 
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CabTypeParam {
@@ -140,7 +137,7 @@ impl Default for CabinetPlugin {
             cabinet::DEFAULT_MIC,
             48_000.0,
         );
-        let biquad = Biquad::new(dsp::Coeffs::PASS);
+        let biquad = Biquad::new(pedal_blocks::Coeffs::PASS);
         let mut stages = [[biquad; cabinet::MAX_STAGES]; 2];
         for channel in stages.iter_mut() {
             for (stage, c) in channel.iter_mut().zip(coeffs.iter()) {
@@ -240,11 +237,11 @@ impl Plugin for CabinetPlugin {
             let mix = self.params.mix.smoothed.next();
             let gain = util::db_to_gain(self.params.level.smoothed.next());
             for (i, sample) in samples.iter_mut().enumerate().take(2) {
-                if !on {
-                    continue;
-                }
+                // Non-finite input is silence, on or off.
                 if !sample.is_finite() {
                     *sample = 0.0;
+                }
+                if !on {
                     continue;
                 }
                 let dry = *sample;
@@ -270,10 +267,13 @@ impl ClapPlugin for CabinetPlugin {
 }
 
 impl Vst3Plugin for CabinetPlugin {
-    const VST3_CLASS_ID: [u8; 16] = *b"OpenCabinetSimlt";
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireCabSm";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(CabinetPlugin);
 nice_export_vst3!(CabinetPlugin);
+
+#[cfg(test)]
+conformance::conforms!(CabinetPlugin);

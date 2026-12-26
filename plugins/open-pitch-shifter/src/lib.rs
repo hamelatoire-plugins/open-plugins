@@ -9,7 +9,6 @@ mod editor;
 mod pitch;
 pub mod presets;
 pub mod shifter;
-pub mod user_presets;
 
 use shifter::{Settings, Shifter, MAX_CHANNELS, MAX_GRAIN_MS, MAX_SEMITONES, MIN_GRAIN_MS};
 
@@ -329,7 +328,8 @@ impl Plugin for PitchShifter {
 
             let channels = samples.len().min(MAX_CHANNELS);
             for (c, x) in input[..channels].iter_mut().enumerate() {
-                *x = samples.get_mut(c).copied().unwrap_or(0.0);
+                // Non-finite input is silence.
+                *x = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
                 self.graph_peak = self.graph_peak.max(x.abs());
             }
             let mix = params.mix.smoothed.next();
@@ -387,6 +387,9 @@ impl Vst3Plugin for PitchShifter {
 
 nice_export_clap!(PitchShifter);
 nice_export_vst3!(PitchShifter);
+
+#[cfg(test)]
+conformance::conforms!(PitchShifter);
 
 #[cfg(test)]
 mod tests {
@@ -469,22 +472,6 @@ mod tests {
                 assert_eq!(host.restarts.get(), 0);
             }
             assert!(host.latency.get().is_some_and(|after| after != before), "the new latency is reported");
-        }
-    }
-
-    /// What a parameter shows can be typed back in and shows the same.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = PitchShifterParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
         }
     }
 }

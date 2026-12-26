@@ -3,17 +3,12 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-pub mod convolver;
 mod editor;
-pub mod engine;
-pub mod ir;
 pub mod loader;
-pub mod nam;
-pub mod resample;
 pub mod tone;
 pub mod tuner;
 
-use engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
+use nam::engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
 use loader::Loader;
 use tone::{Biquad, Coefficients, Gate, GATE_MAX_DB, GATE_OFF_DB, TONE_RANGE_DB};
 use tuner::Analyzer;
@@ -96,7 +91,10 @@ impl Default for NamPlayerParams {
             ir_path: Mutex::new(String::new()),
             input: decibels("Input", -24.0, 24.0),
             gate: FloatParam::new("Gate", GATE_OFF_DB, FloatRange::Linear { min: GATE_OFF_DB, max: GATE_MAX_DB })
-                .with_value_to_string(Arc::new(|v| if v <= GATE_OFF_DB { "Off".to_owned() } else { format!("{v:.0} dB") }))
+                .with_value_to_string(Arc::new(|v| {
+                    // Also where it would show as "-100 dB", which reads back as "Off".
+                    if v < GATE_OFF_DB + 0.5 { "Off".to_owned() } else { format!("{v:.0} dB") }
+                }))
                 .with_string_to_value(Arc::new(|s| {
                     let s = s.trim().trim_end_matches("dB").trim();
                     if s.eq_ignore_ascii_case("off") {
@@ -395,7 +393,11 @@ impl Plugin for NamPlayer {
         _aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
-        // First, so the tuner hears the input even when no model is loaded yet.
+        // Non-finite input is silence, for the tuner, the model and the meters.
+        for x in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()).filter(|x| !x.is_finite()) {
+            *x = 0.0;
+        }
+        // Before the model, so the tuner hears the input even when none is loaded yet.
         self.listen_to_tuner(buffer);
         if self.model.swap(&self.loader.models) {
             let latency = self.model_latency();
@@ -519,9 +521,12 @@ nice_export_clap!(NamPlayer);
 nice_export_vst3!(NamPlayer);
 
 #[cfg(test)]
+conformance::conforms!(NamPlayer);
+
+#[cfg(test)]
 mod tests {
-    use super::engine::{block_for, CabEngine, Mailbox, ModelEngine};
-    use super::nam::NamFile;
+    use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
+    use nam::NamFile;
     use super::tone::{Biquad, Coefficients, Gate};
     use serde_json::json;
 

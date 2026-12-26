@@ -108,7 +108,7 @@ Before building: measure a real Cry Baby or Vox at the three positions, with a l
 
 - The wah's Position, Q and Mix keep their ids. The new controls are new parameters, saved with the session and reset to a bit-exact current sound. Mix and Q behave as now.
 - Sessions saved before this change load with the new defaults (`wah_lows` 0.5, `wah_q_follow` 1.0, range Bass, Q 0.25), so their wah sounds like the new model, not the old one. This was chosen over keeping the old sound.
-- The prototype and its measurements stay as test-only code. Building the model means moving `Svf3` into `src/dsp.rs` next to `Svf`.
+- The prototype and its measurements stay as test-only code. Building the model means moving `Svf3` into `crates/pedal-blocks` next to `Svf`.
 
 ## Open questions
 

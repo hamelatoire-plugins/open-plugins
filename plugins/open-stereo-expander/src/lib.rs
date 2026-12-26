@@ -6,7 +6,6 @@ use std::sync::{Arc, RwLock};
 mod editor;
 pub mod expander;
 pub mod presets;
-pub mod user_presets;
 
 use expander::{resonance_to_q, Expander, Listen, Settings, StereoMeter, MAX_DELAY_MS};
 
@@ -255,10 +254,12 @@ impl Plugin for ExpanderPlugin {
             };
             let gain = p.output.smoothed.next();
 
-            let Some(l) = samples.get_mut(0).copied() else {
+            // Non-finite input is silence.
+            let clean = |x: f32| if x.is_finite() { x } else { 0.0 };
+            let Some(l) = samples.get_mut(0).copied().map(clean) else {
                 continue;
             };
-            let r = if self.mono_input { l } else { samples.get_mut(1).copied().unwrap_or(l) };
+            let r = if self.mono_input { l } else { samples.get_mut(1).copied().map_or(l, clean) };
             let (out_l, out_r) = expander.process(l, r, settings);
             if measure {
                 meter_in.push(l, r);
@@ -304,6 +305,9 @@ impl Vst3Plugin for ExpanderPlugin {
 
 nice_export_clap!(ExpanderPlugin);
 nice_export_vst3!(ExpanderPlugin);
+
+#[cfg(test)]
+conformance::conforms!(ExpanderPlugin);
 
 #[cfg(test)]
 mod tests {

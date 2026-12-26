@@ -151,13 +151,16 @@ impl ClapPlugin for Arpeggiator {
 }
 
 impl Vst3Plugin for Arpeggiator {
-    const VST3_CLASS_ID: [u8; 16] = *b"OpenArpeggiator1";
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireArpeg";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(Arpeggiator);
 nice_export_vst3!(Arpeggiator);
+
+#[cfg(test)]
+conformance::conforms!(Arpeggiator);
 
 #[cfg(test)]
 mod tests {

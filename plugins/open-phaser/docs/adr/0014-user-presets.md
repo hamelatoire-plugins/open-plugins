@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder, next to the factory presets
 
-Users can save the current settings as a preset of their own, load it later from the same **Preset** menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The design is the one [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) settled on in its ADR 0016, and the code is the same: `src/user_presets.rs` is copied unchanged from open-lofi, since the Hamelatoire plugins share no crate. Its header and tests refer to open-lofi's numbering, so read open-lofi's ADR 0016 for the reasons behind it. What is specific to Open Phaser is only what the plugin passes in: its name, its CLAP ID (`com.hamelatoire.phaser`), the parameters a preset leaves alone (`presets::KEPT`, which is Output) and its factory presets.
+Users can save the current settings as a preset of their own, load it later from the same **Preset** menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The design is the one [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) settled on in its ADR 0016, and the code is the same: both use `crates/presets` (root ADR 0005). Its header and tests refer to open-lofi's numbering, so read open-lofi's ADR 0016 for the reasons behind it. What is specific to Open Phaser is only what the plugin passes in: its name, its CLAP ID (`com.hamelatoire.phaser`), the parameters a preset leaves alone (`presets::KEPT`, which is Output) and its factory presets.
 
 ## Where the files go
 
@@ -43,10 +43,10 @@ The Folder button in the menu opens it in the file manager. A preset is shared b
 
 - **The host's own preset system:** differs per host and format and doesn't move between hosts (ADR 0011).
 - **Normalized values:** a range change would silently turn saved presets into different sounds.
-- **A shared crate:** the plugins are separate repositories; a copied file with its tests keeps each one building alone.
+- **A copied file in each plugin:** what the family did while each plugin had its own repository. A fix had to be copied to every one.
 
 ## Consequences
 
-- `user_presets.rs` is copied, so a fix to it has to be copied to every plugin. Don't edit the copy here.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - The `user-preset` persist key is permanent, like the parameter IDs (AGENTS.md).
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.

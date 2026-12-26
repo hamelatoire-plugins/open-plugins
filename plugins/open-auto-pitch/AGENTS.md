@@ -20,7 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/shifter.rs`: the PSOLA pitch shifter (ADR 0003).
 - `src/corrector.rs`: runs the tracker every 5 ms and feeds the shifter (ADR 0005).
 - `src/presets.rs`: the factory presets the editor applies (ADR 0011).
-- `src/user_presets.rs`: saving, loading and deleting the user's own presets as JSON files (ADR 0014). Copied unchanged from Open Lo-fi (ADR 0016 there); don't edit it here.
+- `crates/presets`: saving, loading and deleting the user's own presets as JSON files (ADR 0014).
 - `src/lib.rs`: parameters, latency reporting and what the editor reads. `src/editor.rs`: the window.
 - `src/update_check.rs`: the opt-in update notice (ADR 0016). `src/accessibility.rs`: keyboard steps and the contrast checks (ADR 0020). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0018).
 - `au/`: the Audio Unit (ADR 0010) and the AUv3 app (`build-auv3.sh`, ADR 0019), both wrapping the CLAP.

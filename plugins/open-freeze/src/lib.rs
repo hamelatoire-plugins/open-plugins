@@ -149,7 +149,8 @@ impl Plugin for OpenFreeze {
             let n = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0f32; MAX_CHANNELS];
             for (c, f) in frame.iter_mut().enumerate().take(n) {
-                *f = *samples.get_mut(c).expect("channel within the layout");
+                // Non-finite input is silence.
+                *f = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
             engine.process(&mut frame, n);
             for (c, f) in frame.iter().enumerate().take(n) {
@@ -175,6 +176,9 @@ impl Vst3Plugin for OpenFreeze {
 
 nice_export_clap!(OpenFreeze);
 nice_export_vst3!(OpenFreeze);
+
+#[cfg(test)]
+conformance::conforms!(OpenFreeze);
 
 #[cfg(test)]
 mod tests {

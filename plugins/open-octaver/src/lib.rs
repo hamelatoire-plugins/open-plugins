@@ -2,8 +2,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-#[allow(dead_code)]
-mod dsp;
 pub mod octaver;
 
 use octaver::{OctSettings, OctaveEngine, MAX_CHANNELS};
@@ -163,6 +161,9 @@ impl Vst3Plugin for Octaver {
 
 nice_export_clap!(Octaver);
 nice_export_vst3!(Octaver);
+
+#[cfg(test)]
+conformance::conforms!(Octaver);
 
 #[cfg(test)]
 mod tests {

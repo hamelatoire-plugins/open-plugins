@@ -28,7 +28,7 @@ The test prints these with `cargo test --lib scenes_research -- --nocapture`. Th
 
 ## Why the knobs step and the switches don't
 
-- **Footswitches fade.** Each pedal's `Fade` moves over 10 ms (`src/dsp.rs`), and a board change fades the output out and back over `SWAP_FADE_MS` = 5 ms (`src/pedals.rs`, `changing_the_order_fades_instead_of_clicking`). A scene that changes several footswitches at once fades them all together, so the sum is smooth.
+- **Footswitches fade.** Each pedal's `Fade` moves over 10 ms (`crates/pedal-blocks`), and a board change fades the output out and back over `SWAP_FADE_MS` = 5 ms (`src/pedals.rs`, `changing_the_order_fades_instead_of_clicking`). A scene that changes several footswitches at once fades them all together, so the sum is smooth.
 - **Knobs don't.** `BassPedalboardParams::settings()` reads each knob with `.value()` once per block ("the footswitches and knobs are read once per block; the engine fades the footswitches itself"). The parameters carry 30 ms smoothers, but the engine doesn't read them, so a knob's new value takes effect at the next block edge. A user turning a knob has the same step, and it's small because a hand moves slowly across a block. A scene moves several knobs at once by a large amount, so the step is large.
 
 The fix belongs in the engine, not the scene: a value that changes should move over a few milliseconds per sample, with the step kept for the first block only. That is a change to the knob path for every knob, not just scenes, so it's a decision for its own ADR and not this one. Until then, scenes should not move knobs by a large amount in one step: the recall ramps the values it sets (below).

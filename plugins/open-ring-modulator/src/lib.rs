@@ -8,11 +8,10 @@ pub mod envelope;
 pub mod modulator;
 pub mod oscillator;
 pub mod presets;
-pub mod user_presets;
 
 use modulator::{
-    BlockSettings, ModSource, Mode, RingModulator, SampleSettings, MAX_CHANNELS, MAX_FEEDBACK, MAX_FINE_HZ,
-    MAX_FREQUENCY_HZ, MAX_MOD_OCTAVES, MAX_SHIFT_HZ, MIN_FREQUENCY_HZ,
+    BlockSettings, ModSource, Mode, RingModulator, SampleSettings, MAX_CHANNELS, MAX_FEEDBACK, MAX_FINE_HZ, MAX_FREQUENCY_HZ,
+    MAX_MOD_OCTAVES, MAX_SHIFT_HZ, MIN_FREQUENCY_HZ,
 };
 use oscillator::Waveform;
 
@@ -276,12 +275,7 @@ impl Default for RingModParams {
             shift: FloatParam::new(
                 "Shift",
                 50.0,
-                FloatRange::SymmetricalSkewed {
-                    min: -MAX_SHIFT_HZ,
-                    max: MAX_SHIFT_HZ,
-                    factor: FloatRange::skew_factor(-2.0),
-                    center: 0.0,
-                },
+                FloatRange::SymmetricalSkewed { min: -MAX_SHIFT_HZ, max: MAX_SHIFT_HZ, factor: FloatRange::skew_factor(-2.0), center: 0.0 },
             )
             .with_smoother(SmoothingStyle::Linear(30.0))
             .with_value_to_string(Arc::new(shift_to_string))
@@ -299,13 +293,14 @@ impl Default for RingModParams {
                 .with_unit(" oct"),
             lfo_rate: FloatParam::new("LFO rate", 0.5, FloatRange::Skewed { min: 0.02, max: 20.0, factor: FloatRange::skew_factor(-2.0) })
                 .with_unit(" Hz")
-                .with_value_to_string(Arc::new(|v| if v < 1.0 { format!("{v:.3}") } else { format!("{v:.2}") })),
+                .with_value_to_string(Arc::new(|v| if v < 0.9995 { format!("{v:.3}") } else { format!("{v:.2}") })),
             feedback: percent("Feedback", 0.0, 0.0, MAX_FEEDBACK),
             mix: percent("Mix", 1.0, 0.0, 1.0),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -420,12 +415,7 @@ impl Plugin for OpenRingModulator {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -474,12 +464,8 @@ impl ClapPlugin for OpenRingModulator {
         Some("A ring modulator and frequency shifter with a carrier oscillator, LFO and envelope modulation, and feedback");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::FrequencyShifter,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::FrequencyShifter, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenRingModulator {
@@ -489,6 +475,9 @@ impl Vst3Plugin for OpenRingModulator {
 
 nice_export_clap!(OpenRingModulator);
 nice_export_vst3!(OpenRingModulator);
+
+#[cfg(test)]
+conformance::conforms!(OpenRingModulator);
 
 #[cfg(test)]
 mod tests {
@@ -608,8 +597,17 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Bell Tones", "Robot Voice", "Choppy Tremolo", "Clanging Metal", "Drifting Sidebands", "Envelope Growl",
-                "Wide Detune", "Endless Rise", "Endless Fall", "Off-Key Shimmer", "Seasick Drop",
+                "Bell Tones",
+                "Robot Voice",
+                "Choppy Tremolo",
+                "Clanging Metal",
+                "Drifting Sidebands",
+                "Envelope Growl",
+                "Wide Detune",
+                "Endless Rise",
+                "Endless Fall",
+                "Off-Key Shimmer",
+                "Seasick Drop",
             ]
         );
         for preset in &PRESETS {

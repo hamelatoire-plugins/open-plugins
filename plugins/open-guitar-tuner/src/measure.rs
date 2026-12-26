@@ -1,11 +1,11 @@
 //! The two readings the display shows, from the input one sample at a time.
 //!
-//! The fast needle comes from [`Analyzer`] (`analyzer.rs`, `pitch.rs`, unchanged from Open Guitar
-//! Tuner). The cents readout comes from the [`StretchFit`] (ADR 0019): it runs only after the
-//! fast note has held for 0.4 s, then twice a second, and it starts again on a new note. Nothing
-//! here allocates after [`Measure::new`], so [`Measure::push`] is safe on the audio thread.
+//! The fast needle comes from [`Analyzer`] (`crates/pitch-detect`). The cents readout comes
+//! from the [`StretchFit`] (ADR 0019): it runs only after the fast note has held for 0.4 s,
+//! then twice a second, and it starts again on a new note. Nothing here allocates after
+//! [`Measure::new`], so [`Measure::push`] is safe on the audio thread.
 
-use crate::analyzer::Analyzer;
+use pitch_detect::Analyzer;
 use crate::stretch_fit::StretchFit;
 use crate::Shared;
 use std::sync::atomic::Ordering::Relaxed;
