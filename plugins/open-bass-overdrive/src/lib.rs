@@ -57,7 +57,8 @@ impl Default for OverdriveParams {
             level: FloatParam::new("Level", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             thin: BoolParam::new("Thin", false),
         }
     }
@@ -145,7 +146,8 @@ impl Plugin for OverdrivePlugin {
             let mut frame = [0.0_f32; 2];
             for (i, slot) in frame.iter_mut().enumerate().take(channels) {
                 if let Some(sample) = samples.get_mut(i) {
-                    *slot = *sample;
+                    // Non-finite input is silence.
+                    *slot = if sample.is_finite() { *sample } else { 0.0 };
                 }
             }
             pedal.process(&mut frame, channels);
@@ -181,3 +183,6 @@ impl Vst3Plugin for OverdrivePlugin {
 
 nice_export_clap!(OverdrivePlugin);
 nice_export_vst3!(OverdrivePlugin);
+
+#[cfg(test)]
+conformance::conforms!(OverdrivePlugin);

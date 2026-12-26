@@ -207,6 +207,13 @@ impl Plugin for KeyDetector {
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
+
         // Unlike the meters in the family, this keeps listening with the editor closed, so the
         // key is ready when the editor opens (ADR 0004).
         let Some(analyzer) = self.analyzer.as_mut() else {
@@ -259,22 +266,4 @@ nice_export_clap!(KeyDetector);
 nice_export_vst3!(KeyDetector);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// clap-validator's `param-conversions`, over more values.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = DetectorParams::new();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
-    }
-}
+conformance::conforms!(KeyDetector);
