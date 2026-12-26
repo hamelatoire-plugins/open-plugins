@@ -60,7 +60,7 @@ arch_depends="'alsa-lib' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxcursor' 'libx11
 
 homepage=https://github.com/hamelatoire-plugins/open-convolution-reverb
 summary='A convolution reverb that loads any WAV impulse response (VST3 and CLAP)'
-description='Loads WAV impulse responses with zero-latency convolution, Start, Length and Normalize, and Low cut and High cut filters.'
+description='A reverb from any WAV impulse response, with zero-latency convolution, Start, Length and Normalize, Low cut and High cut filters, Mix and Output.'
 
 build_deb() {
     command -v dpkg-deb >/dev/null || { echo "dpkg-deb not found: the .deb is built on Debian or Ubuntu." >&2; return 1; }
