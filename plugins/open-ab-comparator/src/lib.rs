@@ -140,7 +140,8 @@ impl Plugin for ComparatorPlugin {
         let gain = db_to_gain(gain_db);
         for channel in buffer.as_slice() {
             for sample in channel.iter_mut() {
-                *sample *= gain;
+                // Non-finite input is silence.
+                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
             }
         }
         ProcessStatus::Normal
