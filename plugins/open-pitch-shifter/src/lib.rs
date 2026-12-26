@@ -328,7 +328,8 @@ impl Plugin for PitchShifter {
 
             let channels = samples.len().min(MAX_CHANNELS);
             for (c, x) in input[..channels].iter_mut().enumerate() {
-                *x = samples.get_mut(c).copied().unwrap_or(0.0);
+                // Non-finite input is silence.
+                *x = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
                 self.graph_peak = self.graph_peak.max(x.abs());
             }
             let mix = params.mix.smoothed.next();
