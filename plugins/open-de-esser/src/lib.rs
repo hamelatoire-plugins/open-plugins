@@ -201,7 +201,8 @@ impl Default for DeEsserParams {
                 FloatRange::Linear { min: -30.0, max: 12.0 },
             )
             .with_step_size(0.1)
-            .with_unit(" dB rel"),
+            .with_unit(" dB rel")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             ratio: FloatParam::new(
                 "Ratio",
                 defaults.ratio,
@@ -431,7 +432,8 @@ impl Plugin for DeEsserPlugin {
             let n = samples.len().min(2);
             let mut frame = [0.0f32; 2];
             for (ch, value) in frame.iter_mut().enumerate().take(n) {
-                *value = samples.get_mut(ch).map_or(0.0, |s| *s);
+                // Non-finite input is silence.
+                *value = samples.get_mut(ch).map_or(0.0, |s| if s.is_finite() { *s } else { 0.0 });
             }
             let input_mid = if n == 2 { 0.5 * (frame[0] + frame[1]) } else { frame[0] };
             let meter = de_esser.process(&mut frame[..n]);
