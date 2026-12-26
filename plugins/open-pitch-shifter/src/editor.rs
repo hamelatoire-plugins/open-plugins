@@ -1,4 +1,3 @@
-use crate::notes;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::user_presets::{Factory, PresetMenu};
 use crate::shifter::{ratio_of, MAX_SEMITONES};

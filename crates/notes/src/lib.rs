@@ -1,8 +1,9 @@
-//! Note names.
+//! Note names, for editors and parameter text (ADR 0005).
+//!
+//! Notes are MIDI note numbers. The functions that return a `String` allocate, so none of this is
+//! for the audio thread.
 
-const NAMES: [&str; 12] = [
-    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-];
+const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /// The note's letter without the octave, such as `"F#"`.
 pub fn note_letter(midi: i32) -> &'static str {
@@ -14,11 +15,13 @@ pub fn note_octave(midi: i32) -> i32 {
     midi.div_euclid(12) - 1
 }
 
+/// The note's letter and octave, such as `"F#4"`.
 pub fn note_name(midi: i32) -> String {
     format!("{}{}", note_letter(midi), note_octave(midi))
 }
 
 /// Reads a note name such as `"C4"`, `"F#3"` or `"Bb2"`, or a MIDI note number.
+/// `None` for anything else, and for a note outside 0 to 127.
 pub fn parse_note(text: &str) -> Option<i32> {
     let text = text.trim();
     if let Ok(number) = text.parse::<i32>() {

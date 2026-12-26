@@ -19,6 +19,8 @@ nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone
 nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# Note names, shared with the other pitch and MIDI plugins.
+notes = { workspace = true }
 # The pattern bank is saved with the host's session through nice-plug's `#[persist]`.
 serde = { version = "1", features = ["derive"] }
 

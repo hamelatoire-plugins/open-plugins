@@ -22,11 +22,12 @@ nice-assert-no-alloc = "1.0"
 log = { version = "0.4", features = ["std"] }
 # Checks the family rules in each plugin's tests (ADR 0014). Only ever a dev-dependency.
 conformance = { path = "crates/conformance" }
-# Shared DSP (ADR 0005).
+# Shared code (ADR 0005).
 crossover = { path = "crates/crossover" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
+notes = { path = "crates/notes" }
 
 [profile.release]
 lto = "thin"
