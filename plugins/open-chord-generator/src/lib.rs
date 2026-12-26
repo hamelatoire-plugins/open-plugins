@@ -112,11 +112,7 @@ impl ChordGenerator {
         let up_to_date = match (self.sounding, target) {
             (None, None) => true,
             (Some(s), Some((root, _))) => {
-                s.root == root
-                    && s.quality == quality
-                    && s.inversion == inversion
-                    && s.octave == octave
-                    && s.channel == channel
+                s.root == root && s.quality == quality && s.inversion == inversion && s.octave == octave && s.channel == channel
             }
             _ => false,
         };
@@ -136,14 +132,7 @@ impl ChordGenerator {
                     velocity,
                 });
             }
-            self.sounding = Some(Sounding {
-                root,
-                quality,
-                inversion,
-                octave,
-                channel,
-                voicing,
-            });
+            self.sounding = Some(Sounding { root, quality, inversion, octave, channel, voicing });
         }
     }
 }
@@ -158,11 +147,7 @@ impl Plugin for ChordGenerator {
     // A MIDI effect with a silent stereo output first, since many hosts only load a VST3
     // instrument that has one, then no audio at all for hosts that allow it.
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        AudioIOLayout {
-            main_input_channels: None,
-            main_output_channels: NonZeroU32::new(2),
-            ..AudioIOLayout::const_default()
-        },
+        AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() },
         AudioIOLayout::const_default(),
     ];
 
@@ -188,12 +173,7 @@ impl Plugin for ChordGenerator {
         self.held = 0;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         for channel in buffer.as_slice() {
             channel.fill(0.0);
         }
@@ -208,18 +188,11 @@ impl Plugin for ChordGenerator {
         while let Some(event) = context.next_event() {
             let timing = event.timing().min(block_len);
             match event {
-                NoteEvent::NoteOn {
-                    key: Key::Number(note),
-                    velocity,
-                    ..
-                } if note < 128 => {
+                NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } if note < 128 => {
                     self.held |= 1u128 << note;
                     self.velocity[note as usize] = velocity;
                 }
-                NoteEvent::NoteOff {
-                    key: Key::Number(note),
-                    ..
-                } if note < 128 => {
+                NoteEvent::NoteOff { key: Key::Number(note), .. } if note < 128 => {
                     self.held &= !(1u128 << note);
                 }
                 _ => {}
@@ -236,9 +209,7 @@ impl Plugin for ChordGenerator {
 
 impl ClapPlugin for ChordGenerator {
     const CLAP_ID: &'static str = "com.hamelatoire.chord-generator";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some(
-        "A MIDI chord generator: the lowest key held becomes a chord in the chosen shape",
-    );
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A MIDI chord generator: the lowest key held becomes a chord in the chosen shape");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::NoteEffect, ClapFeature::Utility];
@@ -246,8 +217,7 @@ impl ClapPlugin for ChordGenerator {
 
 impl Vst3Plugin for ChordGenerator {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireChGen";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(ChordGenerator);
