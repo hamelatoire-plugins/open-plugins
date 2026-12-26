@@ -69,11 +69,19 @@ pub const DRIVE_TREBLE_HZ: f32 = 2_500.0;
 pub const DRIVE_PRESENCE_HZ: f32 = 5_000.0;
 
 pub fn drive_bass_hz(bass_low: bool) -> f32 {
-    if bass_low { 40.0 } else { 80.0 }
+    if bass_low {
+        40.0
+    } else {
+        80.0
+    }
 }
 
 pub fn drive_mid_hz(mid_high: bool) -> f32 {
-    if mid_high { 1_000.0 } else { 500.0 }
+    if mid_high {
+        1_000.0
+    } else {
+        500.0
+    }
 }
 
 /// The tone stack's four filters, in order: bass shelf, mid peak, treble shelf, presence.
@@ -114,13 +122,7 @@ impl AmpDrive {
             cab: Biquad::new(Coeffs::lowpass(sample_rate, DRIVE_CAB_HZ, 0.707)),
             tone: [Biquad::new(Coeffs::PASS); 4],
         };
-        let mut drive = Self {
-            channels: [c; 2],
-            gain: 1.0,
-            blend: 0.0,
-            level: 1.0,
-            on: true,
-        };
+        let mut drive = Self { channels: [c; 2], gain: 1.0, blend: 0.0, level: 1.0, on: true };
         drive.set(sample_rate, &DriveSettings::default());
         drive
     }
@@ -133,10 +135,7 @@ impl AmpDrive {
         // At Tight 0 both shelves are exact pass-throughs, so the drive is what it was.
         let (pre, post) = if s.tight > 0.0 {
             let db = DRIVE_TIGHT_DB * s.tight;
-            (
-                Coeffs::low_shelf(sample_rate, DRIVE_TIGHT_HZ, -db),
-                Coeffs::low_shelf(sample_rate, DRIVE_TIGHT_HZ, db),
-            )
+            (Coeffs::low_shelf(sample_rate, DRIVE_TIGHT_HZ, -db), Coeffs::low_shelf(sample_rate, DRIVE_TIGHT_HZ, db))
         } else {
             (Coeffs::PASS, Coeffs::PASS)
         };
