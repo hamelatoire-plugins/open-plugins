@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder, handled by a crate every plugin shares
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Pitch Shifter: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The design is the one [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md) records; this ADR notes only what differs here.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Formant Shifter: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The design is the one [Open Lo-fi's ADR 0016](../../../open-lofi/docs/adr/0016-user-presets.md) records; this ADR notes only what differs here.
 
 ## Where the files go
 
@@ -12,18 +12,18 @@ One file per preset, `<name>.json`, in:
 
 | System  | Folder                                                    |
 | ------- | --------------------------------------------------------- |
-| Windows | `Documents\Hamelatoire\Open Pitch Shifter\Presets`        |
-| Linux   | `~/Documents/Hamelatoire/Open Pitch Shifter/Presets` (the XDG documents folder, else `~/.local/share`) |
-| macOS   | `~/Library/Audio/Presets/Hamelatoire/Open Pitch Shifter/Presets` |
+| Windows | `Documents\Hamelatoire\Open Formant Shifter\Presets`      |
+| Linux   | `~/Documents/Hamelatoire/Open Formant Shifter/Presets` (the XDG documents folder, else `~/.local/share`) |
+| macOS   | `~/Library/Audio/Presets/Hamelatoire/Open Formant Shifter/Presets` |
 
-The plugin name is `Plugin::NAME` ("Open Pitch Shifter"). The editor's Folder button opens the folder in the file manager.
+The plugin name is `Plugin::NAME` ("Open Formant Shifter"). The editor's Folder button opens the folder in the file manager.
 
 ## The file
 
 ```json
 {
   "format": 1,
-  "plugin": "com.hamelatoire.pitch-shifter",
+  "plugin": "com.hamelatoire.formant-shifter",
   "name": "Fat Harmony",
   "values": { "pitch": 7.0, "fine": 0.0, "grain": 60.0, "jitter": 0.0, "correlate": 1.0, "mix": 0.5, "midi": 0.0, "root": 60.0 }
 }
@@ -44,6 +44,7 @@ The options are the ones Open Lo-fi's ADR 0016 weighed: the host's own preset sy
 
 ## Consequences
 
+- A preset saved in Open Pitch Shifter doesn't load here, although the parameters are the same today, because each file names its plugin's CLAP ID.
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
 - A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - The `user-preset` persist key and the CLAP ID in each file are permanent, like the parameter IDs (AGENTS.md).

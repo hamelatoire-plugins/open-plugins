@@ -17,7 +17,7 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 Done: open-amp-drive, open-octaver, open-correlation-meter and open-tape-stop (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah. Settled while unreleased: the bundle names of open-bass-synth and open-bass-overdrive, the VST3 IDs of open-cabinet-simulator, open-arpeggiator, open-vocoder and open-ab-comparator, and the copied AU codes of open-midi-humanizer and open-convolution-reverb.
 
 - [ ] open-convolution-reverb needs a screenshot of its own editor, in its `README.md` and on its site, and a download section with a `download.js` on its site, for its first release. Neither exists yet.
-- [ ] open-formant-shifter is still a skeleton made from open-pitch-shifter: its `AGENTS.md`, editor title and most of its ADRs describe Open Pitch Shifter, and it has no `au/`, `installer/` or `site/` yet. Give it its own before its first release.
+- [ ] open-formant-shifter has its own docs, packaging and site, but still only shifts pitch, as open-pitch-shifter does. Build its formant control and harmoniser (its ADR 0015) before its first release, which would make the parameters it has now permanent. Its site needs a download section with a `download.js` then.
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
 
 ## 2. Released plugins with no copied code
@@ -28,9 +28,7 @@ Done: open-auto-filter, open-de-esser, open-delay, open-gate, open-key-detector,
 
 Move each group, then make its shared crate (ADR 0005).
 
-Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/notes` (open-auto-pitch, open-pitch-to-midi, open-pitch-shifter, open-step-sequencer), `crates/presets` (26 plugins, every one with user presets but open-pad-sampler), `crates/convolution` (open-ir-loader, open-convolution-reverb, open-nam-player, open-bass-pedalboard).
-
-- [ ] Pitch and MIDI: point open-formant-shifter (moved) at `crates/notes`; its `notes.rs` is a copy of it
+Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/notes` (open-auto-pitch, open-pitch-to-midi, open-pitch-shifter, open-step-sequencer, open-formant-shifter), `crates/presets` (26 plugins, every one with user presets but open-pad-sampler), `crates/convolution` (open-ir-loader, open-convolution-reverb, open-nam-player, open-bass-pedalboard).
 
 ## 4. The pedalboard and what it copies from
 
@@ -38,9 +36,9 @@ Done: `crates/nam` (open-nam-player, open-bass-pedalboard), `crates/pitch-detect
 
 ## 5. After the move
 
-Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; the first eight plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in 73 plugins; `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006).
+Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; the first eight plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 74 plugins; `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006).
 
-- [ ] The conformance test (ADR 0014) in the plugins still in `NOT_YET` in `scripts/test_conformance.py`, then the exceptions fixed, one group of plugins at a time.
+- [ ] The exceptions to the conformance test (ADR 0014) fixed: `except:` in `src/lib.rs` of open-compressor, open-fuzz, open-limiter, open-saturator and open-transient-shaper.
 - [ ] Block size as a conformance rule, with a tolerance for plugins that update once per block.
 - [ ] The other plugins formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`, one group of plugins at a time.
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012). The design and the order of work are in ADR 0015.

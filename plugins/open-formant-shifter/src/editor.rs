@@ -1,8 +1,7 @@
-use crate::notes;
 use crate::presets::{current, KEPT, PRESETS};
 use user_presets::{Factory, PresetMenu};
 use crate::shifter::{ratio_of, MAX_SEMITONES};
-use crate::{PitchShifter, PitchShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
+use crate::{FormantShifter, FormantShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
@@ -27,7 +26,7 @@ const DIM: Color32 = Color32::from_gray(80);
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 520.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 480.0);
 
-pub type Editor = EguiEditor<PitchShifterEditor>;
+pub type Editor = EguiEditor<FormantShifterEditor>;
 
 pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
@@ -35,15 +34,15 @@ pub fn default_state() -> Arc<EguiEditorState> {
 
 pub fn create(
     editor_state: Arc<EguiEditorState>,
-    params: Arc<PitchShifterParams>,
+    params: Arc<FormantShifterParams>,
     shared: Arc<Shared>,
 ) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        PitchShifterEditor {
-            presets: PresetMenu::new(PitchShifter::NAME, PitchShifter::CLAP_ID, &KEPT, params.user_preset.clone()),
+        FormantShifterEditor {
+            presets: PresetMenu::new(FormantShifter::NAME, FormantShifter::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
             shared,
             gui: None,
@@ -51,16 +50,16 @@ pub fn create(
     )
 }
 
-pub struct PitchShifterEditor {
-    params: Arc<PitchShifterParams>,
+pub struct FormantShifterEditor {
+    params: Arc<FormantShifterParams>,
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
-    /// The preset menu, with the user presets (ADR 0016).
+    /// The preset menu, with the user presets (ADR 0013).
     presets: PresetMenu,
 }
 
-impl NiceEguiApp for PitchShifterEditor {
+impl NiceEguiApp for FormantShifterEditor {
     fn build(
         &mut self,
         ctx: egui::Context,
@@ -122,9 +121,9 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PitchShifterParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &FormantShifterParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN PITCH SHIFTER").size(17.0).strong().color(Color32::from_gray(225)));
+        ui.label(RichText::new("OPEN FORMANT SHIFTER").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(LABEL));
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
@@ -150,7 +149,7 @@ fn shift_color(shift: f32) -> Color32 {
 
 /// The shift in big digits, with a bar across the range. Drag it up and down to change the
 /// pitch by semitones, or with Shift held to change the cents. Double-click to reset both.
-fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams, shared: &Shared) {
+fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams, shared: &Shared) {
     let id = ui.scope_id().with("shift");
     let response = ui
         .interact(rect, id, Sense::click_and_drag())
@@ -328,7 +327,7 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
     painter.text(rect.right_top() + Vec2::new(-12.0, 10.0), Align2::RIGHT_TOP, "last 5 seconds", FontId::proportional(12.0), DIM);
 }
 
-fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
+fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
     ui.painter().rect_filled(rect, 6.0, PANEL);
     let jitter_off = params.correlate.value();
     let knobs: [(&FloatParam, &str, &str, bool); 5] = [
@@ -349,7 +348,7 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShif
 }
 
 /// Correlate and MIDI control as on/off switches, and the MIDI root note.
-fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
+fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
     ui.painter().rect_filled(rect, 6.0, PANEL);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
     let ui = &mut child;
