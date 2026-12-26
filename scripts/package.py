@@ -37,6 +37,11 @@ def crates_to_repos():
     return result
 
 
+def crate_version(folder):
+    """The version in a plugin's Cargo.toml."""
+    return re.search(r'^\[package\][^\[]*?^version = "([^"]+)"', (folder / "Cargo.toml").read_text(encoding="utf-8"), re.M | re.S)[1]
+
+
 def bundle_names():
     """{crate name: bundle name} from the root bundler.toml."""
     text = (ROOT / "bundler.toml").read_text(encoding="utf-8")

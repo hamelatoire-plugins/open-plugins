@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Limiter"
+summary = "A brickwall limiter with lookahead and true-peak detection (VST3 and CLAP)"
+description = "A brickwall limiter for mixes and masters: lookahead, true-peak detection and an output that never passes the ceiling."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Limt"
+au_identifier = "com.hamelatoire.limiter"
+windows_app_id = "E3AA8F5D-B56E-4928-917F-B1F88C9EBEBD"
+macos_package = "com.hamelatoire.open-limiter"
+linux_package = "open-limiter"

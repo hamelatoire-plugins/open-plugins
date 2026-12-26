@@ -43,7 +43,7 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 - [ ] The conformance test (ADR 0014) in the plugins still in `NOT_YET` in `scripts/test_conformance.py`, then the exceptions fixed, one group of plugins at a time.
 - [ ] Block size as a conformance rule, with a tolerance for plugins that update once per block.
 - [ ] The other plugins formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`, one group of plugins at a time.
-- [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012). The design and the order of work are in ADR 0015.
+- [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012). The design and the order of work are in ADR 0015. Open Limiter uses them; Open Gate is next.
 - [ ] After the shared scripts, as ADR 0015 settled: Linux packages for Open Guitar Tuner and Open Wave Editor, the tuner's AUv3 in its macOS installer, and no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
 - [ ] Try Open Pitch Shifter's MIDI in Logic, and the main-thread patch on an AUv2 without an AUv3 (ADR 0015).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.

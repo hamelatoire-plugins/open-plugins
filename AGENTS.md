@@ -27,7 +27,7 @@ scripts/affected.py --base main                  # what CI would build for this 
 
 Each script's docstring and each workflow's opening comment say what it does and how to run it.
 
-- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, `au/` and `installer/` (ADR 0004).
+- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, and either `packaging.toml` or `au/` and `installer/` (ADR 0004).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
@@ -36,7 +36,8 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
-- **A plugin's own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
+- **Packaging scripts:** `packaging/`, for a plugin with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015). `compare-packages.yml` checks that a plugin switching to them keeps the same packages.
+- **The other plugins' own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 
 ## Rules
 

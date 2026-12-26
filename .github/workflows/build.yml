@@ -1,7 +1,8 @@
 name: Build
 
 # Builds and tests the plugins and shared crates a change affects (ADR 0009), builds the packaged
-# plugins' Audio Units, installers and Linux packages with each plugin's own scripts (ADR 0012),
+# plugins' Audio Units, installers and Linux packages with the shared scripts in packaging/ (ADR 0015)
+# or, until it switches to them, each plugin's own (ADR 0012),
 # packages each plugin's release, and releases plugins to their own repositories (ADR 0007,
 # ADR 0008). The release job still refuses a plugin whose last release had a kind of asset this one
 # lacks (scripts/check_assets.py).
@@ -221,7 +222,7 @@ jobs:
         if: env.RUN == 'true' && env.PACKAGED != '' && runner.os == 'Windows'
         run: command -v iscc >/dev/null || choco install innosetup -y --no-progress
 
-      # Each packaged plugin's own au/ and installer/ scripts (ADR 0012), with the checks its own
+      # The scripts in packaging/ (ADR 0015) or a plugin's own (ADR 0012), with the checks its own
       # workflow ran: auval on the Audio Units and the macOS packages' payloads. The Audio Units
       # go back into the bundled folder, so they're in the macOS zip. Each plugin's Audio Unit is
       # built from scratch: clap-wrapper's build loses the AU's Info.plist entry in a reused folder.
@@ -263,8 +264,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The packaged plugins' Linux packages, one job per format and architecture, each with the
-  # plugin's own installer/linux/build.sh (ADR 0012). Each package is installed, checked and
+  # The packaged plugins' Linux packages, one job per format and architecture, each with
+  # packaging/linux/build.sh (ADR 0015) or the plugin's own installer/linux/build.sh (ADR 0012). Each package is installed, checked and
   # removed, as in the plugins' own workflows. Docker Hub has no ARM64 Arch image, so the ARM64
   # Arch package is built in the x86_64 container and not installed. A plugin whose script builds
   # only x86_64 packages gets no ARM64 ones, as before.
