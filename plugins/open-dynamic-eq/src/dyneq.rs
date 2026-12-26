@@ -225,9 +225,7 @@ mod tests {
     const SR: f32 = 48_000.0;
 
     fn sine(freq: f32, amp: f32, seconds: f32) -> Vec<f32> {
-        (0..(SR * seconds) as usize)
-            .map(|n| amp * (2.0 * PI * freq * n as f32 / SR).sin())
-            .collect()
+        (0..(SR * seconds) as usize).map(|n| amp * (2.0 * PI * freq * n as f32 / SR).sin()).collect()
     }
 
     fn rms(samples: &[f32]) -> f32 {
