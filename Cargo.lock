@@ -652,6 +652,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "convolution_reverb"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "hound",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "rfd",
+]
+
+[[package]]
 name = "copypasta"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3543,6 +3556,22 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tap_tempo_clock"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
+name = "tape-stop"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
 ]
 
 [[package]]

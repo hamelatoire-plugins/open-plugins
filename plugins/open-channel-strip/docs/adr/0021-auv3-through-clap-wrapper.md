@@ -8,6 +8,7 @@ Some hosts load only AUv3 extensions, which run out of process in a sandbox. cla
 
 - `au/build-auv3.sh` builds `ChannelStrip AUv3.app` with the Xcode generator: a small host app carrying the extension. It signs inside out, with `au/auv3.entitlements` (sandbox, and network client for the update check).
 - `au/clap-wrapper-main-thread.patch` makes clap-wrapper's thread check answer for AppKit's main thread only. Without it the AUv3 touches the editor from another thread and aborts.
+- `au/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore. Around a reset the host saves and restores the AU's state, and clap-wrapper then refreshed its value cache from the plugin, which had snapped or rounded the value, so `auval` sometimes failed "Parameter did not retain set value when Initialized". The cache now keeps the host's value when the plugin shows it as it shows its own. Drop it once clap-wrapper does the same.
 - The macOS installer has a fourth choice, which puts the app in `/Applications`. The user opens it once so macOS lists the extension.
 - CI builds it, registers it from `~/Applications`, runs `auval`, and removes it.
 

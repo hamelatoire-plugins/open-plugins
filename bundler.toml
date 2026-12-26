@@ -128,3 +128,9 @@ name = "NAMPlayer"
 name = "OpenLooper"
 [open_ab_comparator]
 name = "OpenABComparator"
+[convolution_reverb]
+name = "ConvolutionReverb"
+[tap_tempo_clock]
+name = "Tap Tempo Clock"
+[tape-stop]
+name = "OpenTapeStop"
