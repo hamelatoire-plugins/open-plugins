@@ -9,7 +9,6 @@ mod editor;
 pub mod multiband;
 pub mod presets;
 pub mod spectrum;
-pub mod user_presets;
 
 use crossover::{BANDS, MAX_FREQ, MIN_FREQ, SPLITS};
 use crate::dynamics::detector::Detection;

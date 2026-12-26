@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder
 
-Users can save the current settings as a preset of their own, load it later from the same PRESET menu as the factory presets ([ADR 0014](0014-factory-presets.md)), and delete it. All of it is in `src/user_presets.rs`, which has nothing specific to Open Delay: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file unchanged, since the plugins share no crate. The design is the same as [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md), so the family works alike.
+Users can save the current settings as a preset of their own, load it later from the same PRESET menu as the factory presets ([ADR 0014](0014-factory-presets.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Delay: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The design is the same as [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md), so the family works alike.
 
 ## Where the files go
 
@@ -53,12 +53,12 @@ Documents is where people look for their own files and what they back up, and it
 - **The host's own preset system:** it differs per host and format and doesn't move between hosts.
 - **Normalized values:** what the host uses, but a range change would silently turn every saved preset into a different sound.
 - **One file with every preset:** harder to share one preset, and one bad write loses them all.
-- **A shared crate:** the plugins are separate repositories with no shared crate; a copied file with its tests keeps each repository building on its own.
+- **A copied file in each plugin:** what the family did while each plugin had its own repository. A fix had to be copied to every one.
 - **`~/Library/Application Support` or a config folder everywhere:** hidden from most users, and on Windows and Linux not where people look for their files.
 
 ## Consequences
 
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `src/user_presets.rs` has to be copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - Keyboard input in the name prompt depends on the host passing keys to the plugin window, like any text field in the editor.
 - `user_presets` has its own tests in the module, and `user_preset` is persisted under its key, so a session saved before this change loads with no user preset selected.

@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder
 
-Users can save the current settings as a preset of their own, load it later from the same PRESET menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The design is the one [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md) describes, and `src/user_presets.rs` is the same file, copied unchanged, with nothing specific to this plugin in it. The plugin passes in its name (`Open De-Esser`), its CLAP ID, the parameters the factory presets leave alone (`presets::KEPT`, which is Listen) and its factory presets.
+Users can save the current settings as a preset of their own, load it later from the same PRESET menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The design is the one [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md) describes, and `crates/presets` is the shared code (root ADR 0005), with nothing specific to this plugin in it. The plugin passes in its name (`Open De-Esser`), its CLAP ID, the parameters the factory presets leave alone (`presets::KEPT`, which is Listen) and its factory presets.
 
 ## Where the files go
 
@@ -40,10 +40,10 @@ The Folder button in the editor opens it in the file manager.
 
 ## Considered Options
 
-The same as [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md): the host's own preset system (it differs per host and doesn't move between them), normalized values (a range change would silently change every saved sound), one file for every preset, a shared crate (the plugins are separate repositories), and an Application Support or config folder (hidden from most users).
+The same as [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md): the host's own preset system (it differs per host and doesn't move between them), normalized values (a range change would silently change every saved sound), one file for every preset, and an Application Support or config folder (hidden from most users).
 
 ## Consequences
 
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `src/user_presets.rs` has to be made in Open Lo-fi and copied to every plugin.
-- `user_presets.rs`'s own tests run with `cargo test --lib`.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
+- `crates/presets` has its own tests: `cargo test -p user_presets`.

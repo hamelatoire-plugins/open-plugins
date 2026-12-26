@@ -3,7 +3,7 @@ use crate::modes::{Dither, QuantizeMode, RateMode};
 use crate::presets::{current, KEPT, PRESETS};
 use crusher::quantize::quantize;
 use crate::update_check::{self, Notice, Updates};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};

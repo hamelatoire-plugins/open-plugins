@@ -1,6 +1,6 @@
 use crate::accessibility::key_step;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::scale::{Key, NoteSet, Scale};
 use crate::tracker::Range;
 use crate::update_check::{self, Notice, Updates};

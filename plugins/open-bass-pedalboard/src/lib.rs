@@ -22,7 +22,6 @@ pub mod layout;
 pub mod pages;
 pub mod pedals;
 pub mod preset_menu;
-pub mod user_presets;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
 // The bass overdrive (ADR 0072): a stompbox with dry lows, beside the amp drive and the fuzz.

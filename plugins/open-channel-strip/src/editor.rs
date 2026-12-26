@@ -3,7 +3,7 @@ use crate::dynamics::FLOOR_DB;
 use crate::filter::Coefs;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::strip::{Order, BANDS};
 use crate::colour::Character;
 use crate::{OpenChannelStrip, OrderParam, Shared, StripParams};
