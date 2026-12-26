@@ -106,13 +106,10 @@ impl Plugin for TranceGate {
             // The pattern follows the song only while the host plays; stopped, it runs from 0.
             let open = STRAIGHT[step_at(if playing { pos } else { 0.0 })];
             let depth = self.params.depth.smoothed.next();
-            let channels = samples.len().min(2);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    let gain = self.gates[c].next(open, depth);
-                    // Non-finite input is silence.
-                    *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
-                }
+            for (sample, gate) in samples.iter_mut().zip(&mut self.gates) {
+                let gain = gate.next(open, depth);
+                // Non-finite input is silence.
+                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
             }
             if playing {
                 pos += beats_per_sample;
