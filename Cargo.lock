@@ -2346,6 +2346,7 @@ dependencies = [
  "conformance",
  "crusher",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -2551,6 +2552,7 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "look",
  "nam",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3771,6 +3773,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3975,6 +3978,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",
@@ -4734,6 +4738,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
