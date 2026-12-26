@@ -59,5 +59,5 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Commit with the owner's address in `git config user.email`,** not the GitHub noreply address. This replaces the noreply rule in the plugins' own files. The repository is public: any other personal address, local paths and credentials stay out of commits.
 - **Stage files by exact path.**
 - **Show visible changes with screenshots** in the description, or say there's nothing visible.
-- **`Build windows` passes on a pull request without building Windows** (ADR 0012). For a change that could break it, run `build.yml` by hand on the branch; that builds every plugin.
+- **`Build windows` and `Build macos-universal` pass on a pull request without building** (ADR 0009). macOS is built if the pull request changes the Audio Unit, macOS packaging or build files, or has the `build:all` label. For any other change that could break either, run `build.yml` by hand on the branch; that builds every plugin.
 - **The "Protect main" ruleset requires `Build windows`, `Build linux` and `Build macos-universal` by name.** Renaming one of those jobs means updating the ruleset.
