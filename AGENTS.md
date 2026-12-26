@@ -34,7 +34,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
-- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011). After a release, the `update-website` skill brings a plugin's `site/` up to date.
+- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **A plugin's own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 
 ## Rules

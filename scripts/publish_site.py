@@ -10,8 +10,9 @@ A site is plugins/<repo>/site/ plus the plugin's docs/screenshots images under s
 the plugins' own Pages workflows assembled it. `push` adds one ordinary commit, never a forced
 one. It lists the files it published in .published-files on the branch, and only ever replaces or
 removes files on that list: anything else there stays, and a clash with one is an error. With
---github-output, `plan` writes `sites` (JSON) and `any`, and `push` writes `commit` (empty when
-nothing changed) to $GITHUB_OUTPUT. Runs on Python 3.10.
+--github-output, `plan` writes `sites` (JSON), `any` and `hub`, and `push` writes `commit` (empty when
+nothing changed) to $GITHUB_OUTPUT. The sites in HUB_SITES aren't pushed: the hub serves them, and
+`hub` says when its workflow has to run (ADR 0016). Runs on Python 3.10.
 """
 
 import argparse
@@ -28,6 +29,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OWNER = "hamelatoire-plugins"
 BRANCH = "gh-pages"
 MANIFEST = ".published-files"
+# The plugins whose site the hub serves, from its own workflow (ADR 0016). Taking the last one off
+# the list starts nothing: run the hub's Pages workflow by hand.
+HUB_SITES = ()
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 SITE_PATH = re.compile(r"plugins/([^/]+)/(?:site|docs/screenshots)/")
 NAME = re.compile(r"open-[a-z0-9-]+")
@@ -45,6 +49,11 @@ def output(**values):
 def changed_repos(paths):
     """The repositories whose site, or the screenshots it shows, is among the changed paths."""
     return sorted({m.group(1) for p in paths if (m := SITE_PATH.match(p))})
+
+
+def hub_changed(repos, paths):
+    """Whether the hub has to be built again: one of its sites changed, or the list did."""
+    return bool(HUB_SITES) and (any(r in HUB_SITES for r in repos) or "scripts/publish_site.py" in paths)
 
 
 def check_name(repo, root=ROOT):
@@ -200,6 +209,7 @@ def main(argv=None):
 
     git = lambda *cmd: subprocess.run(["git", "-C", str(ROOT), *cmd], check=True, capture_output=True, text=True).stdout
     if args.command == "plan":
+        app, changed = os.environ.get("RELEASE_APP_CLIENT_ID"), []
         if args.plugin is not None:
             repos = [check_name(args.plugin)]
         else:
@@ -207,12 +217,16 @@ def main(argv=None):
             changed = git("diff", "--name-only", "--no-renames", "-z", args.base, "HEAD", "--").split("\0")
             # A plugin's folder that has gone altogether has no site to publish.
             repos = [r for r in changed_repos(changed) if (ROOT / "plugins" / r).is_dir()]
-        sites, notices = plan([check_name(r) for r in repos], os.environ.get("RELEASE_APP_CLIENT_ID"))
+        hub = hub_changed(repos, changed)
+        sites, notices = plan([check_name(r) for r in repos if r not in HUB_SITES], app)
+        if hub and not app:
+            notices.append("The release App isn't set up, so the hub isn't told: run its Pages workflow by hand (ADR 0016)")
+            hub = False
         for notice in notices:
             print(f"::notice::{notice}")
-        print(f"Sites to publish: {', '.join(sites) or 'none'}")
+        print(f"Sites to publish: {', '.join(sites) or 'none'}. Build the hub: {'yes' if hub else 'no'}")
         if args.github_output:
-            output(sites=json.dumps(sites), any="true" if sites else "false")
+            output(sites=json.dumps(sites), any="true" if sites else "false", hub="true" if hub else "false")
         return 0
 
     repo = check_name(args.repo)
