@@ -256,7 +256,8 @@ impl BandParams {
             )
             .with_smoother(SmoothingStyle::Linear(20.0))
             .with_step_size(0.1)
-            .with_unit(" dB"),
+            .with_unit(" dB")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             q: FloatParam::new(
                 format!("Band {n} Q"),
                 std::f32::consts::FRAC_1_SQRT_2,
@@ -333,7 +334,8 @@ impl Default for EqParams {
             )
             .with_smoother(SmoothingStyle::Linear(20.0))
             .with_step_size(0.1)
-            .with_unit(" dB"),
+            .with_unit(" dB")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             analyzer: EnumParam::new("Analyzer", AnalyzerMode::PrePost).non_automatable(),
             range: EnumParam::new("Display Range", DisplayRange::Db12).non_automatable(),
             advanced_view: Arc::new(AtomicBool::new(false)),
@@ -521,8 +523,10 @@ impl Plugin for EqPlugin {
             let gain = util::db_to_gain_fast(self.params.output.smoothed.next());
 
             let stereo = samples.len() > 1;
-            let left = samples.get_mut(0).map_or(0.0, |s| *s);
-            let right = if stereo { samples.get_mut(1).map_or(left, |s| *s) } else { left };
+            // Non-finite input is silence.
+            let clean = |s: &mut f32| if s.is_finite() { *s } else { 0.0 };
+            let left = samples.get_mut(0).map_or(0.0, clean);
+            let right = if stereo { samples.get_mut(1).map_or(left, clean) } else { left };
             let Some(eq) = self.eq.as_mut() else {
                 continue;
             };
