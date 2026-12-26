@@ -8,7 +8,8 @@
 A merged pull request with release:patch, release:minor or release:major releases every plugin
 whose own directory it changed, each bumped from its newest <repo>/vX.Y.Z tag (0.1.0 if it has
 none). With release:all-affected as well, it also releases every other plugin the change affects
-(scripts/affected.py), such as the users of a changed shared crate. A plugin already tagged at
+(scripts/affected.py), such as the users of a changed shared crate, but not those that use it
+only as a dev-dependency, in their tests. A plugin already tagged at
 this commit keeps that version, so running the workflow again doesn't release it twice, and one
 already released from a later commit is left out. A pushed tag releases that plugin at that
 version. A push with no pull request releases nothing; a lookup that fails is an error. Prints the plan as JSON; with --github-output writes `releases` (the
@@ -23,7 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from affected import IGNORED, affected, packages_from_metadata, versions_since
+from affected import IGNORED, affected, dev_only, packages_from_metadata, versions_since
 
 LEVELS = ["major", "minor", "patch"]
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -68,10 +69,11 @@ def bump(tags, repo, level):
     return {"major": f"{major + 1}.0.0", "minor": f"{major}.{minor + 1}.0", "patch": f"{major}.{minor}.{patch + 1}"}[level]
 
 
-def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), versions=None):
+def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), versions=None, ignored=None):
     """The releases of a merge. `here` are the tags at its commit, `containing` those at it or later.
 
-    `versions` is what affected() takes: the build passes the same, so it builds all this releases.
+    `versions` and `ignored` are what affected() takes. The build passes the same `versions` and
+    ignores nothing, so it builds all this releases.
     """
     level = next((lv for lv in LEVELS if f"release:{lv}" in labels), None)
     if level is None:
@@ -85,7 +87,7 @@ def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), vers
         if m and m.group(1) in repos:
             released.add(m.group(1))
     if "release:all-affected" in labels:
-        _, names = affected(packages, changed, versions)
+        _, names = affected(packages, changed, versions, ignored)
         released |= {repo for repo, crate in repos.items() if crate in names}
     plan = []
     for repo in sorted(released):
@@ -138,7 +140,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = Path(run("git", "rev-parse", "--show-toplevel").strip())
-    packages = packages_from_metadata(json.loads(run("cargo", "metadata", "--format-version", "1", "--no-deps")))
+    metadata = json.loads(run("cargo", "metadata", "--format-version", "1", "--no-deps"))
+    packages = packages_from_metadata(metadata)
     if args.tag:
         plan = plan_for_tag(packages, args.tag)
     else:
@@ -151,7 +154,7 @@ def main(argv=None):
         changed = run("git", "diff", "--name-only", args.base, "HEAD").split()
         tags = lambda *which: run("git", "tag", "--list", *which).split()
         plan = plan_for_merge(packages, changed, labels, tags(), tags("--points-at", "HEAD"), tags("--contains", "HEAD"),
-                              versions_since(args.base))
+                              versions_since(args.base), dev_only(metadata))
     for item in plan:
         item["title"] = title(root, item["repo"])
 
