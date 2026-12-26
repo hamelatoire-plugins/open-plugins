@@ -64,16 +64,9 @@ fn presets_name_real_parameters_in_range() {
     for preset in &presets::PRESETS {
         for &(id, plain) in preset.values {
             assert!(!presets::KEPT.contains(&id), "{}: sets kept {id}", preset.name);
-            let (_, ptr, _) = map
-                .iter()
-                .find(|(i, _, _)| i == id)
-                .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+            let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
             let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-            assert!(
-                (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                "{}: {id} = {plain} comes back as {back}",
-                preset.name
-            );
+            assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
         }
     }
 }
