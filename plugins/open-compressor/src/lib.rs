@@ -12,9 +12,9 @@ pub mod update_check;
 pub mod user_presets;
 
 use compressor::{lookahead_samples, Compressor, Settings, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
-use dynamics::detector::Detection;
-use dynamics::gain_computer::GainComputer;
-use dynamics::{gain_to_db, FLOOR_DB};
+use crate::dynamics::detector::Detection;
+use crate::dynamics::gain_computer::GainComputer;
+use crate::dynamics::{gain_to_db, FLOOR_DB};
 
 /// How many points the gain reduction history keeps: one every 10 ms, so about 4 seconds.
 pub const GRAPH_LENGTH: usize = 400;

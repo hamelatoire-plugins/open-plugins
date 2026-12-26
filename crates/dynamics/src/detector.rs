@@ -1,6 +1,6 @@
-//! The level detector: how loud the sidechain is, in decibels.
+//! The level detector: how loud a signal is, in decibels.
 
-use super::{power_to_db, FLOOR_DB};
+use crate::{power_to_db, FLOOR_DB};
 
 /// How the detector measures the level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,18 +26,17 @@ pub struct LevelDetector {
 }
 
 impl LevelDetector {
+    /// A peak detector for a sample rate in Hz.
     pub fn new(sample_rate: f32) -> Self {
-        Self {
-            mode: Detection::Peak,
-            mean_square: 0.0,
-            coefficient: super::envelope::coefficient(RMS_WINDOW_MS, sample_rate),
-        }
+        Self { mode: Detection::Peak, mean_square: 0.0, coefficient: crate::coefficient(RMS_WINDOW_MS, sample_rate) }
     }
 
+    /// Switches between peak and RMS.
     pub fn set_mode(&mut self, mode: Detection) {
         self.mode = mode;
     }
 
+    /// Forgets the level so far.
     pub fn reset(&mut self) {
         self.mean_square = 0.0;
     }

@@ -29,12 +29,10 @@ Done: open-auto-filter, open-de-esser, open-delay, open-gate, open-key-detector,
 
 Move each group, then make its shared crate (ADR 0005).
 
-Done: `crates/hilbert`, for open-ring-modulator and open-frequency-shifter.
+Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter).
 
-- [ ] Dynamics: open-compressor, open-multiband-compressor, open-channel-strip (all moved) → `crates/dynamics`
 - [ ] Modulation: open-chorus, open-vibrato, open-flanger, open-phaser (all moved) → `crates/lfo` (two versions to merge)
 - [ ] Pitch and MIDI: open-pitch-shifter, open-pitch-to-midi, open-auto-pitch, open-formant-shifter (all moved) → `crates/notes` (two versions to merge)
-- [ ] open-band-splitter with open-multiband-compressor (both moved) → `crates/crossover`
 - [ ] IR: open-ir-loader, open-convolution-reverb (both moved) → `crates/convolution`
 - [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
 

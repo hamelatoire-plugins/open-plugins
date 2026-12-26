@@ -8,9 +8,11 @@
 /// Design", JAES 2012).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GainComputer {
+    /// Where compression starts, in dB.
     pub threshold_db: f32,
-    /// `f32::INFINITY` for a limiter-like ∞:1.
+    /// The input's rise over the output's, 1 or more. `f32::INFINITY` for a limiter-like ∞:1.
     pub ratio: f32,
+    /// The knee's width, in dB. Zero for a hard knee.
     pub knee_db: f32,
 }
 

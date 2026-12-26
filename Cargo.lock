@@ -596,6 +596,7 @@ name = "channel_strip"
 version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
+ "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -748,6 +749,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "dirs 6.0.0",
+ "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -1005,6 +1007,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
+name = "crossover"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1194,6 +1203,13 @@ name = "dynamic_eq"
 version = "0.1.0"
 dependencies = [
  "nice-plug",
+]
+
+[[package]]
+name = "dynamics"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
 ]
 
 [[package]]
@@ -2377,7 +2393,9 @@ dependencies = [
 name = "multiband_compressor"
 version = "0.1.0"
 dependencies = [
+ "crossover",
  "dirs 6.0.0",
+ "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3115,6 +3133,7 @@ dependencies = [
 name = "open_band_splitter"
 version = "0.1.0"
 dependencies = [
+ "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
