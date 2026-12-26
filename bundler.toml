@@ -120,3 +120,5 @@ name = "PitchShifter"
 name = "Pitch to MIDI"
 [ir_loader]
 name = "IRLoader"
+[open_bitcrusher]
+name = "OpenBitcrusher"
