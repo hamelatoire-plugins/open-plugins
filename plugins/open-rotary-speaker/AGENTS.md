@@ -16,6 +16,7 @@ cargo run --release --bin rotary-standalone -- --input-device ""
 - `src/rotary.rs`: the engine (the crossover, the horn's delay, the rotors' inertia), with its tests.
 - `src/lib.rs`: parameters, the Plugin implementation and the audio thread's loop.
 - `src/editor.rs`: the window.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 
 ## Rules
 

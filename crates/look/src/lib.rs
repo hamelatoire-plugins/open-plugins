@@ -12,6 +12,6 @@ mod knob;
 mod theme;
 
 pub use controls::{choice, level_bar, lit_choice, panel, panel_title, section, set, title, toggle};
-pub use keyboard::{keep_arrows, key_step};
+pub use keyboard::{keep_arrows, key_step, turn_with_keys};
 pub use knob::{Knob, KNOB_SIZE};
 pub use theme::{contrast, mix, Theme, AMBER, BLUE};

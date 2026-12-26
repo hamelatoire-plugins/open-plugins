@@ -1,6 +1,8 @@
 //! Turning a focused control from the keyboard.
 
-use egui::{EventFilter, FocusDirection, Id, Key, Ui};
+use crate::set;
+use egui::{EventFilter, FocusDirection, Id, Key, Response, Ui};
+use nice_plug::prelude::*;
 
 /// How far a focused control should move this frame, as a change of its normalized value: 1% for
 /// an arrow key, 10% for Page Up or Down, and a tenth as far with Shift, as with the mouse.
@@ -23,4 +25,30 @@ pub fn keep_arrows(ui: &Ui, id: Id) {
     if ui.input(|i| arrows.iter().any(|&k| i.key_pressed(k))) {
         ui.memory_mut(|m| m.move_focus(FocusDirection::None));
     }
+}
+
+/// Turns a parameter from the keyboard while its control has the focus: the arrow keys and Page Up
+/// and Down turn it, and Delete resets it.
+pub fn turn_with_keys<P: Param>(ui: &Ui, setter: &ParamSetter, param: &P, response: &Response) {
+    if !response.has_focus() {
+        return;
+    }
+    keep_arrows(ui, response.id);
+    if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
+        set(setter, param, param.default_plain_value());
+        return;
+    }
+    let step = key_step(ui);
+    if step == 0.0 {
+        return;
+    }
+    let from = param.unmodulated_normalized_value();
+    let mut to = (from + step).clamp(0.0, 1.0);
+    if param.preview_plain(to) == param.unmodulated_plain_value() {
+        // The parameter's own steps are wider, so take one of those.
+        to = if step > 0.0 { param.next_normalized_step(from, false) } else { param.previous_normalized_step(from, false) };
+    }
+    setter.begin_set_parameter(param);
+    setter.set_parameter_normalized(param, to);
+    setter.end_set_parameter(param);
 }
