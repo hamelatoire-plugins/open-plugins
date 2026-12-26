@@ -29,11 +29,7 @@ pub struct Shared {
 
 impl Default for Shared {
     fn default() -> Self {
-        Self {
-            playing: AtomicBool::new(false),
-            playheads: std::array::from_fn(|_| AtomicI32::new(-1)),
-            transpose: AtomicI32::new(0),
-        }
+        Self { playing: AtomicBool::new(false), playheads: std::array::from_fn(|_| AtomicI32::new(-1)), transpose: AtomicI32::new(0) }
     }
 }
 
@@ -78,27 +74,13 @@ impl Default for StepSequencerParams {
     fn default() -> Self {
         Self {
             bank: PatternBank::default(),
-            pattern: IntParam::new(
-                "Pattern",
-                1,
-                IntRange::Linear {
-                    min: 1,
-                    max: PATTERNS as i32,
-                },
-            ),
+            pattern: IntParam::new("Pattern", 1, IntRange::Linear { min: 1, max: PATTERNS as i32 }),
             rate: EnumParam::new("Rate", Rate::Sixteenth),
-            swing: FloatParam::new(
-                "Swing",
-                0.5,
-                FloatRange::Linear {
-                    min: 0.5,
-                    max: 0.75,
-                },
-            )
-            .with_step_size(0.01)
-            .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0))
-            .with_string_to_value(formatters::s2v_f32_percentage()),
+            swing: FloatParam::new("Swing", 0.5, FloatRange::Linear { min: 0.5, max: 0.75 })
+                .with_step_size(0.01)
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
             direction: EnumParam::new("Direction", Direction::Forward),
             root: IntParam::new("Root", 60, IntRange::Linear { min: 0, max: 127 })
                 .with_value_to_string(Arc::new(notes::note_name))
@@ -215,18 +197,10 @@ impl StepSequencer {
     /// Passes an incoming event through, keeping track of held notes.
     fn pass(&mut self, event: NoteEvent<()>) {
         match event {
-            NoteEvent::NoteOn {
-                channel: Channel::Number(c),
-                key: Key::Number(n),
-                ..
-            } if c < 16 && n < 128 => {
+            NoteEvent::NoteOn { channel: Channel::Number(c), key: Key::Number(n), .. } if c < 16 && n < 128 => {
                 self.thru_held[c as usize] |= 1 << n;
             }
-            NoteEvent::NoteOff {
-                channel: Channel::Number(c),
-                key: Key::Number(n),
-                ..
-            } if c < 16 && n < 128 => {
+            NoteEvent::NoteOff { channel: Channel::Number(c), key: Key::Number(n), .. } if c < 16 && n < 128 => {
                 self.thru_held[c as usize] &= !(1 << n);
             }
             _ => {}
@@ -251,23 +225,14 @@ impl StepSequencer {
 
 fn to_note_event(event: Event) -> NoteEvent<()> {
     match event {
-        Event::NoteOn {
-            timing,
-            note,
-            velocity,
-            channel,
-        } => NoteEvent::NoteOn {
+        Event::NoteOn { timing, note, velocity, channel } => NoteEvent::NoteOn {
             timing,
             voice_id: VoiceID::Wildcard,
             channel: Channel::Number(channel),
             key: Key::Number(note),
             velocity: velocity as f32 / 127.0,
         },
-        Event::NoteOff {
-            timing,
-            note,
-            channel,
-        } => NoteEvent::NoteOff {
+        Event::NoteOff { timing, note, channel } => NoteEvent::NoteOff {
             timing,
             voice_id: VoiceID::Wildcard,
             channel: Channel::Number(channel),
@@ -287,11 +252,7 @@ impl Plugin for StepSequencer {
     // A MIDI effect (ADR 0006): a silent stereo output first, since many hosts only load a
     // VST3 instrument that has one, then no audio at all for hosts that allow it.
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        AudioIOLayout {
-            main_input_channels: None,
-            main_output_channels: NonZeroU32::new(2),
-            ..AudioIOLayout::const_default()
-        },
+        AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() },
         AudioIOLayout::const_default(),
     ];
 
@@ -308,11 +269,7 @@ impl Plugin for StepSequencer {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        editor::create(
-            self.editor_state.clone(),
-            self.params.clone(),
-            self.shared.clone(),
-        )
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
     }
 
     fn reset(&mut self) {
@@ -321,12 +278,7 @@ impl Plugin for StepSequencer {
         self.held_len = 0;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         for channel in buffer.as_slice() {
             channel.fill(0.0);
         }
@@ -354,20 +306,10 @@ impl Plugin for StepSequencer {
 
         let transport = context.transport();
         let tempo = transport.tempo;
-        let samples_per_beat =
-            transport.sample_rate as f64 * 60.0 / tempo.filter(|t| *t > 0.0).unwrap_or(120.0);
-        let start = Timeline {
-            playing: transport.playing && !bypass,
-            tempo,
-            pos_beats: transport.pos_beats(),
-            sample_rate: transport.sample_rate,
-        };
-        let at = |offset: u32| Timeline {
-            pos_beats: start
-                .pos_beats
-                .map(|p| p + offset as f64 / samples_per_beat),
-            ..start
-        };
+        let samples_per_beat = transport.sample_rate as f64 * 60.0 / tempo.filter(|t| *t > 0.0).unwrap_or(120.0);
+        let start =
+            Timeline { playing: transport.playing && !bypass, tempo, pos_beats: transport.pos_beats(), sample_rate: transport.sample_rate };
+        let at = |offset: u32| Timeline { pos_beats: start.pos_beats.map(|p| p + offset as f64 / samples_per_beat), ..start };
 
         // Split the block wherever a key changes the transpose, so each note starts with the
         // transpose of the moment it plays.
@@ -379,20 +321,13 @@ impl Plugin for StepSequencer {
                 self.pass(event);
             }
             let key = match event {
-                NoteEvent::NoteOn {
-                    key: Key::Number(note),
-                    ..
-                } => Some((note, true)),
-                NoteEvent::NoteOff {
-                    key: Key::Number(note),
-                    ..
-                } => Some((note, false)),
+                NoteEvent::NoteOn { key: Key::Number(note), .. } => Some((note, true)),
+                NoteEvent::NoteOff { key: Key::Number(note), .. } => Some((note, false)),
                 _ => None,
             };
             if let Some((note, on)) = key {
                 if timing > from {
-                    self.sequencer
-                        .run(&at(from), from, timing - from, &settings, &self.pattern);
+                    self.sequencer.run(&at(from), from, timing - from, &settings, &self.pattern);
                     from = timing;
                 }
                 if on {
@@ -404,8 +339,7 @@ impl Plugin for StepSequencer {
             }
         }
         if block_len > from || from == 0 {
-            self.sequencer
-                .run(&at(from), from, block_len - from, &settings, &self.pattern);
+            self.sequencer.run(&at(from), from, block_len - from, &settings, &self.pattern);
         }
 
         // Both lists are in time order: merge them.
@@ -422,15 +356,10 @@ impl Plugin for StepSequencer {
 
         let shared = &*self.shared;
         shared.playing.store(start.playing, Ordering::Relaxed);
-        shared
-            .transpose
-            .store(settings.transpose, Ordering::Relaxed);
+        shared.transpose.store(settings.transpose, Ordering::Relaxed);
         let playheads = self.sequencer.playheads();
         for (lane, head) in shared.playheads.iter().enumerate() {
-            head.store(
-                playheads.map_or(-1, |(_, heads)| heads[lane] as i32),
-                Ordering::Relaxed,
-            );
+            head.store(playheads.map_or(-1, |(_, heads)| heads[lane] as i32), Ordering::Relaxed);
         }
         ProcessStatus::Normal
     }
@@ -438,9 +367,8 @@ impl Plugin for StepSequencer {
 
 impl ClapPlugin for StepSequencer {
     const CLAP_ID: &'static str = "com.hamelatoire.step-sequencer";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some(
-        "A MIDI step sequencer synced to the host, with per-lane lengths, chance and ratchets",
-    );
+    const CLAP_DESCRIPTION: Option<&'static str> =
+        Some("A MIDI step sequencer synced to the host, with per-lane lengths, chance and ratchets");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::NoteEffect, ClapFeature::Utility];
@@ -448,8 +376,7 @@ impl ClapPlugin for StepSequencer {
 
 impl Vst3Plugin for StepSequencer {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireStSeq";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(StepSequencer);
