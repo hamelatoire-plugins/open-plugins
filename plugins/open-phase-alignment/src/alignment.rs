@@ -51,13 +51,13 @@ pub fn best_lag(a: &[f32], b: &[f32], max_lag: usize) -> Alignment {
     let mut best = Alignment { lag: 0, correlation: 0.0 };
     for lag in -(max_lag as isize)..=(max_lag as isize) {
         let (mut ab, mut aa, mut bb) = (0.0f64, 0.0f64, 0.0f64);
-        for i in 0..n {
+        for (i, &y) in b[..n].iter().enumerate() {
             let j = i as isize - lag;
             if j < 0 || j >= n as isize {
                 continue;
             }
             let x = f64::from(a[j as usize]);
-            let y = f64::from(b[i]);
+            let y = f64::from(y);
             ab += x * y;
             aa += x * x;
             bb += y * y;
