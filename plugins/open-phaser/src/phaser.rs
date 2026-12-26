@@ -370,7 +370,10 @@ mod tests {
                 let mut p = still(stages);
                 let measured = measured_gain(&mut p, &held(900.0, feedback, mix), hz);
                 let predicted = response(hz, 900.0, stages, feedback, mix, SR);
-                assert!((measured - predicted).abs() < 0.02 * predicted.max(0.1), "{stages}/{feedback}/{mix} at {hz}: {measured} vs {predicted}");
+                assert!(
+                    (measured - predicted).abs() < 0.02 * predicted.max(0.1),
+                    "{stages}/{feedback}/{mix} at {hz}: {measured} vs {predicted}"
+                );
             }
         }
     }
