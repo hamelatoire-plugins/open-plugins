@@ -435,7 +435,7 @@ impl Mpm {
         self.dec_sum = 0.0;
         self.dec_count = 0;
         self.decimated += 1;
-        if self.decimated % self.every == 0 {
+        if self.decimated.is_multiple_of(self.every) {
             // Six periods of the zero-crossing pitch, 512 to 1024 samples. It must hold the lag of a
             // 25 Hz fundamental, so it can't shrink with a pitch that is an octave high.
             let window = ((6.0 * self.fs / zc_hz).round() as usize).clamp(MPM_MIN_WINDOW, MPM_RING);
@@ -483,7 +483,7 @@ fn mpm_pick(buf: &[f32], fs: f32, prefix: &mut [f32], nsdf: &mut [f32], peaks: &
         }
         let mut best: Option<(usize, f32)> = None;
         while t < n && nsdf[t] > 0.0 {
-            if best.map_or(true, |(_, v)| nsdf[t] > v) {
+            if best.is_none_or(|(_, v)| nsdf[t] > v) {
                 best = Some((t, nsdf[t]));
             }
             t += 1;
