@@ -120,7 +120,9 @@ impl Plugin for TranceGate {
             let channels = samples.len().min(2);
             for c in 0..channels {
                 if let Some(sample) = samples.get_mut(c) {
-                    *sample *= self.gates[c].next(open, depth);
+                    let gain = self.gates[c].next(open, depth);
+                    // Non-finite input is silence.
+                    *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
                 }
             }
             if playing {
