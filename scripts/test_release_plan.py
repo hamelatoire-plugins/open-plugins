@@ -2,9 +2,9 @@
 
 import unittest
 
-from affected import packages_from_metadata
+from affected import affected, dev_only, packages_from_metadata
 from release_plan import bump, plan_for_merge, plan_for_tag
-from test_affected import BUNDLER, metadata
+from test_affected import BUNDLER, lock, metadata
 
 PACKAGES = packages_from_metadata(metadata(
     ("xtask", "xtask", []),
@@ -68,6 +68,68 @@ class Merge(unittest.TestCase):
 
     def test_the_highest_level_wins_when_several_are_set(self):
         self.assertEqual(released(["plugins/open-chorus/src/lib.rs"], ["release:patch", "release:major"]), [("open-chorus", "2.0.0")])
+
+
+class DevDependencies(unittest.TestCase):
+    """release:all-affected follows what ships. CI's build still follows dev-dependencies."""
+
+    METADATA = metadata(
+        ("conformance", "crates/conformance", []),
+        ("filters", "crates/filters", []),
+        # A shared crate that uses `filters` normally, and `conformance` only in its tests.
+        ("dynamics", "crates/dynamics", ["filters"], ["conformance"]),
+        ("tester", "plugins/open-tester", [], ["conformance", "filters"]),
+        ("user", "plugins/open-user", ["filters"]),
+        ("both", "plugins/open-both", ["filters"], ["filters"]),
+        ("indirect", "plugins/open-indirect", ["dynamics"], ["filters"]),
+    )
+    # As Cargo writes it: nothing says which dependencies are only for tests.
+    LOCK = {
+        "both 0.1.0": ["filters"],
+        "conformance 0.1.0": ["log"],
+        "dynamics 0.1.0": ["conformance", "filters"],
+        "filters 0.1.0": ["maths"],
+        "indirect 0.1.0": ["dynamics", "filters"],
+        "log 1.0.0": [],
+        "maths 1.0.0": [],
+        "tester 0.1.0": ["conformance", "filters"],
+        "user 0.1.0": ["filters"],
+    }
+
+    def check(self, changed, released, built, after=None):
+        """`changed` releases the plugins `released`, and affects the packages `built` in CI."""
+        packages = packages_from_metadata(self.METADATA)
+        versions = lambda _: [lock(entries, own=packages) for entries in (self.LOCK, after or self.LOCK)]
+        plan = plan_for_merge(packages, changed, {"release:patch", "release:all-affected"}, [], versions=versions,
+                              ignored=dev_only(self.METADATA))
+        self.assertEqual([e["crate"] for e in plan], released)
+        self.assertEqual(affected(packages, changed, versions), (False, set(built)))
+
+    def test_a_crate_used_only_in_tests_releases_nothing(self):
+        self.check(["crates/conformance/src/lib.rs"], [], ["conformance", "dynamics", "tester", "indirect"])
+
+    def test_a_crate_is_released_through_normal_dependencies_even_if_tests_use_it_too(self):
+        self.check(["crates/filters/src/lib.rs"], ["both", "indirect", "user"],
+                   ["filters", "dynamics", "both", "indirect", "tester", "user"])
+
+    def test_a_build_dependency_counts_as_shipped(self):
+        built = {"workspace_root": "/repo", "workspace_members": ["a"], "packages": [
+            {"id": "a", "name": "a", "manifest_path": "/repo/plugins/open-a/Cargo.toml", "dependencies": [
+                {"name": "codegen", "kind": "build"}, {"name": "codegen", "kind": "dev"}, {"name": "log", "kind": "dev"}]}]}
+        self.assertEqual(dev_only(built), {"a": {"log"}})
+
+    def test_a_lock_change_only_tests_see_releases_nothing(self):
+        after = {k: v for k, v in self.LOCK.items() if k != "log 1.0.0"}
+        self.check(["Cargo.lock", "crates/conformance/Cargo.toml"], [], ["conformance", "dynamics", "tester", "indirect"],
+                   {**after, "log 1.0.1": []})
+
+    def test_a_lock_change_that_ships_releases_its_users(self):
+        after = {k: v for k, v in self.LOCK.items() if k != "maths 1.0.0"}
+        self.check(["Cargo.lock"], ["both", "indirect", "user"],
+                   ["filters", "dynamics", "both", "indirect", "tester", "user"], {**after, "maths 1.0.1": []})
+
+    def test_a_plugins_own_change_is_released_whatever_it_uses(self):
+        self.check(["plugins/open-tester/src/lib.rs"], ["tester"], ["tester"])
 
 
 class Tag(unittest.TestCase):

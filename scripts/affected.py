@@ -66,6 +66,17 @@ def packages_from_metadata(metadata):
     return packages
 
 
+def dev_only(metadata):
+    """{package: the dependencies only its tests use}, for affected()'s `ignored`: nothing of them ships."""
+    result = {}
+    for package in metadata["packages"]:
+        kinds = {}
+        for d in package["dependencies"]:
+            kinds.setdefault(d["name"], set()).add(d.get("kind"))
+        result[package["name"]] = {name for name, used in kinds.items() if used == {"dev"}}
+    return result
+
+
 def parse_lock(text):
     """A Cargo.lock as (its header, {(name, version, source): (checksum, [dependencies])}).
 
@@ -84,8 +95,12 @@ def parse_lock(text):
     return header, packages
 
 
-def dependency_sets(lock, names):
-    """{workspace package: everything it depends on in `lock`, itself included}, for those of `names` in it."""
+def dependency_sets(lock, names, ignored):
+    """{workspace package: everything it depends on in `lock`, itself included}, for those of `names` in it.
+
+    Leaves out the dependencies in `ignored`, {workspace package: names}: Cargo.lock doesn't say
+    which are only for tests.
+    """
     by_name = {}
     for key in lock:
         by_name.setdefault(key[0], []).append(key)
@@ -101,6 +116,9 @@ def dependency_sets(lock, names):
         return found[0]
 
     edges = {key: frozenset(map(resolve, dependencies)) for key, (_, dependencies) in lock.items()}
+    for key in edges:
+        if key[2] is None and (skipped := ignored.get(key[0])):
+            edges[key] = frozenset(d for d in edges[key] if d[0] not in skipped)
     sets = {}
     for name in names:
         own = [k for k in by_name.get(name, []) if k[2] is None]
@@ -115,12 +133,12 @@ def dependency_sets(lock, names):
     return sets
 
 
-def lock_changes(packages, before, after):
+def lock_changes(packages, before, after, ignored):
     """The packages whose dependencies differ between two Cargo.locks. Raises ValueError if it can't tell."""
     (old_header, old), (new_header, new) = parse_lock(before), parse_lock(after)
     if old_header != new_header:
         raise ValueError("Cargo.lock's header changed")
-    old_sets, new_sets = dependency_sets(old, packages), dependency_sets(new, packages)
+    old_sets, new_sets = dependency_sets(old, packages, ignored), dependency_sets(new, packages, ignored)
     if missing := set(packages) - set(new_sets):
         raise ValueError(f"not in Cargo.lock: {', '.join(sorted(missing))}")
     return {name for name in packages if old_sets.get(name) != new_sets[name]}
@@ -145,7 +163,7 @@ def parse_bundler(text):
     return entries
 
 
-def bundler_changes(packages, before, after):
+def bundler_changes(packages, before, after, _ignored):
     """The packages whose bundler.toml entries differ. Raises ValueError if it can't tell."""
     old, new = parse_bundler(before), parse_bundler(after)
     names = {name for name in old.keys() | new.keys() if old.get(name) != new.get(name)}
@@ -171,7 +189,7 @@ def versions_since(base):
     return versions
 
 
-def owners(packages, changed, versions=None):
+def owners(packages, changed, versions, ignored):
     """Returns (everything, set of packages a changed path belongs to or changes the entries of)."""
     direct = set()
     for path in changed:
@@ -179,7 +197,7 @@ def owners(packages, changed, versions=None):
             continue
         if path in COMPARED and versions:
             try:
-                names = COMPARED[path](packages, *versions(path))
+                names = COMPARED[path](packages, *versions(path), ignored)
             except ValueError as error:
                 print(f"{path} affects everything: {error}", file=sys.stderr)
                 return True, set(packages)
@@ -203,14 +221,14 @@ def owners(packages, changed, versions=None):
     return False, direct
 
 
-def dependents(packages, names):
-    """The packages that depend, through path dependencies, on any of `names`, and `names`."""
+def dependents(packages, names, ignored):
+    """The packages that depend, through path dependencies not in `ignored`, on any of `names`, and `names`."""
     result = set(names)
     grew = True
     while grew:
         grew = False
         for name, (_, deps) in packages.items():
-            if name not in result and any(d in result for d in deps):
+            if name not in result and any(d in result and d not in ignored.get(name, ()) for d in deps):
                 result.add(name)
                 grew = True
     return result
@@ -223,14 +241,16 @@ def fold(packages, names):
     return {plugins["/".join(d.split("/")[:2])] if (d := packages[n][0]).startswith("plugins/") else n for n in names}
 
 
-def affected(packages, changed, versions=None):
+def affected(packages, changed, versions=None, ignored=None):
     """Returns (everything, set of affected package names) for a list of changed paths.
 
     `versions` gives a path's text before and after (versions_since); without it, a change to
-    Cargo.lock or bundler.toml affects everything.
+    Cargo.lock or bundler.toml affects everything. `ignored`, {package: names}, are dependencies
+    not to follow: a release passes dev_only(). CI passes none, so it tests all a change can break.
     """
-    everything, direct = owners(packages, changed, versions)
-    return everything, fold(packages, set(packages) if everything else dependents(packages, direct))
+    ignored = ignored or {}
+    everything, direct = owners(packages, changed, versions, ignored)
+    return everything, fold(packages, set(packages) if everything else dependents(packages, direct, ignored))
 
 
 def split(packages, names):

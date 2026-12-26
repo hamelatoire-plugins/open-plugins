@@ -6,15 +6,18 @@ from affected import affected, packages_from_metadata, split
 
 
 def metadata(*packages):
-    """Cargo metadata for packages given as (name, directory, [path dependencies])."""
+    """Cargo metadata for packages given as (name, directory, [path dependencies], [path dev-dependencies]).
+
+    The dev-dependencies can be left out."""
     root = "/repo"
     entries = [{
         "id": f"{name} 0.1.0",
         "name": name,
         "manifest_path": f"{root}/{directory}/Cargo.toml",
-        "dependencies": [{"name": d, "path": f"{root}/crates/{d}"} for d in deps]
-        + [{"name": "serde"}],
-    } for name, directory, deps in packages]
+        "dependencies": [{"name": d, "kind": kind, "path": f"{root}/crates/{d}"}
+                         for kind, names in zip((None, "dev"), (deps, *dev)) for d in names]
+        + [{"name": "serde", "kind": None}],
+    } for name, directory, deps, *dev in packages]
     return {"workspace_root": root, "workspace_members": [e["id"] for e in entries], "packages": entries}
 
 
@@ -84,17 +87,22 @@ class Affected(unittest.TestCase):
         self.assertTrue(everything)
         self.assertEqual(split(packages, names), (["eq", "tuner"], []))
 
+    def test_a_crate_used_only_in_tests_affects_its_users(self):
+        packages = packages_from_metadata(metadata(
+            ("conformance", "crates/conformance", []), ("chorus", "plugins/open-chorus", [], ["conformance"])))
+        self.assertEqual(affected(packages, ["crates/conformance/src/lib.rs"]), (False, {"conformance", "chorus"}))
+
     def test_no_change_affects_nothing(self):
         self.check([], False, [])
 
 
-def lock(entries, header="version = 4\n\n"):
-    """A Cargo.lock from {"name version": [dependencies]}. The workspace's own packages have no source."""
+def lock(entries, header="version = 4\n\n", own=PACKAGES):
+    """A Cargo.lock from {"name version": [dependencies]}. The workspace's `own` packages have no source."""
     blocks = []
     for package, deps in entries.items():
         name, version = package.split()
         block = f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
-        if name not in PACKAGES:
+        if name not in own:
             block += f'source = "registry+x"\nchecksum = "{name}{version}"\n'
         if deps:
             block += "dependencies = [\n" + "".join(f' "{d}",\n' for d in deps) + "]\n"
