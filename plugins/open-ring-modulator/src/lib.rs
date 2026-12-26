@@ -298,13 +298,14 @@ impl Default for RingModParams {
                 .with_unit(" oct"),
             lfo_rate: FloatParam::new("LFO rate", 0.5, FloatRange::Skewed { min: 0.02, max: 20.0, factor: FloatRange::skew_factor(-2.0) })
                 .with_unit(" Hz")
-                .with_value_to_string(Arc::new(|v| if v < 1.0 { format!("{v:.3}") } else { format!("{v:.2}") })),
+                .with_value_to_string(Arc::new(|v| if v < 0.9995 { format!("{v:.3}") } else { format!("{v:.2}") })),
             feedback: percent("Feedback", 0.0, 0.0, MAX_FEEDBACK),
             mix: percent("Mix", 1.0, 0.0, 1.0),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
