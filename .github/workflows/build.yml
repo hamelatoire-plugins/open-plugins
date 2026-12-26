@@ -48,8 +48,6 @@ jobs:
       plugins: ${{ steps.affected.outputs.plugins }}
       packaged: ${{ steps.packaged.outputs.packaged }}
       test_args: ${{ steps.affected.outputs.test_args }}
-      macos_runner: ${{ steps.runners.outputs.macos_runner }}
-      macos: ${{ steps.runners.outputs.macos }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
     steps:
       - uses: actions/checkout@v7
@@ -115,33 +113,15 @@ jobs:
           echo "packaged=$packaged" >> "$GITHUB_OUTPUT"
           echo "Packaged: ${packaged:-nothing}"
 
-      # Where the macOS and Windows builds run. macOS uses the org's Mac mini (macos-native), which
-      # keeps its target directory between runs. Everything else uses GitHub's runners, which are
-      # free for a public repository and don't queue behind each other. Pull requests from forks stay
-      # off the Mac mini: their macOS check passes on ubuntu-latest without building. The
-      # repository's setting that requires approval before running workflows from forks is what
-      # actually protects the machine. A pull request doesn't build Windows: its check passes on
+      # Where the Windows build runs. A pull request doesn't build Windows: its check passes on
       # ubuntu-latest.
       - id: runners
-        env:
-          SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          if [[ "$SAME_REPO" == true ]]; then
-            mac='["self-hosted","macos-native"]'
-            macos=true
-          else
-            mac='"ubuntu-latest"'
-            macos=false
-          fi
           windows='"windows-latest"'
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             windows='"ubuntu-latest"'
           fi
-          {
-            echo "macos_runner=$mac"
-            echo "macos=$macos"
-            echo "windows_runner=$windows"
-          } >> "$GITHUB_OUTPUT"
+          echo "windows_runner=$windows" >> "$GITHUB_OUTPUT"
 
   # One job per platform builds every affected plugin in one cargo invocation, so the shared
   # dependencies compile once per job (ADR 0009). With nothing affected, every step is skipped and
@@ -160,9 +140,9 @@ jobs:
     concurrency:
       group: build-job-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
-    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.macos_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && '"macos-26"' || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
     env:
-      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name == 'linux' || matrix.name == 'linux-arm64' || (matrix.name == 'macos-universal' && needs.affected.outputs.macos == 'true')) }}
+      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
@@ -178,22 +158,9 @@ jobs:
       - uses: actions/checkout@v7
         if: env.RUN == 'true'
 
-      # The Mac mini keeps the target directory between runs, outside the checkout (which is
-      # cleaned every run), so most builds compile only what changed. GitHub's runners use the
-      # Actions cache instead.
       - name: Choose the target directory
         if: env.RUN == 'true'
-        env:
-          SELF_HOSTED: ${{ contains(runner.name, 'mac-native') }}
-        run: |
-          if [[ "$SELF_HOSTED" == true ]]; then
-            dir="$HOME/.cache/open-plugins/target-${{ matrix.name }}"
-          else
-            dir="$GITHUB_WORKSPACE/target"
-          fi
-          mkdir -p "$dir"
-          echo "CARGO_TARGET_DIR=$dir" >> "$GITHUB_ENV"
-          echo "SELF_HOSTED=$SELF_HOSTED" >> "$GITHUB_ENV"
+        run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
 
       - name: Install Linux dependencies
         if: env.RUN == 'true' && runner.os == 'Linux'
@@ -209,7 +176,7 @@ jobs:
           targets: ${{ runner.os == 'macOS' && 'x86_64-apple-darwin,aarch64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
-        if: env.RUN == 'true' && env.SELF_HOSTED != 'true'
+        if: env.RUN == 'true'
         with:
           key: ${{ matrix.name }}
 
