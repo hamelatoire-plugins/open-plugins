@@ -21,8 +21,20 @@ fn set<P: Param>(param: &P, value: P::Plain) {
 /// Settles every smoother on its parameter's value, as the wrapper does on activation.
 fn settle(params: &DelayParams) {
     for p in [
-        &params.time, &params.time_right, &params.feedback, &params.low_cut, &params.high_cut, &params.wobble, &params.drive,
-        &params.mod_depth, &params.mod_rate, &params.duck, &params.duck_release, &params.width, &params.mix, &params.output,
+        &params.time,
+        &params.time_right,
+        &params.feedback,
+        &params.low_cut,
+        &params.high_cut,
+        &params.wobble,
+        &params.drive,
+        &params.mod_depth,
+        &params.mod_rate,
+        &params.duck,
+        &params.duck_release,
+        &params.width,
+        &params.mix,
+        &params.output,
     ] {
         p.smoothed.reset(p.value());
     }
@@ -215,8 +227,27 @@ fn saved_parameter_ids_are_still_there() {
     let params = DelayParams::default();
     let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
     for id in [
-        "mode", "sync", "time", "time_r", "division", "division_r", "feedback", "low_cut", "high_cut", "wobble", "drive", "duck",
-        "width", "mix", "output", "bbd", "mod_depth", "mod_rate", "duck_release", "trails", "bypass",
+        "mode",
+        "sync",
+        "time",
+        "time_r",
+        "division",
+        "division_r",
+        "feedback",
+        "low_cut",
+        "high_cut",
+        "wobble",
+        "drive",
+        "duck",
+        "width",
+        "mix",
+        "output",
+        "bbd",
+        "mod_depth",
+        "mod_rate",
+        "duck_release",
+        "trails",
+        "bypass",
     ] {
         assert!(ids.iter().any(|i| i == id), "{id} is missing");
     }
