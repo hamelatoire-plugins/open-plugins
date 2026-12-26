@@ -260,6 +260,7 @@ impl Plugin for PadSampler {
         buffer_config: &BufferConfig,
         _context: &mut impl ActivateContext<Self>,
     ) -> bool {
+        self.params.kit.prepare();
         self.engine.set_sample_rate(buffer_config.sample_rate);
         self.shared
             .aux_outputs
