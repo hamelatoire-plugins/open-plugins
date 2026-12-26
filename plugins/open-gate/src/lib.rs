@@ -163,8 +163,11 @@ fn parse_range(text: &str) -> Option<f32> {
     }
 }
 
+/// Text to a value, as `with_string_to_value` takes it.
+type ReadText = Arc<dyn Fn(&str) -> Option<f32> + Send + Sync>;
+
 /// Reads what `format_hz` writes: Off, "800 Hz" or "1.50 kHz".
-fn parse_hz(off: f32) -> Arc<dyn Fn(&str) -> Option<f32> + Send + Sync> {
+fn parse_hz(off: f32) -> ReadText {
     Arc::new(move |text| {
         let text = text.trim();
         if text.eq_ignore_ascii_case("off") {
