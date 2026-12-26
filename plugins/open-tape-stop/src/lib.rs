@@ -124,14 +124,12 @@ impl Plugin for TapeStop {
         let mut output = [0.0f32; MAX_CHANNELS];
         for mut samples in buffer.iter_samples() {
             let channels = samples.len().min(MAX_CHANNELS);
-            for c in 0..channels {
-                input[c] = samples.get_mut(c).copied().unwrap_or(0.0);
+            for (input, sample) in input.iter_mut().zip(samples.iter_mut()) {
+                *input = *sample;
             }
             transport.process(&settings, &input[..channels], &mut output[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = output[c];
-                }
+            for (sample, output) in samples.iter_mut().zip(&output) {
+                *sample = *output;
             }
         }
         ProcessStatus::Normal
