@@ -56,3 +56,14 @@ The goal: this repository is the only one with code, and the release homes are a
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. Each plugin's last release in its release home carries it.
 - [ ] A year or more after the last of those releases, archive each release home, its README saying where the plugin is now.
+
+## Plugin features
+
+New features for plugins already here. They aren't part of the move and can be done at any time.
+
+- [ ] Open Step Sequencer can load samples and play them from its steps, so a pattern makes sound without a synth after it. Its ADR 0006 turned down a built-in sound, so that ADR changes first. To settle there:
+  - What a sample belongs to: the whole plugin, a pattern, a step or a note. The lanes are settings of one line of notes (pitch, velocity, gate), not separate drums.
+  - Whether the MIDI output keeps playing alongside the samples.
+  - What the Audio Unit does. The VST3 and CLAP already have a stereo output, silent today, but the AU is a MIDI processor (`aumi`), and its type can't change. Samples in Logic may need a second AU beside it.
+  - Whether samples are embedded in the session, as in Open Pad Sampler (its ADR 0004), and whether the two share its loading and playback code as a crate (ADR 0005).
+  - Whatever is chosen, saved sessions open and play as before, and the plugin IDs, the `patterns` format and the audio layouts still work (ADR 0010).
