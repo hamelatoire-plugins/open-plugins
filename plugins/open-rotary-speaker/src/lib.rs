@@ -199,7 +199,8 @@ impl Plugin for OpenRotarySpeaker {
             let settings = params.settings();
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
-                input[c] = samples.get_mut(c).copied().unwrap_or(0.0);
+                // Non-finite input is silence.
+                input[c] = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
             engine.process(&settings, &input[..channels], &mut output[..channels]);
             for c in 0..channels {
