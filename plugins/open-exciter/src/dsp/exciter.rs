@@ -204,9 +204,7 @@ mod tests {
     const SR: f32 = 48_000.0;
 
     fn sine(hz: f32, amplitude: f32, n: usize) -> Vec<f32> {
-        (0..n)
-            .map(|i| amplitude * (2.0 * std::f32::consts::PI * hz * i as f32 / SR).sin())
-            .collect()
+        (0..n).map(|i| amplitude * (2.0 * std::f32::consts::PI * hz * i as f32 / SR).sin()).collect()
     }
 
     /// Runs a mono signal through the exciter with the given settings.
