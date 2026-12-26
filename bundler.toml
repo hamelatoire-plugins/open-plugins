@@ -138,3 +138,5 @@ name = "OpenTapeStop"
 name = "Tuner"
 [auto_pitch]
 name = "AutoPitch"
+[bass-pedalboard]
+name = "OpenBassPedalboard"
