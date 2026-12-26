@@ -6,30 +6,20 @@ use crate::presets::{current, KEPT, PRESETS};
 use user_presets::{Factory, PresetMenu};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
+use look::{choice, panel, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
     EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
-const GRID: Color32 = Color32::from_rgb(44, 53, 66);
-const FAINT: Color32 = Color32::from_rgb(30, 37, 47);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(220);
-const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
 const REDUCTION: Color32 = Color32::from_rgb(240, 130, 70);
-const LEVEL: Color32 = Color32::from_rgb(90, 200, 130);
-const HOT: Color32 = Color32::from_rgb(235, 80, 70);
 const PRE: Color32 = Color32::from_rgb(110, 120, 135);
-const DIM: Color32 = Color32::from_gray(80);
-const SOLO: Color32 = Color32::from_rgb(230, 200, 80);
 const BAND_COLORS: [Color32; BANDS] = [
     Color32::from_rgb(235, 110, 110),
     Color32::from_rgb(120, 210, 140),
@@ -69,14 +59,7 @@ pub fn create(
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        MultibandEditor {
-            presets: PresetMenu::new(OpenMultibandCompressor::NAME, OpenMultibandCompressor::CLAP_ID, &KEPT, params.user_preset.clone()),
-            params,
-            shared,
-            gui: None,
-            meters: Meters::default(),
-            spectrum: SpectrumView::default(),
-        },
+        MultibandEditor::new(params, shared),
     )
 }
 
@@ -162,11 +145,7 @@ impl NiceEguiApp for MultibandEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         self.presets.refresh();
         Ok(())
@@ -177,6 +156,24 @@ impl NiceEguiApp for MultibandEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl MultibandEditor {
+    fn new(params: Arc<MultibandParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            presets: PresetMenu::new(OpenMultibandCompressor::NAME, OpenMultibandCompressor::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: None,
+            meters: Meters::default(),
+            spectrum: SpectrumView::default(),
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -193,13 +190,13 @@ impl NiceEguiApp for MultibandEditor {
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("OPEN MULTIBAND COMPRESSOR").size(17.0).strong().color(Color32::from_gray(225)));
+                        title(ui, &THEME, "OPEN MULTIBAND COMPRESSOR");
                         ui.add_space(20.0);
                         view_switch(ui, params);
                         ui.add_space(20.0);
                         preset_menu(ui, gui, params, &mut self.presets);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new("no latency").color(LABEL))
+                            ui.label(RichText::new("no latency").color(THEME.label))
                                 .on_hover_text("The crossovers are minimum-phase filters, so nothing is delayed");
                         });
                     });
@@ -240,7 +237,7 @@ fn view_switch(ui: &mut egui::Ui, params: &MultibandParams) {
         ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
         ("ADVANCED", true, "Every control: each band's knee, attack and release, input, stereo link and detection"),
     ] {
-        if ui.add_sized([84.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
+        if choice(ui, advanced == value, text, hover, 84.0).clicked() {
             params.advanced_view.store(value, Ordering::Relaxed);
         }
     }
@@ -250,18 +247,12 @@ fn view_switch(ui: &mut egui::Ui, params: &MultibandParams) {
 /// shows the matching preset, or "Custom" once a knob moves. A factory preset is applied through
 /// the host like any knob move.
 fn preset_menu(ui: &mut egui::Ui, gui: &GuiContext, params: &MultibandParams, presets: &mut PresetMenu) {
-    ui.label(RichText::new("PRESET").color(LABEL));
+    ui.label(RichText::new("PRESET").color(THEME.label));
     let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
     let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
     if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
         preset.apply(params, gui);
     }
-}
-
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
 }
 
 fn x_of(plot: Rect, freq: f32) -> f32 {
@@ -301,9 +292,9 @@ fn spectrum_view(
     view: &mut SpectrumView,
 ) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let plot = Rect::from_min_max(rect.min + Vec2::new(34.0, 10.0), rect.max - Vec2::new(10.0, 22.0));
-    painter.rect_filled(plot, 0.0, GRAPH);
+    painter.rect_filled(plot, 0.0, THEME.graph);
     let freqs = params.crossovers();
     let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
 
@@ -355,17 +346,17 @@ fn spectrum_view(
                 continue;
             }
             let x = x_of(plot, freq);
-            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if m == 1 { GRID } else { FAINT }));
+            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if m == 1 { THEME.grid } else { THEME.faint }));
             if matches!(m, 1 | 2 | 5) {
                 let text = if freq >= 1000.0 { format!("{}k", freq / 1000.0) } else { format!("{freq}") };
-                painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(10.0), DIM);
+                painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(10.0), THEME.dim);
             }
         }
     }
     for db in [12.0, 0.0, -12.0, -24.0, -36.0] {
         let y = curve_y(plot, db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
-        painter.text(Pos2::new(plot.left() - 5.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}").replace("+0", "0"), FontId::proportional(10.0), DIM);
+        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }));
+        painter.text(Pos2::new(plot.left() - 5.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}").replace("+0", "0"), FontId::proportional(10.0), THEME.dim);
     }
 
     let painter = ui.painter_at(plot);
@@ -391,8 +382,8 @@ fn spectrum_view(
         fill_under(&painter, &points, plot.bottom(), PRE.gamma_multiply(0.3));
         smoother.curve(post, *bin_hz, fs, SPECTRUM_SMOOTHING, SPECTRUM_SLOPE, post_curve);
         let points: Vec<Pos2> = post_curve.iter().enumerate().map(|(i, &db)| Pos2::new(x_at(i), spectrum_y(plot, db))).collect();
-        fill_under(&painter, &points, plot.bottom(), ACCENT.gamma_multiply(0.18));
-        painter.add(Shape::line(points, Stroke::new(1.0, ACCENT.gamma_multiply(0.6))));
+        fill_under(&painter, &points, plot.bottom(), THEME.accent.gamma_multiply(0.18));
+        painter.add(Shape::line(points, Stroke::new(1.0, THEME.accent.gamma_multiply(0.6))));
     }
 
     // Each band's filter shape, moved by its gain: makeup minus the gain reduction now.
@@ -405,7 +396,7 @@ fn spectrum_view(
                 Pos2::new(x_at(c), curve_y(plot, crossover::band_response_db(i, freqs, f, sample_rate) + gain))
             })
             .collect();
-        let color = if band.bypass.value() { DIM } else { BAND_COLORS[i] };
+        let color = if band.bypass.value() { THEME.dim } else { BAND_COLORS[i] };
         painter.add(Shape::line(points, Stroke::new(1.5, color)));
     }
 
@@ -413,7 +404,7 @@ fn spectrum_view(
     for i in 0..SPLITS {
         let x = x_of(plot, freqs[i]);
         let hot = hovered == Some(i) || view.dragging == Some(i);
-        let color = if hot { Color32::WHITE } else { TEXT.gamma_multiply(0.6) };
+        let color = if hot { Color32::WHITE } else { THEME.text.gamma_multiply(0.6) };
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(if hot { 2.0 } else { 1.0 }, color));
         let knob = Pos2::new(x, plot.top() + 16.0);
         painter.circle_filled(knob, if hot { 8.0 } else { 7.0 }, color);
@@ -450,7 +441,7 @@ fn fill_under(painter: &egui::Painter, points: &[Pos2], bottom: f32, color: Colo
 /// Input and output peak meters.
 fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     let bars = Rect::from_min_max(rect.min + Vec2::new(16.0, 34.0), rect.max - Vec2::new(16.0, 30.0));
     let column = bars.width() / 2.0;
@@ -462,29 +453,29 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
         for (c, &db) in values[..channels].iter().enumerate() {
             let left = area.left() + 10.0 + c as f32 * (width + 4.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, GRAPH);
+            painter.rect_filled(bar, 2.0, THEME.graph);
             let fill = Rect::from_min_max(Pos2::new(bar.left(), y_of_level(db)), bar.max);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { SOLO } else { LEVEL };
+            let color = THEME.level_color(db);
             painter.rect_filled(fill, 2.0, color);
         }
         let y0 = y_of_level(0.0);
-        painter.line_segment([Pos2::new(area.left() + 6.0, y0), Pos2::new(area.right() - 16.0, y0)], Stroke::new(1.0, LABEL));
-        painter.text(Pos2::new(area.center().x - 6.0, rect.top() + 12.0), Align2::CENTER_TOP, title, FontId::proportional(12.0), LABEL);
+        painter.line_segment([Pos2::new(area.left() + 6.0, y0), Pos2::new(area.right() - 16.0, y0)], Stroke::new(1.0, THEME.label));
+        painter.text(Pos2::new(area.center().x - 6.0, rect.top() + 12.0), Align2::CENTER_TOP, title, FontId::proportional(12.0), THEME.label);
         let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
         let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(Pos2::new(area.center().x - 6.0, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), TEXT);
+        painter.text(Pos2::new(area.center().x - 6.0, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), THEME.text);
     };
     level_meter(0, "IN", &meters.input);
     level_meter(1, "OUT", &meters.output);
     for db in [-6.0, -12.0, -24.0, -48.0] {
         let y = y_of_level(db);
-        painter.text(Pos2::new(rect.center().x - 6.0, y), Align2::CENTER_CENTER, format!("{db:.0}"), FontId::proportional(9.0), DIM);
+        painter.text(Pos2::new(rect.center().x - 6.0, y), Align2::CENTER_CENTER, format!("{db:.0}"), FontId::proportional(9.0), THEME.dim);
     }
 }
 
 fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &MultibandParams, advanced: bool) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
-    ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "GLOBAL", FontId::proportional(12.0), LABEL);
+    panel(ui.painter(), rect, THEME.panel);
+    ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "GLOBAL", FontId::proportional(12.0), THEME.label);
     let input = (&params.input, "INPUT", "Gain before the crossover, to drive the bands harder or softer");
     let output = (&params.output, "OUTPUT", "Gain after everything else");
     let mix = (&params.mix, "MIX", "The compressed sound against the dry one, for parallel compression. The dry sound gets the crossover's phase shift, so the two blend without comb filtering");
@@ -496,7 +487,7 @@ fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
             Pos2::new(rect.left() + cell.x * (i % 2) as f32, rect.top() + 30.0 + cell.y * (i / 2) as f32),
             cell,
         );
-        knob(ui, setter, param, label, hover, true, area, ACCENT);
+        Knob::new(param, label).hover(hover).from_zero().show(ui, setter, &THEME, area);
     }
     if !advanced {
         hidden_changes_note(ui, Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.top() + 126.0), rect.max - Vec2::new(12.0, 6.0)), params);
@@ -508,10 +499,10 @@ fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     let detection = params.detection.value();
     let hover = "Peak reacts to every peak. RMS follows the average level, gentler on the low band";
     ui.horizontal(|ui| {
-        ui.add_sized([64.0, 22.0], egui::Label::new(RichText::new("Detection").color(TEXT))).on_hover_text(hover);
+        ui.add_sized([64.0, 22.0], egui::Label::new(RichText::new("Detection").color(THEME.text))).on_hover_text(hover);
         for (text, value) in [("PEAK", DetectionParam::Peak), ("RMS", DetectionParam::Rms)] {
             let selected = detection == value;
-            if ui.add_sized([60.0, 22.0], egui::Button::selectable(selected, text)).on_hover_text(hover).clicked() && !selected {
+            if choice(ui, selected, text, hover, 60.0).clicked() && !selected {
                 set(setter, &params.detection, value);
             }
         }
@@ -540,7 +531,7 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
     let band: &BandParams = &params.bands[index];
     let color = BAND_COLORS[index];
     let painter = ui.painter().clone();
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     painter.rect_filled(Rect::from_min_size(rect.min, Vec2::new(rect.width(), 3.0)), 2.0, color);
     let freqs = params.crossovers();
     let range = match index {
@@ -549,7 +540,7 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
         _ => format!("above {}", hz_to_string(freqs[1])),
     };
     painter.text(rect.left_top() + Vec2::new(12.0, 10.0), Align2::LEFT_TOP, BAND_NAMES[index].to_uppercase(), FontId::proportional(14.0), color);
-    painter.text(rect.left_top() + Vec2::new(12.0, 28.0), Align2::LEFT_TOP, range, FontId::proportional(11.0), LABEL);
+    painter.text(rect.left_top() + Vec2::new(12.0, 28.0), Align2::LEFT_TOP, range, FontId::proportional(11.0), THEME.label);
 
     // Solo, mute and bypass, top right.
     let buttons = Rect::from_min_max(Pos2::new(rect.right() - 118.0, rect.top() + 10.0), Pos2::new(rect.right() - 8.0, rect.top() + 34.0));
@@ -557,14 +548,14 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
     child.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let toggles: [(&BoolParam, &str, &str, Color32); 3] = [
-            (&band.solo, "S", "Solo: hear only the soloed bands (the Mix knob is ignored while one is)", SOLO),
-            (&band.mute, "M", "Mute: leave this band out of the compressed sound", HOT),
-            (&band.bypass, "B", "Bypass: pass this band without compression or makeup", ACCENT),
+            (&band.solo, "S", "Solo: hear only the soloed bands (the Mix knob is ignored while one is)", THEME.warn),
+            (&band.mute, "M", "Mute: leave this band out of the compressed sound", THEME.clip),
+            (&band.bypass, "B", "Bypass: pass this band without compression or makeup", THEME.accent),
         ];
         for (param, text, hover, on_color) in toggles {
             let on = param.value();
-            let button = egui::Button::new(RichText::new(text).strong().color(if on { Color32::BLACK } else { TEXT }))
-                .fill(if on { on_color } else { GRAPH })
+            let button = egui::Button::new(RichText::new(text).strong().color(if on { Color32::BLACK } else { THEME.text }))
+                .fill(if on { on_color } else { THEME.graph })
                 .min_size(Vec2::new(32.0, 22.0));
             if ui.add(button).on_hover_text(hover).clicked() {
                 set(setter, param, !on);
@@ -574,16 +565,16 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
 
     // The gain reduction meter down the left.
     let meter = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.top() + 66.0), Pos2::new(rect.left() + 26.0, rect.bottom() - 30.0));
-    painter.rect_filled(meter, 2.0, GRAPH);
+    painter.rect_filled(meter, 2.0, THEME.graph);
     let depth = (-reduction).clamp(0.0, REDUCTION_RANGE) / REDUCTION_RANGE * meter.height();
     painter.rect_filled(Rect::from_min_max(meter.min, Pos2::new(meter.right(), meter.top() + depth)), 2.0, REDUCTION);
     for db in [6.0, 12.0, 18.0] {
         let y = meter.top() + db / REDUCTION_RANGE * meter.height();
-        painter.line_segment([Pos2::new(meter.right(), y), Pos2::new(meter.right() + 4.0, y)], Stroke::new(1.0, DIM));
+        painter.line_segment([Pos2::new(meter.right(), y), Pos2::new(meter.right() + 4.0, y)], Stroke::new(1.0, THEME.dim));
     }
     let text = if reduction > -0.05 { "0.0".to_owned() } else { format!("{reduction:.1}") };
     painter.text(Pos2::new(meter.center().x + 4.0, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, text, FontId::proportional(11.0), REDUCTION);
-    painter.text(Pos2::new(meter.center().x, meter.top() - 4.0), Align2::CENTER_BOTTOM, "GR", FontId::proportional(10.0), LABEL);
+    painter.text(Pos2::new(meter.center().x, meter.top() - 4.0), Align2::CENTER_BOTTOM, "GR", FontId::proportional(10.0), THEME.label);
 
     let enabled = !band.bypass.value();
     let threshold = (&band.threshold, "THRESHOLD", "The level where this band starts compressing");
@@ -609,82 +600,34 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
             Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32),
             cell,
         );
-        knob(ui, setter, param, label, hover, enabled, cell_rect, color);
+        Knob::new(param, label).hover(hover).from_zero().active(enabled).color(color).show(ui, setter, &THEME, cell_rect);
     }
 }
 
-/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it.
-#[allow(clippy::too_many_arguments)]
-fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, hover: &str, enabled: bool, area: Rect, color: Color32) {
-    let size = 44.0;
-    let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + 6.0 + size / 2.0), Vec2::splat(size));
-    let id = ui.scope_id().with((label, param.name()));
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
 
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, advanced, picture) in
+            [(MIN_SIZE, false, "multiband-compressor-simple"), (MIN_SIZE, true, "multiband-compressor-smallest"), (WINDOW_SIZE, true, "multiband-compressor")]
+        {
+            let plugin = crate::OpenMultibandCompressor::default();
+            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+            let mut editor = MultibandEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            let hidden = ["INPUT: ", "STEREO LINK: "].into_iter().filter(|_| advanced);
+            for control in ["OUTPUT: ", "MIX: "].into_iter().chain(hidden) {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    let painter = ui.painter();
-    let centre = knob_rect.center();
-    let radius = size / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * PI, 1.5 * PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    // Knobs whose range has zero inside it, like Makeup, fill from zero.
-    let zero = param.preview_normalized(0.0);
-    let origin = if zero > 0.0 && zero < 1.0 && param.preview_plain(zero) == 0.0 { zero } else { 0.0 };
-    let accent = if !enabled {
-        DIM
-    } else if value < origin {
-        REDUCTION
-    } else {
-        color
-    };
-    painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0, GRID)));
-    painter.add(Shape::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0, accent)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(centre, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [centre + Vec2::angled(angle) * (radius - 14.0), centre + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0, if enabled { Color32::WHITE } else { DIM }),
-    );
-
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 4.0),
-        Align2::CENTER_TOP,
-        label,
-        FontId::proportional(11.0),
-        if enabled { Color32::from_gray(225) } else { DIM },
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 19.0),
-        Align2::CENTER_TOP,
-        param.to_string(),
-        FontId::proportional(11.0),
-        if enabled { LABEL } else { DIM },
-    );
 }
