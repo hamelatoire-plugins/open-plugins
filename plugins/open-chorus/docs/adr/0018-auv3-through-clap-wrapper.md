@@ -6,6 +6,7 @@ Some hosts load only AUv3 extensions, which run out of process in a sandbox. cla
 
 - `au/CMakeLists.txt` adds an appex and the host app that carries it, only under the Xcode generator. `au/build-auv3.sh` builds `target/bundled/OpenChorus AUv3.app`; it needs Xcode, and macOS 12 or later.
 - `au/clap-wrapper-main-thread.patch` makes clap-wrapper's CLAP thread check answer for AppKit's main thread only. Without it nice-plug touches its editor window from an XPC queue and the extension aborts.
+- `au/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore. Around a reset the host saves and restores the AU's state, and clap-wrapper then refreshed its value cache from the plugin, which had snapped or rounded the value, so `auval` sometimes failed "Parameter did not retain set value when Initialized". The cache now keeps the host's value when the plugin shows it as it shows its own. Drop it once clap-wrapper does the same.
 - `au/auv3.entitlements` allows the sandbox and network client access, for the update check (ADR 0016).
 - CI registers the extension with `pluginkit` and runs `auval -v aufx Chr3 Hmlt`.
 - The macOS installer (ADR 0012) has a fourth choice that installs the app to `/Applications`. The installer runs no scripts, so the user opens the app once to register the extension.

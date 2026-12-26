@@ -11,6 +11,7 @@ Some hosts load only AUv3 extensions. The AUv3 is the same universal CLAP as the
 - `au/CMakeLists.txt` adds the appex and the host app that carries it, only under the Xcode generator. `au/build-auv3.sh` builds `target/bundled/IRLoader AUv3.app` and signs it from the inside out. It needs Xcode.
 - `au/auv3.entitlements`: macOS registers only a sandboxed appex, with user-selected files and network client access (for the update check, ADR 0012).
 - `au/clap-wrapper-main-thread.patch`, applied to both Audio Units, makes clap-wrapper's CLAP thread check answer for AppKit's main thread only. The AUv3 calls the plugin from other queues while claiming the main thread, and nice-plug then touches the editor from there. Drop it once clap-wrapper or nice-plug handles that.
+- `au/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore. Around a reset the host saves and restores the AU's state, and clap-wrapper then refreshed its value cache from the plugin, which had snapped or rounded the value, so `auval` sometimes failed "Parameter did not retain set value when Initialized". The cache now keeps the host's value when the plugin shows it as it shows its own. Drop it once clap-wrapper does the same.
 - The macOS installer has an **Audio Unit v3** choice that puts the app in `/Applications`; open it once so macOS lists the extension.
 - CI builds it, registers it and runs `auval -v aufx Irl3 Hmlt`.
 
