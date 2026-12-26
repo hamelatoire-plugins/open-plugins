@@ -204,22 +204,14 @@ impl Default for AnalyzerParams {
             averaging: FloatParam::new(
                 "Averaging",
                 400.0,
-                FloatRange::Skewed {
-                    min: 0.0,
-                    max: 5000.0,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: 0.0, max: 5000.0, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_step_size(1.0)
             .with_unit(" ms"),
             smoothing: FloatParam::new(
                 "Smoothing",
                 1.0 / 12.0,
-                FloatRange::Skewed {
-                    min: 0.0,
-                    max: 1.0,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: 0.0, max: 1.0, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_value_to_string(Arc::new(format_octaves))
             .with_string_to_value(Arc::new(parse_octaves)),
@@ -227,16 +219,7 @@ impl Default for AnalyzerParams {
                 .with_step_size(0.5)
                 .with_unit(" dB/oct")
                 .with_value_to_string(Arc::new(format_half_step)),
-            range: FloatParam::new(
-                "Range",
-                -90.0,
-                FloatRange::Linear {
-                    min: -140.0,
-                    max: -30.0,
-                },
-            )
-            .with_step_size(1.0)
-            .with_unit(" dB"),
+            range: FloatParam::new("Range", -90.0, FloatRange::Linear { min: -140.0, max: -30.0 }).with_step_size(1.0).with_unit(" dB"),
             channel: EnumParam::new("Channel", Channel::Mid),
             view: EnumParam::new("View", View::Spectrum),
             resolution: EnumParam::new("Resolution", Resolution::Normal),
@@ -247,11 +230,7 @@ impl Default for AnalyzerParams {
             sonogram_span: FloatParam::new(
                 "Sonogram Time",
                 10.0,
-                FloatRange::Skewed {
-                    min: 2.0,
-                    max: 60.0,
-                    factor: FloatRange::skew_factor(-1.5),
-                },
+                FloatRange::Skewed { min: 2.0, max: 60.0, factor: FloatRange::skew_factor(-1.5) },
             )
             .with_step_size(0.1)
             .with_unit(" s"),
@@ -297,11 +276,7 @@ impl SpectrumPlugin {
             *local = 0.0;
         }
         let [ll, rr, lr] = self.stereo;
-        let correlation = if ll * rr > 1e-12 {
-            (lr / (ll * rr).sqrt()).clamp(-1.0, 1.0)
-        } else {
-            1.0
-        };
+        let correlation = if ll * rr > 1e-12 { (lr / (ll * rr).sqrt()).clamp(-1.0, 1.0) } else { 1.0 };
         self.shared.correlation.store(correlation, Ordering::Relaxed);
 
         // Never wait for the editor here: it's fine to skip a frame.
@@ -379,12 +354,7 @@ impl Plugin for SpectrumPlugin {
         self.peak = [0.0; 2];
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Non-finite input is silence.
         for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
             if !sample.is_finite() {
@@ -422,10 +392,7 @@ impl Plugin for SpectrumPlugin {
                 Channel::Right => right,
                 Channel::Side => 0.5 * (left - right),
             };
-            let measured = self
-                .analyzer
-                .as_mut()
-                .is_some_and(|analyzer| analyzer.push(sample, averaging));
+            let measured = self.analyzer.as_mut().is_some_and(|analyzer| analyzer.push(sample, averaging));
             if measured {
                 self.publish();
             }
@@ -440,18 +407,13 @@ impl ClapPlugin for SpectrumPlugin {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A real-time spectrum analyzer");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Analyzer,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for SpectrumPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireSpctr";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
 }
 
 #[cfg(test)]
