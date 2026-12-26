@@ -149,7 +149,8 @@ impl Default for AutoPitchParams {
                 .with_unit(" cents"),
             detune: FloatParam::new("Detune", 0.0, FloatRange::Linear { min: -100.0, max: 100.0 })
                 .with_step_size(1.0)
-                .with_unit(" cents"),
+                .with_unit(" cents")
+                .with_value_to_string(formatters::v2s_f32_rounded(0)),
             reference: FloatParam::new("Reference", 440.0, FloatRange::Linear { min: 415.0, max: 466.0 })
                 .with_step_size(0.1)
                 .with_unit(" Hz"),
@@ -321,7 +322,8 @@ impl AutoPitch {
         let (mut wet, mut dry) = ([0.0; MAX_CHANNELS], [0.0; MAX_CHANNELS]);
         for i in 0..frames {
             for (c, x) in input[..count].iter_mut().enumerate() {
-                *x = channels[c][i];
+                // Non-finite input is silence.
+                *x = if channels[c][i].is_finite() { channels[c][i] } else { 0.0 };
             }
             let formant = 2f32.powf(params.formant.smoothed.next() / 12.0);
             let mix = params.mix.smoothed.next();
