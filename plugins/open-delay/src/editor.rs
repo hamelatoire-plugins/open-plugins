@@ -2,18 +2,17 @@ use crate::accessibility;
 use crate::echo::{echo_taps, mix_gains, Mode, MAX_TIME_MS};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use user_presets::{Factory, PresetMenu};
 use crate::{ms_to_string, DelayParams, ModeParam, OpenDelay, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -145,26 +144,24 @@ impl NiceEguiApp for DelayEditor {
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 150.0, top.top()), top.max);
-                    let taps_rect = Rect::from_min_max(top.min, Pos2::new(meters_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 150.0, top.top()), top.max);
+                let taps_rect = Rect::from_min_max(top.min, Pos2::new(meters_rect.left() - gap, top.bottom()));
 
-                    taps_view(ui, taps_rect, params, shared, meters.duck, advanced);
-                    level_meters(ui, meters_rect, meters, shared, params);
-                    controls(ui, setter, bottom, params, shared, advanced);
-                });
+                taps_view(ui, taps_rect, params, shared, meters.duck, advanced);
+                level_meters(ui, meters_rect, meters, shared, params);
+                controls(ui, setter, bottom, params, shared, advanced);
             });
+        });
     }
 }
 
@@ -271,7 +268,16 @@ fn nice_step(span: f32, lines: f32) -> f32 {
     let raw = span / lines;
     let power = 10f32.powf(raw.log10().floor());
     let m = raw / power;
-    power * if m < 1.5 { 1.0 } else if m < 3.5 { 2.0 } else if m < 7.5 { 5.0 } else { 10.0 }
+    power
+        * if m < 1.5 {
+            1.0
+        } else if m < 3.5 {
+            2.0
+        } else if m < 7.5 {
+            5.0
+        } else {
+            10.0
+        }
 }
 
 /// The echoes of one hit: the dry hit at 0, then each echo, left above the line and right
@@ -307,7 +313,13 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
             let bar = i % 4 == 0;
             painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if bar { GRID } else { FAINT }));
             if bar && i > 0 {
-                painter.text(Pos2::new(x + 3.0, plot.bottom() + 4.0), Align2::LEFT_TOP, format!("bar {}", i / 4 + 1), FontId::proportional(10.0), DIM);
+                painter.text(
+                    Pos2::new(x + 3.0, plot.bottom() + 4.0),
+                    Align2::LEFT_TOP,
+                    format!("bar {}", i / 4 + 1),
+                    FontId::proportional(10.0),
+                    DIM,
+                );
             }
             i += every;
         }
@@ -414,7 +426,8 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     painter.rect_filled(rect, 6.0, PANEL);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
-    let mix_bar = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
+    let mix_bar =
+        Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
     let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_bar.top() - 44.0));
     let column = bars.width() / 3.0;
     let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
@@ -425,7 +438,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -487,14 +506,35 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
     let sync = params.sync.value();
     let (left_label, right_label) = if dual { ("LEFT", "RIGHT") } else { ("TIME", "RIGHT") };
     if sync {
-        knob(ui, setter, &params.division, left_label, "The delay as a note length at the host's tempo. A bar is four beats", true, 0.0, knob_area(time_rect, 0));
-        knob(ui, setter, &params.division_right, right_label, "The right side's note length, in Dual mode", dual, 0.0, knob_area(time_rect, 1));
+        knob(
+            ui,
+            setter,
+            &params.division,
+            left_label,
+            "The delay as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            knob_area(time_rect, 0),
+        );
+        knob(
+            ui,
+            setter,
+            &params.division_right,
+            right_label,
+            "The right side's note length, in Dual mode",
+            dual,
+            0.0,
+            knob_area(time_rect, 1),
+        );
     } else {
         knob(ui, setter, &params.time, left_label, "The delay time. Type a value like 375 ms or 1.2 s", true, 0.0, knob_area(time_rect, 0));
         knob(ui, setter, &params.time_right, right_label, "The right side's delay time, in Dual mode", dual, 0.0, knob_area(time_rect, 1));
     }
     {
-        let area = Rect::from_min_max(Pos2::new(time_rect.left() + cell * 2.0 + 4.0, time_rect.top() + 34.0), Pos2::new(time_rect.right() - 6.0, time_rect.top() + 100.0));
+        let area = Rect::from_min_max(
+            Pos2::new(time_rect.left() + cell * 2.0 + 4.0, time_rect.top() + 34.0),
+            Pos2::new(time_rect.right() - 6.0, time_rect.top() + 100.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
         child.spacing_mut().button_padding.x = 1.0;
@@ -519,23 +559,93 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
 
     if advanced {
         header_toggle(ui, setter, &params.bbd, "BBD", "Voices the loop as a bucket-brigade chip: each repeat is sampled at the chip's clock and band-limited, so long delays are darker", loop_rect);
-        header_toggle(ui, setter, &params.trails, "TRAILS", "When the host bypasses the plugin, the echoes ring out instead of stopping", out_rect);
-        knob(ui, setter, &params.wobble, "WOW", "Wow and flutter: the tape's speed wobbles, bending the echoes' pitch", true, 0.0, knob_area(tape_rect, 0));
-        knob(ui, setter, &params.drive, "DRIVE", "Tape saturation in the loop: rounds off loud repeats, more with each pass", true, 0.0, knob_area(tape_rect, 1));
+        header_toggle(
+            ui,
+            setter,
+            &params.trails,
+            "TRAILS",
+            "When the host bypasses the plugin, the echoes ring out instead of stopping",
+            out_rect,
+        );
+        knob(
+            ui,
+            setter,
+            &params.wobble,
+            "WOW",
+            "Wow and flutter: the tape's speed wobbles, bending the echoes' pitch",
+            true,
+            0.0,
+            knob_area(tape_rect, 0),
+        );
+        knob(
+            ui,
+            setter,
+            &params.drive,
+            "DRIVE",
+            "Tape saturation in the loop: rounds off loud repeats, more with each pass",
+            true,
+            0.0,
+            knob_area(tape_rect, 1),
+        );
 
         let modulated = params.mod_depth.value() > 0.0;
-        knob(ui, setter, &params.mod_depth, "DEPTH", "Sweeps the delay time by this much, so the echoes' pitch bends like a chorus", true, 0.0, knob_area(mod_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.mod_depth,
+            "DEPTH",
+            "Sweeps the delay time by this much, so the echoes' pitch bends like a chorus",
+            true,
+            0.0,
+            knob_area(mod_rect, 0),
+        );
         knob(ui, setter, &params.mod_rate, "RATE", "How fast the modulation sweeps", modulated, 0.0, knob_area(mod_rect, 1));
 
         let ducked = params.duck.value() > 0.0;
-        knob(ui, setter, &params.duck, "DUCK", "Pushes the echoes down while you play, and lets them back up in the gaps", true, 0.0, knob_area(out_rect, 0));
-        knob(ui, setter, &params.duck_release, "RELEASE", "How fast the ducked echoes come back up once you stop", ducked, 0.0, knob_area(out_rect, 1));
+        knob(
+            ui,
+            setter,
+            &params.duck,
+            "DUCK",
+            "Pushes the echoes down while you play, and lets them back up in the gaps",
+            true,
+            0.0,
+            knob_area(out_rect, 0),
+        );
+        knob(
+            ui,
+            setter,
+            &params.duck_release,
+            "RELEASE",
+            "How fast the ducked echoes come back up once you stop",
+            ducked,
+            0.0,
+            knob_area(out_rect, 1),
+        );
         let unity = params.width.preview_normalized(1.0);
-        knob(ui, setter, &params.width, "WIDTH", "The echoes' stereo width. 0% is mono, 200% twice as wide", stereo, unity, knob_area(out_rect, 2));
+        knob(
+            ui,
+            setter,
+            &params.width,
+            "WIDTH",
+            "The echoes' stereo width. 0% is mono, 200% twice as wide",
+            stereo,
+            unity,
+            knob_area(out_rect, 2),
+        );
     }
     // Mix and Output follow Duck, Release and Width, or start the section in the simple view.
     let first = if advanced { 3 } else { 0 };
-    knob(ui, setter, &params.mix, "MIX", "Dry against wet: the dry stays full up to 50%, the wet is full from 50%. 0% is the dry signal untouched", true, 0.0, knob_area(out_rect, first));
+    knob(
+        ui,
+        setter,
+        &params.mix,
+        "MIX",
+        "Dry against wet: the dry stays full up to 50%, the wet is full from 50%. 0% is the dry signal untouched",
+        true,
+        0.0,
+        knob_area(out_rect, first),
+    );
     let zero = params.output.preview_normalized(0.0);
     knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, first + 1));
 }
@@ -601,9 +711,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {

@@ -32,10 +32,7 @@ pub const PRESETS: [Preset; 12] = [
     Preset {
         name: "Harmonic Shimmer",
         description: "The lows and highs swap places, for a phasey, vocal wobble on guitar or keys",
-        values: &[
-            ("mode", 0.0), ("shape", 0.0), ("sync", 0.0), ("rate", 4.5), ("depth", 0.75),
-            ("harmonic", 1.0), ("crossover", 700.0),
-        ],
+        values: &[("mode", 0.0), ("shape", 0.0), ("sync", 0.0), ("rate", 4.5), ("depth", 0.75), ("harmonic", 1.0), ("crossover", 700.0)],
     },
     Preset {
         name: "Stereo Bounce",
@@ -108,9 +105,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.
@@ -135,8 +133,8 @@ pub fn current(params: &dyn Params) -> Option<&'static Preset> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{DivisionParam, ModeParam, ShapeParam, TremoloParams};
     use crate::lfo::Rate;
+    use crate::{DivisionParam, ModeParam, ShapeParam, TremoloParams};
 
     /// Sets every parameter a preset sets, the way the host does when the editor applies it.
     fn load(params: &TremoloParams, preset: &Preset) {

@@ -12,8 +12,8 @@ pub mod space;
 pub mod sync;
 
 use reverb::{
-    BlockSettings, Reverb, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DECAY_S, MAX_MOD_HZ,
-    MAX_PREDELAY_MS, MIN_DECAY_S, MIN_MOD_HZ,
+    BlockSettings, Reverb, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DECAY_S, MAX_MOD_HZ, MAX_PREDELAY_MS,
+    MIN_DECAY_S, MIN_MOD_HZ,
 };
 use space::Space;
 use sync::{tempo_or_default, Division};
@@ -396,12 +396,7 @@ impl Plugin for OpenReverb {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -454,12 +449,7 @@ impl ClapPlugin for OpenReverb {
         Some("An algorithmic stereo reverb: rooms, chambers, halls, plates, spaces and a gated mode, with freeze and ducking");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Reverb,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenReverb {

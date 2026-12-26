@@ -21,8 +21,20 @@ fn set<P: Param>(param: &P, value: P::Plain) {
 /// Settles every smoother on its parameter's value, as the wrapper does on activation.
 fn settle(params: &DelayParams) {
     for p in [
-        &params.time, &params.time_right, &params.feedback, &params.low_cut, &params.high_cut, &params.wobble, &params.drive,
-        &params.mod_depth, &params.mod_rate, &params.duck, &params.duck_release, &params.width, &params.mix, &params.output,
+        &params.time,
+        &params.time_right,
+        &params.feedback,
+        &params.low_cut,
+        &params.high_cut,
+        &params.wobble,
+        &params.drive,
+        &params.mod_depth,
+        &params.mod_rate,
+        &params.duck,
+        &params.duck_release,
+        &params.width,
+        &params.mix,
+        &params.output,
     ] {
         p.smoothed.reset(p.value());
     }
@@ -113,11 +125,14 @@ fn block_size_does_not_change_the_output() {
     }
 }
 
+/// One part of the engine: its name, and what turns it on.
+type Part = (&'static str, fn(&DelayParams));
+
 /// Each part alone, so a dependence can be pinned on the part that causes it.
 #[test]
 fn block_size_does_not_change_any_single_part() {
     let input = pluck(1.0, SR);
-    let parts: [(&str, fn(&DelayParams)); 7] = [
+    let parts: [Part; 7] = [
         ("free time", |p| set(&p.sync, false)),
         ("filters", |p| set(&p.low_cut, 300.0)),
         ("wow", |p| set(&p.wobble, 1.0)),
@@ -215,8 +230,27 @@ fn saved_parameter_ids_are_still_there() {
     let params = DelayParams::default();
     let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
     for id in [
-        "mode", "sync", "time", "time_r", "division", "division_r", "feedback", "low_cut", "high_cut", "wobble", "drive", "duck",
-        "width", "mix", "output", "bbd", "mod_depth", "mod_rate", "duck_release", "trails", "bypass",
+        "mode",
+        "sync",
+        "time",
+        "time_r",
+        "division",
+        "division_r",
+        "feedback",
+        "low_cut",
+        "high_cut",
+        "wobble",
+        "drive",
+        "duck",
+        "width",
+        "mix",
+        "output",
+        "bbd",
+        "mod_depth",
+        "mod_rate",
+        "duck_release",
+        "trails",
+        "bypass",
     ] {
         assert!(ids.iter().any(|i| i == id), "{id} is missing");
     }

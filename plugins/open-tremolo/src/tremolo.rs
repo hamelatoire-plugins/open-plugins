@@ -440,7 +440,10 @@ mod tests {
     #[test]
     fn synced_rate_follows_the_tempo() {
         let mut t = Tremolo::new(SR);
-        t.set_block(&BlockSettings { rate: Rate::Sync(Division::Quarter), ..Default::default() }, &Transport { playing: false, tempo: Some(120.0), pos_beats: None });
+        t.set_block(
+            &BlockSettings { rate: Rate::Sync(Division::Quarter), ..Default::default() },
+            &Transport { playing: false, tempo: Some(120.0), pos_beats: None },
+        );
         let start = t.lfo_position();
         for _ in 0..6_000 {
             t.process(&SampleSettings::default(), &[0.0], &mut [0.0]);

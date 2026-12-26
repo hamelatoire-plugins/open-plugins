@@ -16,8 +16,8 @@ pub mod tape;
 pub mod update_check;
 
 use echo::{
-    BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS,
-    MAX_DUCK_RELEASE_MS, MAX_FEEDBACK, MAX_MOD_HZ, MAX_MOD_MS, MAX_TIME_MS, MIN_DUCK_RELEASE_MS, MIN_MOD_HZ, MIN_TIME_MS,
+    BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DUCK_RELEASE_MS,
+    MAX_FEEDBACK, MAX_MOD_HZ, MAX_MOD_MS, MAX_TIME_MS, MIN_DUCK_RELEASE_MS, MIN_MOD_HZ, MIN_TIME_MS,
 };
 use sync::{tempo_or_default, Division};
 
@@ -426,12 +426,7 @@ impl Plugin for OpenDelay {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -480,12 +475,7 @@ impl ClapPlugin for OpenDelay {
         Some("A tempo-synced stereo, ping-pong and dual delay with filtered, tape-style feedback, ducking and width");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Delay,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Delay, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenDelay {
