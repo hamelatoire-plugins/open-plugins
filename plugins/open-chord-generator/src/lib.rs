@@ -232,8 +232,7 @@ mod tests {
 
     #[test]
     fn lowest_held_key_is_the_root() {
-        let mut p = ChordGenerator::default();
-        p.held = (1u128 << 60) | (1u128 << 43) | (1u128 << 67);
+        let p = ChordGenerator { held: (1u128 << 60) | (1u128 << 43) | (1u128 << 67), ..Default::default() };
         assert_eq!(p.target().map(|(root, _)| root), Some(43));
     }
 
@@ -247,8 +246,7 @@ mod tests {
 
     #[test]
     fn the_chord_follows_the_bass_notes_velocity() {
-        let mut p = ChordGenerator::default();
-        p.held = 1u128 << 40;
+        let mut p = ChordGenerator { held: 1u128 << 40, ..Default::default() };
         p.velocity[40] = 0.5;
         assert_eq!(p.target(), Some((40, 0.5)));
     }
