@@ -347,19 +347,19 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, shared: &Shared, params: &
             if is_gr { RED } else { MUTED },
         );
         let lane_w = (w - 3.0 * (channels - 1) as f32) / channels as f32;
-        for ch in 0..channels {
+        for (ch, value) in values.into_iter().enumerate().take(channels) {
             let lane = Rect::from_min_size(Pos2::new(left + ch as f32 * (lane_w + 3.0), bars.top()), Vec2::new(lane_w, bars.height()));
             if is_gr {
-                bar(&painter, lane, (values[ch] / GR_RANGE).clamp(0.0, 1.0), RED, true);
+                bar(&painter, lane, (value / GR_RANGE).clamp(0.0, 1.0), RED, true);
             } else {
-                let color = if values[ch] > ceiling + 0.05 {
+                let color = if value > ceiling + 0.05 {
                     AMBER
                 } else if g == 2 {
                     OUTPUT
                 } else {
                     GREEN.gamma_multiply(0.8)
                 };
-                bar(&painter, lane, fraction(values[ch], LEVEL_RANGE), color, false);
+                bar(&painter, lane, fraction(value, LEVEL_RANGE), color, false);
             }
         }
         if !is_gr {
