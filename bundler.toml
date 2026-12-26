@@ -130,3 +130,5 @@ name = "OpenLooper"
 name = "OpenABComparator"
 [convolution_reverb]
 name = "ConvolutionReverb"
+[tap_tempo_clock]
+name = "Tap Tempo Clock"
