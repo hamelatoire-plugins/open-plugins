@@ -5,10 +5,7 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-pub mod cabinet;
-pub mod dsp;
-
-use dsp::Biquad;
+use pedal_blocks::Biquad;
 
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CabTypeParam {
@@ -140,7 +137,7 @@ impl Default for CabinetPlugin {
             cabinet::DEFAULT_MIC,
             48_000.0,
         );
-        let biquad = Biquad::new(dsp::Coeffs::PASS);
+        let biquad = Biquad::new(pedal_blocks::Coeffs::PASS);
         let mut stages = [[biquad; cabinet::MAX_STAGES]; 2];
         for channel in stages.iter_mut() {
             for (stage, c) in channel.iter_mut().zip(coeffs.iter()) {

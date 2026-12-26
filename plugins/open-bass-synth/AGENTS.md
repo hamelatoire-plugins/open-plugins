@@ -16,7 +16,7 @@ cargo run --release --bin bass-synth-standalone -- --input-device ""
 ## Where things are
 
 - `src/synth.rs`: the engine (the tracker, the voices and the filter). Its building blocks are copies
-  of the pedalboard's `dsp.rs` and `effects.rs`, so a fix goes there too.
+  of `crates/pedal-blocks` and the pedalboard's `effects.rs`, so a fix goes there too.
 - `src/lib.rs`: parameters and the plugin. `SynthVoice` (its variant ids are saved in sessions) must
   match `synth::VOICES` in order.
 

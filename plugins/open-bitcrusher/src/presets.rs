@@ -223,7 +223,7 @@ mod tests {
             let params = BitcrusherParams::default();
             load(&params, preset);
             let settings = params.settings(48_000.0);
-            let mut crusher = crate::crusher::Crusher::new(48_000.0, &settings);
+            let mut crusher = crusher::Crusher::new(48_000.0, &settings);
             let mut heard = false;
             for i in 0..48_000 {
                 let x = 0.8 * (i as f32 * 2.0 * std::f32::consts::PI * 220.0 / 48_000.0).sin();
@@ -244,7 +244,7 @@ mod tests {
         set_plain(&params.output, -6.0);
         load(&params, preset);
         assert_eq!(params.bits.value(), 8.0);
-        assert_eq!(params.rate_mode.value(), crate::crusher::RateMode::Hertz);
+        assert_eq!(params.rate_mode.value(), crate::modes::RateMode::Hertz);
         assert!((params.rate.value() - 8_000.0).abs() < 1.0);
         assert!(params.pre_filter.value() && params.post_filter.value());
         assert_eq!(params.drive.value(), 3.0);

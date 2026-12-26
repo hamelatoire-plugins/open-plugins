@@ -1,0 +1,15 @@
+[package]
+name = "cabinet"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "The built-in bass cabinet: its speaker, enclosure and mic as biquads (ADR 0005)."
+
+[dependencies]
+pedal-blocks = { workspace = true }
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }

@@ -5,7 +5,8 @@ A bitcrusher and sample-rate reducer (bit depth with a fractional mode, sample-a
 ## Commands
 
 ```sh
-cargo test --lib                                # quantizer levels, hold lengths, dither, filters, fades, mix
+cargo test -p crusher                           # quantizer levels, hold lengths, dither, filters, fades, mix
+cargo test --lib                                # parameters, presets and host behaviour
 cargo xtask bundle open_bitcrusher --release    # target/bundled/OpenBitcrusher.vst3 and .clap
 cargo run --release --bin bitcrusher-standalone -- --input-device ""
 ```
@@ -14,9 +15,11 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/quantize.rs`: the quantizer grid (ADR 0003) and the noise generator for dither and jitter (ADR 0006).
-- `src/filter.rs`: the four-pole SVF low pass that follows the reduced rate (ADR 0005), the optional eight-pole one ahead of it (ADR 0021), and the DC blocker.
-- `src/crusher.rs`: `Crusher`, the whole chain in order: drive, anti-alias filter, sample-and-hold (ADR 0004), dither and quantizer, smoothing filter, DC blocker, mix, output. Also the fades (ADR 0007).
+- `crates/crusher`, at the root and shared with Open Bass Pedalboard, whose sound a change here changes too. Open Lo-fi uses its quantizer.
+  - `lib.rs`: `Crusher`, the whole chain in order: drive, anti-alias filter, sample-and-hold (ADR 0004), dither and quantizer, smoothing filter, DC blocker, mix, output. Also the fades (ADR 0007).
+  - `quantize.rs`: the quantizer grid (ADR 0003) and the noise generator for dither and jitter (ADR 0006).
+  - `filter.rs`: the four-pole SVF low pass that follows the reduced rate (ADR 0005), the optional eight-pole one ahead of it (ADR 0021), and the DC blocker.
+- `src/modes.rs`: the three menus' choices, as hosts save them.
 - `src/lib.rs`: the parameters, their smoothers, and the scope ring and meters shared with the editor (ADR 0008).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0013).
 - `src/user_presets.rs`: the user presets as JSON files in the Documents folder, copied unchanged from Open Lo-fi (ADR 0015, which follows Open Lo-fi's ADR 0016).

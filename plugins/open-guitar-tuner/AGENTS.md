@@ -5,12 +5,18 @@ A guitar and bass tuner plugin (VST3 and CLAP) in Rust, built with nice-plug and
 ## Commands
 
 ```sh
-cargo test --lib                      # pitch detection tests on synthetic tones
+cargo test -p pitch-detect            # pitch detection tests on synthetic tones
+cargo test --lib                      # note, stretch fit and host tests
 cargo xtask bundle tuner --release    # target/bundled/<name>.vst3 and .clap
 cargo run --release --bin tuner-standalone -- --input-device ""
 ```
 
 Check changes to the editor in a host or the standalone, since the tests only cover pitch detection.
+
+## Where things are
+
+- `crates/pitch-detect`, at the root and shared with Open Bass Pedalboard and Open NAM Player: the pitch detector, the tracker that steadies it and the `Analyzer` that runs them (ADR 0004).
+- `src/stretch_fit.rs` and `src/measure.rs`: the cents readout beside it (ADR 0019).
 
 ## Rules the code depends on
 

@@ -17,4 +17,4 @@ cargo run --release --bin octaver-standalone -- --input-device ""
 - **No NaNs out:** non-finite input is handled and outputs are finite (`nothing_non_finite_comes_out`).
 - **Bass low end:** every octave is voiced for bass; track down to about 25 Hz (the 260 Hz low-pass in front of the tracker is on purpose).
 - **Saved identities are permanent:** the parameter `#[id]`s (`on`, `sub`, `dry`, `up`, `sub2`) and the CLAP and VST3 IDs in `src/lib.rs` must not change once released.
-- `src/dsp.rs` is copied unchanged from Open Bass Pedalboard; a fix goes there too.
+- The filters and the fade are `crates/pedal-blocks`, at the root and shared with Open Bass Pedalboard: a change there changes its sound too.

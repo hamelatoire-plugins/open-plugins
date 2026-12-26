@@ -5,8 +5,8 @@ An impulse response loader for guitar and bass cabinets and short reverbs (VST3 
 ## Commands
 
 ```sh
-cargo test --lib                                      # convolution, loading, filters and allocation tests
-cargo test --release --lib -- --ignored --nocapture   # CPU use of the longest response
+cargo test --lib                                      # loading, filters and allocation tests
+cargo test -p convolution --release -- --ignored --nocapture   # CPU use of the longest response
 cargo xtask bundle ir_loader --release                # target/bundled/IRLoader.vst3 and .clap
 cargo run --release --bin ir-loader-standalone -- --input-device ""
 ```
@@ -15,9 +15,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/convolver.rs`: the zero-latency partitioned convolution (ADR 0003).
-- `src/engine.rs`: an `Engine` per loaded response, the partition size, and the `Mailbox` that hands engines to the audio thread and back (ADR 0004).
-- `src/loader.rs`: reads the file, caches it, applies Start, Length and Normalize, posts the engine and fills the editor's `Status` (ADR 0004). `src/ir.rs`: WAV reading, resampling, shaping, peaks and frequency response.
+- `crates/convolution`, at the root and shared with the other plugins that play impulse responses: `convolver.rs`, the zero-latency partitioned convolution (ADR 0003); `engine.rs`, an `Engine` per loaded response, the partition size, and the `Mailbox` that hands engines to the audio thread and back (ADR 0004); `ir.rs`, WAV reading, resampling, shaping, peaks and frequency response.
+- `src/loader.rs`: reads the file, caches it, applies Start, Length and Normalize, posts the engine and fills the editor's `Status` (ADR 0004).
 - `src/filters.rs`: Low cut and High cut, and the biquad shapes the built-in cabinet uses. `src/cabinet.rs`: the built-in cabinet (ADR 0016). `src/tone.rs`: the filters and the cabinet, taken on the stream's frames (ADR 0013). `src/lib.rs`: parameters, the saved file path (ADR 0005), the engine swap and crossfade, and `process`. `src/editor.rs`: the window and the file dialog. `src/update_check.rs`: the opt-in update notice (ADR 0012). `src/accessibility.rs`: keyboard steps and contrast (ADR 0015). `src/host_tests.rs`: block-size tests (ADR 0013).
 - `installer/`: the Windows installer (`windows/`, ADR 0008), the macOS package (`macos/`, ADR 0010) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0011).
 

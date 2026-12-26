@@ -1,7 +1,7 @@
 //! The stretch fit (ADR 0019, option S): the fundamental of a stiff string, read from the
 //! stretched partials, so the cents readout isn't pulled sharp by the string's stiffness. The
-//! fast needle still comes from `analyzer.rs` and `pitch.rs`, which this file leaves unchanged;
-//! `measure.rs` runs the fit beside them.
+//! fast needle still comes from `crates/pitch-detect`, which this file leaves unchanged;
+//! `measure.rs` runs the fit beside it.
 //!
 //! The fit takes the last 0.4 s, Hann-windowed and zero-padded to four times its length, finds
 //! each partial near `k * guess`, refines it by parabolic interpolation and fits

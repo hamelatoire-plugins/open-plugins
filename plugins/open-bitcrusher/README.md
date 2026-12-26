@@ -44,9 +44,9 @@ dither, and watch the stepped result against the input.
 
 ## How it works
 
-`src/crusher.rs` runs on the audio thread. `Crusher` takes each sample through the drive, the
+[`crates/crusher`](../../crates/crusher/src/lib.rs) runs on the audio thread. `Crusher` takes each sample through the drive, the
 anti-alias filter, the sample-and-hold (a countdown in host samples, ADR 0004), the dither and
-the quantizer (`src/quantize.rs`, ADR 0003 and 0006), the smoothing filter (`src/filter.rs`,
+the quantizer (`quantize.rs`, ADR 0003 and 0006), the smoothing filter (`filter.rs`,
 ADR 0005), the DC blocker, the mix and the output gain. `src/lib.rs` holds the parameters and
 their smoothers, and while the window is open feeds the meters and a ring of recent samples to
 `src/editor.rs`, which draws the waveform (ADR 0008). Nothing is allocated on the audio thread.

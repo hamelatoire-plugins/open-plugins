@@ -6,7 +6,7 @@
 //! filters keep running while it's off, so switching it on doesn't start from stale state, and
 //! each fades in and out over 5 ms, so a switch doesn't click. None of them adds latency.
 
-use crate::dsp::{db_to_gain, Biquad, Coeffs};
+use pedal_blocks::{db_to_gain, Biquad, Coeffs};
 use std::f32::consts::PI;
 
 /// The four switches. All off by default.

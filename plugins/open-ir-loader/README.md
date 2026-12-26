@@ -33,7 +33,7 @@ formats (plus Audio Unit on macOS), written in Rust with
 
 ## How it works
 
-`src/convolver.rs` convolves the first 128 samples of the response directly and the rest with
+[`crates/convolution`](../../crates/convolution/src/convolver.rs) convolves the first 128 samples of the response directly and the rest with
 uniform partitioned FFT convolution, whose one block of delay the direct part covers exactly.
 `src/loader.rs` reads, resamples and prepares the response on a background thread and hands it
 to the audio thread without locks, crossfading from the previous one, so the audio thread never

@@ -12,14 +12,14 @@ Players tune their guitar between takes, and the plugin's window is already open
 - **It listens to the input before the model and the gate.** The mono sum of the channels, before the Input gain, goes to the tuner. The tuner reads the string as it was played, so the amp's drive, the gate and the tone controls don't affect the reading. A player who tunes with the gate closed still sees the note.
 - **It reads only: the output is never changed.** The tuner's pass over the buffer writes nothing, so the sound is the same with the tuner open or closed.
 - **It runs only while the editor is open.** The editor sets `Meters::tuner_shown` each frame and clears it when it closes. The audio thread listens only while the flag is set and resets the analyzer when it turns off, so the pitch detector costs nothing in a session with the window closed.
-- **The pitch detection is copied from Open Guitar Tuner** (`src/tuner/pitch.rs`, `src/tuner/analyzer.rs`), not depended on. Each plugin is a single crate built from its own repository, and the tuner's code is small. The copies keep the same tests.
+- **The pitch detection is Open Guitar Tuner's**, shared as `crates/pitch-detect`. It was a copy while each plugin was built from its own repository.
 - **A4 is fixed at 440 Hz.** The tuner's reference pitch is not a parameter here, so the plugin gains no new saved parameter.
 - **The window is taller**, 620 px by default (580 minimum), so the strip fits without squeezing the levels and the tone curve.
 
 ## Considered Options
 
 - **A tuner in the header, beside the rate note:** no room for a needle and the cents reading at a readable size.
-- **Depending on the Open Guitar Tuner crate:** it would tie this plugin's release to that repository's, and it isn't a library crate.
+- **Depending on the Open Guitar Tuner crate:** it's a whole plugin, so this one shares only its pitch detection.
 - **A tuner after the model, on the output:** the output's sound depends on the amp and the gate, so a player playing a heavy distortion would read the wrong note, and a gate that's closed would show nothing.
 - **Running the tuner whenever the plugin is loaded:** it would cost CPU in sessions where nobody's looking at the window.
 

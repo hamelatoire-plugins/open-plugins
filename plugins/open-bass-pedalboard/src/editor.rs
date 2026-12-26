@@ -2,7 +2,7 @@
 //! jack to the output jack in signal order, each with a live display of what it does.
 
 use crate::chain::{category_of, moved, paths_of, toggled, with, Layout, Order, Pedal as Kind, CATEGORIES, SLOTS};
-use crate::dsp::Coeffs;
+use pedal_blocks::Coeffs;
 use crate::layout::{resized, row_widths, MIN_PEDAL_WIDTH};
 use crate::pages;
 use crate::expression;
@@ -17,11 +17,10 @@ use crate::pedals::{
 };
 use crate::{BassPedalboardParams, CabEnclosureParam, DiLowCutParam, CabMicParam, CabTypeParam, DelayDivisionParam, DelayModeParam, MainsParam, OpenBassPedalboard, RatioParam, Shared, SynthVoice, Task, WahRange, FLOOR_DB};
 use crate::amp::{cab_high_cut_hz, cab_low_cut_hz};
-use crate::cabinet;
 use crate::accessibility::key_step;
-use crate::ir::response_frequency;
+use convolution::ir::response_frequency;
 use crate::loading::{Loader, RESPONSE_POINTS};
-use crate::quantize::{quantize, QuantizeMode};
+use crusher::quantize::{quantize, QuantizeMode};
 use crate::effects::{fuzz_curve, fuzz_gain, tremolo_gain, wah_hz, wah_q_at, FREEZE_SECONDS, WAH_RANGES};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as Path, Stroke, StrokeKind, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};

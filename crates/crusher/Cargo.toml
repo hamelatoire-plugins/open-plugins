@@ -1,0 +1,12 @@
+[package]
+name = "crusher"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "Bit-depth and sample-rate reduction: the quantizer, its dither, the sample-and-hold and the filters around them (ADR 0005)."
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }

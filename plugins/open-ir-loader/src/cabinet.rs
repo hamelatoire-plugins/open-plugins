@@ -4,7 +4,7 @@
 //! cabinet. Everything here is allocation-free, so the audio thread can run it.
 
 use crate::filters::{Biquad, Coefficients};
-use crate::engine::MAX_CHANNELS;
+use convolution::engine::MAX_CHANNELS;
 
 /// The most biquads a cabinet takes: a ported box (3), a speaker's peak (1), its top roll-off (1)
 /// and the mic (1).

@@ -13,7 +13,7 @@ cargo run --release --bin auto-gain-standalone -- --input-device ""
 ## Where things are
 
 - `src/auto_gain.rs`: the level law, copied unchanged from Open Bass Pedalboard (`src/auto_gain.rs`, its ADR 0022 and ADR 0050). A fix goes there too.
-- `src/dsp.rs`: the helpers the law needs, copied unchanged from the same project.
+- `src/dsp.rs`: the helpers the law needs, copied unchanged from what is now `crates/pedal-blocks`, at the root.
 - `src/lib.rs`: the parameters, the sidechain reference and the plugin's `process`.
 
 ## Rules the code depends on

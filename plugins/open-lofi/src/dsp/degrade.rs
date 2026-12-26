@@ -5,7 +5,7 @@
 //! the knob's (fractional bits in between, so the slide is smooth), and the held rate from the
 //! host's down to the knob's on a log scale.
 
-use super::quantize::{quantize, QuantizeMode};
+use crusher::quantize::{quantize, QuantizeMode};
 
 pub const MAX_CHANNELS: usize = 2;
 /// The bit depth a zero amount starts from.

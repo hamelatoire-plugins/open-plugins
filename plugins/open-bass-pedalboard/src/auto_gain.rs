@@ -3,7 +3,7 @@
 //! slowly, over about half a second, and moves its gain more slowly still, so it never pumps on
 //! a note. It measures the board's output before its own gain, so it can't chase itself.
 
-use crate::dsp::{db_to_gain, flush, one_pole};
+use pedal_blocks::{db_to_gain, flush, one_pole};
 
 /// How far auto gain will lift or cut, in dB.
 pub const AUTO_GAIN_RANGE_DB: f32 = 18.0;

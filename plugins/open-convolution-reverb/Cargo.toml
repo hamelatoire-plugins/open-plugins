@@ -17,13 +17,10 @@ path = "src/main.rs"
 [dependencies]
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 nice-plug-egui = { workspace = true }
+convolution = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 
-# The FFTs of the partitioned convolution (MIT/Apache-2.0).
-realfft = "3"
-# Reads the impulse response WAV files (Apache-2.0).
-hound = "3"
 # The file dialog that picks an impulse response (MIT). On Linux it uses the XDG desktop portal.
 # Its Wayland feature only parents dialogs to Wayland windows, and plugin windows are X11, so
 # it's off: it would need libwayland-dev to build.
