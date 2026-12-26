@@ -7,8 +7,8 @@ pub mod filters;
 pub mod loader;
 
 use convolution::engine::{Engine, MAX_CHANNELS};
-use filters::{Biquad, Coefficients, HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ};
 use convolution::ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
+use filters::{Biquad, Coefficients, HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ};
 use loader::Loader;
 
 /// How long a new response crossfades with the old one, in seconds.
@@ -111,13 +111,9 @@ impl Default for ConvolutionReverbParams {
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
             low_cut: hertz("Low cut", LOW_CUT_MIN_HZ, LOW_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ),
             high_cut: hertz("High cut", HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, HIGH_CUT_MAX_HZ, HIGH_CUT_MAX_HZ),
-            start: FloatParam::new(
-                "Start",
-                0.0,
-                FloatRange::Skewed { min: 0.0, max: MAX_START_MS, factor: FloatRange::skew_factor(-1.5) },
-            )
-            .with_unit(" ms")
-            .with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
+            start: FloatParam::new("Start", 0.0, FloatRange::Skewed { min: 0.0, max: MAX_START_MS, factor: FloatRange::skew_factor(-1.5) })
+                .with_unit(" ms")
+                .with_value_to_string(Arc::new(|v| format!("{v:.1}"))),
             length: FloatParam::new(
                 "Length",
                 MAX_LENGTH_MS,
@@ -287,12 +283,7 @@ impl Plugin for ConvolutionReverb {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let shape = self.current_shape();
         if shape != self.shape {
             self.shape = shape;
@@ -357,12 +348,7 @@ impl ClapPlugin for ConvolutionReverb {
         Some("Loads impulse responses of guitar and bass cabinets or short reverbs, with zero latency");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Reverb,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for ConvolutionReverb {
@@ -378,9 +364,9 @@ conformance::conforms!(ConvolutionReverb);
 
 #[cfg(test)]
 mod tests {
+    use super::filters::{Biquad, Coefficients};
     use convolution::convolver::{Convolver, Kernel};
     use convolution::engine::{block_for, Engine, Mailbox};
-    use super::filters::{Biquad, Coefficients};
 
     fn noise(len: usize) -> Vec<f32> {
         let mut state = 0x1234_5678u32;
