@@ -9,7 +9,6 @@ mod editor;
 #[cfg(test)]
 mod host_tests;
 pub mod presets;
-pub mod update_check;
 
 use dsp::{Gate, Settings, HPF_OFF_HZ, LPF_OFF_HZ, MAX_CHANNELS, MAX_LOOKAHEAD_MS, RANGE_MIN_DB};
 

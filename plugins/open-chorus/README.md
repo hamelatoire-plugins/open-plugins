@@ -52,7 +52,7 @@ the dry sound.
   to turn it, hold Shift for fine steps, and double-click to reset it. From the keyboard, Tab
   moves between controls and the arrows and Page Up and Down turn a knob
   ([ADR 0019](docs/adr/0019-accessibility.md)).
-- **Update notice**, off by default: turn it on in the menu under the plugin's name and it asks
+- **Update notice**, off by default: turn it on in the **Updates** menu and it asks
   GitHub once a day whether a newer release is out. It only links to the release page
   ([ADR 0016](docs/adr/0016-opt-in-update-check.md)).
 

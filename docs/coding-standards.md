@@ -49,6 +49,7 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 ## Editor
 
 - **The editor reads what the engine uses.** A curve, meter or display is drawn from the same functions the audio path calls, so the picture can't drift from the sound.
+- **The update notice is `crates/update-notice`** (ADR 0017), after the preset menu where it fits. A plugin adds nothing to it and draws none of its own.
 - **The editor never blocks the audio thread** and never waits on it: it reads atomics and `try_lock`s.
 
 ## Docs and writing

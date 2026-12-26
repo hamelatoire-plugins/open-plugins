@@ -17,7 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/delay.rs`: the delay line with Hermite interpolation (ADR 0003), the one-pole high-cut and the low-cut high-pass.
 - `src/analogue.rs`: the bucket-brigade delay of the Bucket brigade character (ADR 0020).
 - `src/host_tests.rs`: block size, sample rates, missing tempo and latency (ADR 0017).
-- `src/update_check.rs`: the opt-in check for a newer release (ADR 0016). `src/accessibility.rs`: keyboard steps and contrast maths (ADR 0019).
+- `crates/update-notice`, at the root: the opt-in update notice (ADR 0016, and ADR 0017 at the root). `src/accessibility.rs`: keyboard steps and contrast maths (ADR 0019).
 - `au/`: the AUv2 (ADR 0010) and AUv3 (ADR 0018) wrappers.
 - `crates/lfo`, at the root and shared with the other modulation plugins: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
 - `src/chorus.rs`: the engine: voice delays (ADR 0004), the modes (ADR 0006), voice fades and spacing, feedback, width, mix and output gain.

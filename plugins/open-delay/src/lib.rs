@@ -13,7 +13,6 @@ pub mod line;
 pub mod presets;
 pub mod sync;
 pub mod tape;
-pub mod update_check;
 
 use echo::{
     BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DUCK_RELEASE_MS,

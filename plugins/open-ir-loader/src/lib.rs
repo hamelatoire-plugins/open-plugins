@@ -8,7 +8,6 @@ mod editor;
 pub mod filters;
 pub mod loader;
 mod tone;
-mod update_check;
 #[cfg(test)]
 mod host_tests;
 

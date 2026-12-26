@@ -2,7 +2,6 @@ use crate::accessibility::{keep_arrows, key_step, stepped};
 use crate::dynamics::FLOOR_DB;
 use crate::filter::Coefs;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use user_presets::{Factory, PresetMenu};
 use crate::strip::{Order, BANDS};
 use crate::colour::Character;
@@ -17,7 +16,10 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-channel-strip", name: "OpenChannelStrip", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1180.0, 640.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(1060.0, 560.0);
 
@@ -114,7 +116,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<StripParams>, shar
             shared,
             gui: None,
             meters: Meters::default(),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -258,7 +260,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &S
             }
         }
         ui.add_space(12.0);
-        update_menu(ui, updates, p);
+        updates.menu(ui);
     });
     // The colours get their own row: with the preset menu, one row is wider than the window.
     ui.add_space(4.0);
@@ -275,38 +277,6 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &S
                 set(setter, &params.colour, character);
             }
         }
-    });
-}
-
-/// The update menu (ADR 0019): the notice when a newer release is out, and the opt-in setting.
-/// The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates, p: &Palette) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(p.warn).strong(),
-        None => RichText::new("Updates").color(p.text),
-    };
-    egui::ComboBox::from_id_salt("update-menu").width(92.0).selected_text(label).show_ui(ui, |ui| {
-        ui.set_max_width(260.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.add(egui::Label::new(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small()).wrap());
     });
 }
 

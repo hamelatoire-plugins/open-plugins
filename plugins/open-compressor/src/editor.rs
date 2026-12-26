@@ -2,7 +2,6 @@ use crate::accessibility::key_step;
 use crate::compressor::auto_makeup_db;
 use crate::dynamics::FLOOR_DB;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use user_presets::{Factory, PresetMenu};
 use crate::{CompressorParams, DetectionParam, OpenCompressor, Shared, GRAPH_LENGTH};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -15,6 +14,7 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -30,6 +30,8 @@ const HOT: Color32 = Color32::from_rgb(235, 80, 70);
 const WAVE: Color32 = Color32::from_rgb(120, 132, 148);
 const DIM: Color32 = Color32::from_gray(136);
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-compressor", name: "OpenCompressor", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(980.0, 600.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 560.0);
 
@@ -62,7 +64,7 @@ pub fn create(
             presets: PresetMenu::new(OpenCompressor::NAME, OpenCompressor::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
             shared,
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
             gui: None,
             meters: Meters::default(),
         },
@@ -200,50 +202,19 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &CompressorParams, share
             }
         }
         ui.add_space(4.0);
-        ui.label(RichText::new("PRESET").color(LABEL));
+        // No "PRESET" label, so the menus and the latency fit at the minimum width.
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
-        update_menu(ui, updates);
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
             let latency = if latency_ms > 0.0 { format!("{latency_ms:.1} ms") } else { "0 ms".to_owned() };
             ui.label(RichText::new(latency).color(LABEL))
                 .on_hover_text("Latency. Lookahead delays the sound, and your host delays the other tracks to match.");
         });
-    });
-}
-
-/// The update menu (ADR 0019): the notice when a newer release is out, and the opt-in
-/// setting. The text says what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(REDUCTION).strong(),
-        None => RichText::new("Updates"),
-    };
-    ui.menu_button(label, |ui| {
-        ui.set_min_width(260.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.label(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small());
     });
 }
 

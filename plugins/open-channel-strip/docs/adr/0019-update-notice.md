@@ -4,6 +4,8 @@ status: accepted (built)
 
 # The update notice: opt-in, once a day, a link to the release page
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017).
+
 Nothing told a user that a newer version was out. The plugin now has an **Updates** menu in the top bar, ported from Open Bass Pedalboard (its ADR 0051).
 
 - **Opt-in, off by default.** It is the plugin's only network call, so the user chooses it. The menu says what is sent: the IP address and the User-Agent `OpenChannelStrip/<version>`.

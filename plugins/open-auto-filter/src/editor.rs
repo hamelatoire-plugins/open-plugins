@@ -3,7 +3,6 @@ use crate::auto_filter::modulated_cutoff;
 use crate::filter::{self, MAX_STAGES};
 use crate::lfo::{shape_value, Shape};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use crate::{AutoFilterParams, ModeParam, OpenAutoFilter, ShapeParam, Shared, SlopeParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -14,6 +13,7 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
@@ -33,6 +33,8 @@ const HOT: Color32 = Color32::from_rgb(235, 80, 70);
 /// darkest neutral grey that reads at 4.5:1 on every panel (ADR 0020).
 const DIM: Color32 = Color32::from_gray(136);
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-auto-filter", name: "OpenAutoFilter", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
 
@@ -62,7 +64,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<AutoFilterParams>,
             shared,
             gui: None,
             meters: Meters::default(),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -199,7 +201,7 @@ fn top_bar(
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
-        ui.add_space(20.0);
+        ui.add_space(8.0);
         ui.label(RichText::new("PRESET").color(LABEL));
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
@@ -207,7 +209,7 @@ fn top_bar(
             preset.apply(params, gui);
         }
         ui.add_space(8.0);
-        update_menu(ui, updates);
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);
@@ -252,38 +254,6 @@ fn top_bar(
                 set(setter, &params.slope, s);
             }
         }
-    });
-}
-
-/// The update menu (ADR 0017): the notice when a newer release is out, and the opt-in setting.
-/// The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(ENVELOPE).strong(),
-        None => RichText::new("Updates"),
-    };
-    egui::ComboBox::from_id_salt("update-menu").width(110.0).selected_text(label).show_ui(ui, |ui| {
-        ui.set_min_width(260.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.label(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small());
     });
 }
 
