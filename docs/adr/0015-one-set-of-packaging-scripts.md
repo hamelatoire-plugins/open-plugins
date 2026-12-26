@@ -54,6 +54,7 @@ The other true variations:
 | Windows `AppId` | `installer/windows/*.iss` | One GUID per plugin | The update installs beside the old version, with two uninstall entries |
 | macOS package identifiers | `installer/macos/build.sh` | `com.hamelatoire.<repo>.<format>` | macOS starts a new receipt instead of updating the old one |
 | Linux package name | `installer/linux/build.sh` | `<repo>` | The package manager sees another package, whose files conflict with the old one's |
+| macOS app identifier | `installer/app/package.sh` | `com.hamelatoire.open-guitar-tuner.app`, the only one | macOS asks for the microphone again |
 
 Every plugin follows these patterns except Open MIDI Humanizer, above. The upgrade behaviour must stay the same too:
 
@@ -95,10 +96,12 @@ auv3_file_access = "yes"
 
 ### How no identity changes
 
-1. **A record made first.** `packaging/identities.json` lists every identity above for every plugin, read from today's scripts before anything moves.
+1. **A record made first.** `packaging/identities.json` lists every identity above for every plugin, read from today's scripts before anything moves. It has the values users have, so an AU's three codes are one entry and each macOS package is written in full.
 2. **A test on every pull request.** `scripts/identities.py` compares each plugin's current values, from its old scripts or its `packaging.toml`, with the record. It fails on a value that is changed, missing or shared by two plugins, and names the plugin with the old and new values.
-3. **The record only grows.** The same check compares it with the one on `main` and refuses a changed or removed entry, so editing both files together doesn't get past it.
-4. **The record is checked against the published releases once,** for the 36 released plugins, because users have those and not the source.
+3. **A released plugin's entry only grows.** The same check compares the record with the one on `main` and refuses a changed or removed identity, so editing both files together doesn't get past it. A plugin that was never released can still change, with `scripts/identities.py --record`.
+4. **The record is checked against the published releases once,** for the 36 released plugins, because users have those and not the source. `checked_release` in an entry is the release it was compared with, and marks the plugin as released. A `<repo>/vX.Y.Z` tag here does too, for later releases.
+
+   Done on 2026-12-26, by reading the installers of each plugin's last release: all 296 identities in them match the source. Open Guitar Tuner's AUv3 is the one part of a released plugin's entry that was never published.
 5. **Built packages are read back.** The comparison below reads the identities from the finished packages, not from the scripts.
 
 When the registry moves in ([ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md)), it and the record become one file.
@@ -108,7 +111,7 @@ When the registry moves in ([ADR 0011](0011-website-addresses-stay-and-the-bundl
 Each step is one pull request without a release label.
 
 1. **Fix the wrong files** in the three unreleased plugins, so the record doesn't keep a mistake. Open MIDI Humanizer's AU becomes `com.hamelatoire.open-midi-humanizer`, its `CLAP_ID`, as in every other plugin (agreed 2026-12-26). Proof: the identity check, extended to bundle identifiers.
-2. **Add the record and its check.** No package changes. Proof: tests that change one value of each kind and expect a failure, and the comparison with the published releases.
+2. **Add the record and its check.** No package changes. Proof: tests that change one value of each kind and expect a failure, and the comparison with the published releases. The check learns to read `packaging.toml` in step 3, with the first one.
 3. **Add `packaging/` and switch Open Limiter,** which is released and has no AUv3. `plugin_installers.py` uses the shared scripts for a plugin with a `packaging.toml`, and its own scripts otherwise. This also adds the comparison workflow.
 4. **Switch Open Gate,** which has everything: an AUv3, file access and ARM64 packages.
 5. **Switch the other plugins with no AUv3,** in groups of about eight.

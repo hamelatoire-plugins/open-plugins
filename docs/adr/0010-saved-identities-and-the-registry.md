@@ -8,6 +8,8 @@ Moving a plugin's source changes nothing a host, an OS or an installer saved: it
 
 What changes is that every plugin's source is now in one place, so the identity registry (Open Plugins Bundle ADR 0008), a hand-kept table, can be checked. A test here, `identities_are_unique`, reads each plugin's CLAP ID, VST3 class ID, AU codes, AU bundle identifiers and `AppId` from its source and fails if two plugins share one, or if a plugin's row in the registry disagrees with its source.
 
+The identities in the Audio Unit, installer and Linux package scripts are also recorded in `packaging/identities.json`, and the test fails if one differs from the record ([ADR 0015](0015-one-set-of-packaging-scripts.md)).
+
 The bundle moves in, and the registry with it ([ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md)).
 
 ## Consequences
