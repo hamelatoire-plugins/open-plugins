@@ -192,13 +192,13 @@ impl NiceEguiApp for LoudnessEditor {
         }
 
         egui::CentralPanel::default().frame(egui::Frame::default().fill(BG).inner_margin(14.0)).show(ui, |ui| {
-            header(ui, setter, &params, &shared, &readings);
+            header(ui, setter, params, shared, &readings);
             ui.add_space(10.0);
             let body = ui.available_rect_before_wrap();
             let left = Rect::from_min_size(body.min, Vec2::new(470.0, body.height()));
             let right = Rect::from_min_max(Pos2::new(left.right() + 12.0, body.top()), body.max);
             meters(ui, left, view, &readings);
-            graph(ui, right, view, &shared, &readings);
+            graph(ui, right, view, shared, &readings);
         });
     }
 }
@@ -519,7 +519,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
         let secs = age / STEPS_PER_SECOND;
         let label = if secs == 0 {
             "now".to_owned()
-        } else if secs % 60 == 0 {
+        } else if secs.is_multiple_of(60) {
             format!("-{}m", secs / 60)
         } else {
             format!("-{secs}s")

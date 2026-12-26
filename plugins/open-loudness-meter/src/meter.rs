@@ -69,7 +69,7 @@ struct KWeighting {
 
 impl KWeighting {
     fn new(sample_rate: f64) -> Self {
-        let f0 = 1681.974_450_955_533;
+        let f0 = 1_681.974_450_955_533;
         let gain_db = 3.999_843_853_973_347;
         let q = 0.707_175_236_955_419_6;
         let k = (PI * f0 / sample_rate).tan();
@@ -107,15 +107,14 @@ impl KWeighting {
 
 /// Finds the peaks between samples by oversampling with a windowed-sinc interpolator.
 struct TruePeak {
-    /// Oversampling factor: 4 below 192 kHz, otherwise 2. With few taps per phase, 2x leaves too
-    /// wide a transition band at 96 kHz, so it stays at 4x there.
-    factor: usize,
-    /// `phases[p][k]` is tap `p + k * factor` of the prototype low pass.
+    /// One per step of the oversampling: `phases[p][k]` is tap `p + k * factor` of the prototype
+    /// low pass.
     phases: Vec<[f64; TRUE_PEAK_TAPS]>,
 }
 
 impl TruePeak {
     fn new(sample_rate: f64) -> Self {
+        // With few taps per phase, 2x leaves too wide a transition band at 96 kHz, so it stays at 4x there.
         let factor = if sample_rate < 192_000.0 { 4 } else { 2 };
         let len = factor * TRUE_PEAK_TAPS;
         let center = (len - 1) as f64 / 2.0;
@@ -145,7 +144,7 @@ impl TruePeak {
                 phase
             })
             .collect();
-        Self { factor, phases }
+        Self { phases }
     }
 
     /// The largest absolute value between the previous sample and the newest one in `history`,
@@ -327,9 +326,7 @@ impl Meter {
         for f in &mut self.filters {
             f.reset();
         }
-        for h in &mut self.tp_history {
-            *h = [0.0; TRUE_PEAK_TAPS];
-        }
+        self.tp_history.fill([0.0; TRUE_PEAK_TAPS]);
         self.step_pos = 0;
         self.step_energy = 0.0;
         self.steps = [0.0; SHORT_TERM_STEPS];
