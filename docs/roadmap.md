@@ -6,8 +6,8 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 
 Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`.
 
-- [ ] The release App (yours to create): a GitHub App on the organisation with contents write access to the release homes, its client ID as the `RELEASE_APP_CLIENT_ID` variable and its key as the `RELEASE_APP_PRIVATE_KEY` secret of a `release` environment that only `main` and `<repo>/v*` tags may use (ADR 0007, ADR 0013).
-- [ ] A first release through it: a patch of one released plugin, checked end to end (its update check sees `latest.json`, its site's download button gets the new assets, the bundle picks it up the next day), with its release home's workflows retired in the same step (ADR 0013).
+- [ ] The release App exists and has released Open De-Esser. Install it on the 16 release homes it doesn't cover yet (yours to do): open-compressor, open-multiband-compressor, open-channel-strip, open-chorus, open-flanger, open-phaser, open-vibrato, open-ring-modulator, open-pitch-shifter, open-pitch-to-midi, open-guitar-tuner, open-bitcrusher, open-ir-loader, open-nam-player, open-auto-pitch and open-bass-pedalboard (ADR 0013).
+- [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, but the bundle hasn't picked it up, and its release home still has its workflows and `dependabot.yml` (ADR 0013).
 - [ ] Release homes for the plugins with no repository, before their first release: open-amp-drive, open-octaver, open-correlation-meter, open-convolution-reverb, open-tap-tempo-midi-clock and open-tape-stop have no repository yet (ADR 0013).
 
 ## 1. Empty and one-commit repositories
