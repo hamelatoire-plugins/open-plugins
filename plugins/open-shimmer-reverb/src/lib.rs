@@ -172,6 +172,9 @@ nice_export_clap!(OpenShimmerReverb);
 nice_export_vst3!(OpenShimmerReverb);
 
 #[cfg(test)]
+conformance::conforms!(OpenShimmerReverb);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

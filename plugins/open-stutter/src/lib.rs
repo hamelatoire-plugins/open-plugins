@@ -198,6 +198,9 @@ nice_export_clap!(OpenStutter);
 nice_export_vst3!(OpenStutter);
 
 #[cfg(test)]
+conformance::conforms!(OpenStutter);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -214,21 +217,5 @@ mod tests {
         let params = StutterParams { division: EnumParam::new("Division", DivisionParam::Eighth), ..Default::default() };
         let s = params.settings(None, 48_000.0);
         assert!((s.step_samples - 12_000.0).abs() < 1.0);
-    }
-
-    /// clap-validator's `param-conversions`, over more values.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = StutterParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
-        }
     }
 }

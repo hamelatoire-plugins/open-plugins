@@ -233,6 +233,9 @@ nice_export_clap!(OpenRotarySpeaker);
 nice_export_vst3!(OpenRotarySpeaker);
 
 #[cfg(test)]
+conformance::conforms!(OpenRotarySpeaker);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -249,3 +249,6 @@ impl Vst3Plugin for ScopePlugin {
 
 nice_export_clap!(ScopePlugin);
 nice_export_vst3!(ScopePlugin);
+
+#[cfg(test)]
+conformance::conforms!(ScopePlugin);

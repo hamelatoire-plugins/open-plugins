@@ -365,3 +365,6 @@ impl Vst3Plugin for LoudnessMeter {
 
 nice_export_clap!(LoudnessMeter);
 nice_export_vst3!(LoudnessMeter);
+
+#[cfg(test)]
+conformance::conforms!(LoudnessMeter);

@@ -2320,6 +2320,7 @@ dependencies = [
 name = "loudness"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -3342,6 +3343,7 @@ dependencies = [
 name = "phase_alignment"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3469,6 +3471,7 @@ dependencies = [
 name = "polysynth"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3736,6 +3739,7 @@ dependencies = [
 name = "rotary"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4000,6 +4004,7 @@ dependencies = [
 name = "shimmer"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4109,6 +4114,7 @@ dependencies = [
 name = "spectrum_analyzer"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -4119,6 +4125,7 @@ dependencies = [
 name = "spring"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -4156,6 +4163,7 @@ dependencies = [
 name = "stereo_scope"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -4177,6 +4185,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 name = "stutter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]

@@ -192,6 +192,9 @@ nice_export_clap!(OpenSpringReverb);
 nice_export_vst3!(OpenSpringReverb);
 
 #[cfg(test)]
+conformance::conforms!(OpenSpringReverb);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
