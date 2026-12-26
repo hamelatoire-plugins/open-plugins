@@ -59,6 +59,7 @@ open-ring-modulator
 open-rotary-speaker
 open-shimmer-reverb
 open-spectrum-analyzer
+open-spring-reverb
 open-step-sequencer
 open-stereo-expander
 open-stereo-scope
