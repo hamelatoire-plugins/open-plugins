@@ -154,7 +154,8 @@ impl Default for SaturatorParams {
             curve: EnumParam::new("Curve", CurveType::Soft),
             bias: FloatParam::new("Bias", 0.0, FloatRange::Linear { min: -1.0, max: 1.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
-                .with_step_size(0.01),
+                .with_step_size(0.01)
+                .with_value_to_string(formatters::v2s_f32_rounded(2)),
             tilt: FloatParam::new(
                 "Emphasis",
                 0.0,
@@ -162,7 +163,8 @@ impl Default for SaturatorParams {
             )
             .with_smoother(SmoothingStyle::Linear(30.0))
             .with_step_size(0.1)
-            .with_unit(" dB"),
+            .with_unit(" dB")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
             tilt_freq: FloatParam::new(
                 "Emphasis Freq",
                 800.0,
@@ -180,7 +182,8 @@ impl Default for SaturatorParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" %")
@@ -380,7 +383,8 @@ impl Plugin for SaturatorPlugin {
             let channels = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0_f32; MAX_CHANNELS];
             for (ch, value) in frame.iter_mut().enumerate().take(channels) {
-                *value = samples.get_mut(ch).map_or(0.0, |s| *s);
+                // Non-finite input is silence.
+                *value = samples.get_mut(ch).map_or(0.0, |s| if s.is_finite() { *s } else { 0.0 });
                 self.input_peak[ch] = self.input_peak[ch].max(value.abs());
             }
             saturator.process(&mut frame[..channels], &settings);
@@ -427,11 +431,7 @@ nice_export_clap!(SaturatorPlugin);
 nice_export_vst3!(SaturatorPlugin);
 
 #[cfg(test)]
-conformance::conforms!(SaturatorPlugin, except: [
-    (Rule::ParameterText, "-0.0 reads back as 0.0"),
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-    (Rule::NoSubnormals, "a filter decays into them at the defaults"),
-]);
+conformance::conforms!(SaturatorPlugin);
 
 #[cfg(test)]
 mod tests {

@@ -2,6 +2,18 @@
 
 use std::f32::consts::PI;
 
+/// A filter's output under this (-400 dB) is silence, so it decays to zero and never into
+/// subnormals.
+const SILENCE: f32 = 1e-20;
+
+fn flush(y: f32) -> f32 {
+    if y.abs() < SILENCE {
+        0.0
+    } else {
+        y
+    }
+}
+
 /// A first-order tilt: `tilt_db / 2` below the pivot, `+tilt_db / 2` above it, unity at the
 /// pivot. The analog prototype `(√G·s + 1) / (s + √G)` is bilinear-transformed with the pivot
 /// prewarped. The tilt with `-tilt_db` is its exact inverse, so emphasis before the curve and
@@ -33,7 +45,7 @@ impl Tilt {
 
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
-        let y = self.b0 * x + self.b1 * self.x1 - self.a1 * self.y1;
+        let y = flush(self.b0 * x + self.b1 * self.x1 - self.a1 * self.y1);
         self.x1 = x;
         self.y1 = y;
         y
@@ -77,7 +89,7 @@ impl DcBlocker {
 
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
-        let y = x - self.x1 + self.r * self.y1;
+        let y = flush(x - self.x1 + self.r * self.y1);
         self.x1 = x;
         self.y1 = y;
         y
