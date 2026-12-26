@@ -140,3 +140,5 @@ name = "Tuner"
 name = "AutoPitch"
 [bass-pedalboard]
 name = "OpenBassPedalboard"
+[open_test_tone]
+name = "OpenTestTone"
