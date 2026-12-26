@@ -116,10 +116,8 @@ impl Plugin for OpenAutoGain {
             }
             engine.listen_in(&dry[..channels]);
             let gain = engine.listen_out(&wet[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = wet[c] * gain;
-                }
+            for (sample, wet) in samples.iter_mut().zip(wet) {
+                *sample = wet * gain;
             }
         }
         ProcessStatus::Normal
@@ -192,7 +190,7 @@ mod tests {
         let mut auto = AutoGain::new(SR);
         auto.set(true);
         let db = settle(&mut auto, 12.0, 10f32.powf(-60.0 / 20.0));
-        assert!(db >= -AUTO_GAIN_RANGE_DB - 1e-3 && db <= AUTO_GAIN_RANGE_DB + 1e-3, "{db}");
+        assert!(db.abs() <= AUTO_GAIN_RANGE_DB + 1e-3, "{db}");
     }
 
     #[test]
