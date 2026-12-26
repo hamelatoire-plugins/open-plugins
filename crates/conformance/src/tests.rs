@@ -12,6 +12,7 @@ const DECAYS: u8 = 4;
 const ALLOCATES_ONCE: u8 = 5;
 const LATENCY: u8 = 6;
 const PANICS: u8 = 7;
+const STAYS_SILENT: u8 = 8;
 
 #[derive(Params)]
 struct GainParams {
@@ -67,12 +68,15 @@ impl<const FAULT: u8> Plugin for Gain<FAULT> {
         self.last_gain = gain;
         for channel in buffer.as_slice() {
             for x in channel.iter_mut() {
-                let input = if x.is_finite() || FAULT == PASSES_NAN { *x } else { 0.0 };
+                let input = if x.is_finite() || FAULT == PASSES_NAN || FAULT == STAYS_SILENT { *x } else { 0.0 };
                 self.state = 0.99 * self.state + input;
                 if self.state.abs() < 1e-20 && FAULT != DECAYS {
                     self.state = 0.0;
                 }
                 *x = self.state * gain;
+                if FAULT == STAYS_SILENT && !x.is_finite() {
+                    *x = 0.0;
+                }
                 if FAULT == EXTREME && gain == 1.0 {
                     *x = f32::INFINITY;
                 }
@@ -117,6 +121,15 @@ fn an_infinity_at_one_setting_is_caught_and_the_setting_named() {
 #[test]
 fn passing_nan_through_is_caught() {
     breaks_only(&error::<PASSES_NAN>("passing_nan_through_is_caught"), Rule::BrokenInput);
+}
+
+#[test]
+fn staying_silent_after_nan_is_caught() {
+    let report = error::<STAYS_SILENT>("staying_silent_after_nan_is_caught");
+    breaks_only(&report, Rule::BrokenInput);
+    assert!(report.contains("defaults: still silent"), "{report}");
+    // At its minimum the gain is silent whatever the input, which is no fault.
+    assert!(!report.contains("gain at its minimum"), "{report}");
 }
 
 #[test]

@@ -20,7 +20,7 @@ cargo xtask bundle open_test_tone --release
 ## Rules
 
 - **Real-time safe `process`:** allocate nothing and never lock in `process`.
-- **Off is a bit-exact bypass:** when `on` is false, the buffer is not touched.
+- **Off is a bit-exact bypass:** when `on` is false, the buffer is not touched, except that a non-finite sample becomes silence (`conforms_to_the_family_rules`).
 - **No latency:** none is reported, and no footswitch may change it.
 - **Saved identities are permanent:** parameter `#[id]`s, enum `#[id]`s, the CLAP ID and the VST3 class ID. Rename none of them once released.
 - **GPL-3.0-or-later:** a new dependency needs a GPL-compatible licence.

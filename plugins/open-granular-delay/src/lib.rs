@@ -73,11 +73,17 @@ impl Plugin for OpenGranularDelay {
 
     fn process(
         &mut self,
-        _buffer: &mut Buffer,
+        buffer: &mut Buffer,
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         // Pass-through until the grain engine lands. Reports zero latency.
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
         ProcessStatus::Normal
     }
 }
@@ -102,6 +108,9 @@ impl Vst3Plugin for OpenGranularDelay {
 
 nice_export_clap!(OpenGranularDelay);
 nice_export_vst3!(OpenGranularDelay);
+
+#[cfg(test)]
+conformance::conforms!(OpenGranularDelay);
 
 #[cfg(test)]
 mod tests {

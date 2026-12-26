@@ -31,7 +31,7 @@ pub enum Rule {
     ParameterText,
     /// At any settings, no output sample is NaN or infinite.
     FiniteOutput,
-    /// That still holds while the input is NaN and infinite, and after.
+    /// That still holds while the input is NaN and infinite, and after, and the sound comes back.
     BrokenInput,
     /// Once the input is silent, the output never holds a subnormal.
     NoSubnormals,
@@ -53,6 +53,8 @@ const SILENT_CASES: usize = 3;
 const STRETCH: usize = 1_000;
 /// Long enough for a 20 Hz filter to decay from full scale through the subnormals.
 const SILENCE_SECONDS: f32 = 2.0;
+/// How long a plugin that is silent after a broken input has to sound again.
+const RECOVERY_SECONDS: f32 = 2.0;
 
 /// Cases played at once. The child plays as many again.
 const THREADS: usize = 4;
@@ -153,12 +155,49 @@ fn play<P: Plugin>(at: &str, values: &[f32], defaults: &[f32], layout: AudioIOLa
         broken.add(Rule::LatencyFromActivate, format!("{at}: process reported {samples} samples"));
     }
     if finite {
-        let during = host.play(Signal::Broken, STRETCH).non_finite.map(|n| format!("sample {n} of a broken input"));
-        let after = || host.play(Signal::Music, STRETCH).non_finite.map(|n| format!("sample {n} after a broken input"));
-        if let Some(what) = during.or_else(after) {
-            broken.add(Rule::BrokenInput, format!("{at}: {what} isn't finite"));
+        let recovery = (sample_rate * RECOVERY_SECONDS) as usize;
+        let during = host.play(Signal::Broken, STRETCH);
+        let after = host.play(Signal::Music, STRETCH);
+        if let Some(n) = during.non_finite {
+            broken.add(Rule::BrokenInput, format!("{at}: sample {n} of a broken input isn't finite"));
+        } else if let Some(n) = after.non_finite {
+            broken.add(Rule::BrokenInput, format!("{at}: sample {n} after a broken input isn't finite"));
+        } else if !after.sound
+            && !host.play(Signal::Music, recovery).sound
+            && sounds_without_a_broken_input::<P>(values, defaults, layout, sample_rate, silent)
+        {
+            broken.add(Rule::BrokenInput, format!("{at}: still silent {RECOVERY_SECONDS} seconds after a broken input"));
         }
     }
+}
+
+/// Whether these settings make a sound by the time [`play`] gives up on one. Some are silent anyway:
+/// a mute, or an output at its minimum.
+fn sounds_without_a_broken_input<P: Plugin>(
+    values: &[f32],
+    defaults: &[f32],
+    layout: AudioIOLayout,
+    sample_rate: f32,
+    silent: bool,
+) -> bool {
+    let mut host = Host::<P>::new(layout, sample_rate);
+    host.set(values);
+    if !host.activate() {
+        return false;
+    }
+    // As `play` does, with music for the broken input. Every length must match: a fade to a mute or
+    // a tape stopping would otherwise still sound here, and look like a fault there.
+    for settings in [values, defaults, values] {
+        host.set(settings);
+        host.play(Signal::Music, STRETCH);
+    }
+    if silent {
+        host.play(Signal::Music, sample_rate as usize / 10);
+        host.play(Signal::Silence, (sample_rate * SILENCE_SECONDS) as usize);
+    }
+    host.play(Signal::Music, STRETCH);
+    host.play(Signal::Music, STRETCH);
+    host.play(Signal::Music, (sample_rate * RECOVERY_SECONDS) as usize).sound
 }
 
 /// Plays every case, a few at a time. What broke is in the cases' order, whichever finished first.

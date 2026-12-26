@@ -10,7 +10,7 @@ The rules every plugin keeps are checked by one shared crate, `crates/conformanc
 
 - **`ParameterText`:** every parameter reads back the text it shows.
 - **`FiniteOutput`:** no output sample is NaN or infinite, at any settings.
-- **`BrokenInput`:** that holds while the input is NaN and infinite, and after.
+- **`BrokenInput`:** that holds while the input is NaN and infinite, and after, and the sound comes back within two seconds.
 - **`NoSubnormals`:** once the input is silent, the output never holds a subnormal.
 - **`NoAllocation`:** `reset` and `process` never allocate or free, from the first block on.
 - **`LatencyFromActivate`:** `process` never reports a latency to a CLAP host.
