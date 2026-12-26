@@ -863,9 +863,9 @@ mod tests {
         // CIE76 difference of at least 10 for every pair, for normal vision and under full
         // protanopia, deuteranopia and tritanopia. The closest is cyan and green for a
         // tritanope, at about 10.3.
-        for i in 0..MAX_VOICES {
-            for j in i + 1..MAX_VOICES {
-                let (a, b) = (rgb(VOICE[i]), rgb(VOICE[j]));
+        let voices = VOICE.map(rgb);
+        for (i, &a) in voices.iter().enumerate() {
+            for (j, &b) in voices.iter().enumerate().skip(i + 1) {
                 assert!(delta_e(linear(a), linear(b)) >= 10.0, "voices {i} and {j}");
                 for kind in ["protan", "deutan", "tritan"] {
                     let d = delta_e(simulate(a, kind), simulate(b, kind));
