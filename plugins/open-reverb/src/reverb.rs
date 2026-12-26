@@ -465,11 +465,11 @@ impl Reverb {
         let mut dry = [0.0f32; MAX_CHANNELS];
         let mut level = 0.0f32;
         for c in 0..channels {
-            dry[c] = input[c];
-            level = level.max(clean(input[c]).abs());
+            dry[c] = clean(input[c]);
+            level = level.max(dry[c].abs());
         }
         // A mono input feeds both sides of the reverb.
-        let mut x = if channels == 2 { [clean(dry[0]), clean(dry[1])] } else { [clean(dry[0]); 2] };
+        let mut x = if channels == 2 { dry } else { [dry[0]; 2] };
         let voicing = self.block.space.voicing();
         if voicing.bandwidth_hz < HIGH_CUT_OFF_HZ {
             for (c, v) in x.iter_mut().enumerate() {
@@ -624,9 +624,9 @@ impl Reverb {
         let mut wet_level = 0.0f32;
         for c in 0..channels {
             wet_level = wet_level.max(wet[c].abs());
-            // At mix 0 the dry signal goes through untouched, bit for bit.
+            // At mix 0 the dry signal goes through bit for bit.
             // A NaN mix counts as 0 too.
-            let mixed = if s.mix.is_nan() || s.mix <= 0.0 { dry[c] } else { clean(dry[c]) * dry_gain + wet[c] * wet_gain * duck_gain };
+            let mixed = if s.mix.is_nan() || s.mix <= 0.0 { dry[c] } else { dry[c] * dry_gain + wet[c] * wet_gain * duck_gain };
             output[c] = mixed * s.output_gain;
         }
         Frame { duck_gain, wet_level }
@@ -692,7 +692,6 @@ mod tests {
         input[5] = -0.0;
         input[6] = 1e-40;
         input[7] = 30.0;
-        input[8] = f32::NAN;
         for space in Space::all() {
             for freeze in [false, true] {
                 let mut r = reverb(SR, BlockSettings { space, freeze, decay_s: MAX_DECAY_S, ..Default::default() });
@@ -704,6 +703,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn non_finite_input_is_silence_at_mix_zero() {
+        let mut r = reverb(SR, BlockSettings::default());
+        let s = SampleSettings { mix: 0.0, ..Default::default() };
+        let (l, rr) = run(&mut r, &s, &[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.5]);
+        assert_eq!(l, [0.0, 0.0, 0.0, 0.5]);
+        assert_eq!(rr, l);
     }
 
     #[test]
