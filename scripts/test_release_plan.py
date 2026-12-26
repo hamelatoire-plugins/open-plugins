@@ -4,7 +4,7 @@ import unittest
 
 from affected import packages_from_metadata
 from release_plan import bump, plan_for_merge, plan_for_tag
-from test_affected import metadata
+from test_affected import BUNDLER, metadata
 
 PACKAGES = packages_from_metadata(metadata(
     ("xtask", "xtask", []),
@@ -50,6 +50,11 @@ class Merge(unittest.TestCase):
 
     def test_all_affected_with_a_workspace_change_releases_every_plugin(self):
         self.assertEqual(len(released(["Cargo.lock"], ["release:patch", "release:all-affected"])), 3)
+
+    def test_all_affected_releases_only_the_plugins_whose_entries_changed(self):
+        plan = plan_for_merge(PACKAGES, ["bundler.toml"], {"release:patch", "release:all-affected"}, TAGS,
+                              versions=lambda _: (BUNDLER, BUNDLER.replace('"Chorus"', '"OpenChorus"')))
+        self.assertEqual([e["repo"] for e in plan], ["open-chorus"])
 
     def test_a_plugins_documentation_or_site_alone_releases_nothing(self):
         self.assertEqual(released(["plugins/open-chorus/README.md", "plugins/open-chorus/site/index.html"], ["release:patch"]), [])

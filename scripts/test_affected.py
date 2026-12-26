@@ -51,6 +51,16 @@ class Affected(unittest.TestCase):
         self.check([".github/workflows/lint.yml", ".github/actionlint.yaml", "scripts/lint.py",
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])
 
+    def test_scripts_no_build_runs_affect_nothing(self):
+        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/publish_release.py",
+                    "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
+                    "scripts/wire_manifest.py", "scripts/move-plugin.sh"], False, [])
+
+    def test_scripts_the_build_runs_and_new_ones_affect_everything(self):
+        for name in ["affected", "package", "plugin_installers", "plugin_root", "set_version", "something_new"]:
+            with self.subTest(name=name):
+                self.assertTrue(affected(PACKAGES, [f"scripts/{name}.py"])[0])
+
     def test_the_workspace_and_the_build_affect_everything(self):
         for path in ["Cargo.toml", "Cargo.lock", "xtask/src/main.rs", "bundler.toml",
                      ".github/workflows/build.yml", "scripts/affected.py", ".cargo/config.toml"]:
@@ -66,6 +76,105 @@ class Affected(unittest.TestCase):
 
     def test_no_change_affects_nothing(self):
         self.check([], False, [])
+
+
+def lock(entries, header="version = 4\n\n"):
+    """A Cargo.lock from {"name version": [dependencies]}. The workspace's own packages have no source."""
+    blocks = []
+    for package, deps in entries.items():
+        name, version = package.split()
+        block = f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
+        if name not in PACKAGES:
+            block += f'source = "registry+x"\nchecksum = "{name}{version}"\n'
+        if deps:
+            block += "dependencies = [\n" + "".join(f' "{d}",\n' for d in deps) + "]\n"
+        blocks.append(block)
+    return header + "\n".join(blocks)
+
+
+LOCK = {
+    "chorus 0.1.0": ["presets"],
+    "compressor 0.1.0": ["dynamics", "presets"],
+    "dynamics 0.1.0": [],
+    "fft 1.0.0": ["maths"],
+    "maths 1.0.0": [],
+    "presets 0.1.0": ["serde"],
+    "serde 1.0.0": [],
+    "toml 1.0.0": [],
+    "tuner 0.1.0": ["fft"],
+    "xtask 0.1.0": ["toml"],
+}
+BUNDLER = '# Names.\n[chorus]\nname = "Chorus"\n[tuner]\nname = "Tuner"\n'
+
+
+class Compared(unittest.TestCase):
+    """Cargo.lock and bundler.toml, compared entry by entry."""
+
+    def check(self, path, before, after, expected):
+        """`expected` is the affected packages, or None for everything."""
+        everything, names = affected(PACKAGES, [path], lambda _: (before, after))
+        self.assertEqual(everything, expected is None)
+        self.assertEqual(names, set(PACKAGES) if expected is None else set(expected))
+
+    def check_lock(self, changes, expected):
+        after = {k: v for k, v in {**LOCK, **changes}.items() if v is not None}
+        self.check("Cargo.lock", lock(LOCK), lock(after), expected)
+
+    def test_an_updated_dependency_affects_what_uses_it_even_indirectly(self):
+        self.check_lock({"maths 1.0.0": None, "maths 1.0.1": []}, ["tuner"])
+        self.check_lock({"serde 1.0.0": None, "serde 1.0.1": []}, ["presets", "chorus", "compressor"])
+
+    def test_a_new_checksum_affects_what_uses_the_package(self):
+        self.check("Cargo.lock", lock(LOCK), lock(LOCK).replace("maths1.0.0", "other"), ["tuner"])
+
+    def test_a_new_dependency_affects_what_gained_it(self):
+        self.check_lock({"dynamics 0.1.0": ["maths"]}, ["dynamics", "compressor"])
+
+    def test_a_package_new_to_the_lock_is_the_only_one_affected(self):
+        before = {k: v for k, v in LOCK.items() if k != "chorus 0.1.0"}
+        self.check("Cargo.lock", lock(before), lock(LOCK), ["chorus"])
+
+    def test_a_second_version_elsewhere_doesnt_affect_the_users_of_the_first(self):
+        # Cargo then writes "maths 1.0.0" where it wrote "maths".
+        self.check_lock({"maths 2.0.0": [], "fft 1.0.0": ["maths 1.0.0"], "dynamics 0.1.0": ["maths 2.0.0"]},
+                        ["dynamics", "compressor"])
+
+    def test_a_change_to_what_xtask_uses_affects_everything(self):
+        self.check_lock({"toml 1.0.0": None, "toml 1.0.1": []}, None)
+
+    def test_dependencies_that_go_round_in_a_circle_are_followed_once(self):
+        circle = {**LOCK, "maths 1.0.0": ["fft"]}
+        self.check("Cargo.lock", lock(circle), lock(circle), [])
+
+    def test_a_lock_that_cant_be_compared_affects_everything(self):
+        good = lock(LOCK)
+        for name, after in {
+            "header": lock(LOCK, "version = 5\n\n"),
+            "unknown section": good + '\n[[patch.unused]]\nname = "x"\nversion = "1.0.0"\n',
+            "unknown field": good.replace('version = "1.0.0"\n', 'version = "1.0.0"\nnew = "x"\n', 1),
+            "missing dependency": lock({**LOCK, "maths 1.0.0": ["nothing"]}),
+            "ambiguous dependency": lock({**LOCK, "maths 2.0.0": []}),
+            "missing plugin": lock({k: v for k, v in LOCK.items() if k != "tuner 0.1.0"}),
+            "empty": "",
+        }.items():
+            with self.subTest(name):
+                self.check("Cargo.lock", good, after, None)
+
+    def test_a_bundle_name_affects_only_its_plugin(self):
+        self.check("bundler.toml", BUNDLER, BUNDLER.replace('"Tuner"', '"OpenTuner"'), ["tuner"])
+        self.check("bundler.toml", BUNDLER, BUNDLER + '[compressor]\nname = "Compressor"\n', ["compressor"])
+        self.check("bundler.toml", BUNDLER, BUNDLER.replace("# Names.", "# Bundle names."), [])
+
+    def test_a_bundler_toml_that_cant_be_compared_affects_everything(self):
+        for after in [BUNDLER + '[nobody]\nname = "Nobody"\n', BUNDLER + "name = [\n", 'name = "x"\n' + BUNDLER,
+                      BUNDLER + '[tuner]\nname = "Again"\n']:
+            with self.subTest(after):
+                self.check("bundler.toml", BUNDLER, after, None)
+
+    def test_a_file_missing_from_either_side_affects_everything(self):
+        def versions(path):
+            raise ValueError(f"no {path}")
+        self.assertTrue(affected(PACKAGES, ["Cargo.lock"], versions)[0])
 
 
 if __name__ == "__main__":
