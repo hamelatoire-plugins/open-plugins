@@ -118,3 +118,5 @@ name = "OpenRingModulator"
 name = "PitchShifter"
 [pitch_to_midi]
 name = "Pitch to MIDI"
+[ir_loader]
+name = "IRLoader"
