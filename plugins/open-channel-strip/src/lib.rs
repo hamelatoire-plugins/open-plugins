@@ -208,6 +208,7 @@ fn decibels(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
         .with_smoother(SmoothingStyle::Linear(30.0))
         .with_step_size(0.1)
         .with_unit(" dB")
+        .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
 
 fn hertz(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
@@ -220,7 +221,7 @@ fn hertz(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 10.0 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| if v < 9.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
 }
 
 fn percent(name: &str, default: f32, max: f32) -> FloatParam {
@@ -242,7 +243,8 @@ fn ratio(name: &str, default: f32, min: f32) -> FloatParam {
 pub fn ratio_to_string(ratio: f32) -> String {
     if ratio >= RATIO_INFINITE {
         "∞:1".to_owned()
-    } else if ratio < 10.0 {
+    } else if ratio < 9.95 || ratio >= RATIO_INFINITE - 0.5 {
+        // One decimal near the top too, where a whole number would read back as ∞.
         format!("{ratio:.1}:1")
     } else {
         format!("{ratio:.0}:1")
@@ -576,7 +578,8 @@ impl OpenChannelStrip {
             let channels = samples.len().min(MAX_CHANNELS);
             let trim = dynamics::db_to_gain(settings.trim_db);
             for c in 0..channels {
-                frame[c] = samples.get_mut(c).copied().unwrap_or(0.0);
+                // Non-finite input is silence.
+                frame[c] = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
                 in_peak[c] = in_peak[c].max((frame[c] * trim).abs());
             }
             let result = strip.process(&mut frame[..channels]);
