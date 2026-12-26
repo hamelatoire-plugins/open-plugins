@@ -180,7 +180,9 @@ impl Plugin for OpenBandSplitter {
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
                 if let Some(sample) = samples.get_mut(c) {
-                    let bands = crossover.split(c, *sample);
+                    // Non-finite input is silence: in a filter it would stay for good.
+                    let input = if sample.is_finite() { *sample } else { 0.0 };
+                    let bands = crossover.split(c, input);
                     let sum: f32 = bands.iter().zip(gains.iter()).map(|(b, g)| b * g).sum();
                     *sample = if sum.is_finite() { sum * output_gain } else { 0.0 };
                 }
