@@ -7,7 +7,7 @@ use crate::multiband::Multiband;
 pub use crate::amp::*;
 use crate::analogue::{ln_cosh, tape_saturate, BucketBrigade, TapeWobble, BBD_TONE_HZ};
 use crate::oversampling::{Aligned, Oversampler};
-use crate::auto_gain::AutoGain;
+use crate::auto_gain::{AutoGain, Heard};
 use crate::output_tools::{OutputToolSettings, OutputTools};
 use crate::loading::Engines;
 use std::sync::Arc;
@@ -1990,11 +1990,12 @@ impl Board {
 
     /// Runs the board on `frames`, all with the current order.
     fn run_frames(&mut self, frames: &mut [Frame], n: usize) {
-        for frame in frames.iter_mut() {
+        let mut heard = [Heard::default(); CHUNK];
+        for (frame, heard) in frames.iter_mut().zip(&mut heard) {
             for x in &mut frame[..n] {
                 *x = if x.is_finite() { *x * self.input } else { 0.0 };
             }
-            self.auto.listen_in(&frame[..n]);
+            *heard = self.auto.listen_in(&frame[..n]);
             // The built-in tuner hears the clean bass first, and mutes the board while it's on
             // and set to MUTE (ADR 0026).
             self.tuner.process(frame, n);
@@ -2013,7 +2014,7 @@ impl Board {
                 self.run_chunk(pedal, frames, n);
             }
         }
-        for frame in frames.iter_mut() {
+        for (frame, heard) in frames.iter_mut().zip(heard) {
             // Fade out to a pending change, make it, and fade back in.
             if self.next != self.active {
                 self.swap_gain = (self.swap_gain - self.swap_step).max(0.0);
@@ -2021,7 +2022,7 @@ impl Board {
                 self.swap_gain = (self.swap_gain + self.swap_step).min(1.0);
             }
             self.tools.process(&mut frame[..n]);
-            let auto = self.auto.listen_out(&frame[..n]);
+            let auto = self.auto.listen_out(&frame[..n], heard);
             let gain = self.output * self.swap_gain * auto;
             let mut power = 0.0;
             for x in &mut frame[..n] {

@@ -244,21 +244,29 @@ struct CrossfadeTap {
     current: f32,
     /// The delay being faded to while `fade` is under 1.
     next: f32,
+    /// The last delay asked for, which a running crossfade may keep waiting.
+    wanted: f32,
     /// 0 to 1; 1 when no crossfade is running.
     fade: f32,
 }
 
 impl CrossfadeTap {
     fn new(delay: f32) -> Self {
-        Self { current: delay, next: delay, fade: 1.0 }
+        Self { current: delay, next: delay, wanted: delay, fade: 1.0 }
     }
 
-    /// Starts a crossfade to `target` unless one is running; a running one finishes first and
-    /// the next block starts the next.
+    /// Starts a crossfade to `target` unless one is running; a running one finishes first,
+    /// then [`CrossfadeTap::read`] starts the next.
     #[inline]
     fn retarget(&mut self, target: f32) {
-        if self.fade >= 1.0 && target != self.current {
-            self.next = target;
+        self.wanted = target;
+        self.follow();
+    }
+
+    #[inline]
+    fn follow(&mut self) {
+        if self.fade >= 1.0 && self.wanted != self.current {
+            self.next = self.wanted;
             self.fade = 0.0;
         }
     }
@@ -277,6 +285,8 @@ impl CrossfadeTap {
         if self.fade >= 1.0 {
             self.fade = 1.0;
             self.current = self.next;
+            // Here, not at the next block, so the host's block size changes nothing.
+            self.follow();
         }
         old + w * (new - old)
     }
@@ -717,14 +727,12 @@ mod tests {
         run(&mut e, &SampleSettings::default(), &vec![0.0; fade], None);
         let (l, _) = run(&mut e, &SampleSettings::default(), &impulse(2_000), None);
         assert_eq!(l[960], 1.0);
-        // A change during a crossfade waits for it, then the next block picks it up.
+        // A change during a crossfade waits for it, then starts without another block's settings.
         let mut e = echo(Mode::Stereo, 50.0, 0.0);
         e.set_block(&BlockSettings { mode: Mode::Stereo, time_ms: [20.0, 0.0], ..Default::default() });
         run(&mut e, &SampleSettings::default(), &[0.0; 100], None);
         e.set_block(&BlockSettings { mode: Mode::Stereo, time_ms: [30.0, 0.0], ..Default::default() });
-        run(&mut e, &SampleSettings::default(), &vec![0.0; fade], None);
-        e.set_block(&BlockSettings { mode: Mode::Stereo, time_ms: [30.0, 0.0], ..Default::default() });
-        run(&mut e, &SampleSettings::default(), &vec![0.0; fade], None);
+        run(&mut e, &SampleSettings::default(), &vec![0.0; 2 * fade], None);
         let (l, _) = run(&mut e, &SampleSettings::default(), &impulse(2_000), None);
         assert_eq!(l[1440], 1.0);
     }

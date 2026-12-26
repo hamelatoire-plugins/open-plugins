@@ -39,10 +39,19 @@ pub enum Rule {
     NoAllocation,
     /// In CLAP, latency is reported from `activate`, never from `process`.
     LatencyFromActivate,
+    /// However the host splits the audio into blocks, the output is the same.
+    BlockSize,
 }
 
-const RULES: [Rule; 6] =
-    [Rule::ParameterText, Rule::FiniteOutput, Rule::BrokenInput, Rule::NoSubnormals, Rule::NoAllocation, Rule::LatencyFromActivate];
+const RULES: [Rule; 7] = [
+    Rule::ParameterText,
+    Rule::FiniteOutput,
+    Rule::BrokenInput,
+    Rule::NoSubnormals,
+    Rule::NoAllocation,
+    Rule::LatencyFromActivate,
+    Rule::BlockSize,
+];
 
 const SAMPLE_RATES: [f32; 3] = [48_000.0, 44_100.0, 192_000.0];
 /// How many random settings are tried, after the defaults and each parameter's two ends.
@@ -55,6 +64,14 @@ const STRETCH: usize = 1_000;
 const SILENCE_SECONDS: f32 = 2.0;
 /// How long a plugin that is silent after a broken input has to sound again.
 const RECOVERY_SECONDS: f32 = 2.0;
+/// The two ways of splitting the audio that have to sound the same. Each starts with a block long
+/// enough for the notes, so they land on the same samples.
+const LONG_BLOCKS: &[usize] = &[host::MAX_BLOCK];
+const MIXED_BLOCKS: &[usize] = &[37, 100, 1, 64, 256];
+/// Samples played at each settings while comparing them.
+const COMPARED: usize = 3_000;
+/// How far apart two samples may be, -100 dB: room for rounding, and nothing anyone could hear.
+const SAME: f32 = 1e-5;
 
 /// Cases played at once. The child plays as many again.
 const THREADS: usize = 4;
@@ -171,6 +188,37 @@ fn play<P: Plugin>(at: &str, values: &[f32], defaults: &[f32], layout: AudioIOLa
     }
 }
 
+/// Plays one case twice, in long blocks and in mixed ones, and compares every sample: at its
+/// settings, then changed to the defaults, then back.
+fn compare_blocks<P: Plugin>(at: &str, values: &[f32], defaults: &[f32], layout: AudioIOLayout, sample_rate: f32, broken: &mut Broken) {
+    let mut hosts = [LONG_BLOCKS, MIXED_BLOCKS].map(|blocks| Host::<P>::new(layout, sample_rate).with_blocks(blocks));
+    for host in &mut hosts {
+        host.set(values);
+        if !host.activate() {
+            return;
+        }
+    }
+    for (settings, when) in [(values, "at these settings"), (defaults, "after a change to the defaults"), (values, "after a change back")] {
+        let [long, mixed] = hosts.each_mut().map(|host| {
+            host.set(settings);
+            host.record(Signal::Music, COMPARED)
+        });
+        // A restart comes at the end of a block, so it can't come at the same sample in both.
+        if hosts.iter().any(|h| h.restarted) {
+            return;
+        }
+        // A sample that isn't finite breaks another rule.
+        let apart = |(a, b): (&f32, &f32)| (a - b).abs() > SAME;
+        if let Some(i) = long.iter().zip(&mixed).position(apart) {
+            let most = long.iter().zip(&mixed).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            let sample = i * COMPARED / long.len();
+            let db = 20.0 * most.log10();
+            broken.add(Rule::BlockSize, format!("{at}: {when}, another block size differs from sample {sample}, by up to {db:.0} dB"));
+            return;
+        }
+    }
+}
+
 /// Whether these settings make a sound by the time [`play`] gives up on one. Some are silent anyway:
 /// a mute, or an output at its minimum.
 fn sounds_without_a_broken_input<P: Plugin>(
@@ -221,7 +269,13 @@ fn play_all<P: Plugin>() -> (Broken, Vec<String>) {
         let at = format!("{sample_rate} Hz, {}, {}", layout.name(), case.name);
         alloc::announce(&at);
         let mut broken = Broken::default();
-        let run = || play::<P>(&at, &case.values, &cases[0].values, *layout, sample_rate, silent, &mut broken);
+        let run = || {
+            play::<P>(&at, &case.values, &cases[0].values, *layout, sample_rate, silent, &mut broken);
+            // A child only looks for allocations.
+            if !alloc::is_child() {
+                compare_blocks::<P>(&at, &case.values, &cases[0].values, *layout, sample_rate, &mut broken);
+            }
+        };
         let panicked = catch_unwind(AssertUnwindSafe(run)).is_err().then_some(at.clone());
         results.lock().expect("no run panics while holding this").insert(i, (broken, panicked));
     };

@@ -44,6 +44,13 @@ pub struct AutoGain {
     gain_db: f32,
 }
 
+/// How loud the bass going into the board was at one frame, for comparing with what came out of it.
+#[derive(Clone, Copy, Default)]
+pub struct Heard {
+    slow: f32,
+    quick: f32,
+}
+
 impl AutoGain {
     pub fn new(sample_rate: f32) -> Self {
         Self {
@@ -71,18 +78,20 @@ impl AutoGain {
         self.gain_db
     }
 
-    /// One frame of what goes into the board (after Input).
+    /// One frame of what goes into the board (after Input). Returns the readings at this frame, for
+    /// the matching [`AutoGain::listen_out`]: a chunk goes in whole before any of it comes out.
     #[inline]
-    pub fn listen_in(&mut self, frame: &[f32]) {
+    pub fn listen_in(&mut self, frame: &[f32]) -> Heard {
         let ms = frame.iter().map(|x| x * x).sum::<f32>() / frame.len().max(1) as f32;
         self.in_ms = flush(self.in_ms + self.measure * (ms - self.in_ms));
         self.in_quick = flush(self.in_quick + self.quick * (ms - self.in_quick));
+        Heard { slow: self.in_ms, quick: self.in_quick }
     }
 
-    /// One frame of what comes out of the pedals (before Output). Returns the gain to apply:
+    /// One frame of what comes out of the pedals (before Output), and what went in. Returns the gain to apply:
     /// exactly 1 while auto gain is off and settled.
     #[inline]
-    pub fn listen_out(&mut self, frame: &[f32]) -> f32 {
+    pub fn listen_out(&mut self, frame: &[f32], heard: Heard) -> f32 {
         let ms = frame.iter().map(|x| x * x).sum::<f32>() / frame.len().max(1) as f32;
         self.out_ms = flush(self.out_ms + self.measure * (ms - self.out_ms));
         self.out_quick = flush(self.out_quick + self.quick * (ms - self.out_quick));
@@ -90,11 +99,11 @@ impl AutoGain {
             // Follow only while the bass is playing through the board. Either level falling fast
             // (a note ending, the tuner muting, a tail ringing on) means the two don't compare
             // fairly, so it holds; so does a board that's gone quiet on purpose.
-            let playing = self.in_quick > PLAYING_MS;
-            let muted = self.out_quick < self.in_quick * MUTED_RATIO;
-            let falling = self.in_quick < self.in_ms * FALLING_RATIO || self.out_quick < self.out_ms * FALLING_RATIO;
+            let playing = heard.quick > PLAYING_MS;
+            let muted = self.out_quick < heard.quick * MUTED_RATIO;
+            let falling = heard.quick < heard.slow * FALLING_RATIO || self.out_quick < self.out_ms * FALLING_RATIO;
             if playing && !muted && !falling {
-                self.target_db = (10.0 * (self.in_quick / self.out_quick).log10()).clamp(-AUTO_GAIN_RANGE_DB, AUTO_GAIN_RANGE_DB);
+                self.target_db = (10.0 * (heard.quick / self.out_quick).log10()).clamp(-AUTO_GAIN_RANGE_DB, AUTO_GAIN_RANGE_DB);
                 self.step();
             }
         } else {

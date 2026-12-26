@@ -170,7 +170,9 @@ nice_export_clap!(ComparatorPlugin);
 nice_export_vst3!(ComparatorPlugin);
 
 #[cfg(test)]
-conformance::conforms!(ComparatorPlugin);
+conformance::conforms!(ComparatorPlugin, except: [
+    (Rule::BlockSize, "a skeleton that matches the loudness of each host block, until docs/design.md's question 2 is settled"),
+]);
 
 #[cfg(test)]
 mod tests {
