@@ -1,0 +1,41 @@
+[package]
+name = "bass-pedalboard"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A bass pedalboard: compressor, octaver, overdrive, envelope filter, chorus, delay and EQ in one chain (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "bass-pedalboard-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# The tuner pedal's pitch detection (src/pitch.rs, from Open Guitar Tuner). MIT or Apache-2.0.
+realfft = "3"
+# The NAM and cabinet pedals (ADR 0021), as in Open NAM Player: WAV reading and file dialogs.
+# MIT or Apache-2.0.
+hound = "3"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# User presets (src/user_presets.rs, copied from Open Lo-fi, ADR 0016 there).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+# The update notice (ADR 0051): one GET of a small file on GitHub, only if the player turns it on. MIT or Apache-2.0.
+ureq = "3"
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }
+# The listening render (examples/listen.rs, ADR 0067) checks each DI file's SHA-256 against the
+# manifest. MIT or Apache-2.0.
+sha2 = "0.10"
+
