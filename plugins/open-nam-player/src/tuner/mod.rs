@@ -1,12 +1,9 @@
 //! A guitar tuner that listens to the input before the model (ADR 0014).
 //!
-//! The pitch detector and the analyzer are copied from Open Guitar Tuner, not depended on, so
-//! each plugin builds on its own. They only read the samples: the output is never changed here.
+//! The pitch detector and the analyzer are `crates/pitch-detect`, shared with Open Guitar Tuner.
+//! They only read the samples: the output is never changed here.
 
-pub mod analyzer;
-pub mod pitch;
-
-pub use analyzer::Analyzer;
+pub use pitch_detect::Analyzer;
 
 const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 

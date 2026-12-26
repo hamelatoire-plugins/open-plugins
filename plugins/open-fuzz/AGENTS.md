@@ -14,7 +14,7 @@ cargo run --release --bin fuzz-standalone -- --input-device ""
 
 - `src/fuzz.rs`: the fuzz itself: the clipper and its antiderivative, the bias, the Tone and Blend, and `Fuzz::process`.
 - `src/lib.rs`: the parameters, the plugin shell and the settings the fuzz takes.
-- `src/dsp.rs`, `src/oversampling.rs` and `src/analogue.rs`: trimmed copies from Open Bass Pedalboard (its `src/dsp.rs`, `src/oversampling.rs` and `src/analogue.rs`). A fix goes there too, and the copies are trimmed to what the fuzz uses.
+- `src/dsp.rs`, `src/oversampling.rs` and `src/analogue.rs`: trimmed copies from Open Bass Pedalboard (`crates/pedal-blocks` at the root, and its `src/oversampling.rs` and `src/analogue.rs`). A fix goes there too, and the copies are trimmed to what the fuzz uses.
 
 ## Rules the code depends on
 

@@ -3,7 +3,7 @@ use crate::deesser::{BandFilters, FilterMode, FLOOR_DB};
 use crate::display::{self, Smoother};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::{DeEsserParams, DeEsserPlugin, Filter, Mode, Shared};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};

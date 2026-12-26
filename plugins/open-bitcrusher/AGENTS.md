@@ -5,7 +5,8 @@ A bitcrusher and sample-rate reducer (bit depth with a fractional mode, sample-a
 ## Commands
 
 ```sh
-cargo test --lib                                # quantizer levels, hold lengths, dither, filters, fades, mix
+cargo test -p crusher                           # quantizer levels, hold lengths, dither, filters, fades, mix
+cargo test --lib                                # parameters, presets and host behaviour
 cargo xtask bundle open_bitcrusher --release    # target/bundled/OpenBitcrusher.vst3 and .clap
 cargo run --release --bin bitcrusher-standalone -- --input-device ""
 ```
@@ -14,12 +15,14 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/quantize.rs`: the quantizer grid (ADR 0003) and the noise generator for dither and jitter (ADR 0006).
-- `src/filter.rs`: the four-pole SVF low pass that follows the reduced rate (ADR 0005), the optional eight-pole one ahead of it (ADR 0021), and the DC blocker.
-- `src/crusher.rs`: `Crusher`, the whole chain in order: drive, anti-alias filter, sample-and-hold (ADR 0004), dither and quantizer, smoothing filter, DC blocker, mix, output. Also the fades (ADR 0007).
+- `crates/crusher`, at the root and shared with Open Bass Pedalboard, whose sound a change here changes too. Open Lo-fi uses its quantizer.
+  - `lib.rs`: `Crusher`, the whole chain in order: drive, anti-alias filter, sample-and-hold (ADR 0004), dither and quantizer, smoothing filter, DC blocker, mix, output. Also the fades (ADR 0007).
+  - `quantize.rs`: the quantizer grid (ADR 0003) and the noise generator for dither and jitter (ADR 0006).
+  - `filter.rs`: the four-pole SVF low pass that follows the reduced rate (ADR 0005), the optional eight-pole one ahead of it (ADR 0021), and the DC blocker.
+- `src/modes.rs`: the three menus' choices, as hosts save them.
 - `src/lib.rs`: the parameters, their smoothers, and the scope ring and meters shared with the editor (ADR 0008).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0013).
-- `src/user_presets.rs`: the user presets as JSON files in the Documents folder, copied unchanged from Open Lo-fi (ADR 0015, which follows Open Lo-fi's ADR 0016).
+- `crates/presets`: the user presets as JSON files in the Documents folder (ADR 0015).
 - `src/editor.rs`: the waveform, the meters, the knobs and switches, the preset menu and the Updates menu.
 - `src/update_check.rs`: the opt-in update notice (ADR 0017), copied from Open Bass Pedalboard with this repository's URLs.
 - `src/accessibility.rs`: the knobs' arrow keys and the contrast and colour-vision checks (ADR 0020).
@@ -35,7 +38,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **No latency:** the plugin reports none. If one is ever added, report it from `activate()` only, never from a parameter (ADR 0018, CLAP 1.2).
 - **Real-time safe `process`:** nothing allocates after `activate`, and nothing locks. `assert_process_allocs` fails debug builds that allocate in `process`, so test with a debug build after touching that path.
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `QuantizeMode`, `RateMode` and `Dither` variants, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes (`Hmlt`, `Bcrs`) in `au/CMakeLists.txt` (ADR 0012), the AUv3's subtype `Bcr3` and bundle identifiers (ADR 0019), the installer's `AppId` (ADR 0011), the macOS package identifiers (ADR 0014) and the Linux package names (ADR 0016). Renaming one breaks every saved session or install, so add new ones beside the old ones. Parameter ranges are saved too.
-- **User preset files:** the `user-preset` persist key, and the JSON format of `src/user_presets.rs` (`format`, `plugin`, parameter IDs in `values`), are saved identities (ADR 0015). Keep `src/user_presets.rs` identical to the copy in the other Hamelatoire plugins, so fixes go to each.
+- **User preset files:** the `user-preset` persist key, and the JSON format of `crates/presets` (`format`, `plugin`, parameter IDs in `values`), are saved identities (ADR 0015).
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests

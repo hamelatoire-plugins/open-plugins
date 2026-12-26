@@ -2,8 +2,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-#[allow(dead_code)]
-mod dsp;
 pub mod octaver;
 
 use octaver::{OctSettings, OctaveEngine, MAX_CHANNELS};

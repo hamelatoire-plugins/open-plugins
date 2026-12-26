@@ -268,6 +268,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -293,6 +294,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -383,18 +385,25 @@ dependencies = [
 name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
+ "cabinet",
+ "convolution",
+ "crusher",
  "dirs 7.0.0",
  "egui",
  "hound",
+ "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
+ "pitch-detect",
  "realfft",
  "rfd",
  "serde",
  "serde_json",
  "sha2",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -488,6 +497,14 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "cabinet"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pedal-blocks",
+]
 
 [[package]]
 name = "calloop"
@@ -607,6 +624,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -634,6 +652,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -764,6 +783,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -785,15 +805,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "convolution"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "nice-assert-no-alloc",
+ "realfft",
+]
+
+[[package]]
 name = "convolution_reverb"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "egui",
- "hound",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
  "rfd",
 ]
 
@@ -1028,6 +1056,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
+name = "crusher"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1072,6 +1107,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -1086,6 +1122,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -1523,6 +1560,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -1588,14 +1626,12 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 name = "formant_shifter"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -1658,6 +1694,7 @@ dependencies = [
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
@@ -1961,13 +1998,12 @@ dependencies = [
 name = "ir_loader"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "dirs 6.0.0",
  "egui",
- "hound",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
  "rfd",
  "serde",
  "serde_json",
@@ -2246,13 +2282,11 @@ name = "limiter"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -2293,13 +2327,12 @@ name = "lofi"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 7.0.0",
+ "crusher",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -2419,15 +2452,13 @@ name = "multiband_compressor"
 version = "0.1.0"
 dependencies = [
  "crossover",
- "dirs 6.0.0",
  "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -2474,15 +2505,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "nam"
+version = "0.1.0"
+dependencies = [
+ "convolution",
+ "hound",
+ "nice-assert-no-alloc",
+ "serde_json",
+]
+
+[[package]]
 name = "nam_player"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "egui",
- "hound",
+ "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
+ "pitch-detect",
  "rfd",
  "serde_json",
 ]
@@ -3117,6 +3159,7 @@ version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3157,6 +3200,7 @@ dependencies = [
  "egui",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3191,21 +3235,24 @@ dependencies = [
 name = "open_bitcrusher"
 version = "0.1.0"
 dependencies = [
+ "crusher",
  "dirs 6.0.0",
  "egui",
- "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "serde",
  "serde_json",
  "ureq",
+ "user_presets",
 ]
 
 [[package]]
 name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
+ "cabinet",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3229,12 +3276,10 @@ dependencies = [
 name = "open_utility"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -3283,13 +3328,11 @@ dependencies = [
 name = "parametric_eq"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -3313,6 +3356,13 @@ dependencies = [
  "redox_syscall 0.5.18",
  "smallvec",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "pedal-blocks"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
 ]
 
 [[package]]
@@ -3358,14 +3408,12 @@ dependencies = [
 name = "phaser"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -3395,18 +3443,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
+name = "pitch-detect"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "realfft",
+]
+
+[[package]]
 name = "pitch_shifter"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "notes",
  "realfft",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -3669,13 +3723,11 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 name = "reverb"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -3721,15 +3773,13 @@ dependencies = [
 name = "ring_modulator"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "hilbert",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -3874,12 +3924,10 @@ name = "saturator"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -4160,12 +4208,10 @@ dependencies = [
 name = "stereo_expander"
 version = "0.1.0"
 dependencies = [
- "dirs 7.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -4599,12 +4645,10 @@ name = "transient_shaper"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -4632,13 +4676,11 @@ dependencies = [
 name = "tremolo"
 version = "0.1.0"
 dependencies = [
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]
@@ -4655,6 +4697,7 @@ dependencies = [
  "egui",
  "nice-plug",
  "nice-plug-egui",
+ "pitch-detect",
  "realfft",
  "serde",
  "serde_json",
@@ -4668,6 +4711,7 @@ dependencies = [
  "anyhow",
  "cpal",
  "eframe",
+ "pitch-detect",
  "tuner",
 ]
 
@@ -4752,6 +4796,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "user_presets"
+version = "0.1.0"
+dependencies = [
+ "dirs 7.0.0",
+ "egui",
+ "nice-plug",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "utf8-zero"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4812,14 +4867,12 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vibrato"
 version = "0.1.0"
 dependencies = [
- "dirs 7.0.0",
  "egui",
  "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
+ "user_presets",
 ]
 
 [[package]]

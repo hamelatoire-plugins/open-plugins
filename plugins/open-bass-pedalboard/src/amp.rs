@@ -3,14 +3,13 @@
 //! through the `Engines` mailboxes. A new engine crossfades with the old one, and the old one
 //! goes back to the loader to be freed, so the audio thread never allocates or frees.
 
-use crate::cabinet;
-use crate::dsp::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
-use crate::engine::{CabEngine, Mailbox, ModelEngine};
+use pedal_blocks::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
+use nam::engine::{CabEngine, Mailbox, ModelEngine};
 use crate::loading::Engines;
 use crate::pedals::{Frame, MAX_CHANNELS};
 
 /// How many samples the board hands a pedal at once. The NAM network runs on blocks this big.
-pub const CHUNK: usize = crate::nam::layers::BLOCK;
+pub const CHUNK: usize = nam::layers::BLOCK;
 /// How long a new model or IR crossfades with the old one.
 const CROSSFADE_SECONDS: f32 = 0.03;
 /// The most latency the rate bridge can add, with room to spare.
@@ -403,8 +402,8 @@ impl CabPedal {
 mod tests {
     use super::*;
     use crate::chain::{Layout, Pedal as P, DEFAULT_ORDER};
-    use crate::engine::{block_for, CabEngine, ModelEngine};
-    use crate::nam::NamFile;
+    use nam::engine::{block_for, CabEngine, ModelEngine};
+    use nam::NamFile;
     use crate::pedals::{Board, Settings};
     use serde_json::json;
     use std::f32::consts::TAU;

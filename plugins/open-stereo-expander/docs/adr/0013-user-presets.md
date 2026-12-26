@@ -2,9 +2,9 @@
 status: accepted (built)
 ---
 
-# User presets are JSON files in a per-user folder, handled by a module every plugin copies
+# User presets are JSON files in a per-user folder, handled by a crate every plugin shares
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets-in-the-editor.md)), and delete it. All of it is in `src/user_presets.rs`, which has nothing specific to Open Stereo Expander: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file unchanged, since the plugins share no crate. The design is the one from open-lofi's ADR 0016 (`docs/adr/0016-user-presets.md` in the open-lofi repository), and the two copies of the module must stay identical.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Stereo Expander: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The design is the one from open-lofi's ADR 0016 (`docs/adr/0016-user-presets.md` in the open-lofi repository), and the two copies of the module must stay identical.
 
 ## Where the files go
 
@@ -51,5 +51,5 @@ The folder is named after `Plugin::NAME`. The editor's Folder button opens it in
 
 - The mono fold-down and the output gain are not changed by loading a user preset, for the same reason as the factory presets (ADR 0003, ADR 0011).
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `user_presets.rs` has to be copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - Plugin behaviour is unchanged for sessions saved without the `user-preset` field: it loads as an empty name.

@@ -4,7 +4,7 @@ status: accepted (built)
 
 # The NAM networks are run by our own Rust code, following NAM Core
 
-A .nam file is JSON: an architecture name, its configuration, a flat list of weights and some metadata. Playing one means building the network the configuration describes, reading the weights in exactly the order the trainer wrote them, and running it over the audio. `src/nam/` does this in plain Rust, following NeuralAmpModelerCore's C++ structure by structure so the same file gives the same output:
+A .nam file is JSON: an architecture name, its configuration, a flat list of weights and some metadata. Playing one means building the network the configuration describes, reading the weights in exactly the order the trainer wrote them, and running it over the audio. `crates/nam` does this in plain Rust, following NeuralAmpModelerCore's C++ structure by structure so the same file gives the same output:
 
 - **WaveNet** (`wavenet.rs`), which nearly every capture is, including the 0.7 format: per-layer kernel sizes and activations, a bottleneck, gated and blended layers, grouped convolutions, optional layer and head 1x1s, a convolutional head rechannel with its own kernel and dilation, FiLM at any of its eight places, and the post-stack head. The last weight is the head scale, which overrides the config's.
 - **LSTM** and **Linear** (`lstm.rs`).
@@ -30,5 +30,5 @@ A model is prewarmed with silence when it's loaded, as NAM Core does, and the pr
 ## Consequences
 
 - The NAM file format moves on. A new feature in NAM Core needs adding here, in the same weight order, before files that use it load.
-- `tests/real_model.rs` checks a real file: that it runs, that a reset replays it exactly, that a slimmable file's sizes agree (they're different networks trained on the same gear, so a wrong layout makes them disagree completely), and, given a render from NAM Core's `render` tool, that the output matches it.
+- `crates/nam/tests/real_model.rs` checks a real file: that it runs, that a reset replays it exactly, that a slimmable file's sizes agree (they're different networks trained on the same gear, so a wrong layout makes them disagree completely), and, given a render from NAM Core's `render` tool, that the output matches it.
 - The unit tests check the layers by hand-computed values and the weight counting.

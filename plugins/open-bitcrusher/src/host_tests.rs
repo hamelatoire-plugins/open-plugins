@@ -5,7 +5,7 @@
 //! those settings. Hosts cut the same audio into blocks of any size, and offline bounces use
 //! other sizes than real-time playback, so the output must not depend on where the blocks fall.
 
-use crate::crusher::{Crusher, Settings};
+use crusher::{Crusher, Settings};
 use crate::BitcrusherParams;
 use nice_plug::prelude::*;
 
@@ -49,8 +49,8 @@ fn set_plain<P: Param>(param: &P, value: P::Plain) {
 fn busy() -> BitcrusherParams {
     let params = BitcrusherParams::default();
     set_plain(&params.fractional, true);
-    set_plain(&params.dither, crate::crusher::Dither::Tpdf);
-    set_plain(&params.rate_mode, crate::crusher::RateMode::Hertz);
+    set_plain(&params.dither, crate::modes::Dither::Tpdf);
+    set_plain(&params.rate_mode, crate::modes::RateMode::Hertz);
     set_plain(&params.pre_filter, true);
     set_plain(&params.steep_filter, true);
     set_plain(&params.post_filter, true);

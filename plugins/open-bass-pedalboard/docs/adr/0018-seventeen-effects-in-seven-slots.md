@@ -10,7 +10,7 @@ The board has seven slots, and each can hold any of seventeen effects: the first
 
 Every effect is voiced for bass guitar:
 
-- **Tuner:** the McLeod pitch detector and tracker from Open Guitar Tuner (`src/pitch.rs`, `src/analyzer.rs`, copied unchanged), down to 25 Hz, below a five-string's low B. It mutes the bass while on (MUTE), or lets it through (THRU).
+- **Tuner:** the McLeod pitch detector and tracker from Open Guitar Tuner (`crates/pitch-detect`, shared with it), down to 25 Hz, below a five-string's low B. It mutes the bass while on (MUTE), or lets it through (THRU).
 - **Synth:** follows the note's pitch from its zero crossings (25 to 500 Hz) and plays one of eleven voices (Saw, Square, Sub pulse, Twin saw, Octave stack, Squelch, Wobble, Chip, Sweep down, Glide, Ghost) through a filter that opens with the playing strength. Dry, Synth, Sens and Ctrl, after the controls of bass synth pedals; the voices and their names are our own.
 - **Fuzz:** a transistor-style asymmetric clipper with a **Lows** control that brings in clean bass below 250 Hz under the fuzz, so the fundamental stays solid.
 - **Noise gate:** threshold and release, with 6 dB of hysteresis so it doesn't chatter on a decaying note.
@@ -36,5 +36,5 @@ Every effect is voiced for bass guitar:
 ## Consequences
 
 - New parameter groups and ids under `tuner_`, `synth_`, `fuzz_`, `gate_`, `phaser_`, `flanger_`, `trem_`, `reverb_`, `wah_` and `freeze_`, and the synth's Type variants. All are saved in sessions.
-- `src/pitch.rs` and `src/analyzer.rs` are copies; a fix to them goes to Open Guitar Tuner too.
+- A fix to `crates/pitch-detect` reaches Open Guitar Tuner too.
 - The effects add `realfft` (MIT or Apache-2.0) as a dependency, for the tuner.

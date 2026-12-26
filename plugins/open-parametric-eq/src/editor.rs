@@ -2,7 +2,7 @@ use crate::display::{self, Smoother};
 use crate::eq::BANDS;
 use crate::filter::{design, response_db_at_w, warp};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::{
     AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared,
     MAX_FREQ, MAX_GAIN, MIN_FREQ,

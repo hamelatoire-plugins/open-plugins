@@ -14,7 +14,6 @@ pub mod presets;
 pub mod sync;
 pub mod tape;
 pub mod update_check;
-pub mod user_presets;
 
 use echo::{
     BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS,

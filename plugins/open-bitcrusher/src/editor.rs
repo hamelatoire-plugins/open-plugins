@@ -1,9 +1,9 @@
 use crate::accessibility::{key_step, KEY_STEP};
-use crate::crusher::{Dither, RateMode};
+use crate::modes::{Dither, QuantizeMode, RateMode};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::quantize::{quantize, QuantizeMode};
+use crusher::quantize::quantize;
 use crate::update_check::{self, Notice, Updates};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -458,7 +458,7 @@ fn controls_panel(
         (
             &params.bits,
             "BITS",
-            crate::quantize::MAX_BITS,
+            crusher::quantize::MAX_BITS,
             Some(bits_text),
             snap_bits,
         ),
@@ -745,7 +745,7 @@ fn scope(ui: &mut egui::Ui, rect: Rect, params: &BitcrusherParams, state: &State
         let mut last = f64::NAN;
         for i in 0..=count * 4 {
             let x = -1.0 + 2.0 * i as f64 / (count * 4) as f64;
-            let level = quantize(x, bits, mode);
+            let level = quantize(x, bits, mode.into());
             if level != last {
                 last = level;
                 let y = y_for(level as f32);

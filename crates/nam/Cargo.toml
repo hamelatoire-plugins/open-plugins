@@ -1,0 +1,20 @@
+[package]
+name = "nam"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "Reads Neural Amp Modeler (.nam) captures and runs their networks at any session rate (ADR 0005)."
+
+[dependencies]
+# The cabinet's convolution, and the mailbox that hands engines to the audio thread.
+convolution = { workspace = true }
+# Reads .nam model files, which are JSON (MIT/Apache-2.0).
+serde_json = "1"
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }
+# Reads the renders tests/real_model.rs compares with (Apache-2.0).
+hound = "3"

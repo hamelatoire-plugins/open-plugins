@@ -1,4 +1,4 @@
-use crate::ir::response_frequency;
+use convolution::ir::response_frequency;
 use crate::loader::{CabStatus, Loader, ModelStatus};
 use crate::tone::{Coefficients, GATE_OFF_DB};
 use crate::tuner::{nearest_note, note_name};
@@ -652,7 +652,7 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nam::Metadata;
+    use nam::Metadata;
 
     #[test]
     fn describes_the_files() {

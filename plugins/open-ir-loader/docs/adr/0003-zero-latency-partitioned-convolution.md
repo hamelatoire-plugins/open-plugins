@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Zero-latency partitioned convolution
 
-A cabinet impulse response is played live, so the plugin should add no latency, and a two-second reverb response at 96 kHz has to fit in a small share of one core. `src/convolver.rs` splits the response at one partition of `B` samples:
+A cabinet impulse response is played live, so the plugin should add no latency, and a two-second reverb response at 96 kHz has to fit in a small share of one core. `crates/convolution` splits the response at one partition of `B` samples:
 
 - **The head, `h[0..B]`, is convolved directly**, one sample at a time. That's `B` multiplies per sample, cheap for `B` = 128.
 - **The tail, `h[B..]`, uses uniform partitioned overlap-save** with FFTs of `2B`: every `B` input samples, one forward FFT goes into a frequency-domain delay line, each partition's spectrum multiplies the input spectrum from that many blocks ago, and one inverse FFT gives the tail's next `B` samples. Since the tail starts `B` samples into the response, that one block of delay is exactly what it needs.

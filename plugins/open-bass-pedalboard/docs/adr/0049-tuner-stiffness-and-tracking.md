@@ -8,7 +8,7 @@ This records a research pass on the built-in tuner (ADR 0026): how fast it track
 
 ## Result in one paragraph
 
-The shipped tracker (`src/pitch.rs` and `src/analyzer.rs`, unchanged) is steady and fast on clean and ideal-harmonic notes, and it locks within 50 to 83 ms. But it reads a stiff bass string **sharp**: about 2.4 cents per 1e-4 of string stiffness B (the inharmonicity coefficient). At B = 2e-4 it reads 4.9 cents sharp, far outside the ±0.5 cent target. The cause is that the autocorrelation locks to the spacing of the stretched upper partials, not the fundamental. A stretch fit over one longer spectrum recovers the fundamental to within 0.03 cents on the same signals. I recommend adding it for the cents readout, keeping the shipped tracker for the fast needle. **The stiffness values are an assumption**, not measured on real strings (see Caveats), so the size of the problem on a real bass is not yet known.
+The shipped tracker (`crates/pitch-detect`, unchanged) is steady and fast on clean and ideal-harmonic notes, and it locks within 50 to 83 ms. But it reads a stiff bass string **sharp**: about 2.4 cents per 1e-4 of string stiffness B (the inharmonicity coefficient). At B = 2e-4 it reads 4.9 cents sharp, far outside the ±0.5 cent target. The cause is that the autocorrelation locks to the spacing of the stretched upper partials, not the fundamental. A stretch fit over one longer spectrum recovers the fundamental to within 0.03 cents on the same signals. I recommend adding it for the cents readout, keeping the shipped tracker for the fast needle. **The stiffness values are an assumption**, not measured on real strings (see Caveats), so the size of the problem on a real bass is not yet known.
 
 ## What was measured
 
@@ -103,7 +103,7 @@ Debug numbers exaggerate the cost by a large factor, so they are for comparing v
 ## Recommended design
 
 1. **Fast needle:** keep the shipped detector, frame, hop and median (V0). Its lock of 50 to 100 ms is what the player sees first.
-2. **Accurate cents readout:** after the fast lock, read the cents from option S over the last 0.4 s, and show that number to 0.1 cent. Add it as an analysis in the tuner, not a change to `src/pitch.rs` or `src/analyzer.rs` (which are copied from Open Guitar Tuner).
+2. **Accurate cents readout:** after the fast lock, read the cents from option S over the last 0.4 s, and show that number to 0.1 cent. Add it as an analysis in the tuner, not a change to `crates/pitch-detect` (which Open Guitar Tuner shares).
 3. **Target:** colour the needle green within ±0.5 cent, amber within ±5 cents and red beyond (the current bands are 3 and 15 cents). Green at ±0.5 cent is only meaningful with step 2.
 4. **Display:** needle with a numeric cents readout, not a strobe.
 5. **Reference:** an A4 control from 430 to 450 Hz, default 440, saved as a new parameter at the end (the parameter rules in AGENTS.md apply, and no `board_` prefix).
@@ -134,7 +134,7 @@ Before any of this is built, option S needs a release timing, and a noise test a
 
 ## What was built
 
-- **Fast needle, unchanged:** `src/pitch.rs` and `src/analyzer.rs` are untouched. The needle still moves from the shipped tracker (ADR 0026).
+- **Fast needle, unchanged:** `crates/pitch-detect` is untouched. The needle still moves from the shipped tracker (ADR 0026).
 - **Stretch fit (option S):** `src/stretch_fit.rs`, beside them. It takes the last 0.4 s, Hann-windowed and zero-padded four times, and fits the stretched partials by least squares. All buffers and the FFT plan are made in `new`, so `push` and `estimate` allocate nothing. It runs only after the fast note has held 24 analyses in a row (0.4 s), then twice a second (`src/effects.rs`, `Tuner`). It clears on a note change or when the tuner turns off.
 - **Release cost:** `cargo test --release --lib stretch_fit_release_timing -- --ignored` gives 678 µs per estimate on the build machine: about 0.14 % of one core at two estimates a second.
 - **Readout:** a number to 0.1 cent in the top corner of the screen, from the fit, shown as `-- c` until the lock. The needle is still the fast reading.

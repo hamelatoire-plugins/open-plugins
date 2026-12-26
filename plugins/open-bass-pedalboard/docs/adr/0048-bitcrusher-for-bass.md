@@ -4,7 +4,7 @@ status: accepted
 
 # A bitcrusher that keeps the bass, controls its aliasing, and ends its decays cleanly
 
-The **Bitcrusher** (ADR 0025, copied from Open Bitcrusher) crushes everything above a 2nd-order split at 200 Hz, holds samples through a 4th-order anti-alias low pass, and quantizes mid-tread with no dither. Its Lows control (ADR 0025) puts the bass back clean, and at the default 50 % it keeps half of it. This ADR asks what would make it better for bass: a clean low end that really is clean, less aliasing from the sample-rate reduction, a closer look at how the retro converters sounded, and what happens to the noise floor when a note decays. It is researched and prototyped, not built. The prototype is test-only (`src/crusher_research.rs`), it rebuilds the shipped chain and checks that it matches the shipped `Bitcrusher` (relative mismatch 1e-10), and nothing in the plugin changes.
+The **Bitcrusher** (ADR 0025, from Open Bitcrusher) crushes everything above a 2nd-order split at 200 Hz, holds samples through a 4th-order anti-alias low pass, and quantizes mid-tread with no dither. Its Lows control (ADR 0025) puts the bass back clean, and at the default 50 % it keeps half of it. This ADR asks what would make it better for bass: a clean low end that really is clean, less aliasing from the sample-rate reduction, a closer look at how the retro converters sounded, and what happens to the noise floor when a note decays. It is researched and prototyped, not built. The prototype is test-only (`src/crusher_research.rs`), it rebuilds the shipped chain and checks that it matches the shipped `Bitcrusher` (relative mismatch 1e-10), and nothing in the plugin changes.
 
 ## Findings
 
@@ -126,7 +126,7 @@ On this host the shipped chain costs about 0.5 % of one core per channel, and al
 
 ## What was built
 
-Recommendations 1 and 2 are built in `next`, and recommendation 3 is kept as it was. The prototype is gone: its useful tests are in `src/effects.rs`, and `src/crusher.rs`, `src/quantize.rs` and `src/filter.rs` are unchanged.
+Recommendations 1 and 2 are built in `next`, and recommendation 3 is kept as it was. The prototype is gone: its useful tests are in `src/effects.rs`, and the crusher itself (now `crates/crusher`) is unchanged.
 
 - **The split (recommendation 1):** the crush band is now a 4th-order split at 200 Hz (two Butterworth Q 0.707 sections each side), not the 2nd-order subtraction. The new sound replaces the old one, with no switch back, as the release asked. Saved sessions with Lows below 1 sound different, and the release notes should say so.
 - **The dry for Mix:** taken from the split's own allpass sum (low band plus high band), so a Mix below 100 % doesn't comb the fundamental. Mix 0 is now the allpass of the input rather than the input itself, which is a phase shift with the same level. It isn't a bypass: Off still is, through the footswitch fade.

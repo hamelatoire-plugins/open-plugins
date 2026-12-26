@@ -3,7 +3,8 @@ name: Pages
 # Publishes each plugin's website to the gh-pages branch of its own repository, its release home,
 # which serves it at the address it has always had (ADR 0007, ADR 0011). A merge publishes the
 # sites it changed; a manual run publishes the plugin it names. Never runs for a pull request.
-# scripts/publish_site.py does the work.
+# scripts/publish_site.py does the work. The sites its HUB_SITES names are served by the hub
+# instead, so a change to one starts the hub's own pages.yml (ADR 0016).
 
 on:
   push:
@@ -12,6 +13,8 @@ on:
       - plugins/*/site/**
       # The sites show these; they're copied in when a site is published.
       - plugins/*/docs/screenshots/**
+      # HUB_SITES is in it.
+      - scripts/publish_site.py
   workflow_dispatch:
     inputs:
       plugin:
@@ -36,6 +39,7 @@ jobs:
     outputs:
       sites: ${{ steps.plan.outputs.sites }}
       any: ${{ steps.plan.outputs.any }}
+      hub: ${{ steps.plan.outputs.hub }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,3 +107,26 @@ jobs:
           REPO: ${{ matrix.repo }}
           COMMIT: ${{ steps.push.outputs.commit }}
         run: scripts/publish_site.py wait "$REPO" "$COMMIT"
+
+  # The hub builds and deploys itself. Its workflow reads both main branches as they are when it runs.
+  hub:
+    name: Start the hub's build
+    needs: plan
+    if: needs.plan.outputs.hub == 'true'
+    environment: release
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository_owner }}.github.io
+          permission-contents: write
+
+      - env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          HUB: ${{ github.repository_owner }}/${{ github.repository_owner }}.github.io
+        run: gh api "repos/$HUB/dispatches" -f event_type=site-changed

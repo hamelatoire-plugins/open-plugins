@@ -34,14 +34,14 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
-- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011). After a release, the `update-website` skill brings a plugin's `site/` up to date.
+- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **A plugin's own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 
 ## Rules
 
 - **The audio thread is real-time safe:** nothing in `process` allocates, locks, waits or does I/O.
 - **Saved identities never change,** in a move or after it: CLAP and VST3 IDs, AU codes, parameter, enum variant and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010). Renaming one breaks saved sessions and installs, so add new ones beside the old ones.
-- **`src/user_presets.rs` is one file copied into 13 plugins** until it becomes `crates/presets` (ADR 0005): make a fix in every copy, in one pull request, and keep plugin-specific code out of it. Open Pad Sampler's is a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
+- **User presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).
@@ -54,8 +54,8 @@ Each script's docstring and each workflow's opening comment say what it does and
 ## Pull requests
 
 - **Merge every pull request with a merge commit:** `gh pr merge <n> --merge`, or `--auto --merge`. Squashing is turned off in the repository's settings, because it dropped the history of three plugin moves (PRs #39, #46 and #47). The merge commit takes the pull request's title, which is its line in the release notes. A plugin's move is still merged by hand (ADR 0006).
-- **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub otherwise authors the merge with the account's commit email, which put a personal address in public commits.
-- **Commit with the GitHub noreply address.** The repository is public: personal email addresses, local paths and credentials stay out of commits.
+- **Every `gh pr merge` sets the author:** `--author-email "$(git config user.email)"`. GitHub otherwise authors the merge with the account's commit email, which put a work address in public commits.
+- **Commit with the owner's address in `git config user.email`,** not the GitHub noreply address. This replaces the noreply rule in the plugins' own files. The repository is public: any other personal address, local paths and credentials stay out of commits.
 - **Stage files by exact path.**
 - **Show visible changes with screenshots** in the description, or say there's nothing visible.
 - **`Build windows` passes on a pull request without building Windows** (ADR 0012). For a change that could break it, run `build.yml` by hand on the branch; that builds every plugin.

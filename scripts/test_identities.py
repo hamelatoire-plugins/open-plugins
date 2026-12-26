@@ -9,7 +9,7 @@ from pathlib import Path
 from identities import clashes, collect, main
 
 
-def plugin(root, repo, crate, clap, vst3, au=None, app_id=None):
+def plugin(root, repo, crate, clap, vst3, au=None, app_id=None, au_identifier=None):
     folder = root / "plugins" / repo
     (folder / "src").mkdir(parents=True)
     (folder / "Cargo.toml").write_text(f'[package]\nname = "{crate}"\n')
@@ -20,7 +20,7 @@ def plugin(root, repo, crate, clap, vst3, au=None, app_id=None):
         (folder / "au").mkdir()
         (folder / "au/CMakeLists.txt").write_text(
             'target_add_auv2_wrapper(\n    TARGET x\n    INSTRUMENT_TYPE "aufx"\n'
-            f'    MANUFACTURER_CODE "Hmlt"\n    SUBTYPE_CODE "{au}"\n)\n')
+            f'    BUNDLE_IDENTIFIER "{au_identifier or clap}"\n    MANUFACTURER_CODE "Hmlt"\n    SUBTYPE_CODE "{au}"\n)\n')
     if app_id:
         (folder / "installer/windows").mkdir(parents=True)
         (folder / "installer/windows/x.iss").write_text(f"[Setup]\nAppId={{{{{app_id}}}\n")
@@ -49,6 +49,21 @@ class Identities(unittest.TestCase):
         code, out = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("open-a and open-b share the AU code aufx Hmlt Sseq", out)
+
+    def test_a_shared_au_bundle_identifier_fails(self):
+        plugin(self.root, "open-a", "a", "com.h.a", "HamelatoireOpenA", "Aaaa")
+        plugin(self.root, "open-b", "b", "com.h.b", "HamelatoireOpenB", "Bbbb", au_identifier="com.h.a")
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("open-a and open-b share the AU bundle identifier com.h.a", out)
+
+    def test_an_au_whose_bundle_identifier_cant_be_read_fails(self):
+        plugin(self.root, "open-a", "a", "com.h.a", "HamelatoireOpenA", "Aaaa")
+        cmake = self.root / "plugins/open-a/au/CMakeLists.txt"
+        cmake.write_text(cmake.read_text().replace("BUNDLE_IDENTIFIER", "IDENTIFIER"))
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("open-a: no AU bundle identifier found", out)
 
     def test_a_shared_app_id_fails_whatever_its_case(self):
         plugin(self.root, "open-a", "a", "com.h.a", "HamelatoireOpenA", app_id="0ded7d12-efaf-4777-80b4-f9a36af892d6")

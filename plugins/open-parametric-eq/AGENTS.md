@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/eq.rs`: eight bands in series, stereo placement (ADR 0005) and the per-sample coefficient glide.
 - `src/lib.rs`: parameters and the audio path. `src/editor.rs`: the graph, handles and band strip, in a simple and an advanced view (ADR 0012).
 - `src/presets.rs`: the factory presets (ADR 0011). Presets name parameters by ID, so the tests there catch a renamed or out-of-range one.
-- `src/user_presets.rs`: user presets and the preset menu, the shared copy (root `AGENTS.md`) (ADR 0014).
+- `crates/presets`: user presets and the preset menu, shared by the family (ADR 0014).
 - `src/spectrum.rs`, `src/display.rs`: taken from Open Spectrum Analyzer (ADR 0006).
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0013) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 

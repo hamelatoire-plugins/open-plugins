@@ -10,7 +10,6 @@ pub mod presets;
 pub mod reverb;
 pub mod space;
 pub mod sync;
-pub mod user_presets;
 
 use reverb::{
     BlockSettings, Reverb, SampleSettings, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DECAY_S, MAX_MOD_HZ,
