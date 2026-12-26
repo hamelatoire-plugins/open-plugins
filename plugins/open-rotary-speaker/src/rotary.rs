@@ -70,14 +70,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            speed: Speed::Slow,
-            horn_depth: 0.6,
-            drum_depth: 0.15,
-            crossover_hz: 250.0,
-            mix: 1.0,
-            output_gain: 1.0,
-        }
+        Self { speed: Speed::Slow, horn_depth: 0.6, drum_depth: 0.15, crossover_hz: 250.0, mix: 1.0, output_gain: 1.0 }
     }
 }
 
@@ -105,20 +98,9 @@ impl Biquad {
         let (sin, cos) = w0.sin_cos();
         let alpha = sin / (2.0 * q);
         let a0 = 1.0 + alpha;
-        let (b0, b1, b2) = if highpass {
-            ((1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0)
-        } else {
-            ((1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0)
-        };
-        Self {
-            b0: b0 / a0,
-            b1: b1 / a0,
-            b2: b2 / a0,
-            a1: (-2.0 * cos) / a0,
-            a2: (1.0 - alpha) / a0,
-            z1: 0.0,
-            z2: 0.0,
-        }
+        let (b0, b1, b2) =
+            if highpass { ((1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0) } else { ((1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0) };
+        Self { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: (-2.0 * cos) / a0, a2: (1.0 - alpha) / a0, z1: 0.0, z2: 0.0 }
     }
 
     fn process(&mut self, x: f32) -> f32 {
@@ -387,10 +369,7 @@ mod tests {
         let input = sine(2_000.0, SR, 6 * 48_000, 0.5);
         let out = run(&mut engine, &settings, &input);
         let window = 2_400; // 50 ms
-        let levels: Vec<f32> = out[2 * 48_000..]
-            .chunks(window)
-            .map(|c| rms(c.iter().map(|f| f[0])))
-            .collect();
+        let levels: Vec<f32> = out[2 * 48_000..].chunks(window).map(|c| rms(c.iter().map(|f| f[0]))).collect();
         let max = levels.iter().cloned().fold(0.0f32, f32::max);
         let min = levels.iter().cloned().fold(f32::MAX, f32::min);
         assert!(max / min > 1.33, "the horn's swing was only {}", max / min);
@@ -433,14 +412,7 @@ mod tests {
         let mut engine = Rotary::new(SR);
         for speed in [Speed::Stop, Speed::Slow, Speed::Fast] {
             for crossover_hz in [MIN_CROSSOVER_HZ, MAX_CROSSOVER_HZ] {
-                let settings = Settings {
-                    speed,
-                    horn_depth: 1.0,
-                    drum_depth: 1.0,
-                    crossover_hz,
-                    mix: 1.0,
-                    output_gain: 4.0,
-                };
+                let settings = Settings { speed, horn_depth: 1.0, drum_depth: 1.0, crossover_hz, mix: 1.0, output_gain: 4.0 };
                 // A deterministic noise-like input at full scale.
                 let mut seed = 0x1234_5678u32;
                 for _ in 0..24_000 {
@@ -500,10 +472,13 @@ mod tests {
         let mut x = Crossover::default();
         x.set(SR, 250.0);
         let input = sine(1_000.0, SR, 48_000, 0.5);
-        let out: Vec<f32> = input.iter().map(|&s| {
-            let (lo, hi) = x.split(s);
-            lo + hi
-        }).collect();
+        let out: Vec<f32> = input
+            .iter()
+            .map(|&s| {
+                let (lo, hi) = x.split(s);
+                lo + hi
+            })
+            .collect();
         let change_db = 20.0 * (rms(out[24_000..].iter().copied()) / rms(input[24_000..].iter().copied())).log10();
         assert!(change_db.abs() < 0.5, "the crossover changes the level by {change_db} dB");
     }
