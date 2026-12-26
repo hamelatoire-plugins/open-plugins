@@ -18,4 +18,4 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Real-time safe `process`:** the expander and the meters run on the audio thread (ADR 0004). Allocate every buffer when the plugin is created or the sample rate is set, and never lock there.
 - **The meters show the stereo result:** the listen mode only changes what leaves the plugin (ADR 0005).
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Listen` variant `#[id]`s, the `user-preset` persist key, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0009), the installer's `AppId` (ADR 0008), the macOS package identifiers (ADR 0012) and the Linux package names (ADR 0014). User preset files also store `CLAP_ID` and sit in a folder named after `Plugin::NAME` (ADR 0013).
-- **User presets stay off the audio thread:** `src/user_presets.rs` reads and writes files, so it's only used from the editor (ADR 0013). It's the shared copy (root `AGENTS.md`).
+- **User presets stay off the audio thread:** `crates/presets` reads and writes files, so it's only used from the editor (ADR 0013).

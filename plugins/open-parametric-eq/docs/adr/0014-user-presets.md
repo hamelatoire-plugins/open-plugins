@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder, handled by a module every plugin copies
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The menu is the one from Open Lo-fi, and the code is the same: `src/user_presets.rs` is copied unchanged from that plugin, which has the full reasoning in its [ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md). The plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file, since the plugins share no crate.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The menu is the one from Open Lo-fi, and the code is the same: `crates/presets` came from that plugin, which has the full reasoning in its [ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md). The plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005).
 
 ## Where the files go
 
@@ -45,10 +45,10 @@ The editor's Folder button opens the folder in the file manager.
 
 - **The host's own preset system:** differs per host and format, doesn't move between hosts, and CLAP preset discovery isn't provided by nice-plug (ADR 0011).
 - **Normalized values:** a range change would silently turn every saved preset into a different sound.
-- **A shared crate:** the plugins are separate repositories; a copied file with its tests keeps each one building on its own.
+- **A copied file in each plugin:** what the family did while each plugin had its own repository. A fix had to be copied to every one.
 
 ## Consequences
 
-- A fix to `src/user_presets.rs` has to be copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
 - Parameter IDs and `user-preset` are saved in people's files, so they're permanent like the other IDs.

@@ -1,9 +1,9 @@
-//! User presets: save, load and delete the whole plugin state as JSON files (ADR 0016).
+//! User presets: save, load and delete the whole plugin state as JSON files (Open Lo-fi's ADR 0016).
 //!
-//! This file is shared by every Hamelatoire plugin and is copied between them unchanged: keep
-//! anything specific to one plugin out of it. The plugin passes in its name, its CLAP ID, the
-//! parameters a preset leaves alone (the factory presets' `KEPT` list) and its factory presets'
-//! names and descriptions; see `PresetMenu`.
+//! Every plugin with user presets uses this crate (ADR 0005), except Open Pad Sampler, which has a
+//! version of its own: keep anything specific to one plugin out of it. The plugin passes in its
+//! name, its CLAP ID, the parameters a preset leaves alone (the factory presets' `KEPT` list) and
+//! its factory presets' names and descriptions; see `PresetMenu`.
 //!
 //! A preset is one file, `<presets folder>/<name>.json`:
 //!
@@ -39,8 +39,8 @@ const TOLERANCE: f32 = 1e-4;
 
 /// Names Windows reserves for devices, with or without an extension.
 const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1",
-    "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4",
+    "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// The folder user presets go in by default: `<base>/Hamelatoire/<plugin name>/Presets`, where
@@ -60,12 +60,8 @@ pub fn default_dir(plugin_name: &str) -> Option<PathBuf> {
 /// characters Windows forbids, no control characters, no leading dot or trailing dot or space,
 /// not a reserved device name, at most `MAX_NAME_CHARS` characters. `None` if nothing is left.
 pub fn sanitize(name: &str) -> Option<String> {
-    let mut out: String = name
-        .trim()
-        .chars()
-        .map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c })
-        .take(MAX_NAME_CHARS)
-        .collect();
+    let mut out: String =
+        name.trim().chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).take(MAX_NAME_CHARS).collect();
     out = out.trim_end_matches(['.', ' ']).trim_start().to_owned();
     if out.starts_with('.') {
         out.replace_range(..1, "_");
@@ -270,7 +266,10 @@ pub struct Factory<'a> {
 enum Dialog {
     None,
     /// Asking for a name. `overwrite` once the user was warned the name is taken.
-    Save { name: String, overwrite: bool },
+    Save {
+        name: String,
+        overwrite: bool,
+    },
     Delete(UserPreset),
 }
 
@@ -336,7 +335,14 @@ impl PresetMenu {
 
     /// The menu, Save, Delete and the folder button, laid out left to right. Returns the index
     /// of the factory preset the user picked, for the plugin to apply.
-    pub fn ui(&mut self, ui: &mut egui::Ui, params: &dyn Params, gui: &GuiContext, factory: &[Factory], current_factory: Option<usize>) -> Option<usize> {
+    pub fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        params: &dyn Params,
+        gui: &GuiContext,
+        factory: &[Factory],
+        current_factory: Option<usize>,
+    ) -> Option<usize> {
         let mut picked_factory = None;
         let mut picked_user = None;
         let shown = self.current_name(params, factory, current_factory).to_owned();
@@ -389,14 +395,19 @@ impl PresetMenu {
             self.error = None;
         }
         let deletable = self.selected_preset().cloned();
-        let hover = deletable.as_ref().map_or("Select a user preset to delete it".to_owned(), |p| format!("Delete the user preset \"{}\"", p.name));
+        let hover =
+            deletable.as_ref().map_or("Select a user preset to delete it".to_owned(), |p| format!("Delete the user preset \"{}\"", p.name));
         if ui.add_enabled(deletable.is_some(), egui::Button::new("Delete")).on_hover_text(hover).clicked() {
             if let Some(p) = deletable {
                 self.dialog = Dialog::Delete(p);
             }
         }
         let folder_hover = self.store.as_ref().map_or("No presets folder on this system".to_owned(), |s| s.dir().display().to_string());
-        if ui.add_enabled(has_store, egui::Button::new("Folder")).on_hover_text(format!("Open the presets folder: {folder_hover}")).clicked() {
+        if ui
+            .add_enabled(has_store, egui::Button::new("Folder"))
+            .on_hover_text(format!("Open the presets folder: {folder_hover}"))
+            .clicked()
+        {
             if let Some(Err(e)) = self.store.as_ref().map(Store::open_folder) {
                 self.error = Some(format!("Couldn't open the folder: {e}"));
             }
@@ -434,7 +445,8 @@ impl PresetMenu {
                     }
                     ui.horizontal(|ui| {
                         let valid = sanitize(&name).is_some();
-                        save = ui.add_enabled(valid, egui::Button::new(if overwrite { "Replace" } else { "Save" })).clicked() || (enter && valid);
+                        save = ui.add_enabled(valid, egui::Button::new(if overwrite { "Replace" } else { "Save" })).clicked()
+                            || (enter && valid);
                         cancel = ui.button("Cancel").clicked();
                     });
                 });
@@ -522,7 +534,11 @@ mod tests {
         fn default() -> Self {
             Self {
                 gain: FloatParam::new("Gain", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 }).with_step_size(0.1),
-                freq: FloatParam::new("Freq", 1_000.0, FloatRange::Skewed { min: 20.0, max: 20_000.0, factor: FloatRange::skew_factor(-2.0) }),
+                freq: FloatParam::new(
+                    "Freq",
+                    1_000.0,
+                    FloatRange::Skewed { min: 20.0, max: 20_000.0, factor: FloatRange::skew_factor(-2.0) },
+                ),
                 on: BoolParam::new("On", true),
                 shape: EnumParam::new("Shape", Shape::Sine),
                 steps: IntParam::new("Steps", 4, IntRange::Linear { min: 1, max: 16 }),

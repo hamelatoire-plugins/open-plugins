@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder
 
-Users can save the current settings as a preset of their own, load it later from the same PRESET menu as the factory presets (ADR 0011), and delete it. The design is the one Open Lo-fi settled in its ADR 0016 (`docs/adr/0016-user-presets.md` in the open-lofi repository): all of it is in `src/user_presets.rs`, copied unchanged from there, since the plugins are separate repositories and share no crate. The plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets.
+Users can save the current settings as a preset of their own, load it later from the same PRESET menu as the factory presets (ADR 0011), and delete it. The design is the one Open Lo-fi settled in its ADR 0016 (`docs/adr/0016-user-presets.md` in the open-lofi repository): all of it is in `crates/presets`, which every plugin in the family uses (root ADR 0005). The plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets.
 
 ## Where the files go
 
@@ -52,11 +52,11 @@ The folder is per plugin, the same for every host and format (VST3, CLAP, AU) an
 - **The host's own preset system:** it differs per host and format, doesn't move between hosts, and CLAP needs a preset-discovery factory nice-plug doesn't provide (ADR 0011).
 - **Normalized values:** a range change would silently turn every saved preset into a different sound.
 - **One file with every preset:** harder to share one preset, and one bad write loses them all.
-- **A shared crate:** the plugins are separate repositories; a copied file with its tests keeps each repository building on its own.
+- **A copied file in each plugin:** what the family did while each plugin had its own repository. A fix had to be copied to every one.
 
 ## Consequences
 
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `user_presets.rs` has to be copied to every plugin that has it, including Open Lo-fi.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - A new parameter goes back to its default whenever a user preset is loaded too, as with a factory preset (ADR 0011).
 - Keyboard input in the name prompt depends on the host passing keys to the plugin window, like any text field in the editor.

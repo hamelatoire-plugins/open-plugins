@@ -22,7 +22,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lfo.rs`: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
 - `src/chorus.rs`: the engine: voice delays (ADR 0004), the modes (ADR 0006), voice fades and spacing, feedback, width, mix and output gain.
 - `src/presets.rs`: the factory presets and the menu's matching (ADR 0011). A preset sets every parameter but Output; add new ones at the end.
-- `src/user_presets.rs`: user presets as JSON files in the Documents folder (ADR 0014). It is copied unchanged from Open Lo-fi (its ADR 0016); a fix goes to every plugin, so don't edit it here.
+- `crates/presets`: user presets as JSON files in the Documents folder (ADR 0014).
 - `src/lib.rs`: parameters, the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `ChorusParams::hidden_changes`.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 

@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder, handled by a module every plugin copies
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0013](0013-factory-presets.md)), and delete it. All of it is in `src/user_presets.rs`, which has nothing specific to Open Utility: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file unchanged, since the plugins share no crate. The design is the one open-lofi ADR 0016 (`docs/adr/0016-user-presets.md` in that repository) records; this ADR says what it means here.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0013](0013-factory-presets.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Utility: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The design is the one open-lofi ADR 0016 (`docs/adr/0016-user-presets.md` in that repository) records; this ADR says what it means here.
 
 ## Where the files go
 
@@ -54,6 +54,6 @@ The folder is named after `Plugin::NAME`. The editor's Folder button opens it in
 
 ## Consequences
 
-- A fix to `src/user_presets.rs` has to be copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - Changing `Plugin::NAME` or `CLAP_ID` moves the presets folder or orphans the files; don't, or move the files.
 - The `user-preset` field is a saved identity like the parameter IDs: renaming it loses the remembered selection.

@@ -9,7 +9,6 @@ pub mod hilbert;
 pub mod modulator;
 pub mod oscillator;
 pub mod presets;
-pub mod user_presets;
 
 use modulator::{
     BlockSettings, ModSource, Mode, RingModulator, SampleSettings, MAX_CHANNELS, MAX_FEEDBACK, MAX_FINE_HZ,

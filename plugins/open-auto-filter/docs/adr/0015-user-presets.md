@@ -6,7 +6,7 @@ status: accepted (built)
 
 Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0013](0013-factory-presets-in-the-editor.md)), and delete it. Each preset is a `<name>.json` file in `Documents\Hamelatoire\Open Auto Filter\Presets` on Windows, `~/Documents/Hamelatoire/Open Auto Filter/Presets` on Linux, or `~/Library/Audio/Presets/Hamelatoire/Open Auto Filter/Presets` on macOS. The Folder button opens it.
 
-The design, the file format and the compatibility rules are the same as in Open Lo-fi's ADR 0016 (`docs/adr/0016-user-presets.md` in that repository), and the code is its `src/user_presets.rs`, copied unchanged (the plugins share no crate). This plugin passes in its name, its CLAP ID (`com.hamelatoire.auto-filter`, so a file from another plugin is skipped), the parameters a preset leaves alone (`presets::KEPT`: mix, output and the sidechain switch) and its factory presets.
+The design, the file format and the compatibility rules are the same as in Open Lo-fi's ADR 0016 (`docs/adr/0016-user-presets.md` in that repository), and the code is the shared `crates/presets` (root ADR 0005). This plugin passes in its name, its CLAP ID (`com.hamelatoire.auto-filter`, so a file from another plugin is skipped), the parameters a preset leaves alone (`presets::KEPT`: mix, output and the sidechain switch) and its factory presets.
 
 ## Here
 
@@ -17,10 +17,10 @@ The design, the file format and the compatibility rules are the same as in Open 
 
 ## Considered Options
 
-The options are the same as Open Lo-fi's ADR 0016: the host's own preset system (different per host and format), normalized values (a range change would silently change every saved preset), one file for every preset, a shared crate, and a hidden config folder.
+The options are the same as Open Lo-fi's ADR 0016: the host's own preset system (different per host and format), normalized values (a range change would silently change every saved preset), one file for every preset, and a hidden config folder.
 
 ## Consequences
 
 - The `user-preset` persist key is permanent: renaming it loses the remembered name in every saved project.
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `src/user_presets.rs` has to be copied to every plugin, Open Lo-fi included.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.

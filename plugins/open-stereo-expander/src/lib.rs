@@ -6,7 +6,6 @@ use std::sync::{Arc, RwLock};
 mod editor;
 pub mod expander;
 pub mod presets;
-pub mod user_presets;
 
 use expander::{resonance_to_q, Expander, Listen, Settings, StereoMeter, MAX_DELAY_MS};
 

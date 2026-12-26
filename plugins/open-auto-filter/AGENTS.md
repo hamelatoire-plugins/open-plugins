@@ -20,7 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/auto_filter.rs`: the engine: drive, modulation in octaves (ADR 0006), stereo phase, mix and output gain.
 - `installer/`: the Windows wizard (`windows/`, ADR 0010), the macOS package (`macos/`, ADR 0014) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
 - `src/update_check.rs`: the opt-in update notice (ADR 0017), copied from Open Bass Pedalboard. `src/host_tests.rs`: test-only host checks, the block size and the latency (ADR 0018). `src/accessibility.rs`: keyboard steps and the contrast and colour-vision arithmetic (ADR 0020). `au/build-auv3.sh`: the AUv3 (ADR 0019).
-- `src/lib.rs`: parameters, the sidechain bus (ADR 0007), the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). `src/presets.rs`: the factory presets the editor applies (ADR 0013). `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0015). A new control goes in one view or the other; an advanced-only one also goes in `AutoFilterParams::hidden_changes`.
+- `src/lib.rs`: parameters, the sidechain bus (ADR 0007), the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). `src/presets.rs`: the factory presets the editor applies (ADR 0013). `crates/presets`: user presets, shared by the family (ADR 0015). A new control goes in one view or the other; an advanced-only one also goes in `AutoFilterParams::hidden_changes`.
 
 ## Rules the code depends on
 

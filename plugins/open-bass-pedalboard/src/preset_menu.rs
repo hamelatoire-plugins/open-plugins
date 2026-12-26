@@ -1,7 +1,6 @@
 //! The header's preset menu: user presets that also hold the board (ADR 0020).
 //!
-//! The files and the folder come from `user_presets.rs`, which is copied unchanged from the rest
-//! of the family. Its `PresetMenu` can't be used here: Save and load both happen inside it, so the
+//! The files and the folder come from `crates/presets`, which the whole family shares. Its `PresetMenu` can't be used here: Save and load both happen inside it, so the
 //! pedalboard would never get the board to write on save or to set on load. So this menu uses the
 //! same `Store` and `UserPreset` and does the rest itself. The board goes into the file's
 //! `values` as plain numbers under keys no parameter has, which the shared code carries through
@@ -9,7 +8,7 @@
 
 use crate::chain::{self, Layout, KINDS, SLOTS};
 use crate::factory_presets as factory;
-use crate::user_presets::{default_dir, Store, UserPreset};
+use user_presets::{default_dir, Store, UserPreset};
 use crate::{BassPedalboardParams, OpenBassPedalboard};
 use egui::RichText;
 use nice_plug::context::gui::GuiContext;
@@ -293,7 +292,7 @@ impl BoardPresets {
                         ui.label(RichText::new(e).color(ui.visuals().error_fg_color));
                     }
                     ui.horizontal(|ui| {
-                        let valid = crate::user_presets::sanitize(&name).is_some();
+                        let valid = user_presets::sanitize(&name).is_some();
                         save = ui.add_enabled(valid, egui::Button::new(if overwrite { "Replace" } else { "Save" })).clicked() || (enter && valid);
                         cancel = ui.button("Cancel").clicked();
                     });

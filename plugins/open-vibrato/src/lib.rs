@@ -7,7 +7,6 @@ mod editor;
 pub mod delay;
 pub mod lfo;
 pub mod presets;
-pub mod user_presets;
 pub mod vibrato;
 
 use lfo::{Division, Rate};

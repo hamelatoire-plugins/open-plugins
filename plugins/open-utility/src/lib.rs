@@ -5,7 +5,6 @@ use std::sync::{Arc, RwLock};
 
 mod editor;
 pub mod presets;
-pub mod user_presets;
 pub mod utility;
 
 use utility::{

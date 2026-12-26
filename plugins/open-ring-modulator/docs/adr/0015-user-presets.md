@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder, handled by a module every plugin copies
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0012](0012-factory-presets-in-the-editor.md)), and delete it. All of it is in `src/user_presets.rs`, which has nothing specific to Open Ring Modulator: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file unchanged, since the plugins share no crate. The copy here is the same as in [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi), which made the decision in its ADR 0016.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0012](0012-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Ring Modulator: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The copy here is the same as in [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi), which made the decision in its ADR 0016.
 
 ## Where the files go
 
@@ -55,11 +55,11 @@ The plugin name is `Plugin::NAME` ("Open Ring Modulator"). Documents is where pe
 - **The host's own preset system:** it differs per host and format, doesn't move between hosts, and CLAP needs a preset-discovery factory nice-plug doesn't provide (ADR 0012).
 - **Normalized values:** what the host and `GuiContext` use, but a range change would silently turn every saved preset into a different sound.
 - **One file with every preset:** harder to share one preset, and one bad write loses them all.
-- **A shared crate:** the plugins are separate repositories with no shared crate; a copied file with its tests keeps each repository building on its own.
+- **A copied file in each plugin:** what the family did while each plugin had its own repository. A fix had to be copied to every one.
 - **`~/Library/Application Support` or a config folder everywhere:** hidden from most users, and on Windows and Linux not where people look for their files.
 
 ## Consequences
 
 - Keyboard input in the name prompt depends on the host passing keys to the plugin window, like any text field in the editor.
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `user_presets.rs` has to be copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.

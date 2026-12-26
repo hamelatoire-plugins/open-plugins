@@ -3,7 +3,7 @@ use crate::crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use crate::display::{self, Smoother};
 use crate::dynamics::FLOOR_DB;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};

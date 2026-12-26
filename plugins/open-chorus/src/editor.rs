@@ -2,7 +2,7 @@ use crate::accessibility::{key_step, param_step};
 use crate::chorus::{voice_delay_ms, MAX_VOICES};
 use crate::lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
-use crate::user_presets::{Factory, PresetMenu};
+use user_presets::{Factory, PresetMenu};
 use crate::update_check::{self, Notice, Updates};
 use crate::{CharacterParam, ChorusParams, ModeParam, OpenChorus, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};

@@ -15,7 +15,6 @@ mod presets;
 pub mod stereo;
 pub mod strip;
 pub mod update_check;
-pub mod user_presets;
 
 use dynamics::{gain_to_db, FLOOR_DB};
 use gate::GateSettings;

@@ -15,7 +15,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 ## Where things are
 
 - `src/shifter.rs`: the granular shifter (ADR 0003), Correlate and Jitter (ADR 0004) and the latency (ADR 0005).
-- `src/lib.rs`: parameters, MIDI control (ADR 0006), latency reporting and what the editor reads. `src/editor.rs`: the window. `src/presets.rs`: the factory presets (ADR 0011). `src/user_presets.rs`: user presets as JSON files (ADR 0013), copied unchanged from Open Lo-fi (its ADR 0016): change it there first, then copy it here.
+- `src/lib.rs`: parameters, MIDI control (ADR 0006), latency reporting and what the editor reads. `src/editor.rs`: the window. `src/presets.rs`: the factory presets (ADR 0011). `crates/presets`: user presets as JSON files (ADR 0013).
 - `src/notes.rs`: note names. `src/pitch.rs`: the McLeod pitch detector from Open Auto Pitch, built only for the tests.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0014).
 

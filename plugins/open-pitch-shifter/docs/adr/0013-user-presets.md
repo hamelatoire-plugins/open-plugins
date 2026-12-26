@@ -4,7 +4,7 @@ status: accepted (built)
 
 # User presets are JSON files in a per-user folder, handled by a module every plugin copies
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets-in-the-editor.md)), and delete it. All of it is in `src/user_presets.rs`, which has nothing specific to Open Pitch Shifter: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file unchanged, since the plugins share no crate. The design is the one [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md) records; this ADR notes only what differs here.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Pitch Shifter: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005). The design is the one [Open Lo-fi's ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md) records; this ADR notes only what differs here.
 
 ## Where the files go
 
@@ -40,10 +40,10 @@ The plugin name is `Plugin::NAME` ("Open Pitch Shifter"). The editor's Folder bu
 
 ## Considered Options
 
-The options are the ones Open Lo-fi's ADR 0016 weighed: the host's own preset system (it differs per host and format), normalized values (a range change would silently change every saved preset), one file for all presets (one bad write loses them all), a shared crate (the plugins are separate repositories), and an application-support or config folder (hidden from most users).
+The options are the ones Open Lo-fi's ADR 0016 weighed: the host's own preset system (it differs per host and format), normalized values (a range change would silently change every saved preset), one file for all presets (one bad write loses them all), and an application-support or config folder (hidden from most users).
 
 ## Consequences
 
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `src/user_presets.rs` is made in Open Lo-fi first and copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - The `user-preset` persist key and the CLAP ID in each file are permanent, like the parameter IDs (AGENTS.md).

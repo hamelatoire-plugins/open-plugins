@@ -19,7 +19,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/envelope.rs`: the envelope follower, adapted from Open Auto Filter (ADR 0005).
 - `src/modulator.rs`: the engine: both modes and their crossfade, modulation, stereo, feedback (ADR 0006), mix and output gain.
 - `src/lib.rs`: parameters, the lock-free sample rings for the editor (ADR 0007). `src/editor.rs`: the window and its FFT, with the simple and advanced views (ADR 0014). A new control goes in one view or the other; an advanced-only one also goes in `RingModParams::hidden_changes`.
-- `src/presets.rs`: the factory presets (ADR 0012). `src/user_presets.rs`: the user presets, saved as JSON files (ADR 0015), copied unchanged from the other Hamelatoire plugins; a fix there goes to every plugin.
+- `src/presets.rs`: the factory presets (ADR 0012). `crates/presets`: the user presets, saved as JSON files (ADR 0015).
 - `installer/`: the Windows wizard (`windows/`, ADR 0010), the macOS package (`macos/`, ADR 0013) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
 
 ## Rules the code depends on

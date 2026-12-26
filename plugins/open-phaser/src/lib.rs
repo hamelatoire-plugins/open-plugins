@@ -7,7 +7,6 @@ mod editor;
 pub mod lfo;
 pub mod phaser;
 pub mod presets;
-pub mod user_presets;
 
 use lfo::{Division, Rate, Shape};
 use phaser::{BlockSettings, Phaser, SampleSettings, MAX_CENTER_HZ, MAX_CHANNELS, MAX_FEEDBACK, MIN_CENTER_HZ};

@@ -17,7 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lfo.rs`: the shapes and Smooth, the random values hashed from the cycle number, the synced note lengths, and the position locked to the song (ADR 0004).
 - `src/tremolo.rs`: the engine: the tremolo and pan laws (ADR 0003), the Linkwitz-Riley crossover for the harmonic mode (ADR 0005), and the gain slew and harmonic crossfade (ADR 0006).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0011). Choices are stored by index, so don't reorder enum variants.
-- `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0014).
+- `crates/presets`: user presets, shared by the family (ADR 0014).
 - `src/lib.rs`: parameters, the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one that changes the sound also goes in `TremoloParams::hidden_changes`.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 

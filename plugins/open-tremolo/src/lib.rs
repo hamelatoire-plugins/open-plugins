@@ -7,7 +7,6 @@ mod editor;
 pub mod lfo;
 pub mod presets;
 pub mod tremolo;
-pub mod user_presets;
 
 use lfo::{Division, Rate, Shape};
 use tremolo::{BlockSettings, Mode, SampleSettings, Tremolo, MAX_CHANNELS, MAX_CROSSOVER_HZ, MIN_CROSSOVER_HZ};

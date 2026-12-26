@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex, RwLock};
 pub mod dsp;
 mod editor;
 pub mod presets;
-pub mod user_presets;
 
 use dsp::{gain_of_db, Amounts, Settings, Shaper, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
 
