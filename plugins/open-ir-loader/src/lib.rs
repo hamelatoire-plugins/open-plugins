@@ -120,16 +120,27 @@ pub struct IrLoaderParams {
     pub cabinet_mic: EnumParam<MicParam>,
 }
 
+/// The text of a frequency. From 999.5 Hz it's in kHz, since it would round to "1000 Hz".
+fn hertz_text(hz: f32) -> String {
+    if hz >= 999.5 {
+        format!("{:.1} kHz", hz / 1000.0)
+    } else {
+        format!("{hz:.0} Hz")
+    }
+}
+
+/// A cutoff that reads "Off" at `off_at`, and wherever its text would be the same as there: that
+/// text would otherwise parse back to `off_at` and turn the filter off.
 fn hertz(name: &str, default: f32, min: f32, max: f32, off_at: f32) -> FloatParam {
+    let off_text = hertz_text(off_at);
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-1.0) })
         .with_smoother(SmoothingStyle::Logarithmic(30.0))
         .with_value_to_string(Arc::new(move |v| {
-            if v == off_at {
+            let text = hertz_text(v);
+            if text == off_text {
                 "Off".to_owned()
-            } else if v >= 1000.0 {
-                format!("{:.1} kHz", v / 1000.0)
             } else {
-                format!("{v:.0} Hz")
+                text
             }
         }))
         .with_string_to_value(Arc::new(move |s| {
@@ -436,6 +447,8 @@ mod tests {
     use super::convolver::{Convolver, Kernel};
     use super::engine::{block_for, Engine, Mailbox};
     use super::filters::{Biquad, Coefficients};
+    use super::IrLoaderParams;
+    use nice_plug::prelude::Params;
 
     fn noise(len: usize) -> Vec<f32> {
         let mut state = 0x1234_5678u32;
@@ -480,5 +493,21 @@ mod tests {
             engine.reset();
         });
         assert!(sum.is_finite());
+    }
+
+    /// What a parameter shows can be typed back in and shows the same.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = IrLoaderParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
     }
 }
