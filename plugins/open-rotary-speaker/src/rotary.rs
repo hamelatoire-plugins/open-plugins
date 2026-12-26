@@ -8,7 +8,7 @@
 //!
 //! Nothing here allocates after `Rotary::new`, so it is safe to call from `process`.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 /// The most channels the engine handles: a stereo pair, or one mono channel.
 pub const MAX_CHANNELS: usize = 2;

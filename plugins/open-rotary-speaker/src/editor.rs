@@ -1,7 +1,7 @@
 //! The window: the speed switch, the knobs, and a picture of the horn's turn. Skeleton only:
 //! the design in docs/adr/0001 has the full layout still to come.
 
-use crate::{OpenRotarySpeaker, RotaryParams, Shared};
+use crate::{RotaryParams, Shared};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
