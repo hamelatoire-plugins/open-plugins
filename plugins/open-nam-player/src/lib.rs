@@ -291,6 +291,15 @@ impl NamPlayer {
     }
 }
 
+/// Tells the host that the latency changed while processing. CLAP only lets a plugin report that
+/// from `activate`, so there it asks for a restart, and `activate` reports the new latency.
+fn latency_changed<P: Plugin>(context: &impl ProcessContext<P>, samples: u32) {
+    match context.plugin_api() {
+        PluginApi::Clap => context.request_restart(),
+        _ => context.set_latency_samples(samples),
+    }
+}
+
 impl Plugin for NamPlayer {
     const NAME: &'static str = "Open NAM Player";
     const VENDOR: &'static str = "hamelatoire";
@@ -403,7 +412,7 @@ impl Plugin for NamPlayer {
             let latency = self.model_latency();
             if latency != self.latency {
                 self.latency = latency;
-                context.set_latency_samples(latency);
+                latency_changed(context, latency);
             }
         }
         self.cab.swap(&self.loader.cabs);
@@ -528,7 +537,12 @@ mod tests {
     use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
     use nam::NamFile;
     use super::tone::{Biquad, Coefficients, Gate};
+    use super::{NamPlayer, Task};
+    use nice_plug::context::process::{SendEventError, Transport};
+    use nice_plug::context::PluginApi;
+    use nice_plug::prelude::*;
     use serde_json::json;
+    use std::cell::Cell;
 
     /// Everything the audio thread does, under the allocator check: a WaveNet through the rate
     /// bridge, the gate, the tone stack, the cabinet, and swapping engines through the mailboxes.
@@ -581,5 +595,108 @@ mod tests {
             sum += model.process(0.1);
         });
         assert!(sum.is_finite());
+    }
+
+    /// What the plugin asks of the host.
+    struct Host {
+        api: PluginApi,
+        transport: Transport,
+        latency: Cell<Option<u32>>,
+        restarts: Cell<u32>,
+    }
+
+    impl ActivateContext<NamPlayer> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute(&self, _task: Task) {}
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    impl ProcessContext<NamPlayer> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute_background(&self, _task: Task) {}
+        fn execute_gui(&self, _task: Task) {}
+        fn transport(&self) -> &Transport {
+            &self.transport
+        }
+        fn next_event(&mut self) -> Option<PluginNoteEvent<NamPlayer>> {
+            None
+        }
+        fn try_send_event(&mut self, event: PluginNoteEvent<NamPlayer>) -> Result<(), (PluginNoteEvent<NamPlayer>, SendEventError)> {
+            Err((event, SendEventError::NoOutputBuffer))
+        }
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn request_restart(&self) {
+            self.restarts.set(self.restarts.get() + 1);
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    /// Plays a constant 0.5 through the plugin for long enough to settle, and gives the last sample.
+    fn play(plugin: &mut NamPlayer, host: &mut Host) -> f32 {
+        let mut last = 0.0;
+        for _ in 0..100 {
+            let (mut left, mut right) = ([0.5f32; 64], [0.5f32; 64]);
+            let mut buffer = Buffer::default();
+            // SAFETY: both slices have 64 samples and outlive the buffer.
+            unsafe { buffer.set_slices(64, |slices| slices.extend([&mut left[..], &mut right[..]])) };
+            let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+            nice_assert_no_alloc::assert_no_alloc(|| plugin.process(&mut buffer, &mut aux, host));
+            last = left[63];
+        }
+        last
+    }
+
+    /// CLAP lets a plugin report a latency change only from `activate` (ADR 0004).
+    #[test]
+    fn a_model_that_changes_the_latency_while_playing_restarts_a_clap_host() {
+        let path = std::env::temp_dir().join(format!("open-nam-player-latency-{}.nam", std::process::id()));
+        let model = json!({
+            "version": "0.5.0", "architecture": "Linear", "sample_rate": 48000,
+            "config": {"receptive_field": 1, "bias": false}, "weights": [-1.0]
+        });
+        std::fs::write(&path, model.to_string()).expect("the temporary folder is writable");
+        let layout = NamPlayer::AUDIO_IO_LAYOUTS[0];
+        let config = BufferConfig { sample_rate: 44_100.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+
+        for api in [PluginApi::Clap, PluginApi::Vst3, PluginApi::Standalone] {
+            let mut host = Host { api, transport: Transport::new(44_100.0), latency: Cell::default(), restarts: Cell::default() };
+            let mut plugin = NamPlayer::default();
+            assert!(plugin.activate(&layout, &config, &mut host));
+            assert_eq!(host.latency.take(), Some(0), "no model, no latency");
+            play(&mut plugin, &mut host);
+            assert_eq!((host.latency.get(), host.restarts.get()), (None, 0), "nothing changed");
+
+            for (file, resampled) in [(path.to_string_lossy().into_owned(), true), (String::new(), false)] {
+                // What the editor and the background thread do when a file is picked.
+                *plugin.params.model_path.lock().unwrap() = file;
+                plugin.loader.run_model();
+                play(&mut plugin, &mut host);
+                let latency = plugin.model_latency();
+                assert_eq!(latency > 0, resampled);
+                assert_eq!(plugin.model.current.as_ref().is_some_and(|m| !m.is_empty()), resampled, "it plays before any restart");
+                if api == PluginApi::Clap {
+                    assert_eq!((host.latency.get(), host.restarts.take()), (None, 1), "one restart, and no report from process");
+                    plugin.deactivate();
+                    assert!(plugin.activate(&layout, &config, &mut host));
+                    plugin.reset();
+                } else {
+                    assert_eq!(host.restarts.get(), 0);
+                }
+                assert_eq!(host.latency.take(), Some(latency), "the new latency is reported");
+                play(&mut plugin, &mut host);
+                assert_eq!(plugin.model_latency(), latency, "it still plays");
+                assert_eq!((host.latency.get(), host.restarts.get()), (None, 0), "and is reported once");
+            }
+        }
+        let _ = std::fs::remove_file(&path);
     }
 }
