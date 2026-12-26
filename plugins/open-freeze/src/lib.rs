@@ -37,10 +37,14 @@ impl Default for FreezeParams {
             on: BoolParam::new("Freeze", d.on),
             level: percent("Freeze level", d.level),
             dry: percent("Freeze dry", d.dry),
-            swell: FloatParam::new("Freeze swell", d.swell_ms, FloatRange::Skewed { min: 10.0, max: 2_000.0, factor: FloatRange::skew_factor(-1.0) })
-                .with_smoother(SmoothingStyle::Linear(30.0))
-                .with_unit(" ms")
-                .with_value_to_string(formatters::v2s_f32_rounded(0)),
+            swell: FloatParam::new(
+                "Freeze swell",
+                d.swell_ms,
+                FloatRange::Skewed { min: 10.0, max: 2_000.0, factor: FloatRange::skew_factor(-1.0) },
+            )
+            .with_smoother(SmoothingStyle::Linear(30.0))
+            .with_unit(" ms")
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
             octave: percent("Freeze octave", d.octave),
             octave_up: BoolParam::new("Freeze octave up", d.octave_up),
         }
@@ -133,12 +137,7 @@ impl Plugin for OpenFreeze {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
