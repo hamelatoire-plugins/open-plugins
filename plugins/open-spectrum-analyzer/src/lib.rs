@@ -385,6 +385,13 @@ impl Plugin for SpectrumPlugin {
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
+
         // Measuring only matters while someone can see the result.
         if !self.editor_state.is_open() {
             return ProcessStatus::Normal;
