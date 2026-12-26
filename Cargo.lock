@@ -3206,6 +3206,7 @@ dependencies = [
 name = "open_amp_drive"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",

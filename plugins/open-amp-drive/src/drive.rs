@@ -163,8 +163,11 @@ impl AmpDrive {
     }
 
     /// Processes one frame of `channels` samples (1 or 2). When the drive is off the frame
-    /// passes through bit-exact (ADR 0003).
+    /// passes through bit-exact (ADR 0003). Non-finite input is silence, on or off.
     pub fn process(&mut self, frame: &mut [f32]) {
+        for x in frame.iter_mut().filter(|x| !x.is_finite()) {
+            *x = 0.0;
+        }
         if !self.on {
             return;
         }
