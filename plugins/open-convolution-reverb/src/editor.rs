@@ -177,7 +177,7 @@ impl NiceEguiApp for ConvolutionReverbEditor {
             .show(ui, |ui| {
                 egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("OPEN IR LOADER").size(17.0).strong().color(Color32::from_gray(225)));
+                        ui.label(RichText::new("OPEN CONVOLUTION REVERB").size(17.0).strong().color(Color32::from_gray(225)));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.label(RichText::new("zero latency").color(LABEL)).on_hover_text(
                                 "The start of the response is convolved directly and the rest by FFT, so nothing is delayed",
