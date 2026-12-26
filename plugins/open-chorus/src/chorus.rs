@@ -140,15 +140,7 @@ pub struct SampleSettings {
 
 impl Default for SampleSettings {
     fn default() -> Self {
-        Self {
-            delay_ms: 10.0,
-            depth_ms: 0.0,
-            feedback: 0.0,
-            low_cut_hz: LOW_CUT_OFF_HZ,
-            width: 1.0,
-            mix: 1.0,
-            output_gain: 1.0,
-        }
+        Self { delay_ms: 10.0, depth_ms: 0.0, feedback: 0.0, low_cut_hz: LOW_CUT_OFF_HZ, width: 1.0, mix: 1.0, output_gain: 1.0 }
     }
 }
 
@@ -310,11 +302,8 @@ impl Chorus {
             } else {
                 self.voice_offset[v] += self.spacing_coef * (target - self.voice_offset[v]);
             }
-            self.voice_gain[v] = if active {
-                (self.voice_gain[v] + self.fade_step).min(1.0)
-            } else {
-                (self.voice_gain[v] - self.fade_step).max(0.0)
-            };
+            self.voice_gain[v] =
+                if active { (self.voice_gain[v] + self.fade_step).min(1.0) } else { (self.voice_gain[v] - self.fade_step).max(0.0) };
             total_gain += self.voice_gain[v];
         }
         // Voice 0 is always on, so the total is never far below 1.
@@ -641,7 +630,10 @@ mod tests {
         let s = SampleSettings { depth_ms: 3.0, ..Default::default() };
         let dc = vec![0.5; 4_800];
         run(&mut c, &s, &dc, None);
-        c.set_block(&BlockSettings { mode: Mode::Classic, voices: 4, rate: Rate::Hz(0.5), spread: 0.0, ..Default::default() }, &Transport::default());
+        c.set_block(
+            &BlockSettings { mode: Mode::Classic, voices: 4, rate: Rate::Hz(0.5), spread: 0.0, ..Default::default() },
+            &Transport::default(),
+        );
         let (l, _) = run(&mut c, &s, &dc, None);
         let biggest_step = l.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
         assert!(biggest_step < 0.01, "{biggest_step}");
@@ -760,7 +752,13 @@ mod tests {
             for i in 0..20_000 {
                 if i % 512 == 0 {
                     let character = if (i / 2048) % 2 == 0 { Character::Clean } else { Character::BucketBrigade };
-                    let block = BlockSettings { mode: Mode::Ensemble, voices: 1 + (i / 512) % 4, rate: Rate::Sync(Division::Half), spread: 0.3, character };
+                    let block = BlockSettings {
+                        mode: Mode::Ensemble,
+                        voices: 1 + (i / 512) % 4,
+                        rate: Rate::Sync(Division::Half),
+                        spread: 0.3,
+                        character,
+                    };
                     c.set_block(&block, &Transport { playing: true, tempo: Some(128.0), pos_beats: Some(i as f64 / 1000.0) });
                 }
                 let s = SampleSettings { depth_ms: 4.0, feedback: 0.4, low_cut_hz: 150.0, width: 1.5, mix: 0.5, ..Default::default() };

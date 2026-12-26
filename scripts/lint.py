@@ -14,7 +14,16 @@ import sys
 from affected import packages_from_metadata
 
 # The plugins kept clean, by directory in plugins/. Add one in the pull request that cleans it up.
-LINTED_PLUGINS = []
+LINTED_PLUGINS = [
+    "open-chorus",
+    "open-delay",
+    "open-flanger",
+    "open-phaser",
+    "open-reverb",
+    "open-ring-modulator",
+    "open-tremolo",
+    "open-vibrato",
+]
 
 
 def linted(packages, plugins):

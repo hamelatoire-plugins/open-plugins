@@ -8,8 +8,8 @@
 use crate::line::{flush, Allpass, DelayLine, HighPass, LowPass};
 use crate::plate::Plate;
 use crate::space::{
-    early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, DIFFUSER_MS, GATED_TAPS, MAX_DIFFUSER_MS, MAX_EARLY,
-    MAX_EARLY_MS, MAX_GATE_MS, MAX_LATE_DELAY_MS, MAX_LINE_MS, MAX_MOD_SCALE,
+    early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, DIFFUSER_MS, GATED_TAPS, MAX_DIFFUSER_MS, MAX_EARLY, MAX_EARLY_MS,
+    MAX_GATE_MS, MAX_LATE_DELAY_MS, MAX_LINE_MS, MAX_MOD_SCALE,
 };
 
 pub const MAX_CHANNELS: usize = 2;
@@ -115,15 +115,7 @@ pub struct SampleSettings {
 
 impl Default for SampleSettings {
     fn default() -> Self {
-        Self {
-            balance: 0.5,
-            low_cut_hz: LOW_CUT_OFF_HZ,
-            high_cut_hz: HIGH_CUT_OFF_HZ,
-            duck: 0.0,
-            width: 1.0,
-            mix: 1.0,
-            output_gain: 1.0,
-        }
+        Self { balance: 0.5, low_cut_hz: LOW_CUT_OFF_HZ, high_cut_hz: HIGH_CUT_OFF_HZ, duck: 0.0, width: 1.0, mix: 1.0, output_gain: 1.0 }
     }
 }
 
@@ -843,7 +835,15 @@ mod tests {
     #[test]
     fn freeze_stays_bounded_with_loud_input_and_every_setting() {
         for space in Space::all() {
-            let block = BlockSettings { space, size: 1.0, decay_s: MAX_DECAY_S, mod_depth: 1.0, mod_hz: MAX_MOD_HZ, damping: 0.0, ..Default::default() };
+            let block = BlockSettings {
+                space,
+                size: 1.0,
+                decay_s: MAX_DECAY_S,
+                mod_depth: 1.0,
+                mod_hz: MAX_MOD_HZ,
+                damping: 0.0,
+                ..Default::default()
+            };
             let mut r = reverb(SR, block);
             let s = SampleSettings { balance: 1.0, ..Default::default() };
             let loud: Vec<f32> = noise(SR as usize * 2, 8).iter().map(|x| x * 4.0).collect();
@@ -859,7 +859,8 @@ mod tests {
     fn output_is_bounded_at_max_size_and_decay() {
         for space in Space::all() {
             for size in [0.0, 1.0] {
-                let block = BlockSettings { space, size, decay_s: MAX_DECAY_S, damping: 0.0, mod_depth: 1.0, diffusion: 1.0, ..Default::default() };
+                let block =
+                    BlockSettings { space, size, decay_s: MAX_DECAY_S, damping: 0.0, mod_depth: 1.0, diffusion: 1.0, ..Default::default() };
                 let mut r = reverb(SR, block);
                 let s = SampleSettings { balance: 1.0, ..Default::default() };
                 // Ten seconds of full-scale noise, then a low tone: the worst cases for buildup.
@@ -889,15 +890,53 @@ mod tests {
     #[test]
     fn no_nans_or_denormals_at_extreme_settings_or_sample_rates() {
         let extremes = [
-            BlockSettings { space: Space::Room, size: 0.0, predelay_ms: 0.0, decay_s: MIN_DECAY_S, damping: 1.0, diffusion: 1.0, mod_hz: MAX_MOD_HZ, mod_depth: 1.0, freeze: false },
-            BlockSettings { space: Space::Ambient, size: 1.0, predelay_ms: MAX_PREDELAY_MS, decay_s: MAX_DECAY_S, damping: 0.0, diffusion: 0.0, mod_hz: MIN_MOD_HZ, mod_depth: 0.0, freeze: false },
-            BlockSettings { space: Space::Plate, size: f32::NAN, predelay_ms: f32::INFINITY, decay_s: f32::NAN, damping: f32::NAN, diffusion: f32::NAN, mod_hz: f32::NAN, mod_depth: f32::NAN, freeze: false },
+            BlockSettings {
+                space: Space::Room,
+                size: 0.0,
+                predelay_ms: 0.0,
+                decay_s: MIN_DECAY_S,
+                damping: 1.0,
+                diffusion: 1.0,
+                mod_hz: MAX_MOD_HZ,
+                mod_depth: 1.0,
+                freeze: false,
+            },
+            BlockSettings {
+                space: Space::Ambient,
+                size: 1.0,
+                predelay_ms: MAX_PREDELAY_MS,
+                decay_s: MAX_DECAY_S,
+                damping: 0.0,
+                diffusion: 0.0,
+                mod_hz: MIN_MOD_HZ,
+                mod_depth: 0.0,
+                freeze: false,
+            },
+            BlockSettings {
+                space: Space::Plate,
+                size: f32::NAN,
+                predelay_ms: f32::INFINITY,
+                decay_s: f32::NAN,
+                damping: f32::NAN,
+                diffusion: f32::NAN,
+                mod_hz: f32::NAN,
+                mod_depth: f32::NAN,
+                freeze: false,
+            },
             BlockSettings { space: Space::Hall, size: 1.0, decay_s: MAX_DECAY_S, mod_depth: 1.0, freeze: true, ..Default::default() },
         ];
         for sr in [22_050.0, 44_100.0, 96_000.0, 192_000.0] {
             for block in extremes {
                 let mut r = reverb(sr, block);
-                let s = SampleSettings { balance: 0.5, low_cut_hz: f32::NAN, high_cut_hz: 1_000.0, duck: 0.5, width: 2.0, mix: 1.0, output_gain: 1.0 };
+                let s = SampleSettings {
+                    balance: 0.5,
+                    low_cut_hz: f32::NAN,
+                    high_cut_hz: 1_000.0,
+                    duck: 0.5,
+                    width: 2.0,
+                    mix: 1.0,
+                    output_gain: 1.0,
+                };
                 let mut input = noise(sr as usize / 2, 5);
                 input[100] = f32::NAN;
                 input[200] = f32::INFINITY;
@@ -965,7 +1004,7 @@ mod tests {
             let input = noise(SR as usize * 3, 7);
             let (l, rr) = run(&mut r, &SampleSettings { mix: 1.0, ..Default::default() }, &input);
             let ratio = 20.0 * ((rms(&l[SR as usize * 2..]) + rms(&rr[SR as usize * 2..])) / 2.0 / rms(&input)).log10();
-                        assert!(ratio.abs() < 10.0, "{space:?} {ratio} dB");
+            assert!(ratio.abs() < 10.0, "{space:?} {ratio} dB");
         }
     }
 
