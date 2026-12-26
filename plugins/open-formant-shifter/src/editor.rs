@@ -1,16 +1,15 @@
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::shifter::{ratio_of, MAX_SEMITONES};
 use crate::{FormantShifter, FormantShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -32,11 +31,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<FormantShifterParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<FormantShifterParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -88,30 +83,28 @@ impl NiceEguiApp for FormantShifterEditor {
         let (params, shared, presets) = (&*self.params, &*self.shared, &mut self.presets);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, params, shared, presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, params, shared, presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom_height = 108.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let shift_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 280.0, top.bottom()));
-                    let graph_rect = Rect::from_min_max(Pos2::new(shift_rect.right() + gap, top.top()), top.max);
-                    let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 250.0, bottom.top()), bottom.max);
-                    let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom_height = 108.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let shift_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 280.0, top.bottom()));
+                let graph_rect = Rect::from_min_max(Pos2::new(shift_rect.right() + gap, top.top()), top.max);
+                let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 250.0, bottom.top()), bottom.max);
+                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
 
-                    shift_display(ui, setter, shift_rect, params, shared);
-                    history_graph(ui, graph_rect, shared);
-                    knobs(ui, setter, knobs_rect, params);
-                    toggles(ui, setter, toggles_rect, params);
-                });
+                shift_display(ui, setter, shift_rect, params, shared);
+                history_graph(ui, graph_rect, shared);
+                knobs(ui, setter, knobs_rect, params);
+                toggles(ui, setter, toggles_rect, params);
             });
+        });
     }
 }
 
@@ -186,18 +179,11 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &F
     painter.text(rect.left_top() + Vec2::new(14.0, 12.0), Align2::LEFT_TOP, "SHIFT", FontId::proportional(13.0), LABEL);
 
     // The bar: centre is no shift, the ends are two octaves.
-    let bar = Rect::from_min_max(
-        Pos2::new(rect.left() + 14.0, rect.top() + 38.0),
-        Pos2::new(rect.right() - 14.0, rect.top() + 42.0),
-    );
+    let bar = Rect::from_min_max(Pos2::new(rect.left() + 14.0, rect.top() + 38.0), Pos2::new(rect.right() - 14.0, rect.top() + 42.0));
     painter.rect_filled(bar, 2.0, GRAPH);
     let x_of = |st: f32| bar.center().x + st / MAX_SEMITONES * bar.width() / 2.0;
     let x = x_of(shift);
-    painter.rect_filled(
-        Rect::from_x_y_ranges(x.min(bar.center().x)..=x.max(bar.center().x), bar.y_range()),
-        2.0,
-        color,
-    );
+    painter.rect_filled(Rect::from_x_y_ranges(x.min(bar.center().x)..=x.max(bar.center().x), bar.y_range()), 2.0, color);
     for st in [-24.0, -12.0, 0.0, 12.0, 24.0] {
         let x = x_of(st);
         painter.line_segment([Pos2::new(x, bar.bottom() + 2.0), Pos2::new(x, bar.bottom() + 6.0)], Stroke::new(1.0, GRID));
@@ -212,13 +198,7 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &F
         FontId::proportional(62.0),
         if hovered { color.gamma_multiply(1.2) } else { color },
     );
-    painter.text(
-        Pos2::new(rect.center().x, rect.top() + 146.0),
-        Align2::CENTER_CENTER,
-        "semitones",
-        FontId::proportional(14.0),
-        LABEL,
-    );
+    painter.text(Pos2::new(rect.center().x, rect.top() + 146.0), Align2::CENTER_CENTER, "semitones", FontId::proportional(14.0), LABEL);
 
     let ratio = ratio_of(shift);
     let interval = interval_name(shift);
@@ -250,8 +230,18 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &F
 /// The interval nearest a shift, such as "fifth up".
 fn interval_name(shift: f32) -> String {
     const NAMES: [&str; 12] = [
-        "unison", "minor second", "major second", "minor third", "major third", "fourth",
-        "tritone", "fifth", "minor sixth", "major sixth", "minor seventh", "major seventh",
+        "unison",
+        "minor second",
+        "major second",
+        "minor third",
+        "major third",
+        "fourth",
+        "tritone",
+        "fifth",
+        "minor sixth",
+        "major sixth",
+        "minor seventh",
+        "major seventh",
     ];
     let semitones = shift.round() as i32;
     if semitones == 0 {
@@ -333,16 +323,23 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantSh
     let knobs: [(&FloatParam, &str, &str, bool); 5] = [
         (&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way", true),
         (&params.fine, "FINE", "Adds up to a semitone either way, in cents", true),
-        (&params.grain, "GRAIN SIZE", "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency", true),
-        (&params.jitter, "JITTER", "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it", !jitter_off),
+        (
+            &params.grain,
+            "GRAIN SIZE",
+            "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency",
+            true,
+        ),
+        (
+            &params.jitter,
+            "JITTER",
+            "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it",
+            !jitter_off,
+        ),
         (&params.mix, "MIX", "The shifted sound against the original", true),
     ];
     let cell = rect.width() / knobs.len() as f32;
     for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0),
-            Vec2::new(cell, rect.height() - 20.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
         knob(ui, setter, param, label, hover, enabled, area);
     }
 }
@@ -354,7 +351,13 @@ fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Formant
     let ui = &mut child;
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
 
-    switch(ui, setter, &params.correlate, "Correlate", "Lines each grain up with the one before it, so held notes stay smooth. Turn it off for Jitter's chorus");
+    switch(
+        ui,
+        setter,
+        &params.correlate,
+        "Correlate",
+        "Lines each grain up with the one before it, so held notes stay smooth. Turn it off for Jitter's chorus",
+    );
     switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs");
     ui.horizontal(|ui| {
         let enabled = params.midi.value();
@@ -379,12 +382,7 @@ fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &st
         ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(TEXT))).on_hover_text(hover);
         let on = param.value();
         for (text, value) in [("ON", true), ("OFF", false)] {
-            if ui
-                .add_sized([60.0, 24.0], egui::Button::selectable(on == value, text))
-                .on_hover_text(hover)
-                .clicked()
-                && on != value
-            {
+            if ui.add_sized([60.0, 24.0], egui::Button::selectable(on == value, text)).on_hover_text(hover).clicked() && on != value {
                 set(setter, param, value);
             }
         }
@@ -425,9 +423,7 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     // Knobs whose range spans zero, like Pitch, fill from zero.
