@@ -44,22 +44,25 @@ pub const PRESETS: [Preset; 11] = [
         name: "Drifting Sidebands",
         description: "A sine carrier slowly swept two octaves each way by the LFO",
         values: &[
-            ("mode", 0.0), ("frequency", 300.0), ("waveform", 0.0), ("stereo", 1.0),
-            ("mod_source", 1.0), ("mod_depth", 2.0), ("lfo_rate", 0.15),
+            ("mode", 0.0),
+            ("frequency", 300.0),
+            ("waveform", 0.0),
+            ("stereo", 1.0),
+            ("mod_source", 1.0),
+            ("mod_depth", 2.0),
+            ("lfo_rate", 0.15),
         ],
     },
     Preset {
         name: "Envelope Growl",
         description: "A saw carrier that climbs with the playing: harder hits growl higher",
-        values: &[
-            ("mode", 0.0), ("frequency", 80.0), ("waveform", 3.0),
-            ("mod_source", 2.0), ("mod_depth", 3.0), ("feedback", 0.15),
-        ],
+        values: &[("mode", 0.0), ("frequency", 80.0), ("waveform", 3.0), ("mod_source", 2.0), ("mod_depth", 3.0), ("feedback", 0.15)],
     },
     // Frequency shifter.
     Preset {
         name: "Wide Detune",
-        description: "Each side shifted a couple of Hz the opposite way: wide and restless, and a slow beating once Mix blends in the dry signal",
+        description:
+            "Each side shifted a couple of Hz the opposite way: wide and restless, and a slow beating once Mix blends in the dry signal",
         values: &[("mode", 1.0), ("shift", 2.0), ("stereo", 1.0)],
     },
     Preset {
@@ -108,9 +111,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.
