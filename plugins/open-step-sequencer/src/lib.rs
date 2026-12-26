@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
 
 mod editor;
-pub mod notes;
 pub mod pattern;
 pub mod scale;
 pub mod sequencer;

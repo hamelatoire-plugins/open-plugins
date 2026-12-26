@@ -20,9 +20,10 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
-| `notes`, … | the smaller pairs | two plugins each |
+| `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer |
+| … | the smaller pairs | two plugins each |
 
-More copies differ only a little (two `notes.rs` versions, `dsp.rs` in four plugins). Those are merged one at a time, with a listening check, not in the move. The two `lfo.rs` versions differed only in a comment, so `crates/lfo` needed no listening check. Open Auto Filter and Open Tremolo keep their own, different `lfo.rs`.
+More copies differ only a little (`dsp.rs` in four plugins). Those are merged one at a time, with a listening check, not in the move. Two crates needed no listening check. The two `lfo.rs` versions differed only in a comment; Open Auto Filter and Open Tremolo keep their own, different `lfo.rs`. One `notes.rs` version was the other plus `parse_note`, and neither touches audio; Open Guitar Tuner keeps its own, different `notes.rs`.
 
 ## Rules for a shared crate
 

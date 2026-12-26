@@ -288,6 +288,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "realfft",
  "serde",
  "serde_json",
@@ -2661,6 +2662,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "notes"
+version = "0.1.0"
+
+[[package]]
 name = "num-complex"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3398,6 +3403,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "realfft",
  "serde",
  "serde_json",
@@ -3411,6 +3417,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "realfft",
 ]
 
@@ -4145,6 +4152,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "serde",
 ]
 
