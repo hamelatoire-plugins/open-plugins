@@ -139,15 +139,12 @@ impl Plugin for OpenCombFilter {
         }
 
         for mut samples in buffer.iter_samples() {
-            let channels = samples.len().min(MAX_CHANNELS);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    let dry = if sample.is_finite() { *sample } else { 0.0 };
-                    let wet = self.combs[c].process(dry, feedback);
-                    // At zero mix this is exactly the dry input, times 1.0 gain.
-                    let mixed = dry * (1.0 - mix) + wet * mix;
-                    *sample = mixed * output;
-                }
+            for (sample, comb) in samples.iter_mut().zip(&mut self.combs) {
+                let dry = if sample.is_finite() { *sample } else { 0.0 };
+                let wet = comb.process(dry, feedback);
+                // At zero mix this is exactly the dry input, times 1.0 gain.
+                let mixed = dry * (1.0 - mix) + wet * mix;
+                *sample = mixed * output;
             }
         }
         ProcessStatus::Normal
