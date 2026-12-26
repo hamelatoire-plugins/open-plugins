@@ -17,7 +17,8 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `crusher` | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard |
 | `dynamics` | `dynamics/detector.rs`, `dynamics/gain_computer.rs` | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `cabinet` | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
-| `lfo`, `hilbert`, `crossover`, `notes`, … | the smaller pairs | two plugins each |
+| `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
+| `lfo`, `crossover`, `notes`, … | the smaller pairs | two plugins each |
 
 More copies differ only a little (two `lfo.rs` and two `notes.rs` versions, `dsp.rs` in four plugins). Those are merged one at a time, with a listening check, not in the move.
 

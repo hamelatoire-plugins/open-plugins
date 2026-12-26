@@ -1588,6 +1588,7 @@ dependencies = [
 name = "frequency_shifter"
 version = "0.1.0"
 dependencies = [
+ "hilbert",
  "nice-assert-no-alloc",
  "nice-plug",
 ]

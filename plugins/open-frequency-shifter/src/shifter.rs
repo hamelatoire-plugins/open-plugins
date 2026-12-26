@@ -3,11 +3,11 @@
 //!
 //! The split is a fourth-order Linkwitz-Riley pair (two cascaded second-order Butterworth
 //! sections each for the low-pass and high-pass). Only the highs go through the Hilbert shifter
-//! (`crate::hilbert`, ADR 0003), which is accurate from about 40 Hz up. The lows are summed back
+//! (`crates/hilbert`), which is accurate from about 40 Hz up. The lows are summed back
 //! unshifted. The two bands of a Linkwitz-Riley pair sum to an all-pass, not to the input, so
 //! mix 0 is the input itself, not the sum of the bands.
 
-use crate::hilbert::Hilbert;
+use hilbert::Hilbert;
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
 
 /// The crossover's range, in Hz. Its floor keeps the shifted band above the frequencies the

@@ -2,7 +2,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-pub mod hilbert;
 pub mod shifter;
 
 use shifter::{SampleSettings, Shifter, MAX_CROSSOVER_HZ, MAX_FINE_HZ, MAX_SHIFT_HZ, MIN_CROSSOVER_HZ};
