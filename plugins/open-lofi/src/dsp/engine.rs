@@ -55,14 +55,7 @@ pub struct Settings {
 impl Settings {
     /// The amount each module runs at, in `Module::ALL` order.
     pub fn amounts(&self) -> [f32; 6] {
-        [
-            self.wobble.amount,
-            self.saturate.amount,
-            self.degrade.amount,
-            self.noise.amount,
-            self.tone.amount,
-            self.space.amount,
-        ]
+        [self.wobble.amount, self.saturate.amount, self.degrade.amount, self.noise.amount, self.tone.amount, self.space.amount]
     }
 }
 
