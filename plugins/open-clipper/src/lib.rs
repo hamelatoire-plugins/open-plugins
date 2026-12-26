@@ -51,7 +51,8 @@ impl Default for ClipperParams {
             ceiling: FloatParam::new("Ceiling", -1.0, FloatRange::Linear { min: MIN_CEILING_DB, max: 0.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" %")
