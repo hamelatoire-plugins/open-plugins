@@ -142,5 +142,7 @@ name = "AutoPitch"
 name = "OpenBassPedalboard"
 [formant_shifter]
 name = "FormantShifter"
+[spring]
+name = "OpenSpringReverb"
 [open_test_tone]
 name = "OpenTestTone"
