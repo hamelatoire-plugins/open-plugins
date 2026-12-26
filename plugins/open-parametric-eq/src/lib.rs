@@ -379,6 +379,8 @@ pub struct EqPlugin {
     pre: Option<SpectrumAnalyzer>,
     post: Option<SpectrumAnalyzer>,
     output_peak: f32,
+    /// Samples since the last control update. Kept between blocks, so a glide takes as long at any block size.
+    since_update: usize,
 }
 
 impl Default for EqPlugin {
@@ -396,6 +398,7 @@ impl Default for EqPlugin {
             pre: None,
             post: None,
             output_peak: 0.0,
+            since_update: CONTROL_BLOCK,
         }
     }
 }
@@ -503,6 +506,7 @@ impl Plugin for EqPlugin {
             analyzer.reset();
         }
         self.output_peak = 0.0;
+        self.since_update = CONTROL_BLOCK;
     }
 
     fn process(
@@ -512,14 +516,13 @@ impl Plugin for EqPlugin {
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         let analyze = self.editor_state.is_open() && self.params.analyzer.value() != AnalyzerMode::Off;
-        let mut since_update = CONTROL_BLOCK;
 
         for mut samples in buffer.iter_samples() {
-            if since_update >= CONTROL_BLOCK {
+            if self.since_update >= CONTROL_BLOCK {
                 self.update_bands(CONTROL_BLOCK as u32);
-                since_update = 0;
+                self.since_update = 0;
             }
-            since_update += 1;
+            self.since_update += 1;
             let gain = util::db_to_gain_fast(self.params.output.smoothed.next());
 
             let stereo = samples.len() > 1;
