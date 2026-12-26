@@ -73,7 +73,13 @@ impl Plugin for CorrelationMeter {
         let Some(c) = self.correlation.as_mut() else {
             return ProcessStatus::Normal;
         };
-        // Pass the audio through untouched; the meter only listens.
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
+        // Otherwise the audio passes through untouched; the meter only listens.
         for mut samples in buffer.iter_samples() {
             let mut it = samples.iter_mut();
             let l = it.next().map(|s| *s).unwrap_or(0.0);

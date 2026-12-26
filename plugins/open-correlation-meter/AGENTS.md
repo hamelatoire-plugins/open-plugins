@@ -5,6 +5,6 @@ A stereo correlation and true-peak meter plugin (VST3 and CLAP) in Rust, built w
 ## Rules the code depends on
 
 - **Real-time safe `process`:** allocate in `activate`, never in `process`, never lock on the audio thread.
-- **Audio passes through untouched:** the meter only listens.
+- **Audio passes through untouched:** the meter only listens. The one exception is a non-finite sample, which becomes silence (`conforms_to_the_family_rules`).
 - **Saved identities are permanent:** `CLAP_ID` and `VST3_CLASS_ID` in users' projects, and any parameter `#[id]`s added later.
 - **Correlation never returns NaN:** silence reads 0.
