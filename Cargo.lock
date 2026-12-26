@@ -821,6 +821,7 @@ dependencies = [
 name = "convolution_reverb"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "convolution",
  "egui",
  "nice-assert-no-alloc",
