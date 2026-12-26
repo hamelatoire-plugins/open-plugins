@@ -99,8 +99,13 @@ pub struct Host<P: Plugin> {
     main: Port,
     aux_inputs: Vec<Port>,
     aux_outputs: Vec<Port>,
+    blocks: &'static [usize],
     block: usize,
     position: usize,
+    /// Whether the plugin has asked for a restart.
+    pub restarted: bool,
+    /// Every output sample, frame by frame, while [`Host::record`] plays.
+    recording: Option<Vec<f32>>,
 }
 
 impl<P: Plugin> Host<P> {
@@ -133,9 +138,18 @@ impl<P: Plugin> Host<P> {
             main: vec![vec![0.0; MAX_BLOCK]; inputs.max(outputs) as usize],
             aux_inputs: ports(layout.aux_input_ports),
             aux_outputs: ports(layout.aux_output_ports),
+            blocks: &BLOCKS,
             block: 0,
             position: 0,
+            restarted: false,
+            recording: None,
         }
+    }
+
+    /// Plays in these block sizes, in turn, instead of [`BLOCKS`].
+    pub fn with_blocks(mut self, blocks: &'static [usize]) -> Self {
+        self.blocks = blocks;
+        self
     }
 
     /// Sets every parameter to its normalized value, in `param_map` order, as automation does.
@@ -175,7 +189,7 @@ impl<P: Plugin> Host<P> {
         let mut output = Output::default();
         let mut done = 0;
         while done < samples {
-            let n = BLOCKS[self.block % BLOCKS.len()].min(samples - done);
+            let n = self.blocks[self.block % self.blocks.len()].min(samples - done);
             self.block += 1;
             self.fill(signal, n);
             self.send_notes(signal, done, n);
@@ -191,13 +205,27 @@ impl<P: Plugin> Host<P> {
                     }
                 }
             }
+            if let Some(recording) = &mut self.recording {
+                for i in 0..n {
+                    recording.extend(self.main[..outputs].iter().chain(self.aux_outputs.iter().flatten()).map(|c| c[i]));
+                }
+            }
             done += n;
             self.position += n;
             if self.context.restart.take() {
+                self.restarted = true;
                 self.restart();
             }
         }
         output
+    }
+
+    /// Plays as [`Host::play`] does, from the first of its block sizes, and returns every output sample, frame by frame.
+    pub fn record(&mut self, signal: Signal, samples: usize) -> Vec<f32> {
+        self.block = 0;
+        self.recording = Some(Vec::new());
+        self.play(signal, samples);
+        self.recording.take().unwrap_or_default()
     }
 
     /// The latency the plugin reported from `process` since the last call, if it did.
@@ -236,7 +264,8 @@ impl<P: Plugin> Host<P> {
         }
         if P::MIDI_INPUT >= MidiConfig::MidiCCs {
             let value = if signal == Signal::Silence { 0.5 } else { 1.0 };
-            self.context.events.push_back(NoteEvent::MidiPitchBend { timing: last, channel: 0, value });
+            // Within the first few samples, so it lands on the same one at any block size.
+            self.context.events.push_back(NoteEvent::MidiPitchBend { timing: last.min(3), channel: 0, value });
         }
     }
 

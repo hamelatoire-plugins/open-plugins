@@ -14,6 +14,7 @@ The rules every plugin keeps are checked by one shared crate, `crates/conformanc
 - **`NoSubnormals`:** once the input is silent, the output never holds a subnormal.
 - **`NoAllocation`:** `reset` and `process` never allocate or free, from the first block on.
 - **`LatencyFromActivate`:** `process` never reports a latency to a CLAP host.
+- **`BlockSize`:** the output is the same however the host splits the audio into blocks, at steady settings and after a change. Every sample is compared, in blocks of 512 and in mixed ones from 1 to 256, and may differ by -100 dB, which is room for rounding only.
 
 **The settings** are the defaults, each parameter at its two ends, and random settings from a fixed seed, over every layout and three sample rates, in blocks of mixed sizes. A failure names the settings and repeats exactly.
 
@@ -27,9 +28,11 @@ The rules every plugin keeps are checked by one shared crate, `crates/conformanc
 
 - **Make clap-validator a required check instead:** it tests the built plugin, wrapper included, and stays for that. But it runs only on packaged plugins, and only on Linux on a pull request, and it can't check a rule of our own.
 - **Fix every plugin first, then add the crate:** no exceptions, but the check that finds the faults would come last, and test code would share pull requests with changes to sound.
+- **A looser tolerance for `BlockSize`, for plugins that update once per block:** it was expected to be needed, but when measured, 72 of the 74 plugins gave the same samples at steady settings, and the differences after a change were faults.
 
 ## Consequences
 
 - A change to the crate builds and tests every plugin that uses it (ADR 0009).
 - **What it can't see:** code that runs only while the editor is open, such as the history Open Transient Shaper sends its editor, and anything that depends on files or a session's saved state, such as a sampler's samples.
-- Block size changing the output isn't a rule yet. Some plugins update their settings once per block, so it needs a tolerance.
+- **Settings that are recalculated every few samples count those samples across blocks,** not from the start of each. Four plugins started again at each block, so their glides ran faster in small buffers.
+- **`BlockSize` stops comparing when a plugin asks for a restart,** because the host restarts it at the end of a block, which isn't the same sample at two block sizes.
