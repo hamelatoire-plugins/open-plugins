@@ -56,13 +56,8 @@ impl Engine {
 
     /// The voice to take over: a releasing one first (the quietest), else the oldest.
     fn steal(&self) -> Option<usize> {
-        let releasing = self
-            .voices
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| v.is_releasing())
-            .min_by(|a, b| a.1.level.total_cmp(&b.1.level))
-            .map(|(i, _)| i);
+        let releasing =
+            self.voices.iter().enumerate().filter(|(_, v)| v.is_releasing()).min_by(|a, b| a.1.level.total_cmp(&b.1.level)).map(|(i, _)| i);
         releasing.or_else(|| self.voices.iter().enumerate().min_by_key(|(_, v)| v.age).map(|(i, _)| i))
     }
 
@@ -103,13 +98,9 @@ pub struct PolysynthParams {
 }
 
 fn seconds(name: &'static str, default: f32) -> FloatParam {
-    FloatParam::new(
-        name,
-        default,
-        FloatRange::Skewed { min: 0.001, max: 5.0, factor: FloatRange::skew_factor(-2.0) },
-    )
-    .with_unit(" s")
-    .with_value_to_string(formatters::v2s_f32_rounded(3))
+    FloatParam::new(name, default, FloatRange::Skewed { min: 0.001, max: 5.0, factor: FloatRange::skew_factor(-2.0) })
+        .with_unit(" s")
+        .with_value_to_string(formatters::v2s_f32_rounded(3))
 }
 
 impl Default for PolysynthParams {
@@ -187,13 +178,7 @@ impl Plugin for Polysynth {
         main_output_channels: NonZeroU32::new(2),
         aux_input_ports: &[],
         aux_output_ports: &[],
-        names: PortNames {
-            layout: Some("Stereo"),
-            main_input: None,
-            main_output: Some("Main"),
-            aux_inputs: &[],
-            aux_outputs: &[],
-        },
+        names: PortNames { layout: Some("Stereo"), main_input: None, main_output: Some("Main"), aux_inputs: &[], aux_outputs: &[] },
     }];
 
     const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
@@ -222,12 +207,7 @@ impl Plugin for Polysynth {
         self.params.volume.smoothed.reset(self.params.volume.value());
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let block_len = buffer.samples();
         let settings = self.params.voice_settings();
         let mut from = 0;
@@ -275,14 +255,12 @@ impl ClapPlugin for Polysynth {
         Some("A simple eight-voice polyphonic synth: sine, saw and square, an ADSR and a low-pass filter");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] =
-        &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Stereo];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for Polysynth {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoirePolyS";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
 }
 
 nice_export_clap!(Polysynth);
@@ -298,15 +276,7 @@ mod tests {
     const SR: f32 = 48_000.0;
 
     fn settings() -> VoiceSettings {
-        VoiceSettings {
-            waveform: Waveform::Saw,
-            attack: 0.001,
-            decay: 0.1,
-            sustain: 0.8,
-            release: 0.05,
-            cutoff: 20_000.0,
-            resonance: 0.0,
-        }
+        VoiceSettings { waveform: Waveform::Saw, attack: 0.001, decay: 0.1, sustain: 0.8, release: 0.05, cutoff: 20_000.0, resonance: 0.0 }
     }
 
     fn engine() -> Engine {
