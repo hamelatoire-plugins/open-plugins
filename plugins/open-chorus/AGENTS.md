@@ -5,7 +5,7 @@ A stereo chorus plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, bui
 ## Commands
 
 ```sh
-cargo test --lib                              # delay line, filters, LFO and engine tests
+cargo test --lib                              # delay line, filter and engine tests
 cargo xtask bundle chorus --release           # target/bundled/OpenChorus.vst3 and .clap
 cargo run --release --bin chorus-standalone -- --input-device ""
 ```
@@ -19,7 +19,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/host_tests.rs`: block size, sample rates, missing tempo and latency (ADR 0017).
 - `src/update_check.rs`: the opt-in check for a newer release (ADR 0016). `src/accessibility.rs`: keyboard steps and contrast maths (ADR 0019).
 - `au/`: the AUv2 (ADR 0010) and AUv3 (ADR 0018) wrappers.
-- `src/lfo.rs`: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
+- `crates/lfo`, at the root and shared with the other modulation plugins: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
 - `src/chorus.rs`: the engine: voice delays (ADR 0004), the modes (ADR 0006), voice fades and spacing, feedback, width, mix and output gain.
 - `src/presets.rs`: the factory presets and the menu's matching (ADR 0011). A preset sets every parameter but Output; add new ones at the end.
 - `crates/presets`: user presets as JSON files in the Documents folder (ADR 0014).

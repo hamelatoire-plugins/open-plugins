@@ -287,6 +287,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "realfft",
  "serde",
  "serde_json",
@@ -599,6 +600,7 @@ name = "channel_strip"
 version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
+ "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -626,6 +628,7 @@ version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -753,6 +756,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "dirs 6.0.0",
+ "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -1011,6 +1015,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
+name = "crossover"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1202,6 +1213,13 @@ name = "dynamic_eq"
 version = "0.1.0"
 dependencies = [
  "nice-plug",
+]
+
+[[package]]
+name = "dynamics"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
 ]
 
 [[package]]
@@ -1497,6 +1515,7 @@ version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -1566,6 +1585,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
+name = "formant_shifter"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "user_presets",
+]
+
+[[package]]
 name = "fragile"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1583,6 +1614,7 @@ dependencies = [
 name = "frequency_shifter"
 version = "0.1.0"
 dependencies = [
+ "hilbert",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -1869,6 +1901,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
+name = "hilbert"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "hound"
 version = "3.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2147,6 +2186,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "lfo"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2361,6 +2407,8 @@ dependencies = [
 name = "multiband_compressor"
 version = "0.1.0"
 dependencies = [
+ "crossover",
+ "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -2599,6 +2647,10 @@ checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "notes"
+version = "0.1.0"
 
 [[package]]
 name = "num-complex"
@@ -3097,6 +3149,7 @@ dependencies = [
 name = "open_band_splitter"
 version = "0.1.0"
 dependencies = [
+ "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3144,6 +3197,14 @@ name = "open_fuzz"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "nice-plug",
+]
+
+[[package]]
+name = "open_test_tone"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
  "nice-plug",
 ]
 
@@ -3276,6 +3337,7 @@ name = "phaser"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3316,6 +3378,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "realfft",
  "user_presets",
 ]
@@ -3328,6 +3391,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "realfft",
 ]
 
@@ -3629,6 +3693,7 @@ name = "ring_modulator"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "hilbert",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -4029,6 +4094,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "spring"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4042,6 +4115,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "notes",
  "serde",
 ]
 
@@ -4701,6 +4775,7 @@ name = "vibrato"
 version = "0.1.0"
 dependencies = [
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",

@@ -15,6 +15,7 @@ name = "ring-modulator-standalone"
 path = "src/main.rs"
 
 [dependencies]
+hilbert = { workspace = true }
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.

@@ -5,7 +5,6 @@ use std::sync::{Arc, RwLock};
 
 mod editor;
 pub mod envelope;
-pub mod hilbert;
 pub mod modulator;
 pub mod oscillator;
 pub mod presets;

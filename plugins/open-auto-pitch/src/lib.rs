@@ -8,7 +8,6 @@ pub mod corrector;
 mod editor;
 #[cfg(test)]
 mod host_tests;
-pub mod notes;
 pub mod pitch;
 pub mod presets;
 pub mod scale;

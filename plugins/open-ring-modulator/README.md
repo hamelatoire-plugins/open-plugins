@@ -46,7 +46,7 @@ the same number of Hz with a single-sideband shifter, and watch the spectrum mov
 Ring modulation multiplies the input by the carrier ([`src/oscillator.rs`](src/oscillator.rs),
 [ADR 0004](docs/adr/0004-carrier-multiplies-the-dry-input-with-band-limited-waveforms.md)).
 Frequency shifting splits the input into two copies 90° apart at every frequency with two
-chains of IIR all-pass filters ([`src/hilbert.rs`](src/hilbert.rs),
+chains of IIR all-pass filters ([`crates/hilbert`](../../crates/hilbert/src/lib.rs),
 [ADR 0003](docs/adr/0003-iir-all-pass-hilbert-shifter-with-no-latency.md)), multiplies them by a
 cosine and a sine at the shift frequency and adds them, so one sideband cancels and the other
 stays. All-pass filters need no lookahead, so there's no latency to report.
@@ -170,7 +170,7 @@ builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and write
 ## Tests
 
 ```sh
-cargo test --lib
+cargo test -p ring_modulator -p hilbert --lib
 ```
 
 The tests check that mix 0 passes the input through bit for bit in both modes, that ring

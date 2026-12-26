@@ -5,7 +5,7 @@ A ring modulator and frequency shifter plugin (VST3 and CLAP, plus an Audio Unit
 ## Commands
 
 ```sh
-cargo test --lib                                   # Hilbert filter, oscillator, envelope and engine tests
+cargo test -p ring_modulator --lib                 # oscillator, envelope and engine tests
 cargo xtask bundle ring_modulator --release        # target/bundled/OpenRingModulator.vst3 and .clap
 cargo run --release --bin ring-modulator-standalone -- --input-device ""
 ```
@@ -14,7 +14,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/hilbert.rs`: the all-pass phase-difference network the shifter is built on (ADR 0003).
+- `crates/hilbert`, at the root: the all-pass phase-difference network the shifter is built on (ADR 0003), shared with Open Frequency Shifter.
 - `src/oscillator.rs`: the carrier's waveforms with polyBLEP, and the running phase (ADR 0004).
 - `src/envelope.rs`: the envelope follower, adapted from Open Auto Filter (ADR 0005).
 - `src/modulator.rs`: the engine: both modes and their crossfade, modulation, stereo, feedback (ADR 0006), mix and output gain.

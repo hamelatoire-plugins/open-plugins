@@ -15,7 +15,7 @@ The tests check frequencies, levels and stability, not how it sounds. Listen to 
 ## Where things are
 
 - `src/shifter.rs`: the engine: the Linkwitz-Riley low and high bands, the highs' shift, the mix (ADR 0001).
-- `src/hilbert.rs`: the all-pass Hilbert network, copied unchanged from Open Ring Modulator (its ADR 0003). A fix goes there too.
+- `crates/hilbert`, at the root: the all-pass Hilbert network, shared with Open Ring Modulator (its ADR 0003).
 - `src/lib.rs`: the parameters, the plugin and its identities.
 
 ## Rules the code depends on

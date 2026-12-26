@@ -2,7 +2,7 @@
 status: accepted (built)
 ---
 
-# User presets are JSON files in a per-user folder, handled by a module every plugin copies
+# User presets are JSON files in a per-user folder, handled by a crate every plugin shares
 
 Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0016](0016-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Channel Strip: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005).
 

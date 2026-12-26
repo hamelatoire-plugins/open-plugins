@@ -8,7 +8,7 @@ Open Band Splitter is a crossover plugin: it splits the signal into three bands 
 back, with a gain, solo and mute per band. This ADR records what it does and why. It is
 `proposed` until the skeleton's first PR is merged and the plugin is listened to on a real
 source. Measured figures come from the research in Open Bass Pedalboard's ADR 0056 (the
-multiband compressor) and the crossover copied from Open Multiband Compressor.
+multiband compressor) and the crossover shared with Open Multiband Compressor.
 
 ## Context
 
@@ -21,8 +21,8 @@ band to its own chain, and the user decides what to do with each band.
 ## Decision
 
 1. **Three bands** (lows, mids, highs) from two crossovers, both Linkwitz-Riley 4th order
-   (24 dB/oct). `crossover.rs` is copied unchanged from Open Multiband Compressor, so a fix
-   goes there too. Its sum is flat in magnitude at unity, and it adds no latency.
+   (24 dB/oct). It is `crates/crossover`, shared with Open Multiband Compressor (root
+   ADR 0005). Its sum is flat in magnitude at unity, and it adds no latency.
 2. **Two crossover frequencies**, 20 Hz to 16 kHz, kept at least half an octave apart
    (`spaced`). Defaults 150 Hz and 1.5 kHz, which keep the bass fundamentals in the low band
    and put the pick and slap click in the high band (ADR 0056 in the pedalboard).

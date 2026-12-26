@@ -4,7 +4,7 @@ status: accepted (built)
 
 # A synced LFO follows the song position
 
-`src/lfo.rs` comes from Open Chorus, which took it from Open Auto Filter. When the rate is synced and the host is playing, each block sets the LFO's phase from the host's position in beats divided by the cycle's length in beats, so the phaser sweeps the same way at the same place in the song on every playback, and survives tempo changes and loops. Free-running (in Hz, or synced with the transport stopped) the phase just advances. Both channels take their phase from this one LFO, the right one adding the Stereo offset, so they stay in step.
+The LFO is `crates/lfo`, shared with the other modulation plugins; it began in Open Auto Filter. When the rate is synced and the host is playing, each block sets the LFO's phase from the host's position in beats divided by the cycle's length in beats, so the phaser sweeps the same way at the same place in the song on every playback, and survives tempo changes and loops. Free-running (in Hz, or synced with the transport stopped) the phase just advances. Both channels take their phase from this one LFO, the right one adding the Stereo offset, so they stay in step.
 
 ## Considered Options
 

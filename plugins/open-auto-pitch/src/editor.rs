@@ -1,5 +1,4 @@
 use crate::accessibility::key_step;
-use crate::notes;
 use crate::presets::{current, KEPT, PRESETS};
 use user_presets::{Factory, PresetMenu};
 use crate::scale::{Key, NoteSet, Scale};

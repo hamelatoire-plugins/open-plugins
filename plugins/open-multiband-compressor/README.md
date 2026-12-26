@@ -40,11 +40,11 @@ with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
 ## How it works
 
-The input gain feeds the crossover ([`src/crossover.rs`](src/crossover.rs)): an LR4 split at
+The input gain feeds the crossover (the family's shared `crates/crossover`): an LR4 split at
 the lower frequency, another on the upper half at the higher frequency, and an allpass at the
 higher frequency on the low band, so the three bands sum to the input through two allpasses,
 flat in magnitude (ADR 0003). Each band has its own feed-forward compressor, built from Open
-Compressor's blocks in [`src/dynamics/`](src/dynamics): the detector measures the band's level,
+Compressor's blocks in [`src/dynamics/`](src/dynamics) and `crates/dynamics`: the detector measures the band's level,
 the stereo link blends the channels' levels, the soft-knee curve turns it into a gain reduction
 and the attack and release smooth that before it's applied with the makeup (ADR 0006). Solo,
 mute and bypass pick what is summed (ADR 0005). The dry sound goes through the same allpasses

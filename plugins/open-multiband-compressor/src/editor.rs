@@ -1,5 +1,5 @@
 #![allow(clippy::needless_range_loop)]
-use crate::crossover::{self, BANDS, MIN_RATIO, SPLITS};
+use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use crate::display::{self, Smoother};
 use crate::dynamics::FLOOR_DB;
 use crate::presets::{current, KEPT, PRESETS};

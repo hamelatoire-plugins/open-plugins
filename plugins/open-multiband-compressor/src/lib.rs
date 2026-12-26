@@ -3,7 +3,6 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
-pub mod crossover;
 pub mod display;
 pub mod dynamics;
 mod editor;
@@ -12,9 +11,9 @@ pub mod presets;
 pub mod spectrum;
 
 use crossover::{BANDS, MAX_FREQ, MIN_FREQ, SPLITS};
-use dynamics::detector::Detection;
-use dynamics::gain_computer::GainComputer;
-use dynamics::{gain_to_db, FLOOR_DB};
+use crate::dynamics::detector::Detection;
+use crate::dynamics::gain_computer::GainComputer;
+use crate::dynamics::{gain_to_db, FLOOR_DB};
 use multiband::{BandSettings, MultibandCompressor, Settings, MAX_CHANNELS};
 use spectrum::SpectrumAnalyzer;
 

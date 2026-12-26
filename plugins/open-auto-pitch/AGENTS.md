@@ -15,7 +15,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 ## Where things are
 
 - `src/pitch.rs`: the McLeod pitch detector, copied from Open Pitch to MIDI.
-- `src/scale.rs`: keys, scales and the nearest target note.
+- `src/scale.rs`: keys, scales and the nearest target note. `crates/notes`, at the root: note names.
 - `src/tracker.rs`: turns each measured frame into a target and a smoothed correction (ADR 0006).
 - `src/shifter.rs`: the PSOLA pitch shifter (ADR 0003).
 - `src/corrector.rs`: runs the tracker every 5 ms and feeds the shifter (ADR 0005).

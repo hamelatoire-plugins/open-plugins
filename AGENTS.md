@@ -41,7 +41,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 - **The audio thread is real-time safe:** nothing in `process` allocates, locks, waits or does I/O.
 - **Saved identities never change,** in a move or after it: CLAP and VST3 IDs, AU codes, parameter, enum variant and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010). Renaming one breaks saved sessions and installs, so add new ones beside the old ones.
-- **User presets are `crates/presets`** (the crate `user_presets`), shared by 25 plugins: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
+- **User presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).
@@ -53,7 +53,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 ## Pull requests
 
-- **Squash every pull request**, including with auto-merge: `gh pr merge --auto --squash`. The one exception is a plugin's move: merge it by hand with `gh pr merge <n> --merge`, which keeps its history (ADR 0006). Auto-merge would squash it, as it did PR #5.
+- **Merge every pull request with a merge commit:** `gh pr merge <n> --merge`, or `--auto --merge`. Squashing is turned off in the repository's settings, because it dropped the history of three plugin moves (PRs #39, #46 and #47). The merge commit takes the pull request's title, which is its line in the release notes. A plugin's move is still merged by hand (ADR 0006).
 - **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub otherwise authors the merge with the account's commit email, which put a personal address in public commits.
 - **Commit with the GitHub noreply address.** The repository is public: personal email addresses, local paths and credentials stay out of commits.
 - **Stage files by exact path.**

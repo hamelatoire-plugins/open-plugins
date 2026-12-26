@@ -8,7 +8,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-pub mod crossover;
 
 use crossover::{Crossover, BANDS, MAX_FREQ, MIN_FREQ};
 

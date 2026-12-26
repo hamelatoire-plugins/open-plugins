@@ -5,7 +5,6 @@ use std::sync::{Arc, RwLock};
 
 mod editor;
 pub mod delay;
-pub mod lfo;
 pub mod presets;
 pub mod vibrato;
 

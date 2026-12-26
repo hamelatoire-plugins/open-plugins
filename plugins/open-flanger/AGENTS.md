@@ -5,7 +5,7 @@ A stereo flanger plugin (VST3 and CLAP, plus Audio Units, v2 and v3, on macOS) i
 ## Commands
 
 ```sh
-cargo test --lib                              # delay line, filter, LFO and engine tests
+cargo test --lib                              # delay line, filter and engine tests
 cargo xtask bundle flanger --release          # target/bundled/OpenFlanger.vst3 and .clap
 cargo run --release --bin flanger-standalone -- --input-device ""
 ```
@@ -15,7 +15,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 ## Where things are
 
 - `src/delay.rs`: the delay line with Hermite interpolation (ADR 0003) and the one-pole high-cut.
-- `src/lfo.rs`: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
+- `crates/lfo`, at the root and shared with the other modulation plugins: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
 - `src/flanger.rs`: the engine: the sweep and feedback (ADR 0004), through-zero with its reference tap (ADR 0006), the mode and polarity crossfades, the mix and output gain, and `magnitude`, the response the editor draws.
 - `src/presets.rs`: the factory presets and how the editor applies and recognises them (ADR 0011).
 - `src/update_check.rs`: the opt-in update notice (ADR 0015); it never runs on the audio thread.

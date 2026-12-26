@@ -4,7 +4,6 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 mod editor;
-pub mod lfo;
 pub mod phaser;
 pub mod presets;
 

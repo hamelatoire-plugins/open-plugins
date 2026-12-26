@@ -2,7 +2,7 @@
 status: accepted (built)
 ---
 
-# User presets are JSON files in a per-user folder, handled by a module every plugin copies
+# User presets are JSON files in a per-user folder, handled by a crate every plugin shares
 
 Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0011](0011-factory-presets.md)), and delete it. The menu is the one from Open Lo-fi, and the code is the same: `crates/presets` came from that plugin, which has the full reasoning in its [ADR 0016](https://github.com/hamelatoire-plugins/open-lofi/blob/main/docs/adr/0016-user-presets.md). The plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005).
 

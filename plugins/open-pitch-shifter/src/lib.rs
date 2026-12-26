@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 mod editor;
-pub mod notes;
 #[cfg(test)]
 mod pitch;
 pub mod presets;

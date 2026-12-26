@@ -5,7 +5,7 @@ A stereo phaser plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, bui
 ## Commands
 
 ```sh
-cargo test --lib                              # LFO and engine tests
+cargo test --lib                              # engine tests
 cargo xtask bundle phaser --release           # target/bundled/OpenPhaser.vst3 and .clap
 cargo run --release --bin phaser-standalone -- --input-device ""
 ```
@@ -14,7 +14,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/lfo.rs`: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
+- `crates/lfo`, at the root and shared with the other modulation plugins: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
 - `src/phaser.rs`: the engine: the TPT all-pass chain with zero-delay feedback (ADR 0003), the sweep in octaves (ADR 0004), the feedback's level compensation (ADR 0006), the stage-count crossfade, mix and output gain. `response` and `notch_frequencies` are what the editor draws; keep them in step with the processing (`response_matches_the_processing`).
 - `src/presets.rs`: the factory presets and the menu's matching (ADR 0011). A preset sets every parameter but Output; add new ones at the end.
 - `crates/presets`: the user presets, saved as JSON files in the per-user Documents folder, and the preset menu that shows them beside the factory ones (ADR 0014).

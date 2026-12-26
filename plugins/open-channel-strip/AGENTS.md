@@ -16,7 +16,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `src/strip.rs`: the sections wired together in console order, the EQ/compressor swap and the faded section switches (ADR 0003). `Settings` is everything the strip is set to.
 - `src/colour.rs`: the colours (sound characters) and their profiles (ADR 0009), and the antialiased colour stage (ADR 0007).
-- The sections, each with its own tests: `src/filter.rs` (state-variable filters, ADR 0004), `src/gate.rs` (ADR 0005), `src/dynamics/` (the family's compressor blocks, ADR 0006: keep them the same as Open Compressor's), and `src/stereo.rs` (ADR 0008).
+- The sections, each with its own tests: `src/filter.rs` (state-variable filters, ADR 0004), `src/gate.rs` (ADR 0005), `src/dynamics/` (the family's compressor blocks, ADR 0006: the detector and gain computer are from `crates/dynamics`, and `envelope.rs` stays the same as Open Compressor's), and `src/stereo.rs` (ADR 0008).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0016). A new preset is an entry in `PRESETS`.
 - `crates/presets`: save, load and delete user presets as JSON files (ADR 0017).
 - `src/update_check.rs`: the opt-in update notice (ADR 0019). `src/accessibility.rs`: keyboard steps and contrast (ADR 0022). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0020).

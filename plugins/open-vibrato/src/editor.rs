@@ -1,4 +1,4 @@
-use crate::lfo::shape_value;
+use lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
 use user_presets::{Factory, PresetMenu};
 use crate::{OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};

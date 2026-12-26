@@ -6,8 +6,8 @@
 //! untouched and there's no latency (ADR 0003).
 
 use crate::envelope::Follower;
-use crate::hilbert::Hilbert;
 use crate::oscillator::{waveform_value, Phase, Waveform};
+use hilbert::Hilbert;
 use std::f64::consts::TAU;
 
 pub const MAX_CHANNELS: usize = 2;

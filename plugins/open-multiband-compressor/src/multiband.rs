@@ -8,7 +8,7 @@
 //!             └─ allpass (the crossover's phase shift) ─── dry ────────┘
 //! ```
 
-use crate::crossover::{Crossover, BANDS, SPLITS};
+use crossover::{Crossover, BANDS, SPLITS};
 use crate::dynamics::detector::{self, Detection, LevelDetector};
 use crate::dynamics::envelope::Ballistics;
 use crate::dynamics::gain_computer::GainComputer;

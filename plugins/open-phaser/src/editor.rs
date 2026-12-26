@@ -1,4 +1,4 @@
-use crate::lfo::shape_value;
+use lfo::shape_value;
 use crate::phaser::{notch_frequencies, response, MAX_DEPTH_OCTAVES};
 use crate::presets::{current, KEPT, PRESETS};
 use user_presets::{Factory, PresetMenu};
