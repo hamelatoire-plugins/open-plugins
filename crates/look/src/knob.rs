@@ -1,7 +1,7 @@
 //! The family's knob.
 
-use crate::{keep_arrows, key_step, set, Theme};
-use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
+use crate::{set, turn_with_keys, Theme};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
 use nice_plug::prelude::*;
 use std::f32::consts::PI;
 
@@ -81,9 +81,7 @@ impl<'a, P: Param> Knob<'a, P> {
             response = response.on_hover_text(self.hover);
         }
         self.turn_with_the_mouse(ui, setter, &response);
-        if response.has_focus() {
-            self.turn_with_the_keyboard(ui, setter, &response);
-        }
+        turn_with_keys(ui, setter, self.param, &response);
         response.widget_info(|| WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.name, self.value_text())));
         self.paint(ui, theme, area, rect, &response);
         response
@@ -114,28 +112,6 @@ impl<'a, P: Param> Knob<'a, P> {
         if response.drag_stopped() {
             setter.end_set_parameter(param);
         }
-    }
-
-    fn turn_with_the_keyboard(&self, ui: &Ui, setter: &ParamSetter, response: &Response) {
-        let param = self.param;
-        keep_arrows(ui, response.id);
-        if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
-            set(setter, param, param.default_plain_value());
-            return;
-        }
-        let step = key_step(ui);
-        if step == 0.0 {
-            return;
-        }
-        let from = param.unmodulated_normalized_value();
-        let mut to = (from + step).clamp(0.0, 1.0);
-        if param.preview_plain(to) == param.unmodulated_plain_value() {
-            // The parameter's own steps are wider, so take one of those.
-            to = if step > 0.0 { param.next_normalized_step(from, false) } else { param.previous_normalized_step(from, false) };
-        }
-        setter.begin_set_parameter(param);
-        setter.set_parameter_normalized(param, to);
-        setter.end_set_parameter(param);
     }
 
     fn paint(&self, ui: &Ui, theme: &Theme, area: Rect, rect: Rect, response: &Response) {
@@ -195,7 +171,7 @@ mod tests {
     use super::*;
     use crate::headless::{Gesture, Headless};
     use crate::BLUE;
-    use egui::{Event, Modifiers, PointerButton};
+    use egui::{Event, Key, Modifiers, PointerButton};
 
     #[derive(Enum, PartialEq, Clone, Copy, Debug)]
     enum Shape {

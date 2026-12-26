@@ -12,6 +12,8 @@ cargo run --release --bin pitch-to-midi-standalone -- --input-device ""
 
 Check changes to the editor or the MIDI output in a host that takes MIDI from an audio effect, such as Reaper or Bitwig, since the tests only cover detection and note tracking.
 
+The window's colours and controls are `crates/look`, at the root, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+
 ## Rules the code depends on
 
 - **Real-time safe `process`:** the analyzer runs on the audio thread (ADR 0004). Allocate every buffer when the sample rate is set. `assert_process_allocs` fails debug builds that allocate in `process`, and the test `pushing_samples_never_allocates` checks the converter the same way. Add new per-sample work inside that test's loop.

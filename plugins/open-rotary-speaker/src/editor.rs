@@ -1,8 +1,9 @@
 //! The window: the speed switch, the knobs, and a picture of the horn's turn. Skeleton only:
 //! the design in docs/adr/0001 has the full layout still to come.
 
-use crate::{RotaryParams, Shared};
-use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
+use crate::{RotaryParams, Shared, SpeedParam};
+use egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
+use look::{choice, panel, panel_title, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -11,8 +12,10 @@ use std::f32::consts::TAU;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const ACCENT: Color32 = Color32::from_rgb(200, 140, 245);
+/// The family's look, in the plugin's own accent (ADR 0018 at the root).
+const THEME: Theme = Theme::new(Color32::from_rgb(200, 140, 245));
+
+const KNOBS_HEIGHT: f32 = 100.0;
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(640.0, 400.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(560.0, 360.0);
@@ -26,7 +29,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<RotaryParams>, sha
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        RotaryEditor { params, shared, gui: None },
+        RotaryEditor::new(params, shared),
     )
 }
 
@@ -46,11 +49,7 @@ impl NiceEguiApp for RotaryEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         Ok(())
     }
@@ -60,6 +59,17 @@ impl NiceEguiApp for RotaryEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl RotaryEditor {
+    fn new(params: Arc<RotaryParams>, shared: Arc<Shared>) -> Self {
+        Self { params, shared, gui: None }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -69,40 +79,81 @@ impl NiceEguiApp for RotaryEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.add(nice_plug_egui::widgets::ParamSlider::for_param(&params.speed, setter));
-                    ui.add_space(12.0);
-                    rotor_picture(ui, shared);
-                });
-                ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    for (param, label) in [
-                        (&params.horn, "Horn"),
-                        (&params.drum, "Bass rotor"),
-                        (&params.crossover, "Crossover"),
-                        (&params.mix, "Mix"),
-                        (&params.output, "Output"),
-                    ] {
-                        ui.vertical(|ui| {
-                            ui.label(label);
-                            ui.add(nice_plug_egui::widgets::ParamSlider::for_param(param, setter));
-                        });
-                        ui.add_space(8.0);
-                    }
-                });
+                title(ui, &THEME, "OPEN ROTARY SPEAKER");
+                ui.add_space(8.0);
+                let full = ui.available_rect_before_wrap();
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - KNOBS_HEIGHT - 10.0));
+                rotors(ui, setter, top, params, shared);
+                knobs(ui, setter, Rect::from_min_max(Pos2::new(full.left(), top.bottom() + 10.0), full.max), params);
+                ui.allocate_rect(full, Sense::hover());
             });
         });
     }
 }
 
-/// A dot on a circle for the horn's turn: the picture the speed setting moves.
-fn rotor_picture(ui: &mut egui::Ui, shared: &Shared) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(96.0), Sense::hover());
-    let painter = ui.painter_at(rect);
+/// The speed switch, and a dot on a circle for the horn's turn: the picture the speed moves.
+fn rotors(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RotaryParams, shared: &Shared) {
+    panel(ui.painter(), rect, THEME.panel);
+    panel_title(ui.painter(), &THEME, rect, "SPEED");
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(rect.min + Vec2::new(12.0, 32.0), rect.max)));
+    child.vertical(|ui| {
+        let speed = params.speed.value();
+        for (value, text, hover) in [
+            (SpeedParam::Stop, "STOP", "Slows both rotors to a stop"),
+            (SpeedParam::Slow, "SLOW", "Turns the rotors slowly: a gentle chorus"),
+            (SpeedParam::Fast, "FAST", "Turns the rotors fast: a tremolo"),
+        ] {
+            if choice(ui, speed == value, text, hover, 80.0).clicked() && speed != value {
+                set(setter, &params.speed, value);
+            }
+        }
+    });
+
+    let painter = ui.painter();
     let center = rect.center();
-    let radius = rect.width() * 0.4;
-    painter.circle_stroke(center, radius, Stroke::new(1.0, Color32::from_gray(80)));
+    let radius = rect.height() * 0.36;
+    painter.circle_filled(center, radius + 12.0, THEME.graph);
+    painter.circle_stroke(center, radius, Stroke::new(1.0, THEME.grid));
     let phase = shared.horn_phase.load(Ordering::Relaxed) * TAU;
-    let dot = Pos2::new(center.x + radius * phase.cos(), center.y + radius * phase.sin());
-    painter.circle_filled(dot, 5.0, ACCENT);
+    painter.circle_filled(center + Vec2::angled(phase) * radius, 5.0, THEME.accent);
+}
+
+fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RotaryParams) {
+    panel(ui.painter(), rect, THEME.panel);
+    let knobs = [
+        (&params.horn, "HORN", "How far the horn swings in level and pitch"),
+        (&params.drum, "BASS ROTOR", "How far the bass rotor swings the lows"),
+        (&params.crossover, "CROSSOVER", "Where the bass rotor hands over to the horn"),
+        (&params.mix, "MIX", "The effect against the dry signal. 0% is the input untouched"),
+        (&params.output, "OUTPUT", "The level after the mix"),
+    ];
+    let cell = rect.width() / knobs.len() as f32;
+    for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 12.0), Vec2::new(cell, 84.0));
+        Knob::new(param, label).hover(hover).from_zero().show(ui, setter, &THEME, area);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "rotary-speaker-smallest"), (WINDOW_SIZE, "rotary-speaker")] {
+            let plugin = crate::OpenRotarySpeaker::default();
+            let mut editor = RotaryEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["SLOW", "HORN: ", "BASS ROTOR: ", "CROSSOVER: ", "MIX: ", "OUTPUT: "] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
+    }
 }
