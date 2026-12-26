@@ -207,6 +207,13 @@ impl Plugin for KeyDetector {
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
+
         // Unlike the meters in the family, this keeps listening with the editor closed, so the
         // key is ready when the editor opens (ADR 0004).
         let Some(analyzer) = self.analyzer.as_mut() else {
