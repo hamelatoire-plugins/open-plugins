@@ -271,6 +271,15 @@ jobs:
           "$py" scripts/plugin_installers.py "${args[@]}" --crates "$PACKAGED" --releases "$RELEASES" \
             --bundled "$CARGO_TARGET_DIR/bundled" --out "$RUNNER_TEMP/installers"
 
+      # The desktop app of a packaged plugin that has one (open-guitar-tuner), built and archived by
+      # its own installer/app/package.sh. Built here on Linux too, where its libraries are installed.
+      - name: Build the desktop apps
+        if: env.RUN == 'true' && env.PACKAGED != ''
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" scripts/plugin_installers.py app --crates "$PACKAGED" --releases "$RELEASES" \
+            --bundled "$CARGO_TARGET_DIR/bundled" --out "$RUNNER_TEMP/installers"
+
       - uses: actions/upload-artifact@v7
         if: env.RUN == 'true' && env.PLUGINS != ''
         with:
@@ -280,7 +289,7 @@ jobs:
           retention-days: 7
 
       - uses: actions/upload-artifact@v7
-        if: env.RUN == 'true' && env.PACKAGED != '' && (runner.os == 'macOS' || runner.os == 'Windows')
+        if: env.RUN == 'true' && env.PACKAGED != ''
         with:
           name: open-installers-${{ matrix.name }}
           path: ${{ runner.temp }}/installers/

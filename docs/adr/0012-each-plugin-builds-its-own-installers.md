@@ -11,6 +11,8 @@ A plugin keeps its `au/` and `installer/` folders when it moves in, unchanged, a
 
 `scripts/plugin_installers.py` runs the plugin's scripts on each platform, for the plugins being **packaged**: the released ones on a push or a tag, and the affected ones on a pull request, the weekly run and a manual run (ADR 0009). It runs the checks each plugin's own workflow ran: `auval` on the Audio Units, the payload of each macOS component package, and installing and removing each Linux package. It runs a script only if the plugin has it, and passes `--arch aarch64` only to a Linux script that takes it. So each plugin builds the same kinds of asset it did before, and `scripts/check_assets.py` still refuses a release that drops one. `scripts/package.py` puts the installers and Linux packages in the plugin's release next to its zips, and the Audio Units in its macOS zip, as before.
 
+A plugin's desktop app is built the same way. Open Guitar Tuner has one, `tuner-mic/`, a second crate in the plugin's folder with its own line in the workspace's `members`. A change to it counts as a change to the plugin, it gets the plugin's version in a release, and `installer/app/package.sh` builds and archives it on each platform, in the plugin's own target folder.
+
 The third-party validators (clap-validator, and pluginval on Windows) run for the packaged plugins in their own jobs. A failure doesn't block a merge, as in the plugins' own workflows (each plugin's ADR on host tests and validators).
 
 ## Considered Options

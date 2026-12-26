@@ -41,6 +41,13 @@ class Merge(unittest.TestCase):
         self.assertEqual(released(["plugins/open-chorus/src/lib.rs", "plugins/open-compressor/src/lib.rs"], ["release:minor"]),
                          [("open-chorus", "1.11.0"), ("open-compressor", "0.5.0")])
 
+    def test_an_app_inside_a_plugin_is_released_with_it(self):
+        packages = packages_from_metadata(metadata(
+            ("tuner", "plugins/open-tuner", []), ("tuner-mic", "plugins/open-tuner/tuner-mic", ["tuner"])))
+        for changed in (["plugins/open-tuner/tuner-mic/src/main.rs"], ["Cargo.toml"]):
+            plan = plan_for_merge(packages, changed, {"release:patch", "release:all-affected"}, ["open-tuner/v0.5.0"])
+            self.assertEqual([(e["repo"], e["crate"], e["version"]) for e in plan], [("open-tuner", "tuner", "0.5.1")])
+
     def test_a_shared_crate_change_alone_releases_nothing(self):
         self.assertEqual(released(["crates/presets/src/lib.rs"], ["release:patch"]), [])
 

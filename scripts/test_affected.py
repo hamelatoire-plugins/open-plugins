@@ -74,6 +74,16 @@ class Affected(unittest.TestCase):
         packages = packages_from_metadata(metadata(("a", "plugins/open-a", []), ("ab", "plugins/open-ab", [])))
         self.assertEqual(affected(packages, ["plugins/open-ab/src/lib.rs"]), (False, {"ab"}))
 
+    def test_an_app_inside_a_plugin_counts_as_the_plugin(self):
+        packages = packages_from_metadata(metadata(
+            ("xtask", "xtask", []), ("eq", "plugins/open-eq", []),
+            ("tuner", "plugins/open-tuner", []), ("tuner-mic", "plugins/open-tuner/tuner-mic", ["tuner"])))
+        for path in ("plugins/open-tuner/tuner-mic/src/main.rs", "plugins/open-tuner/src/lib.rs"):
+            self.assertEqual(affected(packages, [path]), (False, {"tuner"}))
+        everything, names = affected(packages, ["Cargo.toml"])
+        self.assertTrue(everything)
+        self.assertEqual(split(packages, names), (["eq", "tuner"], []))
+
     def test_no_change_affects_nothing(self):
         self.check([], False, [])
 
