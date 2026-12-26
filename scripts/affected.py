@@ -30,6 +30,8 @@ IGNORED = [
     re.compile(r"(^|/)[^/]+\.md$"),
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
+    # The bundle holds no Rust: it packs the plugins' published releases (ADR 0011).
+    re.compile(r"^bundle/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
     re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
