@@ -387,7 +387,9 @@ impl Plugin for OpenLimiter {
         for mut samples in buffer.iter_samples() {
             let gain = util::db_to_gain(self.params.gain.smoothed.next());
             for (ch, s) in samples.iter_mut().take(channels).enumerate() {
-                frame[ch] = *s * gain;
+                // Non-finite input is silence.
+                let x = *s * gain;
+                frame[ch] = if x.is_finite() { x } else { 0.0 };
                 frame_in[ch] = frame[ch].abs();
                 input_peak[ch] = input_peak[ch].max(frame_in[ch]);
             }
@@ -471,9 +473,7 @@ nice_export_clap!(OpenLimiter);
 nice_export_vst3!(OpenLimiter);
 
 #[cfg(test)]
-conformance::conforms!(OpenLimiter, except: [
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-]);
+conformance::conforms!(OpenLimiter);
 
 #[cfg(test)]
 mod tests {
