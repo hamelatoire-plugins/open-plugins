@@ -53,7 +53,7 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 - [ ] `release:all-affected` ignoring dev-dependencies, so a change to `crates/conformance` never releases a plugin (ADR 0008).
 - [ ] Every plugin formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`. The first one also adds the Linux libraries it needs to `lint.yml`.
 - [ ] Make `scripts/move-plugin.sh` delete a moved plugin's `.claude/skills/update-website/`, which is one skill at the root now (ADR 0006, step 6).
-- [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
+- [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012). The design, the order of work and the questions to settle first are in ADR 0015.
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
 - [ ] Move the family rules and the identity registry here from the bundle (ADR 0011).
