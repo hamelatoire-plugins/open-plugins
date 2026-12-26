@@ -23,3 +23,5 @@ egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 user_presets = { workspace = true }
 realfft = "3"
 
+[dev-dependencies]
+conformance = { workspace = true }

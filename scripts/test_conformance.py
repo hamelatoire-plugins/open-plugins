@@ -11,36 +11,15 @@ CONFORMS = re.compile(r"^#\[cfg\(test\)\]\nconformance::conforms!\(\w+", re.M)
 # plugin's move adds one, because a move changes no code (ADR 0006).
 NOT_YET = """
 open-amp-drive
-open-auto-filter
-open-auto-pitch
 open-bass-pedalboard
 open-bitcrusher
 open-cabinet-simulator
-open-channel-strip
-open-chorus
 open-convolution-reverb
-open-de-esser
-open-delay
-open-flanger
 open-formant-shifter
-open-gate
 open-guitar-tuner
 open-ir-loader
-open-multiband-compressor
 open-nam-player
 open-octaver
-open-pad-sampler
-open-parametric-eq
-open-phaser
-open-pitch-shifter
-open-pitch-to-midi
-open-reverb
-open-ring-modulator
-open-step-sequencer
-open-stereo-expander
-open-tremolo
-open-utility
-open-vibrato
 """.split()
 
 
