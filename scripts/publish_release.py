@@ -88,11 +88,16 @@ def write_notes(repo, version, source, commit):
     older = [v for t in tags if VERSION.fullmatch(v := t[len(repo) + 2:]) and as_numbers(v) < as_numbers(version)]
     previous = newest(older)
     span = f"{repo}/v{previous}..HEAD" if previous else "HEAD"
-    log = run("git", "log", f"-n{NOTES_LIMIT}", "--format=%H%x09%s", span, "--", f"plugins/{repo}")
-    # Pull requests are squashed onto main, so its first parents are the commits made here. A
-    # moved plugin's own history is behind the other parent of its move.
-    made_here = set(run("git", "rev-list", "--first-parent", "HEAD").split())
-    return notes(repo, source, commit, [line.split("\t", 1) for line in log.splitlines()], made_here)
+    log = lambda *options: [line.split("\t", 1) for line in
+                            run("git", "log", *options, "--format=%H%x09%s", span, "--", f"plugins/{repo}").splitlines()]
+    # main's first parents are the pull requests merged here, one commit each, whether merged or
+    # squashed. The commits inside a merged one are left out: its title stands for them.
+    merged = log("--first-parent")
+    # A moved plugin's own history doesn't descend from this repository's first commit.
+    start = run("git", "rev-list", "--first-parent", "--max-parents=0", "HEAD").strip()
+    made_here = {start, *run("git", "rev-list", "--ancestry-path", f"{start}..HEAD").split()}
+    moved_in = [entry for entry in log() if entry[0] not in made_here]
+    return notes(repo, source, commit, (merged + moved_in)[:NOTES_LIMIT], made_here)
 
 
 def publish(args):

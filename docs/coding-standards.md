@@ -56,6 +56,6 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 - **ADRs are short:** the decision first, then "Considered Options" and "Consequences". Status in the front matter: `proposed`, `accepted` or `accepted (built)`.
 - **Plain, British English** (licence, colour, normalise), short sentences, the active voice. Name the file, function or test rather than describing it.
 - **Comments say why,** not what the next line does.
-- **Commits** are in the imperative ("Add the octave down to the freeze"). Pull requests are squashed, so a pull request's title is the commit on `main` and a line in the release notes (ADR 0013).
+- **Commits** are in the imperative ("Add the octave down to the freeze"). Pull requests land as merge commits, so tidy a branch's commits before merging. A pull request's title is its merge commit on `main` and its line in the release notes (ADR 0013).
 - **Merging, addresses and screenshots:** the pull request rules in the root `AGENTS.md`. Merging on the website, pick the noreply address in the merge box.
 - **Each fact has one home.** What holds for every plugin goes in the root `AGENTS.md` or here, and a plugin's `AGENTS.md` holds only what is particular to it: its map, its own rules and the tests that hold them, and which of its identities are saved. Beside each `AGENTS.md`, a `CLAUDE.md` with the one line `@AGENTS.md` makes Claude Code load it.

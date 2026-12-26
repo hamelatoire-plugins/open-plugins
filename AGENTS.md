@@ -53,7 +53,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 ## Pull requests
 
-- **Squash every pull request**, including with auto-merge: `gh pr merge --auto --squash`. The one exception is a plugin's move: merge it by hand with `gh pr merge <n> --merge`, which keeps its history (ADR 0006). Auto-merge would squash it, as it did PR #5.
+- **Merge every pull request with a merge commit:** `gh pr merge <n> --merge`, or `--auto --merge`. Squashing is turned off in the repository's settings, because it dropped the history of three plugin moves (PRs #39, #46 and #47). The merge commit takes the pull request's title, which is its line in the release notes. A plugin's move is still merged by hand (ADR 0006).
 - **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub otherwise authors the merge with the account's commit email, which put a personal address in public commits.
 - **Commit with the GitHub noreply address.** The repository is public: personal email addresses, local paths and credentials stay out of commits.
 - **Stage files by exact path.**
