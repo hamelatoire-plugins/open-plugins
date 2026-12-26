@@ -3,7 +3,7 @@
 # without the CLAP being installed. Run through build.sh, which passes the CLAP's path, the
 # bundle name and the version.
 cmake_minimum_required(VERSION 3.21)
-project(open-ir-loader-au LANGUAGES C CXX OBJC OBJCXX)
+project(open-convolution-reverb-au LANGUAGES C CXX OBJC OBJCXX)
 
 set(PLUGIN_CLAP "" CACHE FILEPATH "The universal .clap bundle to wrap")
 set(PLUGIN_NAME "" CACHE STRING "The bundle name, as bundler.toml gives it")
@@ -26,11 +26,11 @@ FetchContent_Declare(clap-wrapper
 )
 FetchContent_MakeAvailable(clap-wrapper)
 
-add_library(ir_loader_auv2 MODULE)
+add_library(convolution_reverb_auv2 MODULE)
 target_add_auv2_wrapper(
-    TARGET ir_loader_auv2
+    TARGET convolution_reverb_auv2
     OUTPUT_NAME "${PLUGIN_NAME}"
-    BUNDLE_IDENTIFIER "com.hamelatoire.ir-loader"
+    BUNDLE_IDENTIFIER "com.hamelatoire.convolution-reverb"
     BUNDLE_VERSION "${PLUGIN_VERSION}"
 
     # An effect, so hosts put it in an audio track's insert slots. The codes identify the AU
@@ -38,7 +38,7 @@ target_add_auv2_wrapper(
     INSTRUMENT_TYPE "aufx"
     MANUFACTURER_NAME "Hamelatoire"
     MANUFACTURER_CODE "Hmlt"
-    SUBTYPE_CODE "Irld"
+    SUBTYPE_CODE "Cvrb"
 
     MACOS_EMBEDDED_CLAP_LOCATION "${PLUGIN_CLAP}"
 )

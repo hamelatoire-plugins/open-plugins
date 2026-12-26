@@ -1,6 +1,6 @@
 # Builds the Windows installer from the bundles in target/bundled, so run
-# `cargo xtask bundle ir_loader --release` first.
-# Writes target/installer/open-ir-loader-<version>-windows-setup.exe.
+# `cargo xtask bundle convolution_reverb --release` first.
+# Writes target/installer/open-convolution-reverb-<version>-windows-setup.exe.
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\..\.."
 
@@ -12,13 +12,13 @@ $name = $Matches[1]
 # The plugin crate's version, and the target directory (which CARGO_TARGET_DIR can move).
 $metadata = cargo metadata --manifest-path "$root\Cargo.toml" --format-version 1 --no-deps | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
-$version = ($metadata.packages | Where-Object name -eq 'ir_loader').version
+$version = ($metadata.packages | Where-Object name -eq 'convolution_reverb').version
 $target = $metadata.target_directory
 $bundled = "$target\bundled"
 
 foreach ($bundle in "$name.vst3", "$name.clap") {
     if (-not (Test-Path "$bundled\$bundle")) {
-        throw "$bundled\$bundle is missing. Run: cargo xtask bundle ir_loader --release"
+        throw "$bundled\$bundle is missing. Run: cargo xtask bundle convolution_reverb --release"
     }
 }
 
@@ -36,5 +36,5 @@ if (-not $iscc) { throw 'Inno Setup not found. Install it with: choco install in
 
 Write-Host "Building the installer for $name $version"
 & $iscc "/DBundleName=$name" "/DAppVersion=$version" "/DBundleDir=$bundled" `
-    "/O$target\installer" "$PSScriptRoot\ir-loader.iss"
+    "/O$target\installer" "$PSScriptRoot\convolution-reverb.iss"
 if ($LASTEXITCODE -ne 0) { throw "iscc failed with exit code $LASTEXITCODE" }

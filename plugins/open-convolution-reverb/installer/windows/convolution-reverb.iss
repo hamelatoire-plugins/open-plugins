@@ -1,6 +1,6 @@
 ; The Windows installer wizard. Build it with build.ps1 rather than calling iscc directly:
 ; build.ps1 passes the bundle name from bundler.toml and the version from Cargo.toml, so the
-; installer always matches what `cargo xtask bundle ir_loader --release` wrote.
+; installer always matches what `cargo xtask bundle convolution_reverb --release` wrote.
 
 #ifndef AppVersion
   #error Pass the version with /DAppVersion=x.y.z. build.ps1 reads it from Cargo.toml.
@@ -14,16 +14,16 @@
 
 [Setup]
 ; Never change the AppId. Windows uses it to find the installed copy to upgrade or uninstall.
-AppId={{35B982B3-EA41-4DCD-B992-ADCA5BCB26C0}
-AppName=Open IR Loader
+AppId={{FEA60AB2-D040-41C3-B81A-70176EC2E3EF}
+AppName=Open Convolution Reverb
 AppVersion={#AppVersion}
 AppPublisher=hamelatoire
-AppPublisherURL=https://github.com/hamelatoire-plugins/open-ir-loader
-AppSupportURL=https://github.com/hamelatoire-plugins/open-ir-loader/issues
+AppPublisherURL=https://github.com/hamelatoire-plugins/open-convolution-reverb
+AppSupportURL=https://github.com/hamelatoire-plugins/open-convolution-reverb/issues
 VersionInfoVersion={#AppVersion}
 ; The plugins go to the shared VST3 and CLAP folders. This folder only holds the uninstaller
 ; and the licence.
-DefaultDirName={autopf}\Open IR Loader
+DefaultDirName={autopf}\Open Convolution Reverb
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 ; Common Files is only writable by administrators.
@@ -31,11 +31,11 @@ PrivilegesRequired=admin
 ; The plugin is built for x86_64. Windows on Arm runs it under emulation in an x64 host.
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-UninstallDisplayName=Open IR Loader
+UninstallDisplayName=Open Convolution Reverb
 ; A host with the plugin loaded locks the file. Restart Manager only looks at .exe, .dll and .chm
 ; by default, so include the bundles: the wizard then offers to close the host first.
 CloseApplicationsFilter=*.vst3,*.clap,*.exe,*.dll
-OutputBaseFilename=open-ir-loader-{#AppVersion}-windows-setup
+OutputBaseFilename=open-convolution-reverb-{#AppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

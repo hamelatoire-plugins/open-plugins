@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Linux packages from the bundles in target/bundled, so run
-# `cargo xtask bundle ir_loader --release` first. Writes into target/installer (ADR 0011):
+# `cargo xtask bundle convolution_reverb --release` first. Writes into target/installer (ADR 0011):
 #
-#   open-ir-loader-<version>-linux-amd64.deb          Debian and Ubuntu (dpkg-deb)
-#   open-ir-loader-<version>-linux-x86_64.rpm         Fedora (rpmbuild)
-#   open-ir-loader-<version>-linux-x86_64.pkg.tar.zst Arch (makepkg)
+#   open-convolution-reverb-<version>-linux-amd64.deb          Debian and Ubuntu (dpkg-deb)
+#   open-convolution-reverb-<version>-linux-x86_64.rpm         Fedora (rpmbuild)
+#   open-convolution-reverb-<version>-linux-x86_64.pkg.tar.zst Arch (makepkg)
 #
 #   ./installer/linux/build.sh                          # every format whose tool is installed
 #   ./installer/linux/build.sh --format deb             # one format; fails if its tool is missing
@@ -14,7 +14,7 @@
 # makepkg refuses to run as root, so the Arch package needs a normal user.
 set -euo pipefail
 
-repo=open-ir-loader
+repo=open-convolution-reverb
 formats=all
 version=
 
@@ -32,7 +32,7 @@ if [[ -z $version ]]; then
 fi
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version" >&2; exit 2; }
 
-# The bundle names, as `cargo xtask bundle` names them: IRLoader.vst3 and IRLoader.clap.
+# The bundle names, as `cargo xtask bundle` names them: ConvolutionReverb.vst3 and ConvolutionReverb.clap.
 name=$(sed -n 's/^[[:space:]]*name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$root/bundler.toml" | head -n 1)
 [[ -n $name ]] || { echo 'No name in bundler.toml' >&2; exit 1; }
 
@@ -42,8 +42,8 @@ build=$target/linux
 stage=$build/root
 out=$target/installer
 
-[[ -d $bundled/$name.vst3 ]] || { echo "$bundled/$name.vst3 is missing. Run: cargo xtask bundle ir_loader --release" >&2; exit 1; }
-[[ -f $bundled/$name.clap ]] || { echo "$bundled/$name.clap is missing. Run: cargo xtask bundle ir_loader --release" >&2; exit 1; }
+[[ -d $bundled/$name.vst3 ]] || { echo "$bundled/$name.vst3 is missing. Run: cargo xtask bundle convolution_reverb --release" >&2; exit 1; }
+[[ -f $bundled/$name.clap ]] || { echo "$bundled/$name.clap is missing. Run: cargo xtask bundle convolution_reverb --release" >&2; exit 1; }
 
 rm -rf "$build"
 mkdir -p "$stage/usr/lib/vst3" "$stage/usr/lib/clap" "$stage/usr/share/licenses/$repo" "$out"
@@ -58,8 +58,8 @@ deb_depends='libasound2, libgl1, libx11-xcb1, libxcb1, libxkbcommon0, libxcursor
 rpm_requires='alsa-lib, mesa-libGL, libX11-xcb, libxcb, libxkbcommon, libXcursor'
 arch_depends="'alsa-lib' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxcursor' 'libx11'"
 
-homepage=https://github.com/hamelatoire-plugins/open-ir-loader
-summary='An impulse response loader for guitar and bass cabinets and short reverbs (VST3 and CLAP)'
+homepage=https://github.com/hamelatoire-plugins/open-convolution-reverb
+summary='A convolution reverb that loads any WAV impulse response (VST3 and CLAP)'
 description='Loads WAV impulse responses with zero-latency convolution, Start, Length and Normalize, and Low cut and High cut filters.'
 
 build_deb() {

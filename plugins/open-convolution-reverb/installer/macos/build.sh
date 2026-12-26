@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the macOS installer from the bundles in target/bundled, so run
-# `cargo xtask bundle-universal ir_loader --release` and `./au/build.sh` first.
-# Writes target/installer/open-ir-loader-<version>-macos.pkg (ADR 0010).
+# `cargo xtask bundle-universal convolution_reverb --release` and `./au/build.sh` first.
+# Writes target/installer/open-convolution-reverb-<version>-macos.pkg (ADR 0010).
 #
 #   ./installer/macos/build.sh                   # the version in Cargo.toml
 #   ./installer/macos/build.sh --version 0.2.0   # stamp a version, as CI does
@@ -14,8 +14,8 @@
 #   MACOS_KEYCHAIN            the keychain holding it
 set -euo pipefail
 
-repo=open-ir-loader
-title='Open IR Loader'
+repo=open-convolution-reverb
+title='Open Convolution Reverb'
 
 version=
 while [[ $# -gt 0 ]]; do
@@ -61,7 +61,7 @@ for format in vst3 clap au; do
     if [[ ! -d $bundled/$bundle ]]; then
         # Only the Audio Unit may be missing: not every plugin has one.
         [[ $format == au ]] && continue
-        echo "$bundled/$bundle is missing. Run: cargo xtask bundle-universal ir_loader --release" >&2
+        echo "$bundled/$bundle is missing. Run: cargo xtask bundle-universal convolution_reverb --release" >&2
         exit 1
     fi
     id=$(identifier "$format")
