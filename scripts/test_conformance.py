@@ -67,6 +67,7 @@ open-stereo-scope
 open-stutter
 open-tap-tempo-midi-clock
 open-tape-stop
+open-test-tone
 open-tilt-eq
 open-trance-gate
 open-tremolo
