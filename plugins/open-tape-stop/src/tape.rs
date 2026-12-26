@@ -145,8 +145,8 @@ impl TapeTransport {
             let sample = (value * gain) as f32;
             output[c] = if sample.abs() < 1.0e-30 { 0.0 } else { sample };
         }
-        for c in channels..output.len() {
-            output[c] = 0.0;
+        for extra in output.iter_mut().skip(channels) {
+            *extra = 0.0;
         }
 
         self.read += speed;

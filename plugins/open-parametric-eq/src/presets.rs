@@ -29,21 +29,27 @@ pub const PRESETS: [Preset; 8] = [
         name: "Clean Up",
         description: "A first pass for most tracks: cuts rumble below 80 Hz and a little low-mid mud. \
                       Gentle starting point; tune the frequencies to the source",
-        values: &[
-            ("on_1", 1.0), ("freq_1", 80.0), ("slope_1", 2.0),
-            ("freq_3", 280.0), ("gain_3", -2.0), ("q_3", 1.0),
-        ],
+        values: &[("on_1", 1.0), ("freq_1", 80.0), ("slope_1", 2.0), ("freq_3", 280.0), ("gain_3", -2.0), ("q_3", 1.0)],
     },
     Preset {
         name: "Vocal Presence",
         description: "Clears the low end and boxiness, then lifts presence and air for a voice that sits \
                       forward. Moderate moves; sweep the bells to suit the singer",
         values: &[
-            ("on_1", 1.0), ("freq_1", 90.0), ("slope_1", 1.0),
-            ("freq_3", 300.0), ("gain_3", -2.5), ("q_3", 1.2),
-            ("freq_5", 800.0), ("gain_5", -1.0), ("q_5", 1.5),
-            ("freq_6", 3_000.0), ("gain_6", 2.5), ("q_6", 1.0),
-            ("freq_7", 10_000.0), ("gain_7", 2.0),
+            ("on_1", 1.0),
+            ("freq_1", 90.0),
+            ("slope_1", 1.0),
+            ("freq_3", 300.0),
+            ("gain_3", -2.5),
+            ("q_3", 1.2),
+            ("freq_5", 800.0),
+            ("gain_5", -1.0),
+            ("q_5", 1.5),
+            ("freq_6", 3_000.0),
+            ("gain_6", 2.5),
+            ("q_6", 1.0),
+            ("freq_7", 10_000.0),
+            ("gain_7", 2.0),
         ],
     },
     Preset {
@@ -51,10 +57,19 @@ pub const PRESETS: [Preset; 8] = [
         description: "More low thump, less cardboard around 350 Hz and a little beater click. \
                       Find the kick's own fundamental and move the low bell onto it",
         values: &[
-            ("on_1", 1.0), ("freq_1", 30.0), ("slope_1", 2.0),
-            ("type_2", 0.0), ("freq_2", 60.0), ("gain_2", 3.0), ("q_2", 1.4),
-            ("freq_3", 350.0), ("gain_3", -3.0), ("q_3", 1.5),
-            ("freq_6", 4_000.0), ("gain_6", 2.5), ("q_6", 1.2),
+            ("on_1", 1.0),
+            ("freq_1", 30.0),
+            ("slope_1", 2.0),
+            ("type_2", 0.0),
+            ("freq_2", 60.0),
+            ("gain_2", 3.0),
+            ("q_2", 1.4),
+            ("freq_3", 350.0),
+            ("gain_3", -3.0),
+            ("q_3", 1.5),
+            ("freq_6", 4_000.0),
+            ("gain_6", 2.5),
+            ("q_6", 1.2),
         ],
     },
     Preset {
@@ -62,11 +77,18 @@ pub const PRESETS: [Preset; 8] = [
         description: "Tightens the sub, trims the muddy 250 Hz region and brings up the growl so the bass \
                       reads on small speakers. Adjust to the instrument and the mix",
         values: &[
-            ("on_1", 1.0), ("freq_1", 35.0), ("slope_1", 2.0),
+            ("on_1", 1.0),
+            ("freq_1", 35.0),
+            ("slope_1", 2.0),
             ("gain_2", 1.5),
-            ("freq_3", 250.0), ("gain_3", -2.0), ("q_3", 1.0),
-            ("freq_5", 800.0), ("gain_5", 2.0), ("q_5", 1.2),
-            ("on_8", 1.0), ("freq_8", 8_000.0),
+            ("freq_3", 250.0),
+            ("gain_3", -2.0),
+            ("q_3", 1.0),
+            ("freq_5", 800.0),
+            ("gain_5", 2.0),
+            ("q_5", 1.2),
+            ("on_8", 1.0),
+            ("freq_8", 8_000.0),
         ],
     },
     Preset {
@@ -74,10 +96,17 @@ pub const PRESETS: [Preset; 8] = [
         description: "Takes boom out of an acoustic guitar and adds shimmer on top. A starting point: \
                       how much body to cut depends on the instrument and the mic",
         values: &[
-            ("on_1", 1.0), ("freq_1", 100.0), ("slope_1", 1.0),
-            ("freq_3", 200.0), ("gain_3", -2.0), ("q_3", 1.0),
-            ("freq_6", 5_000.0), ("gain_6", 1.5), ("q_6", 0.8),
-            ("freq_7", 12_000.0), ("gain_7", 3.0),
+            ("on_1", 1.0),
+            ("freq_1", 100.0),
+            ("slope_1", 1.0),
+            ("freq_3", 200.0),
+            ("gain_3", -2.0),
+            ("q_3", 1.0),
+            ("freq_6", 5_000.0),
+            ("gain_6", 1.5),
+            ("q_6", 0.8),
+            ("freq_7", 12_000.0),
+            ("gain_7", 3.0),
         ],
     },
     Preset {
@@ -85,9 +114,15 @@ pub const PRESETS: [Preset; 8] = [
         description: "A narrow band from 400 Hz to 3.2 kHz with a nasal mid bump, for a phone or \
                       small-speaker effect. Raise the output if it gets too quiet",
         values: &[
-            ("on_1", 1.0), ("freq_1", 400.0), ("slope_1", 2.0),
-            ("freq_5", 1_500.0), ("gain_5", 4.0), ("q_5", 1.0),
-            ("on_8", 1.0), ("freq_8", 3_200.0), ("slope_8", 2.0),
+            ("on_1", 1.0),
+            ("freq_1", 400.0),
+            ("slope_1", 2.0),
+            ("freq_5", 1_500.0),
+            ("gain_5", 4.0),
+            ("q_5", 1.0),
+            ("on_8", 1.0),
+            ("freq_8", 3_200.0),
+            ("slope_8", 2.0),
         ],
     },
     Preset {
@@ -95,9 +130,14 @@ pub const PRESETS: [Preset; 8] = [
         description: "Subtle mix-bus polish: a gentle sub cut, a touch less low-mid and a soft high-shelf \
                       lift. Small moves on purpose; listen before adding more",
         values: &[
-            ("on_1", 1.0), ("freq_1", 25.0), ("slope_1", 1.0),
-            ("freq_3", 300.0), ("gain_3", -0.8), ("q_3", 0.8),
-            ("freq_7", 12_000.0), ("gain_7", 1.5),
+            ("on_1", 1.0),
+            ("freq_1", 25.0),
+            ("slope_1", 1.0),
+            ("freq_3", 300.0),
+            ("gain_3", -0.8),
+            ("q_3", 0.8),
+            ("freq_7", 12_000.0),
+            ("gain_7", 1.5),
         ],
     },
     Preset {
@@ -105,8 +145,13 @@ pub const PRESETS: [Preset; 8] = [
         description: "Mid/side: removes the side signal below 120 Hz so the low end stays centred, and \
                       lifts the side's highs for width. Check the mix in mono afterwards",
         values: &[
-            ("on_1", 1.0), ("freq_1", 120.0), ("slope_1", 1.0), ("place_1", 2.0),
-            ("freq_7", 8_000.0), ("gain_7", 2.0), ("place_7", 2.0),
+            ("on_1", 1.0),
+            ("freq_1", 120.0),
+            ("slope_1", 1.0),
+            ("place_1", 2.0),
+            ("freq_7", 8_000.0),
+            ("gain_7", 2.0),
+            ("place_7", 2.0),
         ],
     },
 ];
@@ -135,9 +180,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.
@@ -213,16 +259,9 @@ mod tests {
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!KEPT.contains(&id), "{}: sets kept parameter {id}", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
     }

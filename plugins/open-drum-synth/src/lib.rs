@@ -75,13 +75,7 @@ impl Plugin for DrumSynth {
         main_output_channels: NonZeroU32::new(2),
         aux_input_ports: &[],
         aux_output_ports: &[],
-        names: PortNames {
-            layout: Some("Stereo"),
-            main_input: None,
-            main_output: Some("Main"),
-            aux_inputs: &[],
-            aux_outputs: &[],
-        },
+        names: PortNames { layout: Some("Stereo"), main_input: None, main_output: Some("Main"), aux_inputs: &[], aux_outputs: &[] },
     }];
 
     const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
@@ -115,12 +109,7 @@ impl Plugin for DrumSynth {
         self.params.volume.smoothed.reset(self.params.volume.value());
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let block_len = buffer.samples();
 
         // Split the block at each event so a note lands on its exact sample.
@@ -132,9 +121,7 @@ impl Plugin for DrumSynth {
                 from = timing;
             }
             match event {
-                NoteEvent::NoteOn { key: Key::Number(note), velocity, .. }
-                    if note == KICK_NOTE =>
-                {
+                NoteEvent::NoteOn { key: Key::Number(note), velocity, .. } if note == KICK_NOTE => {
                     self.kick.trigger(velocity);
                 }
                 _ => {}
@@ -154,18 +141,15 @@ impl Plugin for DrumSynth {
 
 impl ClapPlugin for DrumSynth {
     const CLAP_ID: &'static str = "com.hamelatoire.drum-synth";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A drum synth with synthesised drum voices played from MIDI");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A drum synth with synthesised drum voices played from MIDI");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] =
-        &[ClapFeature::Instrument, ClapFeature::DrumMachine, ClapFeature::Stereo];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Instrument, ClapFeature::DrumMachine, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for DrumSynth {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireDrms_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Instrument, Vst3SubCategory::Drum];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Drum];
 }
 
 nice_export_clap!(DrumSynth);

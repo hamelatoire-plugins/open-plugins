@@ -157,6 +157,15 @@
     "linux_package": "open-flanger",
     "checked_release": "0.6.0"
   },
+  "open-formant-shifter": {
+    "au_code": "aufx Hmlt Fmnt",
+    "au_identifier": "com.hamelatoire.formant-shifter",
+    "windows_app_id": "F902DFEE-3A0C-4ADC-B01A-903662542906",
+    "macos_package_vst3": "com.hamelatoire.open-formant-shifter.vst3",
+    "macos_package_clap": "com.hamelatoire.open-formant-shifter.clap",
+    "macos_package_au": "com.hamelatoire.open-formant-shifter.au",
+    "linux_package": "open-formant-shifter"
+  },
   "open-gate": {
     "au_code": "aufx Hmlt Gate",
     "au_identifier": "com.hamelatoire.gate",

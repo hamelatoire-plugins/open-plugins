@@ -31,22 +31,13 @@ impl Default for TapeStopParams {
         let defaults = Settings::default();
         Self {
             stop: BoolParam::new("Stop", defaults.stopped),
-            stop_time: FloatParam::new(
-                "Stop time",
-                defaults.stop_s,
-                FloatRange::Linear { min: MIN_STOP_S, max: MAX_STOP_S },
-            )
-            .with_unit(" s")
-            .with_step_size(0.01),
-            curve: FloatParam::new("Curve", defaults.curve, FloatRange::Linear { min: 0.0, max: 1.0 })
+            stop_time: FloatParam::new("Stop time", defaults.stop_s, FloatRange::Linear { min: MIN_STOP_S, max: MAX_STOP_S })
+                .with_unit(" s")
                 .with_step_size(0.01),
-            spin_time: FloatParam::new(
-                "Spin-up time",
-                defaults.spin_s,
-                FloatRange::Linear { min: MIN_SPIN_S, max: MAX_SPIN_S },
-            )
-            .with_unit(" s")
-            .with_step_size(0.01),
+            curve: FloatParam::new("Curve", defaults.curve, FloatRange::Linear { min: 0.0, max: 1.0 }).with_step_size(0.01),
+            spin_time: FloatParam::new("Spin-up time", defaults.spin_s, FloatRange::Linear { min: MIN_SPIN_S, max: MAX_SPIN_S })
+                .with_unit(" s")
+                .with_step_size(0.01),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_step_size(0.1)
                 .with_unit(" dB")
@@ -124,12 +115,7 @@ impl Plugin for TapeStop {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(transport) = self.transport.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -138,14 +124,12 @@ impl Plugin for TapeStop {
         let mut output = [0.0f32; MAX_CHANNELS];
         for mut samples in buffer.iter_samples() {
             let channels = samples.len().min(MAX_CHANNELS);
-            for c in 0..channels {
-                input[c] = samples.get_mut(c).copied().unwrap_or(0.0);
+            for (input, sample) in input.iter_mut().zip(samples.iter_mut()) {
+                *input = *sample;
             }
             transport.process(&settings, &input[..channels], &mut output[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = output[c];
-                }
+            for (sample, output) in samples.iter_mut().zip(&output) {
+                *sample = *output;
             }
         }
         ProcessStatus::Normal
@@ -158,11 +142,7 @@ impl ClapPlugin for TapeStop {
         Some("A tape stop for bass: the transport slows to a halt, pitch falling with it, and spins back up");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for TapeStop {

@@ -145,11 +145,7 @@ pub fn channel_matrix(s: &Settings) -> Matrix {
     let pol_l = if s.invert_left { -1.0 } else { 1.0 };
     let pol_r = if s.invert_right { -1.0 } else { 1.0 };
     // After the swap, the left output takes the (inverted) right input and vice versa.
-    let (a, b): ([f32; 2], [f32; 2]) = if s.swap {
-        ([0.0, pol_r], [pol_l, 0.0])
-    } else {
-        ([pol_l, 0.0], [0.0, pol_r])
-    };
+    let (a, b): ([f32; 2], [f32; 2]) = if s.swap { ([0.0, pol_r], [pol_l, 0.0]) } else { ([pol_l, 0.0], [0.0, pol_r]) };
     let row = |left: f32, right: f32| [left * a[0] + right * b[0], left * a[1] + right * b[1]];
     let both = |r: [f32; 2]| [r, r];
     match s.mode {
@@ -448,12 +444,9 @@ mod tests {
 
     #[test]
     fn every_pan_law_has_its_level_at_the_centre() {
-        for (law, centre_db) in [
-            (PanLaw::Balance, 0.0),
-            (PanLaw::ConstantPower, -3.01),
-            (PanLaw::Compromise, -4.51),
-            (PanLaw::Linear, -6.02),
-        ] {
+        for (law, centre_db) in
+            [(PanLaw::Balance, 0.0), (PanLaw::ConstantPower, -3.01), (PanLaw::Compromise, -4.51), (PanLaw::Linear, -6.02)]
+        {
             let (l, r) = law.gains(0.0);
             assert!(close(l, r, 1e-6), "{law:?} isn't symmetric");
             assert!(close(db(l), centre_db, 0.01), "{law:?}: {} dB", db(l));

@@ -147,17 +147,19 @@ fn percent(name: &str, default: f32) -> FloatParam {
         .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
+/// Each switch to fewer decimals is where the rounded text reaches it, so the text reads back as itself.
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 10.0 { format!("{v:.2}") } else if v < 100.0 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| if v < 9.995 { format!("{v:.2}") } else if v < 99.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
 }
 
-/// "4.0:1", or "∞:1" at the top of the range.
+/// "4.0:1", or "∞:1" at the top of the range. Just under the top keeps its decimal: "40:1" would
+/// read back as ∞.
 pub fn ratio_to_string(ratio: f32) -> String {
     if ratio >= RATIO_INFINITE {
         "∞:1".to_owned()
-    } else if ratio < 10.0 {
+    } else if ratio < 10.0 || ratio >= RATIO_INFINITE - 0.5 {
         format!("{ratio:.1}:1")
     } else {
         format!("{ratio:.0}:1")
@@ -190,7 +192,8 @@ impl Default for CompressorParams {
             threshold: FloatParam::new("Threshold", -18.0, FloatRange::Linear { min: -60.0, max: 0.0 })
                 .with_smoother(SmoothingStyle::Linear(20.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             ratio: FloatParam::new(
                 "Ratio",
                 4.0,
@@ -209,7 +212,8 @@ impl Default for CompressorParams {
             makeup: FloatParam::new("Makeup", 0.0, FloatRange::Linear { min: -12.0, max: 24.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             auto_makeup: BoolParam::new("Auto makeup", false),
             mix: percent("Mix", 1.0),
             link: percent("Stereo link", 1.0),
@@ -445,6 +449,8 @@ impl Plugin for OpenCompressor {
             shared.sidechain_connected.store(true, Ordering::Relaxed);
         }
 
+        // Non-finite input is silence, in the sidechain too.
+        let clean = |x: f32| if x.is_finite() { x } else { 0.0 };
         let mut input = [0.0; MAX_CHANNELS];
         let mut key = [0.0; MAX_CHANNELS];
         let mut output = [0.0; MAX_CHANNELS];
@@ -458,14 +464,14 @@ impl Plugin for OpenCompressor {
             compressor.set(&settings);
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
-                input[c] = samples.get_mut(c).copied().unwrap_or(0.0);
+                input[c] = samples.get_mut(c).copied().map_or(0.0, clean);
                 in_peak[c] = in_peak[c].max(input[c].abs());
             }
             let key_channels = match (external, sidechain) {
                 (true, Some(sc)) => {
                     let n = sc.len().min(MAX_CHANNELS);
                     for (c, k) in key[..n].iter_mut().enumerate() {
-                        *k = sc[c].get(i).copied().unwrap_or(0.0);
+                        *k = sc[c].get(i).copied().map_or(0.0, clean);
                     }
                     n
                 }
@@ -534,11 +540,7 @@ nice_export_clap!(OpenCompressor);
 nice_export_vst3!(OpenCompressor);
 
 #[cfg(test)]
-conformance::conforms!(OpenCompressor, except: [
-    (Rule::ParameterText, "40:1 reads back as infinity, 100 ms and -0.0 dB as another text"),
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-    (Rule::NoSubnormals, "the sidechain high-pass filter decays into them"),
-]);
+conformance::conforms!(OpenCompressor);
 
 #[cfg(test)]
 mod host_tests;
@@ -552,10 +554,18 @@ mod tests {
         assert_eq!(ratio_to_string(4.0), "4.0:1");
         assert_eq!(ratio_to_string(20.0), "20:1");
         assert_eq!(ratio_to_string(RATIO_INFINITE), "∞:1");
+        assert_eq!(ratio_to_string(39.6), "39.6:1");
+        assert_eq!(string_to_ratio("39.6:1"), Some(39.6));
         assert_eq!(string_to_ratio("4:1"), Some(4.0));
         assert_eq!(string_to_ratio("∞:1"), Some(RATIO_INFINITE));
         assert!(ratio_value(RATIO_INFINITE).is_infinite());
         assert_eq!(ratio_value(2.5), 2.5);
+    }
+
+    #[test]
+    fn a_threshold_just_under_zero_shows_no_minus_sign() {
+        let threshold = CompressorParams::default().threshold;
+        assert_eq!(threshold.normalized_value_to_string(threshold.preview_normalized(-0.04), true), "0.0 dB");
     }
 
     /// Sets a parameter the way a host does.

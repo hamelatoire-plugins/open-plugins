@@ -114,11 +114,7 @@ pub struct Biquad {
 
 impl Biquad {
     fn from_rbj(b: [f32; 3], a: [f32; 3]) -> Self {
-        Self {
-            b: [b[0] / a[0], b[1] / a[0], b[2] / a[0]],
-            a: [a[1] / a[0], a[2] / a[0]],
-            z: [0.0; 2],
-        }
+        Self { b: [b[0] / a[0], b[1] / a[0], b[2] / a[0]], a: [a[1] / a[0], a[2] / a[0]], z: [0.0; 2] }
     }
 
     fn parts(freq: f32, q: f32, sample_rate: f32) -> (f32, f32) {
@@ -253,11 +249,7 @@ impl BandFilters {
     pub fn detect_gain(&self, freq: f32, sample_rate: f32) -> f32 {
         match self.filter {
             FilterMode::Band => self.band[0].response(freq, sample_rate).norm(),
-            FilterMode::HighPass => self
-                .detect
-                .iter()
-                .map(|f| f.response(freq, sample_rate).norm())
-                .product(),
+            FilterMode::HighPass => self.detect.iter().map(|f| f.response(freq, sample_rate).norm()).product(),
         }
     }
 
@@ -470,9 +462,7 @@ mod tests {
     }
 
     fn tones(parts: &[(f32, f32)], seconds: f32) -> Vec<f32> {
-        (0..(seconds * SR) as usize)
-            .map(|i| parts.iter().map(|&(f, a)| sine(f, a, i)).sum())
-            .collect()
+        (0..(seconds * SR) as usize).map(|i| parts.iter().map(|&(f, a)| sine(f, a, i)).sum()).collect()
     }
 
     /// A deterministic white noise.
@@ -535,14 +525,7 @@ mod tests {
     #[test]
     fn split_band_leaves_content_outside_the_band_alone() {
         for filter in [FilterMode::Band, FilterMode::HighPass] {
-            let settings = Settings {
-                filter,
-                freq: 6_000.0,
-                q: 2.0,
-                threshold: -40.0,
-                depth: 24.0,
-                ..Settings::default()
-            };
+            let settings = Settings { filter, freq: 6_000.0, q: 2.0, threshold: -40.0, depth: 24.0, ..Settings::default() };
             let input = tones(&[(250.0, 0.5), (1_000.0, 0.3), (9_000.0, 0.5)], 1.0);
             let (output, meter) = run_mono(settings, &input);
             assert!(meter.reduction > 20.0, "{filter:?}: reduced {}", meter.reduction);

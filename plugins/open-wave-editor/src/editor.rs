@@ -6,8 +6,7 @@ use crate::{StartParam, WaveEditorParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, TextureHandle, TextureOptions, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings,
-    NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -164,7 +163,7 @@ pub struct WaveEditor {
 
 impl WaveEditor {
     fn new(params: Arc<WaveEditorParams>, shared: Arc<Shared>) -> Self {
-        let me = Self {
+        Self {
             params,
             shared,
             gui: None,
@@ -189,8 +188,7 @@ impl WaveEditor {
             pending: Arc::new(Mutex::new(Vec::new())),
             dialog_open: Arc::new(AtomicBool::new(false)),
             anchor: 0,
-        };
-        me
+        }
     }
 
     fn len(&self) -> usize {
@@ -243,7 +241,7 @@ impl WaveEditor {
         self.say(label.to_owned());
     }
 
-    fn run(&mut self, cmd: Cmd, ctx: &egui::Context) {
+    fn run(&mut self, cmd: Cmd) {
         let shared = self.shared.clone();
         let sel = shared.selection();
         let len = self.len();
@@ -281,7 +279,7 @@ impl WaveEditor {
                 let clip = shared.lock().sample.copy(r.clone());
                 *clipboard().lock().unwrap() = Some(clip);
                 if cmd == Cmd::Cut {
-                    self.run(Cmd::Delete, ctx);
+                    self.run(Cmd::Delete);
                 } else {
                     self.say(format!("Copied {} frames", r.len()));
                 }
@@ -489,11 +487,9 @@ impl WaveEditor {
         std::thread::spawn(move || {
             let wav = ("WAV audio", &["wav", "wave"][..]);
             let result = match kind {
-                DialogKind::Load => rfd::FileDialog::new()
-                    .set_title("Load a sample")
-                    .add_filter(wav.0, wav.1)
-                    .pick_file()
-                    .map(Pending::Load),
+                DialogKind::Load => {
+                    rfd::FileDialog::new().set_title("Load a sample").add_filter(wav.0, wav.1).pick_file().map(Pending::Load)
+                }
                 DialogKind::Save(format, sel) => rfd::FileDialog::new()
                     .set_title("Save sample as")
                     .add_filter(wav.0, wav.1)
@@ -881,10 +877,14 @@ impl NiceEguiApp for WaveEditor {
                 let meter_w = 76.0;
                 let bottom = full.bottom();
                 let status_rect = Rect::from_min_max(Pos2::new(full.left(), bottom - status_h), Pos2::new(full.right(), bottom));
-                let overview_rect =
-                    Rect::from_min_max(Pos2::new(full.left(), status_rect.top() - gap - overview_h), Pos2::new(full.right() - meter_w - 6.0, status_rect.top() - gap));
-                let main = Rect::from_min_max(Pos2::new(full.left(), y), Pos2::new(full.right() - meter_w - 6.0, overview_rect.top() - gap));
-                let meter_rect = Rect::from_min_max(Pos2::new(main.right() + 6.0, main.top()), Pos2::new(full.right(), status_rect.top() - gap));
+                let overview_rect = Rect::from_min_max(
+                    Pos2::new(full.left(), status_rect.top() - gap - overview_h),
+                    Pos2::new(full.right() - meter_w - 6.0, status_rect.top() - gap),
+                );
+                let main =
+                    Rect::from_min_max(Pos2::new(full.left(), y), Pos2::new(full.right() - meter_w - 6.0, overview_rect.top() - gap));
+                let meter_rect =
+                    Rect::from_min_max(Pos2::new(main.right() + 6.0, main.top()), Pos2::new(full.right(), status_rect.top() - gap));
 
                 self.menu_row(ui, menu_row, &mut cmds);
                 self.transport_row(ui, transport_row, &mut cmds);
@@ -898,7 +898,7 @@ impl NiceEguiApp for WaveEditor {
         });
 
         for cmd in cmds {
-            self.run(cmd, &ctx);
+            self.run(cmd);
         }
     }
 }
@@ -1224,7 +1224,8 @@ impl WaveEditor {
         };
 
         let ruler_h = 20.0;
-        let plot = Rect::from_min_max(Pos2::new(rect.left() + GUTTER, rect.top() + ruler_h), Pos2::new(rect.right() - 6.0, rect.bottom() - 2.0));
+        let plot =
+            Rect::from_min_max(Pos2::new(rect.left() + GUTTER, rect.top() + ruler_h), Pos2::new(rect.right() - 6.0, rect.bottom() - 2.0));
         let (start, vlen) = self.view_of(len);
         let frames_per_px = vlen / plot.width().max(1.0) as f64;
         let x_of = |f: f64| plot.left() + ((f - start) / vlen) as f32 * plot.width();
@@ -1245,8 +1246,20 @@ impl WaveEditor {
         if len == 0 {
             let c = plot.center();
             painter.circle_filled(c - Vec2::new(0.0, 22.0), 9.0, HOT.gamma_multiply(0.55));
-            painter.text(c + Vec2::new(0.0, 6.0), Align2::CENTER_CENTER, "No audio yet", FontId::proportional(17.0), Color32::from_gray(190));
-            painter.text(c + Vec2::new(0.0, 28.0), Align2::CENTER_CENTER, "Press record, or load a WAV file from File", FontId::proportional(12.5), LABEL);
+            painter.text(
+                c + Vec2::new(0.0, 6.0),
+                Align2::CENTER_CENTER,
+                "No audio yet",
+                FontId::proportional(17.0),
+                Color32::from_gray(190),
+            );
+            painter.text(
+                c + Vec2::new(0.0, 28.0),
+                Align2::CENTER_CENTER,
+                "Press record, or load a WAV file from File",
+                FontId::proportional(12.5),
+                LABEL,
+            );
         }
 
         self.draw_ruler(&painter, Rect::from_min_max(rect.min, Pos2::new(rect.right(), rect.top() + ruler_h)), plot, start, vlen, rate);
@@ -1265,7 +1278,10 @@ impl WaveEditor {
                 let x = x_of(f as f64);
                 if x >= plot.left() - 0.5 && x <= plot.right() + 0.5 {
                     let hot = hover.is_some_and(|h| near(h.x, f) && overlay.contains(h));
-                    painter.line_segment([Pos2::new(x, overlay.top()), Pos2::new(x, overlay.bottom())], Stroke::new(if hot { 2.0 } else { 1.0 }, ACCENT));
+                    painter.line_segment(
+                        [Pos2::new(x, overlay.top()), Pos2::new(x, overlay.bottom())],
+                        Stroke::new(if hot { 2.0 } else { 1.0 }, ACCENT),
+                    );
                     let grip = Rect::from_center_size(Pos2::new(x, overlay.center().y), Vec2::new(if hot { 7.0 } else { 5.0 }, 22.0));
                     painter.rect_filled(grip, 3.0, if hot { Color32::from_rgb(255, 190, 150) } else { ACCENT });
                     painter.line_segment(
@@ -1289,11 +1305,20 @@ impl WaveEditor {
         for (pos, name) in &markers {
             let x = x_of(*pos as f64);
             if x >= plot.left() && x <= plot.right() {
-                painter.line_segment([Pos2::new(x, overlay.top()), Pos2::new(x, overlay.bottom())], Stroke::new(1.0, MARKER.gamma_multiply(0.75)));
+                painter.line_segment(
+                    [Pos2::new(x, overlay.top()), Pos2::new(x, overlay.bottom())],
+                    Stroke::new(1.0, MARKER.gamma_multiply(0.75)),
+                );
                 let galley = painter.layout_no_wrap(name.clone(), FontId::proportional(10.5), Color32::from_rgb(10, 20, 32));
                 let flag = Rect::from_min_size(Pos2::new(x, overlay.top()), Vec2::new(galley.size().x + 9.0, 14.0));
                 painter.add(Path::convex_polygon(
-                    vec![flag.left_top(), flag.right_top(), Pos2::new(flag.right() + 4.0, flag.center().y), flag.right_bottom(), flag.left_bottom()],
+                    vec![
+                        flag.left_top(),
+                        flag.right_top(),
+                        Pos2::new(flag.right() + 4.0, flag.center().y),
+                        flag.right_bottom(),
+                        flag.left_bottom(),
+                    ],
                     MARKER,
                     Stroke::NONE,
                 ));
@@ -1307,7 +1332,10 @@ impl WaveEditor {
         if hx >= plot.left() && hx <= plot.right() {
             let playing = shared.playing.load(Ordering::Relaxed);
             let colour = if playing { Color32::WHITE } else { Color32::from_gray(165) };
-            painter.line_segment([Pos2::new(hx, overlay.top()), Pos2::new(hx, overlay.bottom())], Stroke::new(if playing { 1.5 } else { 1.0 }, colour));
+            painter.line_segment(
+                [Pos2::new(hx, overlay.top()), Pos2::new(hx, overlay.bottom())],
+                Stroke::new(if playing { 1.5 } else { 1.0 }, colour),
+            );
             painter.add(Path::convex_polygon(
                 vec![Pos2::new(hx - 5.0, rect.top() + 11.0), Pos2::new(hx + 5.0, rect.top() + 11.0), Pos2::new(hx, rect.top() + ruler_h)],
                 colour,
@@ -1333,7 +1361,10 @@ impl WaveEditor {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
             }
             if len > 0 && self.drag.is_none() {
-                painter.line_segment([Pos2::new(pos.x, overlay.top()), Pos2::new(pos.x, overlay.bottom())], Stroke::new(1.0, Color32::from_white_alpha(70)));
+                painter.line_segment(
+                    [Pos2::new(pos.x, overlay.top()), Pos2::new(pos.x, overlay.bottom())],
+                    Stroke::new(1.0, Color32::from_white_alpha(70)),
+                );
                 let f = frame_of(pos.x);
                 let text = format!("{}  f {f}", fmt_time(f, rate));
                 let galley = painter.layout_no_wrap(text, FontId::monospace(10.5), TEXT);
@@ -1481,27 +1512,54 @@ impl WaveEditor {
                 }
                 let y = mid - dy;
                 if last_label - y >= 11.0 || last_label == f32::MAX {
-                    painter.text(Pos2::new(rect.left() - 5.0, y), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(9.5), LABEL);
+                    painter.text(
+                        Pos2::new(rect.left() - 5.0, y),
+                        Align2::RIGHT_CENTER,
+                        format!("{db:.0}"),
+                        FontId::proportional(9.5),
+                        LABEL,
+                    );
                     last_label = y;
                 }
             }
-            painter.line_segment([Pos2::new(rect.left(), mid), Pos2::new(rect.right(), mid)], Stroke::new(1.0, Color32::from_rgb(70, 84, 102)));
-            painter.text(Pos2::new(rect.left() - 5.0, mid), Align2::RIGHT_CENTER, "-inf", FontId::proportional(9.0), LABEL.gamma_multiply(0.7));
+            painter.line_segment(
+                [Pos2::new(rect.left(), mid), Pos2::new(rect.right(), mid)],
+                Stroke::new(1.0, Color32::from_rgb(70, 84, 102)),
+            );
+            painter.text(
+                Pos2::new(rect.left() - 5.0, mid),
+                Align2::RIGHT_CENTER,
+                "-inf",
+                FontId::proportional(9.0),
+                LABEL.gamma_multiply(0.7),
+            );
             if n > 1 || len == 0 {
-                painter.text(Pos2::new(rect.left() - 28.0, top + 10.0), Align2::CENTER_CENTER, names.get(ch).copied().unwrap_or("M"), FontId::proportional(12.0), TEXT);
+                painter.text(
+                    Pos2::new(rect.left() - 28.0, top + 10.0),
+                    Align2::CENTER_CENTER,
+                    names.get(ch).copied().unwrap_or("M"),
+                    FontId::proportional(12.0),
+                    TEXT,
+                );
             } else {
                 painter.text(Pos2::new(rect.left() - 28.0, top + 10.0), Align2::CENTER_CENTER, names[0], FontId::proportional(12.0), TEXT);
             }
             if ch + 1 < n {
-                painter.line_segment([Pos2::new(rect.left() - GUTTER, top + lane_h), Pos2::new(rect.right(), top + lane_h)], Stroke::new(1.0, GRID));
+                painter.line_segment(
+                    [Pos2::new(rect.left() - GUTTER, top + lane_h), Pos2::new(rect.right(), top + lane_h)],
+                    Stroke::new(1.0, GRID),
+                );
             }
             let Some(lane) = lanes.get(ch).filter(|_| len > 0) else {
                 continue;
             };
             let per_col = vlen / cols as f64;
             if per_col < 1.0 {
-                let points: Vec<Pos2> =
-                    lane.iter().enumerate().map(|(x, &(v, _))| Pos2::new(rect.left() + x as f32, mid - v.clamp(-1.0, 1.0) * half)).collect();
+                let points: Vec<Pos2> = lane
+                    .iter()
+                    .enumerate()
+                    .map(|(x, &(v, _))| Pos2::new(rect.left() + x as f32, mid - v.clamp(-1.0, 1.0) * half))
+                    .collect();
                 painter.add(Path::line(points, Stroke::new(1.5, WAVE)));
             } else {
                 // A filled envelope, brightest at its tips and darker towards the centre line.
@@ -1594,8 +1652,20 @@ impl WaveEditor {
             }
             painter.add(Path::mesh(mesh));
             painter.rect_stroke(bar, 2.0, Stroke::new(1.0, Color32::from_white_alpha(60)), egui::StrokeKind::Outside);
-            painter.text(Pos2::new(bar.left() - 4.0, bar.top()), Align2::RIGHT_TOP, "loud", FontId::proportional(9.0), Color32::from_gray(200));
-            painter.text(Pos2::new(bar.left() - 4.0, bar.bottom()), Align2::RIGHT_BOTTOM, "quiet", FontId::proportional(9.0), Color32::from_gray(200));
+            painter.text(
+                Pos2::new(bar.left() - 4.0, bar.top()),
+                Align2::RIGHT_TOP,
+                "loud",
+                FontId::proportional(9.0),
+                Color32::from_gray(200),
+            );
+            painter.text(
+                Pos2::new(bar.left() - 4.0, bar.bottom()),
+                Align2::RIGHT_BOTTOM,
+                "quiet",
+                FontId::proportional(9.0),
+                Color32::from_gray(200),
+            );
         }
     }
 
@@ -1612,7 +1682,13 @@ impl WaveEditor {
             let x = x_at(t);
             if x >= plot.left() - 0.5 {
                 painter.line_segment([Pos2::new(x, bar.bottom() - 7.0), Pos2::new(x, bar.bottom())], Stroke::new(1.0, LABEL));
-                painter.text(Pos2::new(x + 4.0, bar.center().y - 2.0), Align2::LEFT_CENTER, fmt_time((t * rate as f64) as usize, rate), FontId::monospace(10.0), LABEL);
+                painter.text(
+                    Pos2::new(x + 4.0, bar.center().y - 2.0),
+                    Align2::LEFT_CENTER,
+                    fmt_time((t * rate as f64) as usize, rate),
+                    FontId::monospace(10.0),
+                    LABEL,
+                );
             }
             for k in 1..5 {
                 let xm = x_at(t + step * k as f64 / 5.0);
@@ -1655,16 +1731,30 @@ impl WaveEditor {
             let x_frac = |f: f32| inner.left() + f * inner.width();
             if let Some(sel) = shared.selection() {
                 let (a, b) = window_fractions(sel.start as f64, sel.len() as f64, len);
-                painter.rect_filled(Rect::from_min_max(Pos2::new(x_frac(a), inner.top()), Pos2::new(x_frac(b), inner.bottom())), 0.0, ACCENT.gamma_multiply(0.25));
+                painter.rect_filled(
+                    Rect::from_min_max(Pos2::new(x_frac(a), inner.top()), Pos2::new(x_frac(b), inner.bottom())),
+                    0.0,
+                    ACCENT.gamma_multiply(0.25),
+                );
             }
             let head = (shared.play_pos.load(Ordering::Relaxed) as f32 / len as f32).clamp(0.0, 1.0);
-            painter.line_segment([Pos2::new(x_frac(head), inner.top()), Pos2::new(x_frac(head), inner.bottom())], Stroke::new(1.0, Color32::from_gray(190)));
+            painter.line_segment(
+                [Pos2::new(x_frac(head), inner.top()), Pos2::new(x_frac(head), inner.bottom())],
+                Stroke::new(1.0, Color32::from_gray(190)),
+            );
             let (start, vlen) = self.view_of(len);
             let (a, b) = window_fractions(start, vlen, len);
-            let win = Rect::from_min_max(Pos2::new(x_frac(a), inner.top() - 2.0), Pos2::new(x_frac(b).max(x_frac(a) + 3.0), inner.bottom() + 2.0));
+            let win = Rect::from_min_max(
+                Pos2::new(x_frac(a), inner.top() - 2.0),
+                Pos2::new(x_frac(b).max(x_frac(a) + 3.0), inner.bottom() + 2.0),
+            );
             let dim = Color32::from_rgba_unmultiplied(0, 0, 0, 120);
             painter.rect_filled(Rect::from_min_max(Pos2::new(inner.left(), inner.top()), Pos2::new(win.left(), inner.bottom())), 0.0, dim);
-            painter.rect_filled(Rect::from_min_max(Pos2::new(win.right(), inner.top()), Pos2::new(inner.right(), inner.bottom())), 0.0, dim);
+            painter.rect_filled(
+                Rect::from_min_max(Pos2::new(win.right(), inner.top()), Pos2::new(inner.right(), inner.bottom())),
+                0.0,
+                dim,
+            );
             painter.rect_stroke(win, 3.0, Stroke::new(1.5, Color32::from_rgb(200, 215, 235)), egui::StrokeKind::Inside);
 
             let r = ui.interact(inner, ui.scope_id().with("overview"), Sense::click_and_drag());
@@ -1698,7 +1788,13 @@ impl WaveEditor {
                     painter.rect_filled(seg, 0.0, colour);
                 }
             }
-            painter.text(Pos2::new(x + 6.0, rect.bottom() - 6.0), Align2::CENTER_BOTTOM, if i == 0 { "L" } else { "R" }, FontId::proportional(10.0), LABEL);
+            painter.text(
+                Pos2::new(x + 6.0, rect.bottom() - 6.0),
+                Align2::CENTER_BOTTOM,
+                if i == 0 { "L" } else { "R" },
+                FontId::proportional(10.0),
+                LABEL,
+            );
         }
         for db in [0.0, -12.0, -24.0, -48.0] {
             let y = y_of(db);
@@ -1716,7 +1812,13 @@ impl WaveEditor {
             colour,
             Stroke::NONE,
         ));
-        painter.text(Pos2::new(plot.left() + 1.0, ty - 2.0), Align2::LEFT_BOTTOM, format!("{threshold:.0} dB"), FontId::proportional(9.0), colour);
+        painter.text(
+            Pos2::new(plot.left() + 1.0, ty - 2.0),
+            Align2::LEFT_BOTTOM,
+            format!("{threshold:.0} dB"),
+            FontId::proportional(9.0),
+            colour,
+        );
         let grab = Rect::from_min_max(Pos2::new(plot.left(), ty - 6.0), Pos2::new(plot.right(), ty + 6.0));
         let r = ui.interact(plot.union(grab), ui.scope_id().with("threshold"), Sense::click_and_drag());
         r.clone().on_hover_text("Drag to set the level On input waits for");
@@ -1734,7 +1836,9 @@ impl WaveEditor {
             let p = shared.lock();
             (p.sample.len(), p.sample.rate, p.sample.peak(shared.selection().unwrap_or(0..p.sample.len())), p.sample.channels.len())
         };
-        let sel = shared.selection().map_or("none".to_owned(), |r| format!("{} - {} ({})", fmt_time(r.start, rate), fmt_time(r.end, rate), fmt_time(r.len(), rate)));
+        let sel = shared.selection().map_or("none".to_owned(), |r| {
+            format!("{} - {} ({})", fmt_time(r.start, rate), fmt_time(r.end, rate), fmt_time(r.len(), rate))
+        });
         let fields = [
             ("SEL", sel),
             ("LENGTH", fmt_time(len, rate)),

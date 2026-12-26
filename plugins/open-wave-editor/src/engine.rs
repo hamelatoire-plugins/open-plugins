@@ -391,8 +391,8 @@ impl Engine {
         }
         let mut stopped = false;
         for i in 0..frames {
-            for c in 0..n {
-                channels[c][i] += sample.read(self.pos, c);
+            for (c, channel) in channels.iter_mut().enumerate().take(n) {
+                channel[i] += sample.read(self.pos, c);
             }
             self.pos += step;
             if self.pos >= hi as f64 {
@@ -483,7 +483,7 @@ mod tests {
         // The whole block: the 600 quiet frames come from the pre-roll, then recording goes on.
         assert_eq!(p.sample.len(), 1000);
         assert_eq!(p.sample.channels[0][600], 0.9);
-        assert!(p.sample.channels[0].iter().any(|&v| v == 0.9));
+        assert!(p.sample.channels[0].contains(&0.9));
     }
 
     #[test]
@@ -588,8 +588,7 @@ mod tests {
 
     #[test]
     fn undo_restores_the_sample_and_markers() {
-        let mut p = Project::default();
-        p.sample = Sample { rate: 48_000, channels: vec![vec![1.0; 10]; 2] };
+        let mut p = Project { sample: Sample { rate: 48_000, channels: vec![vec![1.0; 10]; 2] }, ..Default::default() };
         p.edit("Clear", |s, _| s.clear(0..10));
         assert_eq!(p.sample.peak(0..10), 0.0);
         assert_eq!(p.undo().as_deref(), Some("Clear"));

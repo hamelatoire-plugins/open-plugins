@@ -11,6 +11,8 @@ use crate::pedals::Settings;
 
 /// How long the source takes to settle, for targets that don't glide themselves (ADR 0060).
 pub const SMOOTHING_SECONDS: f32 = 0.010;
+/// How often those targets follow the source, in samples, whatever the host's block size.
+pub const UPDATE: usize = 64;
 
 /// A control an expression value can drive.
 pub struct Target {
@@ -70,7 +72,7 @@ pub fn shape(raw: f32, heel: f32, toe: f32, curve: f32, invert: bool) -> f32 {
     }
 }
 
-/// The source smoother's coefficient for one block of `samples` at `sample_rate` (ADR 0060).
+/// The source smoother's coefficient for `samples` at once, at `sample_rate` (ADR 0060).
 pub fn block_alpha(sample_rate: f32, samples: usize) -> f32 {
     let per_sample = one_pole(sample_rate, SMOOTHING_SECONDS);
     1.0 - (1.0 - per_sample).powi(samples as i32)

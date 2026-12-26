@@ -102,21 +102,14 @@ impl TiltEq {
     /// is exactly unity.
     fn update_coefficients(&mut self) {
         let fs = self.sample_rate;
-        let (tilt, pivot) = if self.params.tilt_on.value() {
-            (self.params.tilt_gain.value(), self.params.tilt_pivot.value())
-        } else {
-            (0.0, 500.0)
-        };
+        let (tilt, pivot) =
+            if self.params.tilt_on.value() { (self.params.tilt_gain.value(), self.params.tilt_pivot.value()) } else { (0.0, 500.0) };
         // Half the tilt goes down below the pivot and half up above it, so the pivot stays put.
         self.coeffs[0] = Coeffs::low_shelf(fs, pivot, -tilt / 2.0);
         self.coeffs[1] = Coeffs::high_shelf(fs, pivot, tilt / 2.0);
 
         let (freq, boost, cut) = if self.params.passive_on.value() {
-            (
-                self.params.passive_freq.value(),
-                self.params.passive_boost.value(),
-                self.params.passive_cut.value(),
-            )
+            (self.params.passive_freq.value(), self.params.passive_boost.value(), self.params.passive_cut.value())
         } else {
             (80.0, 0.0, 0.0)
         };
@@ -169,12 +162,7 @@ impl Plugin for TiltEq {
         self.channels = [Channel::default(); 2];
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let mut since_update = CONTROL_BLOCK;
         for mut samples in buffer.iter_samples() {
             if since_update >= CONTROL_BLOCK {
@@ -184,17 +172,14 @@ impl Plugin for TiltEq {
             since_update += 1;
 
             let [c_tilt_low, c_tilt_high, c_boost, c_cut] = self.coeffs;
-            for ch in 0..samples.len().min(2) {
-                if let Some(s) = samples.get_mut(ch) {
-                    let ch_state = &mut self.channels[ch];
-                    // Non-finite input is silence: in a filter it would stay for good.
-                    let mut x = if s.is_finite() { *s } else { 0.0 };
-                    x = ch_state.tilt_low.process(&c_tilt_low, x);
-                    x = ch_state.tilt_high.process(&c_tilt_high, x);
-                    x = ch_state.boost.process(&c_boost, x);
-                    x = ch_state.cut.process(&c_cut, x);
-                    *s = if x.is_finite() { x } else { 0.0 };
-                }
+            for (s, ch_state) in samples.iter_mut().zip(&mut self.channels) {
+                // Non-finite input is silence: in a filter it would stay for good.
+                let mut x = if s.is_finite() { *s } else { 0.0 };
+                x = ch_state.tilt_low.process(&c_tilt_low, x);
+                x = ch_state.tilt_high.process(&c_tilt_high, x);
+                x = ch_state.boost.process(&c_boost, x);
+                x = ch_state.cut.process(&c_cut, x);
+                *s = if x.is_finite() { x } else { 0.0 };
             }
         }
 
@@ -207,13 +192,8 @@ impl ClapPlugin for TiltEq {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A tilt EQ and a passive-style boost and cut EQ");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Equalizer,
-        ClapFeature::Filter,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Equalizer, ClapFeature::Filter, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for TiltEq {

@@ -44,12 +44,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            ceiling_db: -1.0,
-            release_ms: 100.0,
-            auto_release: false,
-            link: 1.0,
-        }
+        Self { ceiling_db: -1.0, release_ms: 100.0, auto_release: false, link: 1.0 }
     }
 }
 
@@ -63,11 +58,7 @@ struct RunningMin {
 
 impl RunningMin {
     fn new(capacity: usize) -> Self {
-        Self {
-            ring: vec![(0, 0.0); capacity + 2],
-            head: 0,
-            count: 0,
-        }
+        Self { ring: vec![(0, 0.0); capacity + 2], head: 0, count: 0 }
     }
 
     fn index(&self, i: usize) -> usize {
@@ -106,12 +97,7 @@ struct MovingAverage {
 
 impl MovingAverage {
     fn new(capacity: usize) -> Self {
-        Self {
-            ring: vec![1.0; capacity],
-            pos: 0,
-            sum: 0.0,
-            until_refresh: 0,
-        }
+        Self { ring: vec![1.0; capacity], pos: 0, sum: 0.0, until_refresh: 0 }
     }
 
     fn push(&mut self, value: f32, len: usize) -> f32 {
@@ -271,26 +257,14 @@ impl Limiter {
     pub fn process_frame(&mut self, frame: &mut [f32], settings: &Settings) {
         let channels = self.channels;
         let ceiling = db_to_gain(settings.ceiling_db.min(0.0));
-        let target = if self.true_peak_mode {
-            ceiling * db_to_gain(-TRUE_PEAK_MARGIN_DB)
-        } else {
-            ceiling
-        };
+        let target = if self.true_peak_mode { ceiling * db_to_gain(-TRUE_PEAK_MARGIN_DB) } else { ceiling };
 
         // 1. The gain each channel asks for, in dB.
         let mut request = [0.0f32; MAX_CHANNELS];
         for ch in 0..channels {
             let x = frame[ch];
-            let peak = if self.true_peak_mode {
-                self.state[ch].detector.push(&self.true_peak, x as f64) as f32
-            } else {
-                x.abs()
-            };
-            request[ch] = if peak > target {
-                gain_to_db(target / peak)
-            } else {
-                0.0
-            };
+            let peak = if self.true_peak_mode { self.state[ch].detector.push(&self.true_peak, x as f64) as f32 } else { x.abs() };
+            request[ch] = if peak > target { gain_to_db(target / peak) } else { 0.0 };
         }
 
         // 2. Linking moves each channel's request towards the lowest one, never above its own.
@@ -315,11 +289,7 @@ impl Limiter {
                 coefficient(AUTO_SLOW_RELEASE_S, self.sample_rate),
             )
         } else {
-            (
-                coefficient(settings.release_ms.max(1.0) / 1000.0, self.sample_rate),
-                0.0,
-                0.0,
-            )
+            (coefficient(settings.release_ms.max(1.0) / 1000.0, self.sample_rate), 0.0, 0.0)
         };
 
         for ch in 0..channels {
@@ -329,17 +299,9 @@ impl Limiter {
             let held = state.hold.push(self.time, request[ch], hold_len);
 
             // 4. Release: drop at once, rise slowly. Never above the held request.
-            state.fast_db = if held < state.fast_db {
-                held
-            } else {
-                state.fast_db + (held - state.fast_db) * fast_coef
-            };
+            state.fast_db = if held < state.fast_db { held } else { state.fast_db + (held - state.fast_db) * fast_coef };
             let released = if settings.auto_release {
-                let coef = if held < state.slow_db {
-                    slow_attack
-                } else {
-                    slow_release
-                };
+                let coef = if held < state.slow_db { slow_attack } else { slow_release };
                 state.slow_db += (held - state.slow_db) * coef;
                 state.fast_db.min(state.slow_db)
             } else {
@@ -348,18 +310,11 @@ impl Limiter {
             };
 
             // 5. Smooth the gain into a ramp over the lookahead.
-            let gain = state
-                .average
-                .push(db_to_gain(released), average_len)
-                .min(1.0);
+            let gain = state.average.push(db_to_gain(released), average_len).min(1.0);
 
             // 6. Apply it to the delayed sample. The clamp only ever catches rounding.
             state.delay[self.delay_pos] = frame[ch];
-            let delayed = if delay_len == 0 {
-                frame[ch]
-            } else {
-                state.delay[read_pos]
-            };
+            let delayed = if delay_len == 0 { frame[ch] } else { state.delay[read_pos] };
             frame[ch] = (delayed * gain).clamp(-ceiling, ceiling);
             self.gain[ch] = gain;
         }
@@ -393,25 +348,14 @@ mod tests {
     }
 
     fn sample_peak(signal: &[[f32; 2]]) -> f32 {
-        signal
-            .iter()
-            .flat_map(|f| f.iter())
-            .fold(0.0, |m, &x| m.max(x.abs()))
+        signal.iter().flat_map(|f| f.iter()).fold(0.0, |m, &x| m.max(x.abs()))
     }
 
     /// Runs a signal followed by silence, so the limiter lets out everything it delayed: a
     /// signal cut off mid-wave has a true peak of its own.
-    fn run_through(
-        limiter: &mut Limiter,
-        settings: &Settings,
-        input: &[[f32; 2]],
-    ) -> Vec<[f32; 2]> {
+    fn run_through(limiter: &mut Limiter, settings: &Settings, input: &[[f32; 2]]) -> Vec<[f32; 2]> {
         let flush = limiter.latency() + 2 * TAPS;
-        let padded: Vec<[f32; 2]> = input
-            .iter()
-            .copied()
-            .chain(std::iter::repeat_n([0.0; 2], flush))
-            .collect();
+        let padded: Vec<[f32; 2]> = input.iter().copied().chain(std::iter::repeat_n([0.0; 2], flush)).collect();
         run(limiter, settings, &padded)
     }
 
@@ -422,11 +366,7 @@ mod tests {
         let mut worst = 0.0f64;
         for ch in 0..2 {
             let mut history = true_peak::History::default();
-            for x in signal
-                .iter()
-                .map(|f| f[ch])
-                .chain(std::iter::repeat_n(0.0, TAPS))
-            {
+            for x in signal.iter().map(|f| f[ch]).chain(std::iter::repeat_n(0.0, TAPS)) {
                 worst = worst.max(history.push(&detector, x as f64));
             }
         }
@@ -528,16 +468,7 @@ mod tests {
                 for auto_release in [false, true] {
                     for link in [0.0, 1.0] {
                         for tp in [false, true] {
-                            out.push((
-                                Settings {
-                                    ceiling_db,
-                                    release_ms: 20.0,
-                                    auto_release,
-                                    link,
-                                },
-                                lookahead,
-                                tp,
-                            ));
+                            out.push((Settings { ceiling_db, release_ms: 20.0, auto_release, link }, lookahead, tp));
                         }
                     }
                 }
@@ -554,10 +485,7 @@ mod tests {
                 limiter.configure(lookahead, tp);
                 let out = run_through(&mut limiter, &settings, &signal);
                 let peak = db(sample_peak(&out));
-                assert!(
-                    peak <= settings.ceiling_db + 1e-4,
-                    "{name}, {settings:?}, {lookahead} ms, tp {tp}: sample peak {peak} dB"
-                );
+                assert!(peak <= settings.ceiling_db + 1e-4, "{name}, {settings:?}, {lookahead} ms, tp {tp}: sample peak {peak} dB");
             }
         }
     }
@@ -573,10 +501,7 @@ mod tests {
                 limiter.configure(lookahead, true);
                 let out = run_through(&mut limiter, &settings, &signal);
                 let peak = db(true_peak(&out));
-                assert!(
-                    peak <= settings.ceiling_db + 1e-4,
-                    "{name}, {settings:?}, {lookahead} ms: true peak {peak} dBTP"
-                );
+                assert!(peak <= settings.ceiling_db + 1e-4, "{name}, {settings:?}, {lookahead} ms: true peak {peak} dBTP");
             }
         }
     }
@@ -594,13 +519,7 @@ mod tests {
 
     #[test]
     fn latency_matches_the_lookahead() {
-        for (ms, tp) in [
-            (1.0, false),
-            (5.0, false),
-            (10.0, false),
-            (1.0, true),
-            (5.0, true),
-        ] {
+        for (ms, tp) in [(1.0, false), (5.0, false), (10.0, false), (1.0, true), (5.0, true)] {
             let mut limiter = Limiter::new(RATE, 2);
             limiter.configure(ms, tp);
             let lookahead = Limiter::lookahead_samples(RATE, ms);
@@ -612,11 +531,7 @@ mod tests {
             input[100] = [0.25, -0.125];
             let out = run(&mut limiter, &Settings::default(), &input);
             for (i, frame) in out.iter().enumerate() {
-                let want = if i == 100 + expected {
-                    [0.25, -0.125]
-                } else {
-                    [0.0, 0.0]
-                };
+                let want = if i == 100 + expected { [0.25, -0.125] } else { [0.0, 0.0] };
                 assert_eq!(*frame, want, "{ms} ms, tp {tp}, sample {i}");
             }
         }
@@ -643,11 +558,7 @@ mod tests {
     fn limits_a_loud_sine_to_the_ceiling_and_releases() {
         let mut limiter = Limiter::new(RATE, 2);
         limiter.configure(5.0, false);
-        let settings = Settings {
-            ceiling_db: -3.0,
-            release_ms: 50.0,
-            ..Settings::default()
-        };
+        let settings = Settings { ceiling_db: -3.0, release_ms: 50.0, ..Settings::default() };
         let loud: Vec<[f32; 2]> = (0..RATE as usize)
             .map(|i| {
                 let x = (2.0 * (2.0 * PI * 100.0 * i as f64 / RATE as f64).sin()) as f32;
@@ -672,10 +583,7 @@ mod tests {
         for (link, quiet_reduced) in [(0.0, false), (1.0, true)] {
             let mut limiter = Limiter::new(RATE, 2);
             limiter.configure(2.0, false);
-            let settings = Settings {
-                link,
-                ..Settings::default()
-            };
+            let settings = Settings { link, ..Settings::default() };
             run(&mut limiter, &settings, &signal);
             assert_eq!(db(limiter.gain(1)) < -1.0, quiet_reduced, "link {link}");
         }

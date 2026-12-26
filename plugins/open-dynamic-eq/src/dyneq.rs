@@ -225,9 +225,7 @@ mod tests {
     const SR: f32 = 48_000.0;
 
     fn sine(freq: f32, amp: f32, seconds: f32) -> Vec<f32> {
-        (0..(SR * seconds) as usize)
-            .map(|n| amp * (2.0 * PI * freq * n as f32 / SR).sin())
-            .collect()
+        (0..(SR * seconds) as usize).map(|n| amp * (2.0 * PI * freq * n as f32 / SR).sin()).collect()
     }
 
     fn rms(samples: &[f32]) -> f32 {
@@ -279,7 +277,6 @@ mod tests {
             range_db: 12.0,
             attack_ms: 5.0,
             release_ms: 100.0,
-            ..Settings::default()
         };
         let mut band = DynamicBand::new(SR, settings);
         let input = sine(25.0, 0.5, 3.0);
@@ -301,7 +298,6 @@ mod tests {
             range_db: 12.0,
             attack_ms: 5.0,
             release_ms: 100.0,
-            ..Settings::default()
         };
         let mut band = DynamicBand::new(SR, settings);
         let input = sine(60.0, 0.01, 3.0);
@@ -335,7 +331,6 @@ mod tests {
                     range_db: 24.0,
                     attack_ms: 0.05,
                     release_ms: 1000.0,
-                    ..Settings::default()
                 };
                 let mut band = DynamicBand::new(SR, settings);
                 let mut input = sine(freq, 1.0, 0.5);

@@ -28,8 +28,8 @@ const MAX_NAME_CHARS: usize = 64;
 
 /// Names Windows reserves for devices, with or without an extension.
 const RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1",
-    "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4",
+    "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// The folder user presets go in by default: `<base>/Hamelatoire/<plugin name>/Presets`, where
@@ -49,12 +49,8 @@ pub fn default_dir(plugin_name: &str) -> Option<PathBuf> {
 /// characters Windows forbids, no control characters, no leading dot or trailing dot or space,
 /// not a reserved device name, at most `MAX_NAME_CHARS` characters. `None` if nothing is left.
 pub fn sanitize(name: &str) -> Option<String> {
-    let mut out: String = name
-        .trim()
-        .chars()
-        .map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c })
-        .take(MAX_NAME_CHARS)
-        .collect();
+    let mut out: String =
+        name.trim().chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).take(MAX_NAME_CHARS).collect();
     out = out.trim_end_matches(['.', ' ']).trim_start().to_owned();
     if out.starts_with('.') {
         out.replace_range(..1, "_");
@@ -118,16 +114,10 @@ impl Store {
     /// Writes the preset, replacing any with the same file name. It's written to a temporary
     /// file first, so a failed write never leaves half a preset.
     pub fn save(&self, preset: &UserPreset) -> io::Result<PathBuf> {
-        let path = self
-            .path(&preset.name)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the name is empty"))?;
+        let path = self.path(&preset.name).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the name is empty"))?;
         fs::create_dir_all(&self.dir)?;
-        let file = PresetFile {
-            format: FORMAT,
-            plugin: self.plugin_id.clone(),
-            name: preset.name.clone(),
-            values: preset.values.sanitized(),
-        };
+        let file =
+            PresetFile { format: FORMAT, plugin: self.plugin_id.clone(), name: preset.name.clone(), values: preset.values.sanitized() };
         let json = serde_json::to_string_pretty(&file).map_err(io::Error::other)?;
         let temp = path.with_extension("json.tmp");
         fs::write(&temp, json + "\n")?;
@@ -200,7 +190,10 @@ impl Store {
 enum Dialog {
     None,
     /// Asking for a name. `overwrite` once the user was warned the name is taken.
-    Save { name: String, overwrite: bool },
+    Save {
+        name: String,
+        overwrite: bool,
+    },
     Delete(UserPreset),
 }
 
@@ -232,15 +225,7 @@ impl PresetMenu {
     }
 
     pub fn with_store(store: Option<Store>) -> Self {
-        Self {
-            store,
-            selected: String::new(),
-            presets: Vec::new(),
-            skipped: 0,
-            dialog: Dialog::None,
-            error: None,
-            menu_was_open: false,
-        }
+        Self { store, selected: String::new(), presets: Vec::new(), skipped: 0, dialog: Dialog::None, error: None, menu_was_open: false }
     }
 
     /// Reads the folder again.
@@ -320,14 +305,19 @@ impl PresetMenu {
             self.error = None;
         }
         let deletable = self.selected_preset().cloned();
-        let hover = deletable.as_ref().map_or("Select a user preset to delete it".to_owned(), |p| format!("Delete the user preset \"{}\"", p.name));
+        let hover =
+            deletable.as_ref().map_or("Select a user preset to delete it".to_owned(), |p| format!("Delete the user preset \"{}\"", p.name));
         if ui.add_enabled(deletable.is_some(), egui::Button::new("Delete")).on_hover_text(hover).clicked() {
             if let Some(p) = deletable {
                 self.dialog = Dialog::Delete(p);
             }
         }
         let folder_hover = self.store.as_ref().map_or("No presets folder on this system".to_owned(), |s| s.dir().display().to_string());
-        if ui.add_enabled(has_store, egui::Button::new("Folder")).on_hover_text(format!("Open the presets folder: {folder_hover}")).clicked() {
+        if ui
+            .add_enabled(has_store, egui::Button::new("Folder"))
+            .on_hover_text(format!("Open the presets folder: {folder_hover}"))
+            .clicked()
+        {
             if let Some(Err(e)) = self.store.as_ref().map(Store::open_folder) {
                 self.error = Some(format!("Couldn't open the folder: {e}"));
             }
@@ -365,7 +355,8 @@ impl PresetMenu {
                     }
                     ui.horizontal(|ui| {
                         let valid = sanitize(&name).is_some();
-                        save = ui.add_enabled(valid, egui::Button::new(if overwrite { "Replace" } else { "Save" })).clicked() || (enter && valid);
+                        save = ui.add_enabled(valid, egui::Button::new(if overwrite { "Replace" } else { "Save" })).clicked()
+                            || (enter && valid);
                         cancel = ui.button("Cancel").clicked();
                     });
                 });
@@ -422,7 +413,6 @@ impl PresetMenu {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -435,7 +425,15 @@ mod tests {
     }
 
     fn sound() -> PadValues {
-        PadValues { tune: -5.0, cents: 12.0, filter: FilterMode::LowPass, mode: PlayMode::Gate, choke: 4, reverse: true, ..PadValues::default() }
+        PadValues {
+            tune: -5.0,
+            cents: 12.0,
+            filter: FilterMode::LowPass,
+            mode: PlayMode::Gate,
+            choke: 4,
+            reverse: true,
+            ..PadValues::default()
+        }
     }
 
     #[test]
@@ -463,11 +461,7 @@ mod tests {
     fn missing_settings_take_defaults_and_unknown_ones_are_ignored() {
         let store = temp_store("partial");
         fs::create_dir_all(store.dir()).unwrap();
-        fs::write(
-            store.dir().join("Old.json"),
-            r#"{"format":1,"name":"Old","values":{"tune":3.0,"from_the_future":true}}"#,
-        )
-        .unwrap();
+        fs::write(store.dir().join("Old.json"), r#"{"format":1,"name":"Old","values":{"tune":3.0,"from_the_future":true}}"#).unwrap();
         let (loaded, skipped) = store.load_all();
         assert_eq!(skipped, 0);
         assert_eq!(loaded[0].values.tune, 3.0);

@@ -33,7 +33,7 @@ The default band is **350 Hz, Q 1.0, Max cut 6 dB, threshold -30 dBFS, attack 5 
 | **Multiband (band-split) ducking** that ducks only the bands above a crossover | Cleaner low end, but two crossovers and a band split per channel, and a latency or phase question for the mix. Revisit once listening shows the bell is not enough. |
 | **Static EQ with a key-triggered shelf** | Same as the bell with a different shape; the bell is simpler and fits the one-control "make room" idea. |
 | **Ducking the whole signal (gain only)** | That is a compressor with a sidechain, which `open-compressor` already is. The point here is to remove the band, not the level. |
-| **Per-sample coefficient updates** | Costs a trig call per sample per channel. The skeleton updates coefficients once per block; the block size is small enough that the gain steps are inaudible on a bass, but listening decides this (see the plan). |
+| **Per-sample coefficient updates** | Costs a trig call per sample per channel. The skeleton updates coefficients every 16 samples, whatever the host's block size; that is often enough that the gain steps are inaudible on a bass, but listening decides this (see the plan). |
 
 ## Consequences
 

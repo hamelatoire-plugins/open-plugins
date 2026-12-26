@@ -41,12 +41,7 @@ pub struct LevelsValues {
 
 impl Default for LevelsValues {
     fn default() -> Self {
-        Self {
-            enabled: false,
-            source: 0,
-            mode: LevelsMode::Velocity,
-            bank: 0,
-        }
+        Self { enabled: false, source: 0, mode: LevelsMode::Velocity, bank: 0 }
     }
 }
 
@@ -193,11 +188,7 @@ impl Kit {
         LevelsValues {
             enabled: self.levels.enabled.load(Ordering::Relaxed),
             source: (self.levels.source.load(Ordering::Relaxed) as usize).min(PADS - 1),
-            mode: if self.levels.tune.load(Ordering::Relaxed) {
-                LevelsMode::Tune
-            } else {
-                LevelsMode::Velocity
-            },
+            mode: if self.levels.tune.load(Ordering::Relaxed) { LevelsMode::Tune } else { LevelsMode::Velocity },
             bank: (self.levels.bank.load(Ordering::Relaxed) as usize).min(BANKS - 1),
         }
     }
@@ -251,12 +242,7 @@ impl Kit {
                     files.push((name.clone(), sample.clone()));
                     (None, Some(name))
                 };
-                SavedSample {
-                    name: sample.name.clone(),
-                    path: sample.path.clone(),
-                    data,
-                    file,
-                }
+                SavedSample { name: sample.name.clone(), path: sample.path.clone(), data, file }
             })
             .collect();
         let saved = SavedKit {
@@ -288,12 +274,7 @@ impl Kit {
         }
         let changes: Vec<_> = (0..PADS)
             .map(|i| {
-                let sample = saved
-                    .pad_samples
-                    .get(i)
-                    .copied()
-                    .flatten()
-                    .and_then(|s| decoded.get(s).cloned().flatten());
+                let sample = saved.pad_samples.get(i).copied().flatten().and_then(|s| decoded.get(s).cloned().flatten());
                 (i, sample)
             })
             .collect();
@@ -351,9 +332,7 @@ fn unique_file_name(sample: &Sample, used: &mut HashSet<String>) -> String {
 fn decode_saved(saved: &SavedSample, folder: Option<&Path>) -> Result<Sample, String> {
     let extension = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase());
     if let Some(data) = &saved.data {
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(data)
-            .map_err(|e| format!("damaged embedded audio ({e})"))?;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| format!("damaged embedded audio ({e})"))?;
         let ext = extension(Path::new(&saved.name));
         return Sample::decode(saved.name.clone(), saved.path.clone(), bytes.into(), ext.as_deref());
     }
@@ -389,12 +368,7 @@ mod tests {
     use crate::pad::PlayMode;
 
     fn tone(name: &str, frames: usize) -> Arc<Sample> {
-        Arc::new(Sample::from_frames(
-            name,
-            44_100.0,
-            (0..frames).map(|n| (n as f32 * 0.05).sin()).collect(),
-            None,
-        ))
+        Arc::new(Sample::from_frames(name, 44_100.0, (0..frames).map(|n| (n as f32 * 0.05).sin()).collect(), None))
     }
 
     #[test]
@@ -404,13 +378,7 @@ mod tests {
         kit.set_sample(0, Some(kick.clone()));
         kit.set_sample(5, Some(kick.clone()));
         kit.set_sample(9, Some(tone("snare.wav", 300)));
-        kit.pads[5].set(&PadValues {
-            tune: 7.0,
-            mode: PlayMode::Gate,
-            choke: 2,
-            start: 0.5,
-            ..PadValues::for_pad(5)
-        });
+        kit.pads[5].set(&PadValues { tune: 7.0, mode: PlayMode::Gate, choke: 2, start: 0.5, ..PadValues::for_pad(5) });
         kit.set_levels(LevelsValues { enabled: true, source: 9, mode: LevelsMode::Tune, bank: 2 });
 
         let json = serde_json::to_string(&kit.save(true).0).unwrap();

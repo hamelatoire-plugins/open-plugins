@@ -14,8 +14,9 @@ Runs on Python 3.10, so without tomllib.
     scripts/affected.py --base <rev>        # files changed between <rev> and HEAD
     scripts/affected.py --all               # everything (the weekly run, the build:all label)
 
-Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins` and
-`test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`).
+Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins`,
+`test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`) and `mac`: whether a pull
+request with this change builds macOS, which most don't.
 """
 
 import argparse
@@ -47,6 +48,15 @@ IGNORED = [
     re.compile(r"^packaging/identities\.json$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
+]
+
+# What only a Mac can check: the Audio Units, the macOS packages and the desktop app, and the build
+# itself. A pull request that changes one of these builds macOS; any other leaves it to main.
+NEEDS_MAC = [
+    re.compile(r"^plugins/[^/]+/(au|installer/(macos|app))/"),
+    re.compile(r"^plugins/[^/]+/packaging\.toml$"),
+    re.compile(r"^(packaging|scripts|xtask)/"),
+    re.compile(r"^\.github/workflows/build\.yml$"),
 ]
 
 
@@ -266,6 +276,12 @@ def affected(packages, changed, versions=None, ignored=None):
     return everything, fold(packages, set(packages) if everything else dependents(packages, direct, ignored))
 
 
+def needs_mac(changed):
+    """Whether a pull request that changes these paths builds macOS."""
+    return any(any(p.search(path) for p in NEEDS_MAC) and not any(p.search(path) for p in IGNORED)
+               for path in changed)
+
+
 def split(packages, names):
     plugins = sorted(n for n in names if packages[n][0].startswith("plugins/"))
     crates = sorted(n for n in names if packages[n][0].startswith("crates/"))
@@ -295,7 +311,8 @@ def main(argv=None):
 
     plugins, crates = split(packages, names)
     tested = plugins + crates
-    summary = {"everything": everything, "changed": changed, "plugins": plugins, "crates": crates}
+    mac = args.all or needs_mac(changed)
+    summary = {"everything": everything, "mac": mac, "changed": changed, "plugins": plugins, "crates": crates}
     print(json.dumps(summary, indent=2))
 
     if args.github_output:
@@ -303,6 +320,7 @@ def main(argv=None):
             out.write(f"any={'true' if tested else 'false'}\n")
             out.write(f"plugins={' '.join('-p ' + p for p in plugins)}\n")
             out.write(f"test_args={' '.join('-p ' + p for p in tested)}\n")
+            out.write(f"mac={'true' if mac else 'false'}\n")
     return 0
 
 

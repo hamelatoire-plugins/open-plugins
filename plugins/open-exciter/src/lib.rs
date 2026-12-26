@@ -40,11 +40,7 @@ impl Default for ExciterParams {
             crossover: FloatParam::new(
                 "Crossover",
                 1500.0,
-                FloatRange::Skewed {
-                    min: MIN_CROSSOVER_HZ,
-                    max: MAX_CROSSOVER_HZ,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: MIN_CROSSOVER_HZ, max: MAX_CROSSOVER_HZ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_value_to_string(Arc::new(format_hz))
@@ -87,13 +83,14 @@ impl ExciterParams {
         }
     }
 
+    /// The smoothed settings, [`CONTROL_BLOCK`] samples on.
     fn next_settings(&self) -> Settings {
         Settings {
-            crossover_hz: self.crossover.smoothed.next(),
-            drive: util::db_to_gain_fast(self.drive.smoothed.next()),
-            bias: self.bias.smoothed.next(),
-            amount: self.amount.smoothed.next(),
-            output: util::db_to_gain_fast(self.output.smoothed.next()),
+            crossover_hz: self.crossover.smoothed.next_step(CONTROL_BLOCK as u32),
+            drive: util::db_to_gain_fast(self.drive.smoothed.next_step(CONTROL_BLOCK as u32)),
+            bias: self.bias.smoothed.next_step(CONTROL_BLOCK as u32),
+            amount: self.amount.smoothed.next_step(CONTROL_BLOCK as u32),
+            output: util::db_to_gain_fast(self.output.smoothed.next_step(CONTROL_BLOCK as u32)),
         }
     }
 }
@@ -101,11 +98,13 @@ impl ExciterParams {
 pub struct ExciterPlugin {
     params: Arc<ExciterParams>,
     exciter: Option<Exciter>,
+    /// Samples since the last control update. Kept between blocks, so a glide takes as long at any block size.
+    since_update: usize,
 }
 
 impl Default for ExciterPlugin {
     fn default() -> Self {
-        Self { params: Arc::new(ExciterParams::default()), exciter: None }
+        Self { params: Arc::new(ExciterParams::default()), exciter: None, since_update: CONTROL_BLOCK }
     }
 }
 
@@ -156,24 +155,19 @@ impl Plugin for ExciterPlugin {
         if let Some(exciter) = self.exciter.as_mut() {
             exciter.reset();
         }
+        self.since_update = CONTROL_BLOCK;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(exciter) = self.exciter.as_mut() else {
             return ProcessStatus::Normal;
         };
-        let mut since_update = CONTROL_BLOCK;
         for mut samples in buffer.iter_samples() {
-            if since_update >= CONTROL_BLOCK {
+            if self.since_update >= CONTROL_BLOCK {
                 exciter.update(&self.params.next_settings());
-                since_update = 0;
+                self.since_update = 0;
             }
-            since_update += 1;
+            self.since_update += 1;
 
             let channels = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0_f32; MAX_CHANNELS];
@@ -193,22 +187,16 @@ impl Plugin for ExciterPlugin {
 
 impl ClapPlugin for ExciterPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.exciter";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A harmonic exciter that adds air above a crossover and leaves the lows alone");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A harmonic exciter that adds air above a crossover and leaves the lows alone");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Distortion,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for ExciterPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireExcit";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(ExciterPlugin);

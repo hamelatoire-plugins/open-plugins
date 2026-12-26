@@ -79,15 +79,7 @@ pub struct Reading {
 impl StereoMeter {
     /// `seconds` is the integration time of the correlation, width and balance.
     pub fn new(sample_rate: f32, seconds: f32) -> Self {
-        Self {
-            keep: (-1.0 / (sample_rate * seconds)).exp(),
-            ll: 0.0,
-            rr: 0.0,
-            lr: 0.0,
-            mm: 0.0,
-            ss: 0.0,
-            peaks: [0.0; 4],
-        }
+        Self { keep: (-1.0 / (sample_rate * seconds)).exp(), ll: 0.0, rr: 0.0, lr: 0.0, mm: 0.0, ss: 0.0, peaks: [0.0; 4] }
     }
 
     pub fn reset(&mut self) {
@@ -131,11 +123,7 @@ impl StereoMeter {
         };
         let width = self.ss / self.mm.max(ENERGY_FLOOR);
         let balance_db = 10.0 * (self.ll.max(ENERGY_FLOOR) / self.rr.max(ENERGY_FLOOR)).log10();
-        Reading {
-            correlation,
-            width: width.min(100.0),
-            balance_db: balance_db.clamp(-60.0, 60.0),
-        }
+        Reading { correlation, width: width.min(100.0), balance_db: balance_db.clamp(-60.0, 60.0) }
     }
 }
 
@@ -149,10 +137,7 @@ pub struct SampleRing {
 
 impl SampleRing {
     pub fn new(capacity: usize) -> Self {
-        Self {
-            pairs: (0..capacity).map(|_| AtomicU64::new(0)).collect(),
-            written: AtomicUsize::new(0),
-        }
+        Self { pairs: (0..capacity).map(|_| AtomicU64::new(0)).collect(), written: AtomicUsize::new(0) }
     }
 
     pub fn capacity(&self) -> usize {

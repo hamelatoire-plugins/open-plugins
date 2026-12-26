@@ -84,14 +84,7 @@ impl Default for PadSamplerParams {
             .with_unit(" dB")
             .with_value_to_string(formatters::v2s_f32_gain_to_db(1))
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
-            voices: IntParam::new(
-                "Voices",
-                32,
-                IntRange::Linear {
-                    min: 1,
-                    max: MAX_POLYPHONY as i32,
-                },
-            ),
+            voices: IntParam::new("Voices", 32, IntRange::Linear { min: 1, max: MAX_POLYPHONY as i32 }),
             full_level: BoolParam::new("Full level", false),
         }
     }
@@ -137,14 +130,7 @@ fn write(channels: &mut [&mut [f32]], at: usize, sources: [&[f32]; 2], gains: &[
 impl PadSampler {
     fn play_pad(&mut self, pad: usize, trigger: Trigger, velocity: f32) {
         let params = &*self.params;
-        self.engine.note_on(
-            &params.kit,
-            pad,
-            trigger,
-            velocity,
-            params.full_level.value(),
-            params.voices.value() as usize,
-        );
+        self.engine.note_on(&params.kit, pad, trigger, velocity, params.full_level.value(), params.voices.value() as usize);
     }
 
     /// Plays the clicks on the pads since the last block.
@@ -229,13 +215,7 @@ impl Plugin for PadSampler {
             main_output_channels: NonZeroU32::new(2),
             aux_input_ports: &[],
             aux_output_ports: &[],
-            names: PortNames {
-                layout: Some("Stereo"),
-                main_input: None,
-                main_output: Some("Main"),
-                aux_inputs: &[],
-                aux_outputs: &[],
-            },
+            names: PortNames { layout: Some("Stereo"), main_input: None, main_output: Some("Main"), aux_inputs: &[], aux_outputs: &[] },
         },
     ];
 
@@ -262,9 +242,7 @@ impl Plugin for PadSampler {
     ) -> bool {
         self.params.kit.prepare();
         self.engine.set_sample_rate(buffer_config.sample_rate);
-        self.shared
-            .aux_outputs
-            .store(audio_io_layout.aux_output_ports.len() as u32, Ordering::Relaxed);
+        self.shared.aux_outputs.store(audio_io_layout.aux_output_ports.len() as u32, Ordering::Relaxed);
         true
     }
 
@@ -273,12 +251,7 @@ impl Plugin for PadSampler {
         self.params.volume.smoothed.reset(self.params.volume.value());
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let block_len = buffer.samples();
         self.engine.sync(&self.params.kit);
         self.auditions();
@@ -318,26 +291,16 @@ impl Plugin for PadSampler {
 
 impl ClapPlugin for PadSampler {
     const CLAP_ID: &'static str = "com.hamelatoire.pad-sampler";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some(
-        "A 16-pad sampler with four banks, choke groups, 16 levels, slicing and multi-out",
-    );
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A 16-pad sampler with four banks, choke groups, 16 levels, slicing and multi-out");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::Instrument,
-        ClapFeature::Sampler,
-        ClapFeature::DrumMachine,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::Instrument, ClapFeature::Sampler, ClapFeature::DrumMachine, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for PadSampler {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoirePads_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
-        Vst3SubCategory::Instrument,
-        Vst3SubCategory::Sampler,
-        Vst3SubCategory::Drum,
-    ];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Sampler, Vst3SubCategory::Drum];
 }
 
 nice_export_clap!(PadSampler);

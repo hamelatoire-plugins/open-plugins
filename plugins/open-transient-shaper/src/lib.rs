@@ -89,10 +89,11 @@ pub struct ShaperParams {
     pub user_preset: Arc<RwLock<String>>,
 }
 
+/// Each switch to fewer decimals is where the rounded text reaches it, so the text reads back as itself.
 fn format_ms(ms: f32) -> String {
-    if ms < 10.0 {
+    if ms < 9.995 {
         format!("{ms:.2} ms")
-    } else if ms < 100.0 {
+    } else if ms < 99.95 {
         format!("{ms:.1} ms")
     } else {
         format!("{ms:.0} ms")
@@ -100,57 +101,35 @@ fn format_ms(ms: f32) -> String {
 }
 
 fn time(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
-    FloatParam::new(
-        name,
-        default,
-        FloatRange::Skewed {
-            min,
-            max,
-            factor: FloatRange::skew_factor(-2.0),
-        },
-    )
-    .with_value_to_string(Arc::new(format_ms))
-    .with_string_to_value(Arc::new(|s| {
-        s.trim().trim_end_matches("ms").trim().parse().ok()
-    }))
+    FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
+        .with_value_to_string(Arc::new(format_ms))
+        .with_string_to_value(Arc::new(|s| s.trim().trim_end_matches("ms").trim().parse().ok()))
 }
 
 /// A −100 % to +100 % boost/cut control.
 fn amount(name: &str) -> FloatParam {
-    FloatParam::new(
-        name,
-        0.0,
-        FloatRange::Linear {
-            min: -100.0,
-            max: 100.0,
-        },
-    )
-    .with_step_size(0.1)
-    .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
-    .with_value_to_string(Arc::new(|v| {
-        if v > 0.0 {
-            format!("+{v:.1} %")
-        } else {
-            format!("{v:.1} %")
-        }
-    }))
-    .with_string_to_value(Arc::new(|s| {
-        s.trim().trim_end_matches('%').trim().parse().ok()
-    }))
+    FloatParam::new(name, 0.0, FloatRange::Linear { min: -100.0, max: 100.0 })
+        .with_step_size(0.1)
+        .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
+        .with_value_to_string(Arc::new(|v| {
+            if v >= 0.05 {
+                format!("+{v:.1} %")
+            } else if v > -0.05 {
+                // Never "-0.0 %", which the step size makes of a value just under zero.
+                "0.0 %".to_owned()
+            } else {
+                format!("{v:.1} %")
+            }
+        }))
+        .with_string_to_value(Arc::new(|s| s.trim().trim_end_matches('%').trim().parse().ok()))
 }
 
 fn gain(name: &str) -> FloatParam {
-    FloatParam::new(
-        name,
-        0.0,
-        FloatRange::Linear {
-            min: -24.0,
-            max: 24.0,
-        },
-    )
-    .with_step_size(0.1)
-    .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
-    .with_unit(" dB")
+    FloatParam::new(name, 0.0, FloatRange::Linear { min: -24.0, max: 24.0 })
+        .with_step_size(0.1)
+        .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
+        .with_unit(" dB")
+        .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
 
 impl Default for ShaperParams {
@@ -160,16 +139,9 @@ impl Default for ShaperParams {
             sustain: amount("Sustain"),
             attack_time: time("Attack Time", 20.0, 1.0, 100.0),
             sustain_time: time("Sustain Time", 200.0, 20.0, 2000.0),
-            lookahead: FloatParam::new(
-                "Lookahead",
-                0.0,
-                FloatRange::Linear {
-                    min: 0.0,
-                    max: MAX_LOOKAHEAD_MS,
-                },
-            )
-            .with_step_size(0.1)
-            .with_unit(" ms"),
+            lookahead: FloatParam::new("Lookahead", 0.0, FloatRange::Linear { min: 0.0, max: MAX_LOOKAHEAD_MS })
+                .with_step_size(0.1)
+                .with_unit(" ms"),
             input: gain("Input"),
             output: gain("Output"),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
@@ -177,14 +149,10 @@ impl Default for ShaperParams {
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
-            link: FloatParam::new(
-                "Stereo Link",
-                1.0,
-                FloatRange::Linear { min: 0.0, max: 1.0 },
-            )
-            .with_unit(" %")
-            .with_value_to_string(formatters::v2s_f32_percentage(0))
-            .with_string_to_value(formatters::s2v_f32_percentage()),
+            link: FloatParam::new("Stereo Link", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_unit(" %")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
             clip: BoolParam::new("Clip", false),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
@@ -211,11 +179,7 @@ impl ShaperParams {
             attack: self.attack.smoothed.next() / 100.0,
             sustain: self.sustain.smoothed.next() / 100.0,
             input_gain: if input == 0.0 { 1.0 } else { gain_of_db(input) },
-            output_gain: if output == 0.0 {
-                1.0
-            } else {
-                gain_of_db(output)
-            },
+            output_gain: if output == 0.0 { 1.0 } else { gain_of_db(output) },
             mix: self.mix.smoothed.next(),
         }
     }
@@ -241,11 +205,7 @@ impl Default for TransientShaperPlugin {
         Self {
             params: Arc::new(ShaperParams::default()),
             shared: Arc::new(Shared {
-                history: Mutex::new(History {
-                    columns: vec![Column::default(); HISTORY_COLUMNS],
-                    next: 0,
-                    written: 0,
-                }),
+                history: Mutex::new(History { columns: vec![Column::default(); HISTORY_COLUMNS], next: 0, written: 0 }),
                 latency: AtomicU32::new(0),
                 sample_rate: AtomicF32::new(48_000.0),
             }),
@@ -315,11 +275,7 @@ impl Plugin for TransientShaperPlugin {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        editor::create(
-            self.editor_state.clone(),
-            self.params.clone(),
-            self.shared.clone(),
-        )
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
     }
 
     fn activate(
@@ -333,12 +289,8 @@ impl Plugin for TransientShaperPlugin {
         shaper.set(&self.params.settings());
         shaper.reset();
         context.set_latency_samples(shaper.latency() as u32);
-        self.shared
-            .latency
-            .store(shaper.latency() as u32, Ordering::Relaxed);
-        self.shared
-            .sample_rate
-            .store(sample_rate, Ordering::Relaxed);
+        self.shared.latency.store(shaper.latency() as u32, Ordering::Relaxed);
+        self.shared.sample_rate.store(sample_rate, Ordering::Relaxed);
         self.shaper = Some(shaper);
         self.column_len = (sample_rate / COLUMNS_PER_SECOND).round().max(1.0) as usize;
         self.column = Column::default();
@@ -353,12 +305,7 @@ impl Plugin for TransientShaperPlugin {
         self.pending.clear();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut shaper) = self.shaper.take() else {
             return ProcessStatus::Normal;
         };
@@ -366,9 +313,7 @@ impl Plugin for TransientShaperPlugin {
         shaper.set(&self.params.settings());
         if shaper.latency() != latency {
             latency_changed(context, shaper.latency() as u32);
-            self.shared
-                .latency
-                .store(shaper.latency() as u32, Ordering::Relaxed);
+            self.shared.latency.store(shaper.latency() as u32, Ordering::Relaxed);
         }
 
         let drawing = self.editor_state.is_open();
@@ -377,7 +322,9 @@ impl Plugin for TransientShaperPlugin {
         for i in 0..samples.first().map_or(0, |c| c.len()) {
             let mut audio = [0.0; MAX_CHANNELS];
             for (c, sample) in audio.iter_mut().enumerate().take(channels) {
-                *sample = samples[c][i];
+                // Non-finite input is silence.
+                let x = samples[c][i];
+                *sample = if x.is_finite() { x } else { 0.0 };
             }
             let amounts = self.params.next_amounts();
             let f = shaper.process(&mut audio[..channels], &amounts);
@@ -415,18 +362,13 @@ impl ClapPlugin for TransientShaperPlugin {
         Some("A level-independent transient shaper: boost or cut attack and sustain, no threshold");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::TransientShaper,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::TransientShaper, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for TransientShaperPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireTrns1";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
 }
 
 #[cfg(test)]
@@ -453,17 +395,23 @@ mod tests {
     }
 
     #[test]
+    fn an_amount_just_under_zero_shows_no_minus_sign() {
+        let params = ShaperParams::default();
+        for param in [&params.attack, &params.sustain] {
+            let text = |v| param.normalized_value_to_string(param.preview_normalized(v), true);
+            assert_eq!(text(-0.04), "0.0 %");
+            assert_eq!(text(0.0), "0.0 %");
+            assert_eq!(text(-0.1), "-0.1 %");
+            assert_eq!(text(0.1), "+0.1 %");
+        }
+    }
+
+    #[test]
     fn nan_free_through_every_preset() {
         for preset in &presets::PRESETS {
             let params = ShaperParams::default();
             load(&params, preset);
-            for p in [
-                &params.attack,
-                &params.sustain,
-                &params.input,
-                &params.output,
-                &params.mix,
-            ] {
+            for p in [&params.attack, &params.sustain, &params.input, &params.output, &params.mix] {
                 p.smoothed.reset(p.value());
             }
             let mut shaper = Shaper::new(48_000.0);
@@ -473,27 +421,15 @@ mod tests {
             // Plucked tones that decay, then silence, so every preset shapes a hit and a tail.
             for i in 0..96_000 {
                 let t = i % 12_000;
-                let x = if t < 9_000 {
-                    (-(t as f32) / 2_000.0).exp() * (i as f32 * 0.03).sin()
-                } else {
-                    0.0
-                };
+                let x = if t < 9_000 { (-(t as f32) / 2_000.0).exp() * (i as f32 * 0.03).sin() } else { 0.0 };
                 let mut audio = [x, -0.5 * x];
                 let frame = shaper.process(&mut audio, &params.next_amounts());
-                assert!(
-                    audio.iter().all(|v| v.is_finite()),
-                    "{}: {audio:?} at {i}",
-                    preset.name
-                );
+                assert!(audio.iter().all(|v| v.is_finite()), "{}: {audio:?} at {i}", preset.name);
                 if frame.gain_db.abs() > furthest.abs() {
                     furthest = frame.gain_db;
                 }
             }
-            assert!(
-                furthest.abs() > 1.0,
-                "{} never shapes: {furthest} dB",
-                preset.name
-            );
+            assert!(furthest.abs() > 1.0, "{} never shapes: {furthest} dB", preset.name);
         }
     }
 
@@ -506,21 +442,10 @@ mod tests {
         assert_eq!(names.len(), unique.len(), "{names:?}");
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
-                assert!(
-                    !presets::KEPT.contains(&id),
-                    "{}: sets kept {id}",
-                    preset.name
-                );
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                assert!(!presets::KEPT.contains(&id), "{}: sets kept {id}", preset.name);
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
     }
@@ -574,7 +499,10 @@ mod tests {
         fn next_event(&mut self) -> Option<PluginNoteEvent<TransientShaperPlugin>> {
             None
         }
-        fn try_send_event(&mut self, event: PluginNoteEvent<TransientShaperPlugin>) -> Result<(), (PluginNoteEvent<TransientShaperPlugin>, nice_plug::context::process::SendEventError)> {
+        fn try_send_event(
+            &mut self,
+            event: PluginNoteEvent<TransientShaperPlugin>,
+        ) -> Result<(), (PluginNoteEvent<TransientShaperPlugin>, nice_plug::context::process::SendEventError)> {
             Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
         }
         fn set_latency_samples(&self, samples: u32) {
@@ -593,7 +521,8 @@ mod tests {
             let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
             let mut plugin = TransientShaperPlugin::default();
             let layout = TransientShaperPlugin::AUDIO_IO_LAYOUTS[0];
-            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            let config =
+                BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
             assert!(plugin.activate(&layout, &config, &mut host));
             let before = host.latency.take().expect("activate reports the latency");
 
@@ -622,7 +551,4 @@ nice_export_clap!(TransientShaperPlugin);
 nice_export_vst3!(TransientShaperPlugin);
 
 #[cfg(test)]
-conformance::conforms!(TransientShaperPlugin, except: [
-    (Rule::ParameterText, "100 ms and -0.0 dB read back as another text"),
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-]);
+conformance::conforms!(TransientShaperPlugin);

@@ -1,12 +1,11 @@
 //! The window: the speed switch, the knobs, and a picture of the horn's turn. Skeleton only:
 //! the design in docs/adr/0001 has the full layout still to come.
 
-use crate::{OpenRotarySpeaker, RotaryParams, Shared};
+use crate::{RotaryParams, Shared};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp,
-    RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::TAU;
 use std::sync::atomic::Ordering;
@@ -68,33 +67,31 @@ impl NiceEguiApp for RotaryEditor {
         let (params, shared) = (&*self.params, &*self.shared);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add(nice_plug_egui::widgets::ParamSlider::for_param(&params.speed, setter));
-                        ui.add_space(12.0);
-                        rotor_picture(ui, shared);
-                    });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add(nice_plug_egui::widgets::ParamSlider::for_param(&params.speed, setter));
                     ui.add_space(12.0);
-                    ui.horizontal(|ui| {
-                        for (param, label) in [
-                            (&params.horn, "Horn"),
-                            (&params.drum, "Bass rotor"),
-                            (&params.crossover, "Crossover"),
-                            (&params.mix, "Mix"),
-                            (&params.output, "Output"),
-                        ] {
-                            ui.vertical(|ui| {
-                                ui.label(label);
-                                ui.add(nice_plug_egui::widgets::ParamSlider::for_param(param, setter));
-                            });
-                            ui.add_space(8.0);
-                        }
-                    });
+                    rotor_picture(ui, shared);
+                });
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    for (param, label) in [
+                        (&params.horn, "Horn"),
+                        (&params.drum, "Bass rotor"),
+                        (&params.crossover, "Crossover"),
+                        (&params.mix, "Mix"),
+                        (&params.output, "Output"),
+                    ] {
+                        ui.vertical(|ui| {
+                            ui.label(label);
+                            ui.add(nice_plug_egui::widgets::ParamSlider::for_param(param, setter));
+                        });
+                        ui.add_space(8.0);
+                    }
                 });
             });
+        });
     }
 }
 

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["hamelatoire"]
 license = "GPL-3.0-or-later"
-description = "A formant shifter and harmoniser for bass (VST3, CLAP and Audio Unit), in development"
+description = "A granular pitch shifter for any sound (VST3 and CLAP), in development as a formant shifter"
 
 [lib]
 # `lib` is needed for the standalone binary and for the tests.
@@ -19,10 +19,13 @@ nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone
 nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# Note names, shared with the other pitch and MIDI plugins.
+notes = { workspace = true }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
 
 [dev-dependencies]
+conformance = { workspace = true }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 # The pitch detector the tests measure the output with.

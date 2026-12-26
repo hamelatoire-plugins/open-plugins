@@ -32,32 +32,17 @@ pub const PRESETS: [Preset; 7] = [
     Preset {
         name: "Streaming Master",
         description: "A few dB louder with a -1 dBTP ceiling, which leaves room for lossy encoding",
-        values: &[
-            ("gain", 3.0),
-            ("ceiling", -1.0),
-            ("lookahead", 5.0),
-            ("auto-release", 1.0),
-            ("link", 1.0),
-            ("true-peak", 1.0),
-        ],
+        values: &[("gain", 3.0), ("ceiling", -1.0), ("lookahead", 5.0), ("auto-release", 1.0), ("link", 1.0), ("true-peak", 1.0)],
     },
     Preset {
         name: "Loud Master",
         description: "Pushes a finished mix hard into a -0.5 dBTP ceiling, with auto release to \
                       keep it from pumping",
-        values: &[
-            ("gain", 7.0),
-            ("ceiling", -0.5),
-            ("lookahead", 2.5),
-            ("auto-release", 1.0),
-            ("link", 1.0),
-            ("true-peak", 1.0),
-        ],
+        values: &[("gain", 7.0), ("ceiling", -0.5), ("lookahead", 2.5), ("auto-release", 1.0), ("link", 1.0), ("true-peak", 1.0)],
     },
     Preset {
         name: "Drum Bus Smash",
-        description:
-            "Short lookahead and a fast release that flatten the hits and bring up the room",
+        description: "Short lookahead and a fast release that flatten the hits and bring up the room",
         values: &[
             ("gain", 10.0),
             ("ceiling", -3.0),
@@ -70,8 +55,7 @@ pub const PRESETS: [Preset; 7] = [
     },
     Preset {
         name: "Vocal Peak Control",
-        description:
-            "Holds the loudest syllables down a few dB so the vocal sits steadily in the mix",
+        description: "Holds the loudest syllables down a few dB so the vocal sits steadily in the mix",
         values: &[
             ("gain", 4.0),
             ("ceiling", -6.0),
@@ -135,10 +119,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr)
-                .is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.

@@ -281,10 +281,14 @@ impl Default for LofiParams {
 
             space_on: BoolParam::new("Space", false),
             space_amount: percent("Space amount", 0.3),
-            decay: FloatParam::new("Decay", 0.8, FloatRange::Skewed { min: MIN_DECAY_S, max: MAX_DECAY_S, factor: FloatRange::skew_factor(-1.0) })
-                .with_smoother(SmoothingStyle::Linear(30.0))
-                .with_unit(" s")
-                .with_value_to_string(formatters::v2s_f32_rounded(2)),
+            decay: FloatParam::new(
+                "Decay",
+                0.8,
+                FloatRange::Skewed { min: MIN_DECAY_S, max: MAX_DECAY_S, factor: FloatRange::skew_factor(-1.0) },
+            )
+            .with_smoother(SmoothingStyle::Linear(30.0))
+            .with_unit(" s")
+            .with_value_to_string(formatters::v2s_f32_rounded(2)),
             space_tone: hz("Space tone", 3_000.0, MIN_TONE_HZ, MAX_TONE_HZ),
 
             lofi: percent("Lo-fi", 1.0),
@@ -445,12 +449,7 @@ impl Plugin for OpenLofi {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -505,12 +504,8 @@ impl ClapPlugin for OpenLofi {
         Some("An all-in-one lo-fi effect: tape wobble, vinyl noise, bit and rate reduction, tape saturation, band-limiting and a small dark room");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Distortion,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenLofi {

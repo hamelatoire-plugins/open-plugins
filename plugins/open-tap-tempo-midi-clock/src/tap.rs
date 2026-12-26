@@ -19,11 +19,7 @@ pub struct TapTempo {
 
 impl Default for TapTempo {
     fn default() -> Self {
-        Self {
-            times: [0.0; WINDOW + 1],
-            count: 0,
-            bpm: None,
-        }
+        Self { times: [0.0; WINDOW + 1], count: 0, bpm: None }
     }
 }
 

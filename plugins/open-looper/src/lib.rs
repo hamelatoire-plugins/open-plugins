@@ -27,9 +27,7 @@ pub struct OpenLooper {
 
 impl Default for OpenLooper {
     fn default() -> Self {
-        Self {
-            params: Arc::new(LooperParams::default()),
-        }
+        Self { params: Arc::new(LooperParams::default()) }
     }
 }
 
@@ -57,12 +55,7 @@ impl Plugin for OpenLooper {
         self.params.clone()
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         for mut samples in buffer.iter_samples() {
             let gain = util::db_to_gain_fast(self.params.gain.smoothed.next());
             for sample in samples.iter_mut() {
@@ -80,10 +73,7 @@ impl ClapPlugin for OpenLooper {
         Some("A tempo-synced looper: record, overdub and loop a phrase that locks to the host's bars");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenLooper {

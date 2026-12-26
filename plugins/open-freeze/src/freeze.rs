@@ -66,8 +66,9 @@ impl Fade {
         self.value == 0.0 && self.target == 0.0
     }
 
+    /// Moves one sample along the fade, and returns where it is.
     #[inline]
-    pub fn next(&mut self) -> f32 {
+    pub fn advance(&mut self) -> f32 {
         if self.value < self.target {
             self.value = (self.value + self.step).min(self.target);
         } else if self.value > self.target {
@@ -95,9 +96,8 @@ fn nsdf(buf: &[f32], mean: f32, lag: usize) -> f32 {
     // Four lanes, so the sums can run in parallel and vectorise.
     let (mut num, mut e1, mut e2) = ([0.0f32; 4], [0.0f32; 4], [0.0f32; 4]);
     let (head, tail) = (&buf[..n], &buf[lag..]);
-    let (ha, ta) = (head.chunks_exact(4), tail.chunks_exact(4));
-    let rest = ha.remainder().iter().zip(ta.remainder());
-    for (a4, b4) in ha.zip(ta) {
+    let ((ha, head_rest), (ta, tail_rest)) = (head.as_chunks::<4>(), tail.as_chunks::<4>());
+    for (a4, b4) in ha.iter().zip(ta) {
         for k in 0..4 {
             let a = a4[k] - mean;
             let b = b4[k] - mean;
@@ -107,7 +107,7 @@ fn nsdf(buf: &[f32], mean: f32, lag: usize) -> f32 {
         }
     }
     let (mut num, mut e1, mut e2) = (num.iter().sum::<f32>(), e1.iter().sum::<f32>(), e2.iter().sum::<f32>());
-    for (&a, &b) in rest {
+    for (&a, &b) in head_rest.iter().zip(tail_rest) {
         let (a, b) = (a - mean, b - mean);
         num += a * b;
         e1 += a * a;
@@ -280,19 +280,19 @@ impl Freeze {
             history[self.write] = if c < n { frame[c] } else { 0.0 };
         }
         self.write = (self.write + 1) % len;
-        let fade = self.fade.next();
+        let fade = self.fade.advance();
         if fade == 0.0 || self.need == 0 {
             return;
         }
         self.swell = (self.swell + self.swell_step).min(1.0);
         let octave = self.s.octave;
         let octave_rate = if self.s.octave_up { 2.0 } else { 0.5 };
-        for c in 0..n {
-            let x = frame[c];
+        for (c, sample) in frame.iter_mut().enumerate().take(n) {
+            let x = *sample;
             let held = self.sample_at(c, self.pos);
             let below = if octave > 0.0 { self.sample_at(c, self.octave_pos) } else { 0.0 };
             let out = x * self.s.dry + (held * self.s.level + below * octave) * self.swell;
-            frame[c] = x + (out - x) * fade;
+            *sample = x + (out - x) * fade;
         }
         self.pos += 1.0;
         if self.pos >= self.m {

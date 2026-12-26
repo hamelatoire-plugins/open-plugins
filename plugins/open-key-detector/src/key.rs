@@ -308,12 +308,7 @@ mod tests {
             Mode::Major => (4, 9),
             Mode::Minor => (3, 8),
         };
-        let chords: [[i32; 4]; 4] = [
-            [0 - 12, 0, third, 7],
-            [5 - 12, 5, sixth, 12],
-            [7 - 12, 7, 11, 14],
-            [0 - 12, 0, third, 7],
-        ];
+        let chords: [[i32; 4]; 4] = [[0 - 12, 0, third, 7], [5 - 12, 5, sixth, 12], [7 - 12, 7, 11, 14], [0 - 12, 0, third, 7]];
         for chord in chords {
             let notes: Vec<i32> = chord.iter().map(|n| 48 + tonic + n).collect();
             play(&mut analyzer, &mut phases, &notes, cents, 1.0);

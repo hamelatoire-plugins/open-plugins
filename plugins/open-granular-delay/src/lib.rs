@@ -40,13 +40,7 @@ const fn layout(channels: u32) -> AudioIOLayout {
     AudioIOLayout {
         main_input_channels: NonZeroU32::new(channels),
         main_output_channels: NonZeroU32::new(channels),
-        names: PortNames {
-            layout: None,
-            main_input: Some("Input"),
-            main_output: Some("Output"),
-            aux_inputs: &[],
-            aux_outputs: &[],
-        },
+        names: PortNames { layout: None, main_input: Some("Input"), main_output: Some("Output"), aux_inputs: &[], aux_outputs: &[] },
         ..AudioIOLayout::const_default()
     }
 }
@@ -71,12 +65,7 @@ impl Plugin for OpenGranularDelay {
         self.params.clone()
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Pass-through until the grain engine lands. Reports zero latency.
         // Non-finite input is silence.
         for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
@@ -90,15 +79,10 @@ impl Plugin for OpenGranularDelay {
 
 impl ClapPlugin for OpenGranularDelay {
     const CLAP_ID: &'static str = "com.hamelatoire.granular-delay";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A granular delay and texture plugin for bass");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A granular delay and texture plugin for bass");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Delay,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Delay, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenGranularDelay {

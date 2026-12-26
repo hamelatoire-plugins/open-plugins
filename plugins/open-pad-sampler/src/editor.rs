@@ -1,8 +1,6 @@
 use crate::chop;
 use crate::kit::{LevelsMode, LevelsValues};
-use crate::pad::{
-    note_name, pad_name, FilterMode, PadValues, PlayMode, AUX_OUTPUTS, BANKS, BANK_PADS, CHOKE_GROUPS, PADS,
-};
+use crate::pad::{note_name, pad_name, FilterMode, PadValues, PlayMode, AUX_OUTPUTS, BANKS, BANK_PADS, CHOKE_GROUPS, PADS};
 use crate::presets::PRESETS;
 use crate::sample::{Sample, EXTENSIONS};
 use crate::user_presets::{Choice, PresetMenu};
@@ -11,8 +9,7 @@ use egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Se
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::widgets::ParamSlider;
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings,
-    NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -135,8 +132,7 @@ where
 }
 
 fn is_audio_file(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+    path.extension().is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
 impl PadSamplerEditor {
@@ -182,11 +178,7 @@ impl PadSamplerEditor {
         run_dialog(
             &self.busy,
             &self.jobs,
-            || {
-                rfd::FileDialog::new()
-                    .set_title("Save the kit: choose or make an empty folder")
-                    .pick_folder()
-            },
+            || rfd::FileDialog::new().set_title("Save the kit: choose or make an empty folder").pick_folder(),
             move |path| Done::KitSaved(params.kit.save_folder(&path).map(|_| path)),
         );
     }
@@ -197,10 +189,8 @@ impl PadSamplerEditor {
         let current = PathBuf::from(&sample.path);
         let Some(folder) = current.parent() else { return };
         let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.is_file() && is_audio_file(p))
-            .collect();
+        let mut files: Vec<PathBuf> =
+            entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && is_audio_file(p)).collect();
         if files.is_empty() {
             return;
         }
@@ -269,11 +259,7 @@ impl PadSamplerEditor {
         let Some(sample) = kit.sample(self.selected) else { return };
         let available = PADS - self.selected;
         let count = self.chop_slices.min(available);
-        let slices = if self.chop_transients {
-            chop::transients(&sample, count, self.chop_sensitivity)
-        } else {
-            chop::grid(count)
-        };
+        let slices = if self.chop_transients { chop::transients(&sample, count, self.chop_sensitivity) } else { chop::grid(count) };
         let base = kit.pads[self.selected].get();
         let changes: Vec<_> = (0..slices.len()).map(|i| (self.selected + i, Some(sample.clone()))).collect();
         for (i, &(start, end)) in slices.iter().enumerate() {
@@ -283,10 +269,7 @@ impl PadSamplerEditor {
         }
         kit.set_samples(&changes);
         let last = self.selected + slices.len() - 1;
-        self.say(
-            format!("{} slices on {} to {}", slices.len(), pad_name(self.selected), pad_name(last)),
-            false,
-        );
+        self.say(format!("{} slices on {} to {}", slices.len(), pad_name(self.selected), pad_name(last)), false);
     }
 }
 
@@ -322,31 +305,25 @@ impl NiceEguiApp for PadSamplerEditor {
         self.params.kit.collect();
         self.finish_jobs();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    self.top_bar(ui);
-                    ui.add_space(8.0);
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let grid_side = (full.height() - 100.0).min(full.width() * 0.42);
-                    let grid_rect = Rect::from_min_size(full.min, Vec2::new(grid_side, grid_side));
-                    let controls_rect = Rect::from_min_size(
-                        Pos2::new(full.left(), grid_rect.bottom() + 10.0),
-                        Vec2::new(grid_rect.width(), 30.0),
-                    );
-                    let status_rect = Rect::from_min_max(
-                        Pos2::new(full.left(), controls_rect.bottom() + 6.0),
-                        Pos2::new(grid_rect.right(), full.bottom()),
-                    );
-                    let side = Rect::from_min_max(Pos2::new(grid_rect.right() + 12.0, full.top()), full.max);
-                    self.pad_grid(ui, grid_rect);
-                    self.output_controls(ui, setter, controls_rect);
-                    self.status_line(ui, status_rect);
-                    self.pad_editor(ui, side);
-                });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                self.top_bar(ui);
+                ui.add_space(8.0);
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let grid_side = (full.height() - 100.0).min(full.width() * 0.42);
+                let grid_rect = Rect::from_min_size(full.min, Vec2::new(grid_side, grid_side));
+                let controls_rect =
+                    Rect::from_min_size(Pos2::new(full.left(), grid_rect.bottom() + 10.0), Vec2::new(grid_rect.width(), 30.0));
+                let status_rect =
+                    Rect::from_min_max(Pos2::new(full.left(), controls_rect.bottom() + 6.0), Pos2::new(grid_rect.right(), full.bottom()));
+                let side = Rect::from_min_max(Pos2::new(grid_rect.right() + 12.0, full.top()), full.max);
+                self.pad_grid(ui, grid_rect);
+                self.output_controls(ui, setter, controls_rect);
+                self.status_line(ui, status_rect);
+                self.pad_editor(ui, side);
             });
+        });
     }
 }
 
@@ -360,7 +337,12 @@ impl PadSamplerEditor {
                 let text = RichText::new(format!("{}", (b'A' + bank as u8) as char)).strong();
                 if ui
                     .add_sized([30.0, 24.0], egui::Button::selectable(self.bank == bank, text))
-                    .on_hover_text(format!("Bank {}: pads {} to {}", (b'A' + bank as u8) as char, pad_name(bank * 16), pad_name(bank * 16 + 15)))
+                    .on_hover_text(format!(
+                        "Bank {}: pads {} to {}",
+                        (b'A' + bank as u8) as char,
+                        pad_name(bank * 16),
+                        pad_name(bank * 16 + 15)
+                    ))
                     .clicked()
                 {
                     self.bank = bank;
@@ -445,10 +427,7 @@ impl PadSamplerEditor {
         for (i, slot) in pad_rects.iter_mut().enumerate() {
             // Pad 1 is at the bottom left and pad 16 at the top right.
             let (row, col) = (3 - i / 4, i % 4);
-            *slot = Rect::from_min_size(
-                rect.min + Vec2::new(col as f32 * (size + gap), row as f32 * (size + gap)),
-                Vec2::splat(size),
-            );
+            *slot = Rect::from_min_size(rect.min + Vec2::new(col as f32 * (size + gap), row as f32 * (size + gap)), Vec2::splat(size));
         }
         for (i, &r) in pad_rects.iter().enumerate() {
             let pad = self.bank * BANK_PADS + i;
@@ -521,7 +500,13 @@ impl PadSamplerEditor {
             let text = if lit { BACKGROUND } else { TEXT };
             let label = if lit { BACKGROUND } else { LABEL };
             painter.text(r.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, pad_name(pad), FontId::proportional(14.0), text);
-            painter.text(r.right_top() + Vec2::new(-8.0, 7.0), Align2::RIGHT_TOP, note_name(values.note), FontId::proportional(11.0), label);
+            painter.text(
+                r.right_top() + Vec2::new(-8.0, 7.0),
+                Align2::RIGHT_TOP,
+                note_name(values.note),
+                FontId::proportional(11.0),
+                label,
+            );
             if let Some(sample) = &sample {
                 let name = Path::new(&sample.name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                 let name = ellipsize(&name, (r.width() / 7.0) as usize);
@@ -547,7 +532,13 @@ impl PadSamplerEditor {
         }
         if let (Some(from), Some(p)) = (self.dragging, pointer) {
             if hovered_pad != Some(from) {
-                ui.painter().text(p + Vec2::new(12.0, 0.0), Align2::LEFT_CENTER, format!("copy {}", pad_name(from)), FontId::proportional(12.0), WAVE);
+                ui.painter().text(
+                    p + Vec2::new(12.0, 0.0),
+                    Align2::LEFT_CENTER,
+                    format!("copy {}", pad_name(from)),
+                    FontId::proportional(12.0),
+                    WAVE,
+                );
             }
         }
     }
@@ -649,8 +640,12 @@ impl PadSamplerEditor {
                     row(ui, "Fine", egui::Slider::new(&mut values.cents, -100.0..=100.0).step_by(1.0).suffix(" ct"));
                     row(ui, "Level", egui::Slider::new(&mut values.level_db, -60.0..=12.0).step_by(0.1).suffix(" dB"));
                     row(ui, "Pan", egui::Slider::new(&mut values.pan, -1.0..=1.0).custom_formatter(|v, _| pan_text(v as f32)));
-                    row(ui, "Velocity", egui::Slider::new(&mut values.velocity, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)))
-                        .on_hover_text("How much the velocity changes the level");
+                    row(
+                        ui,
+                        "Velocity",
+                        egui::Slider::new(&mut values.velocity, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                    )
+                    .on_hover_text("How much the velocity changes the level");
                 });
                 ui.add_space(6.0);
                 section(ui, "FILTER");
@@ -664,10 +659,16 @@ impl PadSamplerEditor {
                     ui.end_row();
                     let on = values.filter != FilterMode::Off;
                     ui.label(RichText::new("Cutoff").color(LABEL));
-                    ui.add_enabled(on, egui::Slider::new(&mut values.cutoff, 20.0..=20_000.0).logarithmic(true).custom_formatter(|v, _| hz_text(v as f32)));
+                    ui.add_enabled(
+                        on,
+                        egui::Slider::new(&mut values.cutoff, 20.0..=20_000.0).logarithmic(true).custom_formatter(|v, _| hz_text(v as f32)),
+                    );
                     ui.end_row();
                     ui.label(RichText::new("Resonance").color(LABEL));
-                    ui.add_enabled(on, egui::Slider::new(&mut values.resonance, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)));
+                    ui.add_enabled(
+                        on,
+                        egui::Slider::new(&mut values.resonance, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                    );
                     ui.end_row();
                 });
             });
@@ -676,23 +677,45 @@ impl PadSamplerEditor {
                 ui.set_width(column_width);
                 section(ui, "AMP ENVELOPE");
                 egui::Grid::new("envelope").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
-                    row(ui, "Attack", egui::Slider::new(&mut values.attack_ms, 0.0..=2000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32)));
-                    row(ui, "Decay", egui::Slider::new(&mut values.decay_ms, 1.0..=10_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32)));
-                    row(ui, "Sustain", egui::Slider::new(&mut values.sustain, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)));
-                    row(ui, "Release", egui::Slider::new(&mut values.release_ms, 1.0..=10_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32)))
-                        .on_hover_text("Gate mode only: how long the sound fades after the note ends");
+                    row(
+                        ui,
+                        "Attack",
+                        egui::Slider::new(&mut values.attack_ms, 0.0..=2000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32)),
+                    );
+                    row(
+                        ui,
+                        "Decay",
+                        egui::Slider::new(&mut values.decay_ms, 1.0..=10_000.0)
+                            .logarithmic(true)
+                            .custom_formatter(|v, _| ms_text(v as f32)),
+                    );
+                    row(
+                        ui,
+                        "Sustain",
+                        egui::Slider::new(&mut values.sustain, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
+                    );
+                    row(
+                        ui,
+                        "Release",
+                        egui::Slider::new(&mut values.release_ms, 1.0..=10_000.0)
+                            .logarithmic(true)
+                            .custom_formatter(|v, _| ms_text(v as f32)),
+                    )
+                    .on_hover_text("Gate mode only: how long the sound fades after the note ends");
                 });
                 ui.add_space(6.0);
                 section(ui, "PLAYBACK");
                 egui::Grid::new("playback").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
                     ui.label(RichText::new("Mode").color(LABEL));
                     ui.horizontal(|ui| {
-                        ui.selectable_value(&mut values.mode, PlayMode::OneShot, "One shot").on_hover_text("Plays to the end whatever the note's length");
+                        ui.selectable_value(&mut values.mode, PlayMode::OneShot, "One shot")
+                            .on_hover_text("Plays to the end whatever the note's length");
                         ui.selectable_value(&mut values.mode, PlayMode::Gate, "Gate").on_hover_text("Plays while the note is held");
                         ui.checkbox(&mut values.reverse, "Reverse");
                     });
                     ui.end_row();
-                    ui.label(RichText::new("Choke").color(LABEL)).on_hover_text("A pad in a group cuts off the others in it, like a closed hi-hat an open one");
+                    ui.label(RichText::new("Choke").color(LABEL))
+                        .on_hover_text("A pad in a group cuts off the others in it, like a closed hi-hat an open one");
                     egui::ComboBox::from_id_salt("choke")
                         .width(90.0)
                         .selected_text(if values.choke == 0 { "Off".to_owned() } else { format!("Group {}", values.choke) })
@@ -716,7 +739,11 @@ impl PadSamplerEditor {
                         .on_hover_text("Aux outputs need the multi-out layout in the host. Without it, every pad plays through Main");
                     ui.end_row();
                     ui.label(RichText::new("MIDI note").color(LABEL));
-                    ui.add(egui::DragValue::new(&mut values.note).range(0..=127).custom_formatter(|v, _| format!("{} ({})", note_name(v as u8), v as u8)));
+                    ui.add(
+                        egui::DragValue::new(&mut values.note)
+                            .range(0..=127)
+                            .custom_formatter(|v, _| format!("{} ({})", note_name(v as u8), v as u8)),
+                    );
                     ui.end_row();
                 });
             });

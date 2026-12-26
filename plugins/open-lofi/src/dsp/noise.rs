@@ -169,11 +169,8 @@ impl NoiseSource {
         let coef = if level > self.envelope { self.attack } else { self.release };
         self.envelope = flush(self.envelope + coef * (level - self.envelope));
         let target = if follow { 1.0 } else { 0.0 };
-        self.follow = if self.follow < target {
-            (self.follow + self.follow_step).min(target)
-        } else {
-            (self.follow - self.follow_step).max(target)
-        };
+        self.follow =
+            if self.follow < target { (self.follow + self.follow_step).min(target) } else { (self.follow - self.follow_step).max(target) };
     }
 
     /// The next frame of noise, scaled by `gain` (the module's fade).

@@ -1957,6 +1957,9 @@ pub struct OpenBassPedalboard {
     midi_expression: Option<f32>,
     /// The expression source after its 10 ms smoother (ADR 0060), and the rate it runs at.
     expr_smoothed: f32,
+    /// Samples until the expression source next moves its target. Kept between blocks, so a sweep
+    /// sounds the same at any block size.
+    until_expression: usize,
     sample_rate: f32,
 }
 
@@ -1980,6 +1983,7 @@ impl Default for OpenBassPedalboard {
             router: midi::Router::new(),
             midi_expression: None,
             expr_smoothed: 0.0,
+            until_expression: 0,
             sample_rate: 48_000.0,
         }
     }
@@ -2103,9 +2107,15 @@ impl Plugin for OpenBassPedalboard {
         let expr = &self.params.expr;
         let source = self.midi_expression.unwrap_or_else(|| expr.value.value());
         let shaped = expression::shape(source, expr.heel.value(), expr.toe.value(), expr.curve.value(), expr.invert.value());
-        let alpha = expression::block_alpha(self.sample_rate, samples);
-        self.expr_smoothed += (shaped - self.expr_smoothed) * alpha;
-        expression::apply(&mut settings, expr.target.value(), shaped, self.expr_smoothed);
+        let target = expr.target.value();
+        // A target that doesn't glide by itself is moved every `UPDATE` samples below.
+        let smoothing = expression::target(target).is_some_and(|t| !t.glides);
+        let alpha = expression::block_alpha(self.sample_rate, expression::UPDATE);
+        if !smoothing {
+            self.expr_smoothed = shaped;
+            self.until_expression = 0;
+        }
+        expression::apply(&mut settings, target, shaped, self.expr_smoothed);
 
         board.set_tempo(context.transport().tempo);
         board.set_block(&settings);
@@ -2120,7 +2130,17 @@ impl Plugin for OpenBassPedalboard {
         let mut frames = [[0.0f32; MAX_CHANNELS]; amp::CHUNK];
         let mut start = 0;
         while channels > 0 && start < samples {
-            let len = (samples - start).min(amp::CHUNK);
+            let mut len = (samples - start).min(amp::CHUNK);
+            if smoothing {
+                if self.until_expression == 0 {
+                    self.expr_smoothed += (shaped - self.expr_smoothed) * alpha;
+                    expression::apply(&mut settings, target, shaped, self.expr_smoothed);
+                    board.set_block(&settings);
+                    self.until_expression = expression::UPDATE;
+                }
+                len = len.min(self.until_expression);
+                self.until_expression -= len;
+            }
             for (t, frame) in frames[..len].iter_mut().enumerate() {
                 for c in 0..channels {
                     frame[c] = io[c][start + t];

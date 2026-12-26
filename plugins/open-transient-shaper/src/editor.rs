@@ -1,14 +1,13 @@
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::{Column, ShaperParams, Shared, TransientShaperPlugin, COLUMNS_PER_SECOND, HISTORY_COLUMNS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -43,23 +42,13 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<ShaperParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<ShaperParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
         ShaperEditor {
-            presets: PresetMenu::new(
-                TransientShaperPlugin::NAME,
-                TransientShaperPlugin::CLAP_ID,
-                &KEPT,
-                params.user_preset.clone(),
-            ),
+            presets: PresetMenu::new(TransientShaperPlugin::NAME, TransientShaperPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
             shared,
             gui: None,
@@ -131,65 +120,50 @@ impl NiceEguiApp for ShaperEditor {
         let params = self.params.clone();
         let params = &*params;
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, &gui, setter, params, &mut self.paused, &mut self.presets);
-                    ui.add_space(6.0);
-                    knob_row(
-                        ui,
-                        setter,
-                        &[
-                            (&params.attack, "ATTACK", Knob::Bipolar),
-                            (&params.sustain, "SUSTAIN", Knob::Bipolar),
-                            (&params.attack_time, "ATTACK TIME", Knob::Plain),
-                            (&params.sustain_time, "SUSTAIN TIME", Knob::Plain),
-                            (&params.lookahead, "LOOKAHEAD", Knob::Plain),
-                        ],
-                    );
-                    ui.add_space(6.0);
-                    knob_row(
-                        ui,
-                        setter,
-                        &[
-                            (&params.input, "INPUT", Knob::Bipolar),
-                            (&params.output, "OUTPUT", Knob::Bipolar),
-                            (&params.mix, "MIX", Knob::Plain),
-                            (&params.link, "LINK", Knob::Plain),
-                        ],
-                    );
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, &gui, setter, params, &mut self.paused, &mut self.presets);
+                ui.add_space(6.0);
+                knob_row(
+                    ui,
+                    setter,
+                    &[
+                        (&params.attack, "ATTACK", Knob::Bipolar),
+                        (&params.sustain, "SUSTAIN", Knob::Bipolar),
+                        (&params.attack_time, "ATTACK TIME", Knob::Plain),
+                        (&params.sustain_time, "SUSTAIN TIME", Knob::Plain),
+                        (&params.lookahead, "LOOKAHEAD", Knob::Plain),
+                    ],
+                );
+                ui.add_space(6.0);
+                knob_row(
+                    ui,
+                    setter,
+                    &[
+                        (&params.input, "INPUT", Knob::Bipolar),
+                        (&params.output, "OUTPUT", Knob::Bipolar),
+                        (&params.mix, "MIX", Knob::Plain),
+                        (&params.link, "LINK", Knob::Plain),
+                    ],
+                );
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    let side = Rect::from_min_max(
-                        Pos2::new(full.right() - SIDE_WIDTH, full.top()),
-                        full.max,
-                    );
-                    let graph =
-                        Rect::from_min_max(full.min, Pos2::new(side.left() - 10.0, full.bottom()));
-                    if ui
-                        .allocate_rect(graph, Sense::click())
-                        .clicked_by(egui::PointerButton::Middle)
-                    {
-                        self.paused = !self.paused;
-                    }
-                    let split = graph.top() + graph.height() * 0.62;
-                    let wave = Rect::from_min_max(graph.min, Pos2::new(graph.right(), split - 4.0));
-                    let lane = Rect::from_min_max(Pos2::new(graph.left(), split + 4.0), graph.max);
-                    let shown =
-                        ((SPAN_SECONDS * COLUMNS_PER_SECOND) as usize).min(self.columns.len());
-                    let recent = &self.columns[self.columns.len() - shown..];
-                    waveform(ui, wave, recent);
-                    gain_lane(ui, lane, recent);
-                    meters(
-                        ui,
-                        side,
-                        &self.columns[self.columns.len() - METER_COLUMNS..],
-                        &self.shared,
-                    );
-                });
+                let full = ui.available_rect_before_wrap();
+                let side = Rect::from_min_max(Pos2::new(full.right() - SIDE_WIDTH, full.top()), full.max);
+                let graph = Rect::from_min_max(full.min, Pos2::new(side.left() - 10.0, full.bottom()));
+                if ui.allocate_rect(graph, Sense::click()).clicked_by(egui::PointerButton::Middle) {
+                    self.paused = !self.paused;
+                }
+                let split = graph.top() + graph.height() * 0.62;
+                let wave = Rect::from_min_max(graph.min, Pos2::new(graph.right(), split - 4.0));
+                let lane = Rect::from_min_max(Pos2::new(graph.left(), split + 4.0), graph.max);
+                let shown = ((SPAN_SECONDS * COLUMNS_PER_SECOND) as usize).min(self.columns.len());
+                let recent = &self.columns[self.columns.len() - shown..];
+                waveform(ui, wave, recent);
+                gain_lane(ui, lane, recent);
+                meters(ui, side, &self.columns[self.columns.len() - METER_COLUMNS..], &self.shared);
             });
+        });
     }
 }
 
@@ -199,44 +173,19 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &ShaperParams,
-    paused: &mut bool,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &ShaperParams, paused: &mut bool, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new("OPEN TRANSIENT SHAPER")
-                .size(17.0)
-                .strong()
-                .color(Color32::from_gray(225)),
-        );
+        ui.label(RichText::new("OPEN TRANSIENT SHAPER").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(16.0);
         let clip = params.clip.value();
-        if ui
-            .selectable_label(clip, "Clip")
-            .on_hover_text("Soft-clips the output so boosted peaks never go over 0 dBFS")
-            .clicked()
-        {
+        if ui.selectable_label(clip, "Clip").on_hover_text("Soft-clips the output so boosted peaks never go over 0 dBFS").clicked() {
             set(setter, &params.clip, !clip);
         }
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(LABEL));
-        let factory: Vec<Factory> = PRESETS
-            .iter()
-            .map(|p| Factory {
-                name: p.name,
-                description: p.description,
-            })
-            .collect();
+        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets
-            .ui(ui, params, gui, &factory, selected)
-            .and_then(|i| PRESETS.get(i))
-        {
+        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -264,24 +213,14 @@ fn knob_row(ui: &mut egui::Ui, setter: &ParamSetter, knobs: &[(&FloatParam, &str
     ui.painter().rect_filled(rect, 6.0, PANEL);
     let cell = rect.width() / knobs.len() as f32;
     for (i, &(param, label, kind)) in knobs.iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0),
-            Vec2::new(cell - 20.0, 44.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 44.0));
         knob(ui, setter, param, label, area, kind);
     }
 }
 
 /// A knob with its name and value beside it. Drag up and down to turn it (hold Shift for fine
 /// steps), double-click to reset it.
-fn knob(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &FloatParam,
-    label: &str,
-    area: Rect,
-    kind: Knob,
-) {
+fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, area: Rect, kind: Knob) {
     let knob_rect = Rect::from_min_size(area.min, Vec2::splat(area.height()));
     let id = ui.scope_id().with(label);
     let response = ui.interact(knob_rect, id, Sense::click_and_drag());
@@ -329,35 +268,16 @@ fn knob(
     painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0_f32, GRID)));
     painter.add(Shape::line(arc(origin, value), Stroke::new(4.0_f32, color)));
     let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(
-        center,
-        radius - 6.0,
-        Color32::from_gray(if hovered { 70 } else { 55 }),
-    );
+    painter.circle_filled(center, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
     let angle = start + sweep * value;
     painter.line_segment(
-        [
-            center + Vec2::angled(angle) * (radius - 14.0),
-            center + Vec2::angled(angle) * (radius - 7.0),
-        ],
+        [center + Vec2::angled(angle) * (radius - 14.0), center + Vec2::angled(angle) * (radius - 7.0)],
         Stroke::new(3.0_f32, Color32::WHITE),
     );
 
     let text_x = knob_rect.right() + 8.0;
-    painter.text(
-        Pos2::new(text_x, area.center().y - 2.0),
-        Align2::LEFT_BOTTOM,
-        label,
-        FontId::proportional(13.0),
-        Color32::from_gray(225),
-    );
-    painter.text(
-        Pos2::new(text_x, area.center().y + 2.0),
-        Align2::LEFT_TOP,
-        param.to_string(),
-        FontId::proportional(13.0),
-        LABEL,
-    );
+    painter.text(Pos2::new(text_x, area.center().y - 2.0), Align2::LEFT_BOTTOM, label, FontId::proportional(13.0), Color32::from_gray(225));
+    painter.text(Pos2::new(text_x, area.center().y + 2.0), Align2::LEFT_TOP, param.to_string(), FontId::proportional(13.0), LABEL);
 }
 
 fn db(gain: f32) -> f32 {
@@ -385,23 +305,11 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, columns: &[Column]) {
     for level in [-48.0, -36.0, -24.0, -12.0, 0.0] {
         let h = wave_height(level) * half;
         for y in [mid - h, mid + h] {
-            painter.line_segment(
-                [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-                Stroke::new(1.0, GRID),
-            );
+            painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, GRID));
         }
-        painter.text(
-            Pos2::new(rect.left() + 4.0, mid - h),
-            Align2::LEFT_CENTER,
-            format!("{level:.0}"),
-            FontId::proportional(11.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(rect.left() + 4.0, mid - h), Align2::LEFT_CENTER, format!("{level:.0}"), FontId::proportional(11.0), LABEL);
     }
-    painter.line_segment(
-        [Pos2::new(plot.left(), mid), Pos2::new(plot.right(), mid)],
-        Stroke::new(1.0, GRID),
-    );
+    painter.line_segment([Pos2::new(plot.left(), mid), Pos2::new(plot.right(), mid)], Stroke::new(1.0, GRID));
     let dx = plot.width() / columns.len().max(1) as f32;
     let width = dx.max(1.0);
     for (i, column) in columns.iter().enumerate() {
@@ -415,31 +323,16 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, columns: &[Column]) {
         }
         for (h, color) in bars {
             if h > 0.0 {
-                painter.line_segment(
-                    [Pos2::new(x, mid - h), Pos2::new(x, mid + h)],
-                    Stroke::new(width, color),
-                );
+                painter.line_segment([Pos2::new(x, mid - h), Pos2::new(x, mid + h)], Stroke::new(width, color));
             }
         }
     }
 
     // The legend, over the bars on a backing box.
-    let legend = Rect::from_min_max(
-        Pos2::new(plot.right() - 104.0, rect.top() + 4.0),
-        Pos2::new(plot.right(), rect.top() + 22.0),
-    );
+    let legend = Rect::from_min_max(Pos2::new(plot.right() - 104.0, rect.top() + 4.0), Pos2::new(plot.right(), rect.top() + 22.0));
     painter.rect_filled(legend, 3.0, GRAPH.gamma_multiply(0.9));
-    for (x, text, color) in [
-        (legend.left() + 6.0, "input", INPUT.gamma_multiply(1.8)),
-        (legend.left() + 50.0, "output", ACCENT),
-    ] {
-        painter.text(
-            Pos2::new(x, legend.center().y),
-            Align2::LEFT_CENTER,
-            text,
-            FontId::proportional(11.0),
-            color,
-        );
+    for (x, text, color) in [(legend.left() + 6.0, "input", INPUT.gamma_multiply(1.8)), (legend.left() + 50.0, "output", ACCENT)] {
+        painter.text(Pos2::new(x, legend.center().y), Align2::LEFT_CENTER, text, FontId::proportional(11.0), color);
     }
 }
 
@@ -456,50 +349,27 @@ fn gain_lane(ui: &mut egui::Ui, rect: Rect, columns: &[Column]) {
         let y = y_of(level);
         painter.line_segment(
             [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(
-                1.0,
-                if level == 0.0 {
-                    LABEL.gamma_multiply(0.6)
-                } else {
-                    GRID
-                },
-            ),
+            Stroke::new(1.0, if level == 0.0 { LABEL.gamma_multiply(0.6) } else { GRID }),
         );
         painter.text(
             Pos2::new(rect.left() + 4.0, y),
             Align2::LEFT_CENTER,
-            if level > 0.0 {
-                format!("+{level:.0}")
-            } else {
-                format!("{level:.0}")
-            },
+            if level > 0.0 { format!("+{level:.0}") } else { format!("{level:.0}") },
             FontId::proportional(11.0),
             LABEL,
         );
     }
-    painter.text(
-        Pos2::new(plot.right(), rect.top() + 4.0),
-        Align2::RIGHT_TOP,
-        "gain change (dB)",
-        FontId::proportional(11.0),
-        LABEL,
-    );
+    painter.text(Pos2::new(plot.right(), rect.top() + 4.0), Align2::RIGHT_TOP, "gain change (dB)", FontId::proportional(11.0), LABEL);
 
     let dx = plot.width() / columns.len().max(1) as f32;
     let width = dx.max(1.0);
     for (i, column) in columns.iter().enumerate() {
         let x = plot.left() + (i as f32 + 0.5) * dx;
         if column.boost_db > 0.01 {
-            painter.line_segment(
-                [Pos2::new(x, mid), Pos2::new(x, y_of(column.boost_db))],
-                Stroke::new(width, BOOST),
-            );
+            painter.line_segment([Pos2::new(x, mid), Pos2::new(x, y_of(column.boost_db))], Stroke::new(width, BOOST));
         }
         if column.cut_db < -0.01 {
-            painter.line_segment(
-                [Pos2::new(x, mid), Pos2::new(x, y_of(column.cut_db))],
-                Stroke::new(width, CUT),
-            );
+            painter.line_segment([Pos2::new(x, mid), Pos2::new(x, y_of(column.cut_db))], Stroke::new(width, CUT));
         }
     }
 }
@@ -528,84 +398,42 @@ fn meters(ui: &mut egui::Ui, rect: Rect, recent: &[Column], shared: &Shared) {
     let x0 = rect.left() + 34.0;
     let bar = 22.0;
     let gap = 14.0;
-    let columns = [
-        ("IN", x0),
-        ("OUT", x0 + bar + gap),
-        ("GAIN", x0 + 2.0 * (bar + gap)),
-    ];
+    let columns = [("IN", x0), ("OUT", x0 + bar + gap), ("GAIN", x0 + 2.0 * (bar + gap))];
     for &(name, x) in &columns {
         let r = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + bar, bottom));
         painter.rect_filled(r, 2.0, GRAPH);
-        painter.text(
-            Pos2::new(r.center().x, top - 6.0),
-            Align2::CENTER_BOTTOM,
-            name,
-            FontId::proportional(11.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(r.center().x, top - 6.0), Align2::CENTER_BOTTOM, name, FontId::proportional(11.0), LABEL);
     }
     // The dB scale for the level meters.
     for level in [6.0, 0.0, -12.0, -24.0, -36.0, -48.0, -60.0] {
         let y = level_y(level);
-        painter.text(
-            Pos2::new(x0 - 6.0, y),
-            Align2::RIGHT_CENTER,
-            format!("{level:.0}"),
-            FontId::proportional(10.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(x0 - 6.0, y), Align2::RIGHT_CENTER, format!("{level:.0}"), FontId::proportional(10.0), LABEL);
     }
     for (level, x) in [(input, columns[0].1), (output, columns[1].1)] {
         let level_db = db(level);
         if level_db > METER_FLOOR_DB {
             let zero = level_y(0.0);
             let y = level_y(level_db);
-            painter.rect_filled(
-                Rect::from_min_max(Pos2::new(x, y.max(zero)), Pos2::new(x + bar, bottom)),
-                1.0,
-                ACCENT,
-            );
+            painter.rect_filled(Rect::from_min_max(Pos2::new(x, y.max(zero)), Pos2::new(x + bar, bottom)), 1.0, ACCENT);
             if y < zero {
-                painter.rect_filled(
-                    Rect::from_min_max(Pos2::new(x, y), Pos2::new(x + bar, zero)),
-                    1.0,
-                    HOT,
-                );
+                painter.rect_filled(Rect::from_min_max(Pos2::new(x, y), Pos2::new(x + bar, zero)), 1.0, HOT);
             }
         }
     }
     // The gain meter, both ways from 0 dB.
     let x = columns[2].1;
-    painter.line_segment(
-        [
-            Pos2::new(x - 2.0, gain_mid),
-            Pos2::new(x + bar + 2.0, gain_mid),
-        ],
-        Stroke::new(1.0, LABEL),
-    );
+    painter.line_segment([Pos2::new(x - 2.0, gain_mid), Pos2::new(x + bar + 2.0, gain_mid)], Stroke::new(1.0, LABEL));
     if boost > 0.01 {
-        painter.rect_filled(
-            Rect::from_min_max(Pos2::new(x, gain_y(boost)), Pos2::new(x + bar, gain_mid)),
-            1.0,
-            BOOST,
-        );
+        painter.rect_filled(Rect::from_min_max(Pos2::new(x, gain_y(boost)), Pos2::new(x + bar, gain_mid)), 1.0, BOOST);
     }
     if cut < -0.01 {
-        painter.rect_filled(
-            Rect::from_min_max(Pos2::new(x, gain_mid), Pos2::new(x + bar, gain_y(cut))),
-            1.0,
-            CUT,
-        );
+        painter.rect_filled(Rect::from_min_max(Pos2::new(x, gain_mid), Pos2::new(x + bar, gain_y(cut))), 1.0, CUT);
     }
     for level in [GAIN_SPAN_DB, 0.0, -GAIN_SPAN_DB] {
         painter.text(
             Pos2::new(x + bar + 4.0, gain_y(level)),
             Align2::LEFT_CENTER,
-            if level > 0.0 {
-                format!("+{level:.0}")
-            } else {
-                format!("{level:.0}")
-            },
+            if level > 0.0 { format!("+{level:.0}") } else { format!("{level:.0}") },
             FontId::proportional(10.0),
             LABEL,
         );

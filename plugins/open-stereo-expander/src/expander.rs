@@ -407,7 +407,11 @@ mod tests {
             let out: Vec<f32> = (0..SR as usize)
                 .map(|i| {
                     let o = f.tick(sine(freq, i));
-                    if high { o.high } else { o.low }
+                    if high {
+                        o.high
+                    } else {
+                        o.low
+                    }
                 })
                 .collect();
             rms(&out) * 2f32.sqrt()

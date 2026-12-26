@@ -27,4 +27,4 @@ The third-party validators (clap-validator, and pluginval on Windows) run for th
 - A move stays code-free, and a moved plugin releases the same assets as before.
 - About 70 copies of the scripts keep drifting until they're merged. The merge comes later, in one pull request, like a shared crate (ADR 0005), once most plugins are here and the differences can be compared side by side. It's on the roadmap.
 - Running a plugin's scripts by hand needs the same preparation: `scripts/plugin_root.py <repo>` after `cargo xtask bundle`.
-- A pull request still doesn't build Windows (ADR 0009), so a broken Windows installer is first seen by the weekly run, a manual run or a release.
+- A pull request still doesn't build Windows (ADR 0009), so a broken Windows installer is first seen by the weekly run, a manual run or a release. One that changes a macOS script does build macOS, but one that breaks an Audio Unit from the plugin's code is seen as late as Windows.

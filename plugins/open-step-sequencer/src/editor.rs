@@ -3,8 +3,7 @@ use crate::{Shared, StepSequencerParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -25,13 +24,7 @@ const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1080.0, 600.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 540.0);
 
 /// The lanes edited as bars in the large editor.
-const VALUE_LANES: [Lane; 5] = [
-    Lane::Pitch,
-    Lane::Velocity,
-    Lane::Gate,
-    Lane::Probability,
-    Lane::Ratchet,
-];
+const VALUE_LANES: [Lane; 5] = [Lane::Pitch, Lane::Velocity, Lane::Gate, Lane::Probability, Lane::Ratchet];
 
 pub type Editor = EguiEditor<StepSequencerEditor>;
 
@@ -39,31 +32,17 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<StepSequencerParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<StepSequencerParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        StepSequencerEditor {
-            params,
-            shared,
-            gui: None,
-            selected: Lane::Pitch,
-            all_lanes: false,
-            rng: tools::Rng::new(seed_from_clock()),
-        },
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        StepSequencerEditor { params, shared, gui: None, selected: Lane::Pitch, all_lanes: false, rng: tools::Rng::new(seed_from_clock()) },
     )
 }
 
 fn seed_from_clock() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(1, |d| d.as_nanos() as u64)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64)
 }
 
 pub struct StepSequencerEditor {
@@ -107,36 +86,30 @@ impl NiceEguiApp for StepSequencerEditor {
         let params = self.params.clone();
         let shared = self.shared.clone();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, &params, &shared);
-                    ui.add_space(6.0);
-                    controls(ui, setter, &params);
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, &params, &shared);
+                ui.add_space(6.0);
+                controls(ui, setter, &params);
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let tools_height = 40.0;
-                    let lanes_rect =
-                        Rect::from_min_max(full.min, Pos2::new(full.left() + 190.0, full.bottom()));
-                    let grid_rect = Rect::from_min_max(
-                        Pos2::new(lanes_rect.right() + gap, full.top()),
-                        Pos2::new(full.right(), full.bottom() - tools_height - gap),
-                    );
-                    let tools_rect = Rect::from_min_max(
-                        Pos2::new(grid_rect.left(), grid_rect.bottom() + gap),
-                        full.max,
-                    );
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let tools_height = 40.0;
+                let lanes_rect = Rect::from_min_max(full.min, Pos2::new(full.left() + 190.0, full.bottom()));
+                let grid_rect = Rect::from_min_max(
+                    Pos2::new(lanes_rect.right() + gap, full.top()),
+                    Pos2::new(full.right(), full.bottom() - tools_height - gap),
+                );
+                let tools_rect = Rect::from_min_max(Pos2::new(grid_rect.left(), grid_rect.bottom() + gap), full.max);
 
-                    let pattern = params.pattern_index();
-                    self.lane_list(ui, lanes_rect, &params, pattern);
-                    self.grid(ui, grid_rect, &params, &shared, pattern);
-                    self.tools(ui, tools_rect, &params, pattern);
-                });
+                let pattern = params.pattern_index();
+                self.lane_list(ui, lanes_rect, &params, pattern);
+                self.grid(ui, grid_rect, &params, &shared, pattern);
+                self.tools(ui, tools_rect, &params, pattern);
             });
+        });
     }
 }
 
@@ -148,12 +121,7 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
 
 fn top_bar(ui: &mut egui::Ui, params: &StepSequencerParams, shared: &Shared) {
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new("OPEN STEP SEQUENCER")
-                .size(17.0)
-                .strong()
-                .color(Color32::from_gray(225)),
-        );
+        ui.label(RichText::new("OPEN STEP SEQUENCER").size(17.0).strong().color(Color32::from_gray(225)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let playing = shared.playing.load(Ordering::Relaxed);
             let (text, color) = if params.bypass.value() {
@@ -243,35 +211,22 @@ fn label(ui: &mut egui::Ui, text: &str) {
 
 fn toggle(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, text: &str, hover: &str) {
     let on = param.value();
-    if ui
-        .add(egui::Button::selectable(on, text))
-        .on_hover_text(hover)
-        .clicked()
-    {
+    if ui.add(egui::Button::selectable(on, text)).on_hover_text(hover).clicked() {
         set(setter, param, !on);
     }
 }
 
-fn enum_combo<T: Enum + PartialEq + Copy + 'static>(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &EnumParam<T>,
-    id: &str,
-    width: f32,
-) {
+fn enum_combo<T: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &ParamSetter, param: &EnumParam<T>, id: &str, width: f32) {
     let current = param.value();
     let names = T::variants();
-    egui::ComboBox::from_id_salt(id)
-        .width(width)
-        .selected_text(names[current.to_index()])
-        .show_ui(ui, |ui| {
-            for (index, name) in names.iter().enumerate() {
-                let value = T::from_index(index);
-                if ui.selectable_label(value == current, *name).clicked() && value != current {
-                    set(setter, param, value);
-                }
+    egui::ComboBox::from_id_salt(id).width(width).selected_text(names[current.to_index()]).show_ui(ui, |ui| {
+        for (index, name) in names.iter().enumerate() {
+            let value = T::from_index(index);
+            if ui.selectable_label(value == current, *name).clicked() && value != current {
+                set(setter, param, value);
             }
-        });
+        }
+    });
 }
 
 fn int_drag(ui: &mut egui::Ui, setter: &ParamSetter, param: &IntParam, hover: &str) {
@@ -280,22 +235,13 @@ fn int_drag(ui: &mut egui::Ui, setter: &ParamSetter, param: &IntParam, hover: &s
         IntRange::Linear { min, max } => (min, max),
         IntRange::Reversed(_) => (0, 0),
     };
-    let response = ui
-        .add(egui::DragValue::new(&mut value).range(min..=max).speed(0.1))
-        .on_hover_text(hover);
+    let response = ui.add(egui::DragValue::new(&mut value).range(min..=max).speed(0.1)).on_hover_text(hover);
     if response.changed() {
         set(setter, param, value);
     }
 }
 
-fn float_drag(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &FloatParam,
-    range: std::ops::RangeInclusive<f32>,
-    speed: f64,
-    hover: &str,
-) {
+fn float_drag(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, range: std::ops::RangeInclusive<f32>, speed: f64, hover: &str) {
     let mut value = param.value();
     let response = ui
         .add(
@@ -303,13 +249,7 @@ fn float_drag(
                 .range(range)
                 .speed(speed)
                 .custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                .custom_parser(|s| {
-                    s.trim_end_matches('%')
-                        .trim()
-                        .parse::<f64>()
-                        .ok()
-                        .map(|v| v / 100.0)
-                }),
+                .custom_parser(|s| s.trim_end_matches('%').trim().parse::<f64>().ok().map(|v| v / 100.0)),
         )
         .on_hover_text(hover);
     if response.changed() {
@@ -319,13 +259,7 @@ fn float_drag(
 
 impl StepSequencerEditor {
     /// The lanes with their lengths. Click a lane to edit it in the large editor.
-    fn lane_list(
-        &mut self,
-        ui: &mut egui::Ui,
-        rect: Rect,
-        params: &StepSequencerParams,
-        pattern: usize,
-    ) {
+    fn lane_list(&mut self, ui: &mut egui::Ui, rect: Rect, params: &StepSequencerParams, pattern: usize) {
         ui.painter().rect_filled(rect, 6.0, PANEL);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(10.0)));
         let ui = &mut child;
@@ -333,18 +267,10 @@ impl StepSequencerEditor {
         ui.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
 
         ui.horizontal(|ui| {
-            ui.add_sized(
-                [86.0, 22.0],
-                egui::Label::new(RichText::new("ALL LANES").size(11.0).color(LABEL)),
-            );
+            ui.add_sized([86.0, 22.0], egui::Label::new(RichText::new("ALL LANES").size(11.0).color(LABEL)));
             let mut length = bank.length(pattern, Lane::On) as i32;
             let response = ui
-                .add(
-                    egui::DragValue::new(&mut length)
-                        .range(1..=MAX_STEPS as i32)
-                        .speed(0.1)
-                        .suffix(" steps"),
-                )
+                .add(egui::DragValue::new(&mut length).range(1..=MAX_STEPS as i32).speed(0.1).suffix(" steps"))
                 .on_hover_text("Sets every lane to this many steps");
             if response.changed() {
                 for lane in Lane::ALL {
@@ -376,28 +302,14 @@ impl StepSequencerEditor {
     }
 
     /// The steps row, the selected lane as bars, and the tie row, with the playheads.
-    fn grid(
-        &mut self,
-        ui: &mut egui::Ui,
-        rect: Rect,
-        params: &StepSequencerParams,
-        shared: &Shared,
-        pattern: usize,
-    ) {
+    fn grid(&mut self, ui: &mut egui::Ui, rect: Rect, params: &StepSequencerParams, shared: &Shared, pattern: usize) {
         ui.painter().rect_filled(rect, 6.0, PANEL);
         let bank = &params.bank;
         let data = bank.load(pattern);
-        let columns = Lane::ALL
-            .iter()
-            .map(|&l| data.length(l))
-            .max()
-            .unwrap_or(16);
+        let columns = Lane::ALL.iter().map(|&l| data.length(l)).max().unwrap_or(16);
         let inner = rect.shrink(10.0);
         let label_width = 64.0;
-        let cells = Rect::from_min_max(
-            Pos2::new(inner.left() + label_width, inner.top()),
-            inner.max,
-        );
+        let cells = Rect::from_min_max(Pos2::new(inner.left() + label_width, inner.top()), inner.max);
         let column_width = cells.width() / columns as f32;
 
         // Step numbers.
@@ -405,10 +317,7 @@ impl StepSequencerEditor {
         for step in 0..columns {
             if step % 4 == 0 || column_width > 22.0 {
                 ui.painter().text(
-                    Pos2::new(
-                        numbers.left() + column_width * (step as f32 + 0.5),
-                        numbers.center().y,
-                    ),
+                    Pos2::new(numbers.left() + column_width * (step as f32 + 0.5), numbers.center().y),
                     Align2::CENTER_CENTER,
                     (step + 1).to_string(),
                     FontId::proportional(10.0),
@@ -417,80 +326,33 @@ impl StepSequencerEditor {
             }
         }
 
-        let steps_row = Rect::from_min_max(
-            Pos2::new(cells.left(), numbers.bottom() + 4.0),
-            Pos2::new(cells.right(), numbers.bottom() + 44.0),
-        );
+        let steps_row =
+            Rect::from_min_max(Pos2::new(cells.left(), numbers.bottom() + 4.0), Pos2::new(cells.right(), numbers.bottom() + 44.0));
         let tie_row = Rect::from_min_max(Pos2::new(cells.left(), cells.bottom() - 24.0), cells.max);
-        let value_area = Rect::from_min_max(
-            Pos2::new(cells.left(), steps_row.bottom() + 10.0),
-            Pos2::new(cells.right(), tie_row.top() - 10.0),
-        );
-        let value_lane = if VALUE_LANES.contains(&self.selected) {
-            self.selected
-        } else {
-            Lane::Pitch
-        };
+        let value_area =
+            Rect::from_min_max(Pos2::new(cells.left(), steps_row.bottom() + 10.0), Pos2::new(cells.right(), tie_row.top() - 10.0));
+        let value_lane = if VALUE_LANES.contains(&self.selected) { self.selected } else { Lane::Pitch };
 
         let row_label = |ui: &mut egui::Ui, row: Rect, text: &str| {
-            ui.painter().text(
-                Pos2::new(inner.left(), row.center().y),
-                Align2::LEFT_CENTER,
-                text,
-                FontId::proportional(12.0),
-                LABEL,
-            );
+            ui.painter().text(Pos2::new(inner.left(), row.center().y), Align2::LEFT_CENTER, text, FontId::proportional(12.0), LABEL);
         };
         row_label(ui, steps_row, "Steps");
         row_label(ui, tie_row, "Tie");
         row_label(ui, value_area, value_lane.name());
 
         let playhead = |lane: Lane| shared.playheads[lane.index()].load(Ordering::Relaxed);
-        switch_row(
-            ui,
-            bank,
-            &data,
-            pattern,
-            Lane::On,
-            steps_row,
-            columns,
-            playhead(Lane::On),
-        );
-        switch_row(
-            ui,
-            bank,
-            &data,
-            pattern,
-            Lane::Tie,
-            tie_row,
-            columns,
-            playhead(Lane::Tie),
-        );
-        value_row(
-            ui,
-            bank,
-            &data,
-            pattern,
-            value_lane,
-            value_area,
-            columns,
-            playhead(value_lane),
-        );
+        switch_row(ui, bank, &data, pattern, Lane::On, steps_row, columns, playhead(Lane::On));
+        switch_row(ui, bank, &data, pattern, Lane::Tie, tie_row, columns, playhead(Lane::Tie));
+        value_row(ui, bank, &data, pattern, value_lane, value_area, columns, playhead(value_lane));
         if value_lane == Lane::Pitch {
             // The note each step plays, under the bars, when there's room.
             if column_width > 26.0 {
                 let root = params.root.value();
                 let scale = params.scale.value();
                 for step in 0..data.length(Lane::Pitch) {
-                    let note = scale.quantize(
-                        root,
-                        root + crate::pattern::raw_to_pitch(data.get(Lane::Pitch, step)),
-                    );
+                    let note = scale.quantize(root, root + crate::pattern::raw_to_pitch(data.get(Lane::Pitch, step)));
                     ui.painter().text(
-                        Pos2::new(
-                            value_area.left() + column_width * (step as f32 + 0.5),
-                            value_area.bottom() - 2.0,
-                        ),
+                        Pos2::new(value_area.left() + column_width * (step as f32 + 0.5), value_area.bottom() - 2.0),
                         Align2::CENTER_BOTTOM,
                         notes::note_name(note),
                         FontId::proportional(10.0),
@@ -502,71 +364,38 @@ impl StepSequencerEditor {
     }
 
     /// Randomize, clear and shift for the selected lane, or for every lane.
-    fn tools(
-        &mut self,
-        ui: &mut egui::Ui,
-        rect: Rect,
-        params: &StepSequencerParams,
-        pattern: usize,
-    ) {
+    fn tools(&mut self, ui: &mut egui::Ui, rect: Rect, params: &StepSequencerParams, pattern: usize) {
         ui.painter().rect_filled(rect, 6.0, PANEL);
-        let mut child =
-            ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(10.0, 7.0))));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(10.0, 7.0))));
         let ui = &mut child;
         let bank = &params.bank;
         ui.horizontal(|ui| {
-            let target = if self.all_lanes {
-                "every lane".to_owned()
-            } else {
-                self.selected.name().to_owned()
-            };
+            let target = if self.all_lanes { "every lane".to_owned() } else { self.selected.name().to_owned() };
             label(ui, "TOOLS FOR");
             ui.label(RichText::new(&target).color(ACCENT));
             ui.add_space(8.0);
-            let lanes: Vec<Lane> = if self.all_lanes {
-                Lane::ALL.to_vec()
-            } else {
-                vec![self.selected]
-            };
+            let lanes: Vec<Lane> = if self.all_lanes { Lane::ALL.to_vec() } else { vec![self.selected] };
             let mut data = bank.load(pattern);
             let mut changed = false;
-            if ui
-                .button("🎲 Randomize")
-                .on_hover_text(
-                    "Fills the lane with random values that suit it, pitches in the scale",
-                )
-                .clicked()
-            {
+            if ui.button("🎲 Randomize").on_hover_text("Fills the lane with random values that suit it, pitches in the scale").clicked() {
                 for &lane in &lanes {
                     tools::randomize(&mut data, lane, params.scale.value(), &mut self.rng);
                 }
                 changed = true;
             }
-            if ui
-                .button("Clear")
-                .on_hover_text("Puts every step of the lane back to its default")
-                .clicked()
-            {
+            if ui.button("Clear").on_hover_text("Puts every step of the lane back to its default").clicked() {
                 for &lane in &lanes {
                     tools::clear(&mut data, lane);
                 }
                 changed = true;
             }
-            if ui
-                .button("◀ Shift")
-                .on_hover_text("Moves every step one earlier, the first wrapping to the end")
-                .clicked()
-            {
+            if ui.button("◀ Shift").on_hover_text("Moves every step one earlier, the first wrapping to the end").clicked() {
                 for &lane in &lanes {
                     tools::shift(&mut data, lane, -1);
                 }
                 changed = true;
             }
-            if ui
-                .button("Shift ▶")
-                .on_hover_text("Moves every step one later, the last wrapping to the start")
-                .clicked()
-            {
+            if ui.button("Shift ▶").on_hover_text("Moves every step one later, the last wrapping to the start").clicked() {
                 for &lane in &lanes {
                     tools::shift(&mut data, lane, 1);
                 }
@@ -578,11 +407,7 @@ impl StepSequencerEditor {
             ui.add_space(8.0);
             ui.checkbox(&mut self.all_lanes, "All lanes");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(
-                    RichText::new("Click or drag across steps to draw. Right-click resets a step.")
-                        .size(11.0)
-                        .color(DIM),
-                );
+                ui.label(RichText::new("Click or drag across steps to draw. Right-click resets a step.").size(11.0).color(DIM));
             });
         });
     }
@@ -601,19 +426,13 @@ fn lane_help(lane: Lane) -> &'static str {
 }
 
 fn step_at(rect: Rect, columns: usize, pos: Pos2) -> usize {
-    (((pos.x - rect.left()) / rect.width() * columns as f32)
-        .floor()
-        .max(0.0) as usize)
-        .min(columns - 1)
+    (((pos.x - rect.left()) / rect.width() * columns as f32).floor().max(0.0) as usize).min(columns - 1)
 }
 
 fn cell_rect(rect: Rect, columns: usize, step: usize) -> Rect {
     let width = rect.width() / columns as f32;
-    Rect::from_min_size(
-        Pos2::new(rect.left() + width * step as f32, rect.top()),
-        Vec2::new(width, rect.height()),
-    )
-    .shrink2(Vec2::new(if width > 12.0 { 1.5 } else { 0.5 }, 0.0))
+    Rect::from_min_size(Pos2::new(rect.left() + width * step as f32, rect.top()), Vec2::new(width, rect.height()))
+        .shrink2(Vec2::new(if width > 12.0 { 1.5 } else { 0.5 }, 0.0))
 }
 
 fn cell_fill(step: usize, length: usize) -> Color32 {
@@ -642,10 +461,7 @@ fn switch_row(
     let id = ui.scope_id().with(("switch", lane.index()));
     let response = ui.interact(rect, id, Sense::click_and_drag());
     let pressed = ui.input(|i| i.pointer.primary_pressed());
-    if let Some(pos) = response
-        .interact_pointer_pos()
-        .filter(|_| response.is_pointer_button_down_on())
-    {
+    if let Some(pos) = response.interact_pointer_pos().filter(|_| response.is_pointer_button_down_on()) {
         let step = step_at(rect, columns, pos);
         if step < length {
             if pressed {
@@ -680,12 +496,7 @@ fn switch_row(
             painter.rect_filled(cell, 3.0, fill);
         }
         if step as i32 == playhead {
-            painter.rect_stroke(
-                cell_rect(rect, columns, step),
-                3.0,
-                Stroke::new(2.0, PLAYHEAD),
-                egui::StrokeKind::Inside,
-            );
+            painter.rect_stroke(cell_rect(rect, columns, step), 3.0, Stroke::new(2.0, PLAYHEAD), egui::StrokeKind::Inside);
         }
     }
     if lane == Lane::Tie {
@@ -725,10 +536,7 @@ fn value_row(
     };
     if let Some(pos) = response.interact_pointer_pos() {
         let step = step_at(rect, columns, pos);
-        if step < length
-            && response.is_pointer_button_down_on()
-            && ui.input(|i| i.pointer.primary_down())
-        {
+        if step < length && response.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down()) {
             bank.set(pattern, lane, step, value_at(pos.y));
         }
     }
@@ -742,11 +550,7 @@ fn value_row(
 
     let painter = ui.painter_at(rect);
     let y_of = |raw: u8| rect.bottom() - (raw - min) as f32 / (max - min) as f32 * rect.height();
-    let zero = if lane == Lane::Pitch {
-        y_of(crate::pattern::pitch_to_raw(0))
-    } else {
-        rect.bottom()
-    };
+    let zero = if lane == Lane::Pitch { y_of(crate::pattern::pitch_to_raw(0)) } else { rect.bottom() };
     for step in 0..columns {
         let cell = cell_rect(rect, columns, step);
         painter.rect_filled(cell, 3.0, cell_fill(step, length));
@@ -755,33 +559,12 @@ fn value_row(
         }
         let raw = data.get(lane, step);
         let y = y_of(raw);
-        let bar = Rect::from_x_y_ranges(
-            cell.x_range(),
-            y.min(zero)..=y.max(zero).max(y.min(zero) + 2.0),
-        );
-        let color = if lane == Lane::Pitch && crate::pattern::raw_to_pitch(raw) < 0 {
-            DOWN
-        } else {
-            ACCENT
-        };
-        let active =
-            data.get(Lane::On, step % data.length(Lane::On).max(1)) != 0 || lane != Lane::Pitch;
-        painter.rect_filled(
-            bar,
-            2.0,
-            if active {
-                color
-            } else {
-                color.gamma_multiply(0.45)
-            },
-        );
+        let bar = Rect::from_x_y_ranges(cell.x_range(), y.min(zero)..=y.max(zero).max(y.min(zero) + 2.0));
+        let color = if lane == Lane::Pitch && crate::pattern::raw_to_pitch(raw) < 0 { DOWN } else { ACCENT };
+        let active = data.get(Lane::On, step % data.length(Lane::On).max(1)) != 0 || lane != Lane::Pitch;
+        painter.rect_filled(bar, 2.0, if active { color } else { color.gamma_multiply(0.45) });
         if step as i32 == playhead {
-            painter.rect_stroke(
-                cell,
-                3.0,
-                Stroke::new(2.0, PLAYHEAD),
-                egui::StrokeKind::Inside,
-            );
+            painter.rect_stroke(cell, 3.0, Stroke::new(2.0, PLAYHEAD), egui::StrokeKind::Inside);
         }
         if cell.width() > 26.0 || hovered == Some(step) {
             painter.text(
@@ -794,9 +577,6 @@ fn value_row(
         }
     }
     if lane == Lane::Pitch {
-        painter.line_segment(
-            [Pos2::new(rect.left(), zero), Pos2::new(rect.right(), zero)],
-            Stroke::new(1.0, DIM),
-        );
+        painter.line_segment([Pos2::new(rect.left(), zero), Pos2::new(rect.right(), zero)], Stroke::new(1.0, DIM));
     }
 }

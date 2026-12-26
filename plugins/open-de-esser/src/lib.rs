@@ -174,35 +174,23 @@ impl Default for DeEsserParams {
             freq: FloatParam::new(
                 "Frequency",
                 defaults.freq,
-                FloatRange::Skewed {
-                    min: deesser::MIN_FREQ,
-                    max: deesser::MAX_FREQ,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: deesser::MIN_FREQ, max: deesser::MAX_FREQ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_step_size(10.0)
             .with_value_to_string(Arc::new(format_hz))
             .with_string_to_value(Arc::new(parse_hz)),
-            q: FloatParam::new(
-                "Q",
-                defaults.q,
-                FloatRange::Skewed { min: 0.5, max: 8.0, factor: FloatRange::skew_factor(-1.0) },
-            )
-            .with_step_size(0.01),
+            q: FloatParam::new("Q", defaults.q, FloatRange::Skewed { min: 0.5, max: 8.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_step_size(0.01),
             filter: EnumParam::new("Filter", Filter::Band),
             mode: EnumParam::new("Mode", Mode::Split),
             threshold: FloatParam::new("Threshold", defaults.threshold, FloatRange::Linear { min: -60.0, max: 0.0 })
                 .with_step_size(0.1)
                 .with_unit(" dB"),
             relative: BoolParam::new("Relative Threshold", false),
-            relative_threshold: FloatParam::new(
-                "Relative Threshold Level",
-                -6.0,
-                FloatRange::Linear { min: -30.0, max: 12.0 },
-            )
-            .with_step_size(0.1)
-            .with_unit(" dB rel")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            relative_threshold: FloatParam::new("Relative Threshold Level", -6.0, FloatRange::Linear { min: -30.0, max: 12.0 })
+                .with_step_size(0.1)
+                .with_unit(" dB rel")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             ratio: FloatParam::new(
                 "Ratio",
                 defaults.ratio,
@@ -411,12 +399,7 @@ impl Plugin for DeEsserPlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(de_esser) = self.de_esser.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -472,18 +455,12 @@ impl ClapPlugin for DeEsserPlugin {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A de-esser with split-band and wideband modes");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Deesser,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Deesser, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for DeEsserPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireDeEss";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
 }
 
 #[cfg(test)]

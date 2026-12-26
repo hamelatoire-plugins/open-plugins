@@ -128,4 +128,3 @@ impl AutoGain {
         self.gain_db = 0.0;
     }
 }
-

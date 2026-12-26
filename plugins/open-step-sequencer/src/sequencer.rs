@@ -174,17 +174,8 @@ impl Default for Settings {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
-    NoteOn {
-        timing: u32,
-        note: u8,
-        velocity: u8,
-        channel: u8,
-    },
-    NoteOff {
-        timing: u32,
-        note: u8,
-        channel: u8,
-    },
+    NoteOn { timing: u32, note: u8, velocity: u8, channel: u8 },
+    NoteOff { timing: u32, note: u8, channel: u8 },
 }
 
 impl Event {
@@ -239,14 +230,7 @@ impl Default for Sequencer {
         Self {
             pending: [Pending::default(); MAX_PENDING],
             pending_len: 0,
-            events: [(
-                Event::NoteOff {
-                    timing: 0,
-                    note: 0,
-                    channel: 0,
-                },
-                0,
-            ); MAX_EVENTS],
+            events: [(Event::NoteOff { timing: 0, note: 0, channel: 0 }, 0); MAX_EVENTS],
             events_len: 0,
             was_playing: false,
             expected_pos: None,
@@ -259,11 +243,7 @@ impl Default for Sequencer {
 
 /// Where the song's step `n` starts, in beats.
 pub fn step_start(n: i64, step: f64, swing: f64) -> f64 {
-    let offset = if n.rem_euclid(2) == 1 {
-        (2.0 * swing - 1.0) * step
-    } else {
-        0.0
-    };
+    let offset = if n.rem_euclid(2) == 1 { (2.0 * swing - 1.0) * step } else { 0.0 };
     n as f64 * step + offset
 }
 
@@ -279,9 +259,7 @@ impl Sequencer {
         let events = &mut self.events[..self.events_len];
         for i in 1..events.len() {
             let mut j = i;
-            while j > 0
-                && (events[j - 1].0.timing(), events[j - 1].1) > (events[j].0.timing(), events[j].1)
-            {
+            while j > 0 && (events[j - 1].0.timing(), events[j - 1].1) > (events[j].0.timing(), events[j].1) {
                 events.swap(j - 1, j);
                 j -= 1;
             }
@@ -315,14 +293,7 @@ impl Sequencer {
     pub fn all_notes_off(&mut self, timing: u32) {
         for i in 0..self.pending_len {
             let p = self.pending[i];
-            self.push(
-                Event::NoteOff {
-                    timing,
-                    note: p.note,
-                    channel: p.channel,
-                },
-                0,
-            );
+            self.push(Event::NoteOff { timing, note: p.note, channel: p.channel }, 0);
         }
         self.pending_len = 0;
     }
@@ -346,14 +317,7 @@ impl Sequencer {
             let end = sample_of(p.end_beat, p0, spb);
             if end < before || (at_step && end == before && !p.tied) {
                 let timing = offset + end.max(0) as u32;
-                self.push(
-                    Event::NoteOff {
-                        timing,
-                        note: p.note,
-                        channel: p.channel,
-                    },
-                    order_tied(p.tied),
-                );
+                self.push(Event::NoteOff { timing, note: p.note, channel: p.channel }, order_tied(p.tied));
                 self.remove_pending(i);
             } else {
                 i += 1;
@@ -363,14 +327,7 @@ impl Sequencer {
 
     /// Processes `len` samples that start `offset` samples into the block, with the
     /// transport as it is at that first sample.
-    pub fn run(
-        &mut self,
-        timeline: &Timeline,
-        offset: u32,
-        len: u32,
-        settings: &Settings,
-        pattern: &PatternData,
-    ) {
+    pub fn run(&mut self, timeline: &Timeline, offset: u32, len: u32, settings: &Settings, pattern: &PatternData) {
         if !timeline.playing {
             if self.was_playing || self.pending_len > 0 {
                 self.stop(offset);
@@ -384,10 +341,7 @@ impl Sequencer {
             None if self.was_playing => self.expected_pos.unwrap_or(0.0),
             None => 0.0,
         };
-        let continuous = self.was_playing
-            && self
-                .expected_pos
-                .is_some_and(|e| (p0 - e).abs() <= JUMP_TOLERANCE_BEATS);
+        let continuous = self.was_playing && self.expected_pos.is_some_and(|e| (p0 - e).abs() <= JUMP_TOLERANCE_BEATS);
         if !continuous {
             // Started, or jumped: nothing that was playing belongs where we are now.
             self.all_notes_off(offset);
@@ -407,12 +361,7 @@ impl Sequencer {
             if start >= p1 {
                 break;
             }
-            let at = |lane: Lane| {
-                pattern.get(
-                    lane,
-                    lane_step(settings.direction, n, pattern.length(lane), settings.seed),
-                )
-            };
+            let at = |lane: Lane| pattern.get(lane, lane_step(settings.direction, n, pattern.length(lane), settings.seed));
             let ratchets = at(Lane::Ratchet).max(1) as i64;
             let hit_len = (next - start) / ratchets as f64;
             for k in 0..ratchets {
@@ -425,41 +374,21 @@ impl Sequencer {
                 if k == 0 {
                     self.current_step = Some(n);
                     for lane in Lane::ALL {
-                        self.playheads[lane.index()] =
-                            lane_step(settings.direction, n, pattern.length(lane), settings.seed);
+                        self.playheads[lane.index()] = lane_step(settings.direction, n, pattern.length(lane), settings.seed);
                     }
                 }
                 self.release_until(p0, spb, offset, sample, true);
 
                 let chance = at(Lane::Probability) as u64;
                 let plays = at(Lane::On) != 0 && hash(settings.seed, n, 2) % 100 < chance;
-                let note = settings
-                    .scale
-                    .quantize(settings.root, settings.root + raw_to_pitch(at(Lane::Pitch)))
-                    + settings.transpose;
+                let note = settings.scale.quantize(settings.root, settings.root + raw_to_pitch(at(Lane::Pitch))) + settings.transpose;
                 if !plays || !(0..=127).contains(&note) {
                     continue;
                 }
                 let note = note as u8;
                 let tied = at(Lane::Tie) != 0 && k == ratchets - 1;
-                let end_beat = if tied {
-                    next
-                } else {
-                    hit + hit_len * at(Lane::Gate) as f64 / 100.0
-                };
-                self.play(
-                    Pending {
-                        note,
-                        channel: settings.channel,
-                        end_beat,
-                        tied,
-                    },
-                    at(Lane::Velocity),
-                    sample,
-                    p0,
-                    spb,
-                    offset,
-                );
+                let end_beat = if tied { next } else { hit + hit_len * at(Lane::Gate) as f64 / 100.0 };
+                self.play(Pending { note, channel: settings.channel, end_beat, tied }, at(Lane::Velocity), sample, p0, spb, offset);
             }
         }
         self.release_until(p0, spb, offset, len as i64, false);
@@ -467,8 +396,7 @@ impl Sequencer {
 
     fn play(&mut self, new: Pending, velocity: u8, sample: i64, p0: f64, spb: f64, offset: u32) {
         let timing = offset + sample as u32;
-        let same = (0..self.pending_len)
-            .find(|&i| self.pending[i].note == new.note && self.pending[i].channel == new.channel);
+        let same = (0..self.pending_len).find(|&i| self.pending[i].note == new.note && self.pending[i].channel == new.channel);
         if let Some(i) = same {
             let old = self.pending[i];
             if old.tied && sample_of(old.end_beat, p0, spb) == sample {
@@ -477,51 +405,22 @@ impl Sequencer {
                 self.pending[i].tied = new.tied;
                 return;
             }
-            self.push(
-                Event::NoteOff {
-                    timing,
-                    note: old.note,
-                    channel: old.channel,
-                },
-                0,
-            );
+            self.push(Event::NoteOff { timing, note: old.note, channel: old.channel }, 0);
             self.remove_pending(i);
         }
         if self.pending_len == MAX_PENDING {
             let oldest = self.pending[0];
-            self.push(
-                Event::NoteOff {
-                    timing,
-                    note: oldest.note,
-                    channel: oldest.channel,
-                },
-                0,
-            );
+            self.push(Event::NoteOff { timing, note: oldest.note, channel: oldest.channel }, 0);
             self.remove_pending(0);
         }
-        self.push(
-            Event::NoteOn {
-                timing,
-                note: new.note,
-                velocity,
-                channel: new.channel,
-            },
-            1,
-        );
+        self.push(Event::NoteOn { timing, note: new.note, velocity, channel: new.channel }, 1);
         self.pending[self.pending_len] = new;
         self.pending_len += 1;
     }
 }
 
 fn order_tied(tied: bool) -> u8 {
-    order(
-        &Event::NoteOff {
-            timing: 0,
-            note: 0,
-            channel: 0,
-        },
-        tied,
-    )
+    order(&Event::NoteOff { timing: 0, note: 0, channel: 0 }, tied)
 }
 
 /// The first sample at or after `beat`, counted from the stretch starting at `p0`.

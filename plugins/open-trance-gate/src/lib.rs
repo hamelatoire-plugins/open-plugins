@@ -24,9 +24,7 @@ impl Default for TranceGateParams {
                 .with_unit("%")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
-            edge: FloatParam::new("Edge", 3.0, FloatRange::Linear { min: 0.5, max: 20.0 })
-                .with_unit(" ms")
-                .with_step_size(0.1),
+            edge: FloatParam::new("Edge", 3.0, FloatRange::Linear { min: 0.5, max: 20.0 }).with_unit(" ms").with_step_size(0.1),
         }
     }
 }
@@ -39,11 +37,7 @@ pub struct TranceGate {
 
 impl Default for TranceGate {
     fn default() -> Self {
-        Self {
-            params: Arc::new(TranceGateParams::default()),
-            gates: [Gate::new(48_000.0, 3.0); 2],
-            sample_rate: 48_000.0,
-        }
+        Self { params: Arc::new(TranceGateParams::default()), gates: [Gate::new(48_000.0, 3.0); 2], sample_rate: 48_000.0 }
     }
 }
 
@@ -98,12 +92,7 @@ impl Plugin for TranceGate {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let transport = context.transport();
         let playing = transport.playing;
         let edge = self.params.edge.value();
@@ -117,13 +106,10 @@ impl Plugin for TranceGate {
             // The pattern follows the song only while the host plays; stopped, it runs from 0.
             let open = STRAIGHT[step_at(if playing { pos } else { 0.0 })];
             let depth = self.params.depth.smoothed.next();
-            let channels = samples.len().min(2);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    let gain = self.gates[c].next(open, depth);
-                    // Non-finite input is silence.
-                    *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
-                }
+            for (sample, gate) in samples.iter_mut().zip(&mut self.gates) {
+                let gain = gate.next(open, depth);
+                // Non-finite input is silence.
+                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
             }
             if playing {
                 pos += beats_per_sample;
@@ -138,12 +124,7 @@ impl ClapPlugin for TranceGate {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A tempo-synced trance gate for bass");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Gate,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Gate, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for TranceGate {

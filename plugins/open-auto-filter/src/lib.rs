@@ -3,16 +3,16 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
+pub mod accessibility;
 pub mod auto_filter;
 mod editor;
-pub mod presets;
-pub mod accessibility;
 pub mod envelope;
 pub mod filter;
-pub mod lfo;
-pub mod update_check;
 #[cfg(test)]
 mod host_tests;
+pub mod lfo;
+pub mod presets;
+pub mod update_check;
 
 use auto_filter::{AutoFilter, BlockSettings, SampleSettings, MAX_CHANNELS, MAX_DRIVE_DB};
 use lfo::{Division, Rate, Shape};
@@ -310,13 +310,19 @@ pub struct AutoFilterParams {
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 9.995 { format!("{v:.2}") } else if v < 99.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| {
+            if v < 9.995 {
+                format!("{v:.2}")
+            } else if v < 99.95 {
+                format!("{v:.1}")
+            } else {
+                format!("{v:.0}")
+            }
+        }))
 }
 
 fn degrees(name: &str) -> FloatParam {
-    FloatParam::new(name, 0.0, FloatRange::Linear { min: 0.0, max: 360.0 })
-        .with_step_size(1.0)
-        .with_unit("°")
+    FloatParam::new(name, 0.0, FloatRange::Linear { min: 0.0, max: 360.0 }).with_step_size(1.0).with_unit("°")
 }
 
 /// Adding 0.0 to the value turns -0.0 into 0.0, which would otherwise read "-0.00".
@@ -373,13 +379,17 @@ impl Default for AutoFilterParams {
 
             lfo_shape: EnumParam::new("LFO shape", ShapeParam::Sine),
             lfo_sync: BoolParam::new("LFO sync", false),
-            lfo_rate: FloatParam::new(
-                "LFO rate",
-                1.0,
-                FloatRange::Skewed { min: 0.01, max: 40.0, factor: FloatRange::skew_factor(-2.2) },
-            )
-            .with_unit(" Hz")
-            .with_value_to_string(Arc::new(|v| if v < 0.9995 { format!("{v:.3}") } else if v < 9.995 { format!("{v:.2}") } else { format!("{v:.1}") })),
+            lfo_rate: FloatParam::new("LFO rate", 1.0, FloatRange::Skewed { min: 0.01, max: 40.0, factor: FloatRange::skew_factor(-2.2) })
+                .with_unit(" Hz")
+                .with_value_to_string(Arc::new(|v| {
+                    if v < 0.9995 {
+                        format!("{v:.3}")
+                    } else if v < 9.995 {
+                        format!("{v:.2}")
+                    } else {
+                        format!("{v:.1}")
+                    }
+                })),
             lfo_division: EnumParam::new("LFO sync rate", DivisionParam::Quarter),
             lfo_depth: FloatParam::new("LFO depth", 2.0, FloatRange::Linear { min: 0.0, max: 6.0 })
                 .with_smoother(SmoothingStyle::Linear(20.0))
@@ -518,10 +528,7 @@ impl Plugin for OpenAutoFilter {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        layout(2, &[new_nonzero_u32(2)]),
-        layout(1, &[new_nonzero_u32(1)]),
-    ];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[layout(2, &[new_nonzero_u32(2)]), layout(1, &[new_nonzero_u32(1)])];
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
@@ -556,12 +563,7 @@ impl Plugin for OpenAutoFilter {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -634,22 +636,15 @@ impl Plugin for OpenAutoFilter {
 
 impl ClapPlugin for OpenAutoFilter {
     const CLAP_ID: &'static str = "com.hamelatoire.auto-filter";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A resonant filter swept by a tempo-synced LFO and an envelope follower");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A resonant filter swept by a tempo-synced LFO and an envelope follower");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Filter,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Filter, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenAutoFilter {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireAflt_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Filter, Vst3SubCategory::Modulation];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Filter, Vst3SubCategory::Modulation];
 }
 
 nice_export_clap!(OpenAutoFilter);
@@ -742,7 +737,11 @@ mod tests {
             .map(|i| {
                 seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 let noise = (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0;
-                if i % 12_000 < 3_000 { noise * 0.8 } else { 0.0 }
+                if i % 12_000 < 3_000 {
+                    noise * 0.8
+                } else {
+                    0.0
+                }
             })
             .collect();
         for preset in &presets::PRESETS {
@@ -780,8 +779,18 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Slow Sweep", "Wide Drift", "Notch Swirl", "Quarter Wobble", "Eighth Wobble", "Triplet Bounce",
-                "Sixteenth Chop", "Random Steps", "Four-Bar Riser", "Funk Quack", "Envelope Bloom", "Dark Pump",
+                "Slow Sweep",
+                "Wide Drift",
+                "Notch Swirl",
+                "Quarter Wobble",
+                "Eighth Wobble",
+                "Triplet Bounce",
+                "Sixteenth Chop",
+                "Random Steps",
+                "Four-Bar Riser",
+                "Funk Quack",
+                "Envelope Bloom",
+                "Dark Pump",
             ]
         );
         for preset in &PRESETS {

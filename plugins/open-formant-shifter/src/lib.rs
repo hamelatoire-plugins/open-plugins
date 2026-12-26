@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 mod editor;
-pub mod notes;
 #[cfg(test)]
 mod pitch;
 pub mod presets;
@@ -50,7 +49,7 @@ impl Default for Shared {
 }
 
 #[derive(Params)]
-pub struct PitchShifterParams {
+pub struct FormantShifterParams {
     /// The shift in whole semitones.
     #[id = "pitch"]
     pub pitch: FloatParam,
@@ -77,7 +76,7 @@ pub struct PitchShifterParams {
     pub root: IntParam,
 
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
-    /// the project is reopened (ADR 0016).
+    /// the project is reopened (ADR 0013).
     #[persist = "user-preset"]
     pub user_preset: Arc<RwLock<String>>,
 }
@@ -95,7 +94,7 @@ fn percent(name: &str, default: f32) -> FloatParam {
         .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
-impl Default for PitchShifterParams {
+impl Default for FormantShifterParams {
     fn default() -> Self {
         Self {
             pitch: FloatParam::new(
@@ -133,15 +132,15 @@ impl Default for PitchShifterParams {
     }
 }
 
-impl PitchShifterParams {
+impl FormantShifterParams {
     /// The shift set by the knobs, in semitones.
     pub fn knob_shift(&self) -> f32 {
         self.pitch.value() + self.fine.value() / 100.0
     }
 }
 
-pub struct PitchShifter {
-    params: Arc<PitchShifterParams>,
+pub struct FormantShifter {
+    params: Arc<FormantShifterParams>,
     editor_state: Arc<EguiEditorState>,
     shared: Arc<Shared>,
     /// Created in `activate()`, once the sample rate is known.
@@ -156,10 +155,10 @@ pub struct PitchShifter {
     graph_count: usize,
 }
 
-impl Default for PitchShifter {
+impl Default for FormantShifter {
     fn default() -> Self {
         Self {
-            params: Arc::new(PitchShifterParams::default()),
+            params: Arc::new(FormantShifterParams::default()),
             editor_state: editor::default_state(),
             shared: Arc::new(Shared::default()),
             shifter: None,
@@ -173,7 +172,7 @@ impl Default for PitchShifter {
     }
 }
 
-impl PitchShifter {
+impl FormantShifter {
     fn publish_latency(&self, shifter: &Shifter) {
         self.shared
             .latency_seconds
@@ -226,7 +225,7 @@ fn latency_changed<P: Plugin>(context: &impl ProcessContext<P>, samples: u32) {
     }
 }
 
-impl Plugin for PitchShifter {
+impl Plugin for FormantShifter {
     const NAME: &'static str = "Open Formant Shifter";
     const VENDOR: &'static str = "hamelatoire";
     const URL: &'static str = "";
@@ -329,7 +328,8 @@ impl Plugin for PitchShifter {
 
             let channels = samples.len().min(MAX_CHANNELS);
             for (c, x) in input[..channels].iter_mut().enumerate() {
-                *x = samples.get_mut(c).copied().unwrap_or(0.0);
+                // Non-finite input is silence.
+                *x = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
                 self.graph_peak = self.graph_peak.max(x.abs());
             }
             let mix = params.mix.smoothed.next();
@@ -365,7 +365,7 @@ impl Plugin for PitchShifter {
     }
 }
 
-impl ClapPlugin for PitchShifter {
+impl ClapPlugin for FormantShifter {
     const CLAP_ID: &'static str = "com.hamelatoire.formant-shifter";
     const CLAP_DESCRIPTION: Option<&'static str> =
         Some("Shifts the pitch of any sound up or down two octaves, by knob or by MIDI note");
@@ -379,14 +379,17 @@ impl ClapPlugin for PitchShifter {
     ];
 }
 
-impl Vst3Plugin for PitchShifter {
+impl Vst3Plugin for FormantShifter {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireFShft";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::PitchShift];
 }
 
-nice_export_clap!(PitchShifter);
-nice_export_vst3!(PitchShifter);
+nice_export_clap!(FormantShifter);
+nice_export_vst3!(FormantShifter);
+
+#[cfg(test)]
+conformance::conforms!(FormantShifter);
 
 #[cfg(test)]
 mod tests {
@@ -406,7 +409,7 @@ mod tests {
         restarts: std::cell::Cell<u32>,
     }
 
-    impl ActivateContext<PitchShifter> for Host {
+    impl ActivateContext<FormantShifter> for Host {
         fn plugin_api(&self) -> PluginApi {
             self.api
         }
@@ -417,7 +420,7 @@ mod tests {
         fn set_current_voice_capacity(&self, _capacity: u32) {}
     }
 
-    impl ProcessContext<PitchShifter> for Host {
+    impl ProcessContext<FormantShifter> for Host {
         fn plugin_api(&self) -> PluginApi {
             self.api
         }
@@ -426,10 +429,10 @@ mod tests {
         fn transport(&self) -> &Transport {
             &self.transport
         }
-        fn next_event(&mut self) -> Option<PluginNoteEvent<PitchShifter>> {
+        fn next_event(&mut self) -> Option<PluginNoteEvent<FormantShifter>> {
             None
         }
-        fn try_send_event(&mut self, event: PluginNoteEvent<PitchShifter>) -> Result<(), (PluginNoteEvent<PitchShifter>, nice_plug::context::process::SendEventError)> {
+        fn try_send_event(&mut self, event: PluginNoteEvent<FormantShifter>) -> Result<(), (PluginNoteEvent<FormantShifter>, nice_plug::context::process::SendEventError)> {
             Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
         }
         fn set_latency_samples(&self, samples: u32) {
@@ -446,13 +449,13 @@ mod tests {
     fn a_latency_change_while_processing_restarts_a_clap_host() {
         for api in [PluginApi::Clap, PluginApi::Vst3] {
             let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
-            let mut plugin = PitchShifter::default();
-            let layout = PitchShifter::AUDIO_IO_LAYOUTS[0];
+            let mut plugin = FormantShifter::default();
+            let layout = FormantShifter::AUDIO_IO_LAYOUTS[0];
             let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
             assert!(plugin.activate(&layout, &config, &mut host));
             let before = host.latency.take().expect("activate reports the latency");
 
-            let run = |plugin: &mut PitchShifter, host: &mut Host| {
+            let run = |plugin: &mut FormantShifter, host: &mut Host| {
                 let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
                 plugin.process(&mut Buffer::default(), &mut aux, host);
             };
@@ -469,22 +472,6 @@ mod tests {
                 assert_eq!(host.restarts.get(), 0);
             }
             assert!(host.latency.get().is_some_and(|after| after != before), "the new latency is reported");
-        }
-    }
-
-    /// What a parameter shows can be typed back in and shows the same.
-    #[test]
-    fn every_parameter_text_round_trips() {
-        let params = PitchShifterParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for i in 0..=1000 {
-                // SAFETY: the pointers point into `params`, which outlives this loop.
-                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
-                let back = unsafe { ptr.string_to_normalized_value(&text) }
-                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id} at {i}/1000");
-            }
         }
     }
 }

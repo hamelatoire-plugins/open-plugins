@@ -1,13 +1,10 @@
 use crate::chroma::BINS;
 use crate::key::{self, Key, Mode, Profile, NOTE_NAMES};
 use crate::{DetectorParams, Shared};
-use egui::{
-    self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2,
-};
+use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -112,9 +109,7 @@ impl State {
     }
 
     fn status(&self, holding: bool) -> (&'static str, bool) {
-        let settled = self
-            .best
-            .is_some_and(|(_, since)| self.heard >= SETTLE_SECONDS && self.heard - since >= STABLE_SECONDS);
+        let settled = self.best.is_some_and(|(_, since)| self.heard >= SETTLE_SECONDS && self.heard - since >= STABLE_SECONDS);
         let text = if holding {
             "Holding"
         } else if self.best.is_none() {
@@ -136,22 +131,12 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<DetectorParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DetectorParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        DetectorEditor {
-            params,
-            shared,
-            gui: None,
-            state: State::default(),
-        },
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        DetectorEditor { params, shared, gui: None, state: State::default() },
     )
 }
 
@@ -196,32 +181,27 @@ impl NiceEguiApp for DetectorEditor {
         state.take(shared);
         state.update(params.profile.value(), dt);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, setter, params, shared, state);
-                    ui.add_space(6.0);
-                    strip(ui, setter, params, state);
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, setter, params, shared, state);
+                ui.add_space(6.0);
+                strip(ui, setter, params, state);
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    let wheel_size = full.height().min(full.width() * 0.45);
-                    let wheel_rect = Rect::from_min_size(
-                        Pos2::new(full.right() - wheel_size, full.top()),
-                        Vec2::splat(wheel_size),
-                    );
-                    let left = Rect::from_min_max(full.min, Pos2::new(wheel_rect.left() - 10.0, full.bottom()));
-                    let key_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.top() + 226.0));
-                    let chroma_rect = Rect::from_min_max(Pos2::new(left.left(), key_rect.bottom() + 10.0), left.max);
-                    ui.allocate_rect(full, Sense::hover());
+                let full = ui.available_rect_before_wrap();
+                let wheel_size = full.height().min(full.width() * 0.45);
+                let wheel_rect = Rect::from_min_size(Pos2::new(full.right() - wheel_size, full.top()), Vec2::splat(wheel_size));
+                let left = Rect::from_min_max(full.min, Pos2::new(wheel_rect.left() - 10.0, full.bottom()));
+                let key_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.top() + 226.0));
+                let chroma_rect = Rect::from_min_max(Pos2::new(left.left(), key_rect.bottom() + 10.0), left.max);
+                ui.allocate_rect(full, Sense::hover());
 
-                    let holding = shared.hold.load(Ordering::Relaxed);
-                    key_panel(ui, key_rect, state, holding);
-                    chroma_panel(ui, chroma_rect, state);
-                    wheel(ui, wheel_rect, state);
-                });
+                let holding = shared.hold.load(Ordering::Relaxed);
+                key_panel(ui, key_rect, state, holding);
+                chroma_panel(ui, chroma_rect, state);
+                wheel(ui, wheel_rect, state);
             });
+        });
     }
 }
 
@@ -244,11 +224,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, sha
         {
             shared.hold.store(!holding, Ordering::Relaxed);
         }
-        if ui
-            .button("⟲ Reset")
-            .on_hover_text("Forgets everything heard so far. Use it before playing another song.")
-            .clicked()
-        {
+        if ui.button("⟲ Reset").on_hover_text("Forgets everything heard so far. Use it before playing another song.").clicked() {
             shared.reset.store(true, Ordering::Relaxed);
             *state = State::default();
         }
@@ -293,12 +269,8 @@ fn strip(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, state
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
     ui.painter().rect_filled(rect, 6.0, PANEL);
     let cell = rect.width() / 3.0;
-    let area = |i: usize| {
-        Rect::from_min_size(
-            Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0),
-            Vec2::new(cell - 20.0, 48.0),
-        )
-    };
+    let area =
+        |i: usize| Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 48.0));
     knob(ui, setter, &params.window, "WINDOW", area(0));
 
     let heard = state.heard as u32;
@@ -375,13 +347,7 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
 
     let text_x = knob_rect.right() + 10.0;
     painter.text(Pos2::new(text_x, area.center().y - 2.0), Align2::LEFT_BOTTOM, label, FontId::proportional(15.0), TEXT);
-    painter.text(
-        Pos2::new(text_x, area.center().y + 2.0),
-        Align2::LEFT_TOP,
-        param.to_string(),
-        FontId::proportional(14.0),
-        LABEL,
-    );
+    painter.text(Pos2::new(text_x, area.center().y + 2.0), Align2::LEFT_TOP, param.to_string(), FontId::proportional(14.0), LABEL);
 }
 
 /// The key in large type, what it's related to, how sure the detector is, and the runners-up.
@@ -394,13 +360,7 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
 
     let Some(key) = state.key() else {
         painter.text(Pos2::new(left, rect.top() + 14.0), Align2::LEFT_TOP, "KEY", FontId::proportional(13.0), LABEL);
-        painter.text(
-            Pos2::new(left, rect.top() + 30.0),
-            Align2::LEFT_TOP,
-            "—",
-            FontId::proportional(60.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(left, rect.top() + 30.0), Align2::LEFT_TOP, "—", FontId::proportional(60.0), LABEL);
         painter.text(
             Pos2::new(left, rect.top() + 118.0),
             Align2::LEFT_TOP,
@@ -408,25 +368,13 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
             FontId::proportional(15.0),
             LABEL,
         );
-        painter.text(
-            Pos2::new(left, rect.top() + 142.0),
-            Align2::LEFT_TOP,
-            status,
-            FontId::proportional(14.0),
-            ACCENT,
-        );
+        painter.text(Pos2::new(left, rect.top() + 142.0), Align2::LEFT_TOP, status, FontId::proportional(14.0), ACCENT);
         return;
     };
 
     painter.text(Pos2::new(left, rect.top() + 14.0), Align2::LEFT_TOP, "KEY", FontId::proportional(13.0), LABEL);
     let color = if state.heard < SETTLE_SECONDS { TEXT.gamma_multiply(0.6) } else { Color32::WHITE };
-    let name = painter.text(
-        Pos2::new(left, rect.top() + 30.0),
-        Align2::LEFT_TOP,
-        key.name(),
-        FontId::proportional(56.0),
-        color,
-    );
+    let name = painter.text(Pos2::new(left, rect.top() + 30.0), Align2::LEFT_TOP, key.name(), FontId::proportional(56.0), color);
     painter.text(
         Pos2::new(name.right() + 14.0, name.bottom() - 10.0),
         Align2::LEFT_BOTTOM,
@@ -473,13 +421,7 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
         let x = left + column * i as f32;
         let width = column - 18.0;
         painter.text(Pos2::new(x, y + 20.0), Align2::LEFT_TOP, other.name(), FontId::proportional(16.0), TEXT);
-        painter.text(
-            Pos2::new(x + width, y + 21.0),
-            Align2::RIGHT_TOP,
-            other.wheel_code(),
-            FontId::proportional(14.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(x + width, y + 21.0), Align2::RIGHT_TOP, other.wheel_code(), FontId::proportional(14.0), LABEL);
         let bar = Rect::from_min_size(Pos2::new(x, y + 42.0), Vec2::new(width, 4.0));
         painter.rect_filled(bar, 2.0, GRID);
         let fill = (score / best_score).clamp(0.0, 1.0);
@@ -492,17 +434,8 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
 fn chroma_panel(ui: &egui::Ui, rect: Rect, state: &State) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 6.0, PANEL);
-    painter.text(
-        Pos2::new(rect.left() + 18.0, rect.top() + 12.0),
-        Align2::LEFT_TOP,
-        "NOTES HEARD",
-        FontId::proportional(13.0),
-        LABEL,
-    );
-    let plot = Rect::from_min_max(
-        Pos2::new(rect.left() + 18.0, rect.top() + 36.0),
-        Pos2::new(rect.right() - 18.0, rect.bottom() - 26.0),
-    );
+    painter.text(Pos2::new(rect.left() + 18.0, rect.top() + 12.0), Align2::LEFT_TOP, "NOTES HEARD", FontId::proportional(13.0), LABEL);
+    let plot = Rect::from_min_max(Pos2::new(rect.left() + 18.0, rect.top() + 36.0), Pos2::new(rect.right() - 18.0, rect.bottom() - 26.0));
     if plot.height() < 20.0 {
         return;
     }
@@ -525,10 +458,8 @@ fn chroma_panel(ui: &egui::Ui, rect: Rect, state: &State) {
         painter.rect_filled(Rect::from_min_max(Pos2::new(column.left(), top), column.max), 3.0, color);
         let live_y = column.bottom() - column.height() * state.live[pc];
         if state.live[pc] > 0.02 {
-            painter.line_segment(
-                [Pos2::new(column.left(), live_y), Pos2::new(column.right(), live_y)],
-                Stroke::new(2.0_f32, Color32::WHITE),
-            );
+            painter
+                .line_segment([Pos2::new(column.left(), live_y), Pos2::new(column.right(), live_y)], Stroke::new(2.0_f32, Color32::WHITE));
         }
         painter.text(
             Pos2::new(column.center().x, plot.bottom() + 6.0),

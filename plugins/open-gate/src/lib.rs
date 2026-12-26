@@ -3,13 +3,13 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
+pub mod accessibility;
 pub mod dsp;
 mod editor;
-pub mod presets;
-pub mod update_check;
 #[cfg(test)]
 mod host_tests;
-pub mod accessibility;
+pub mod presets;
+pub mod update_check;
 
 use dsp::{Gate, Settings, HPF_OFF_HZ, LPF_OFF_HZ, MAX_CHANNELS, MAX_LOOKAHEAD_MS, RANGE_MIN_DB};
 
@@ -163,8 +163,11 @@ fn parse_range(text: &str) -> Option<f32> {
     }
 }
 
+/// Text to a value, as `with_string_to_value` takes it.
+type ReadText = Arc<dyn Fn(&str) -> Option<f32> + Send + Sync>;
+
 /// Reads what `format_hz` writes: Off, "800 Hz" or "1.50 kHz".
-fn parse_hz(off: f32) -> Arc<dyn Fn(&str) -> Option<f32> + Send + Sync> {
+fn parse_hz(off: f32) -> ReadText {
     Arc::new(move |text| {
         let text = text.trim();
         if text.eq_ignore_ascii_case("off") {
@@ -201,13 +204,9 @@ fn format_ms(ms: f32) -> String {
 }
 
 fn time(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
-    FloatParam::new(
-        name,
-        default,
-        FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) },
-    )
-    .with_value_to_string(Arc::new(format_ms))
-    .with_string_to_value(Arc::new(|s| s.trim().trim_end_matches("ms").trim().parse().ok()))
+    FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
+        .with_value_to_string(Arc::new(format_ms))
+        .with_string_to_value(Arc::new(|s| s.trim().trim_end_matches("ms").trim().parse().ok()))
 }
 
 impl Default for GateParams {
@@ -219,9 +218,7 @@ impl Default for GateParams {
             threshold: FloatParam::new("Threshold", -40.0, FloatRange::Linear { min: -80.0, max: 0.0 })
                 .with_step_size(0.1)
                 .with_unit(" dB"),
-            hysteresis: FloatParam::new("Hysteresis", 6.0, FloatRange::Linear { min: 0.0, max: 24.0 })
-                .with_step_size(0.1)
-                .with_unit(" dB"),
+            hysteresis: FloatParam::new("Hysteresis", 6.0, FloatRange::Linear { min: 0.0, max: 24.0 }).with_step_size(0.1).with_unit(" dB"),
             range: FloatParam::new(
                 "Range",
                 RANGE_MIN_DB,
@@ -230,14 +227,10 @@ impl Default for GateParams {
             .with_step_size(0.1)
             .with_value_to_string(Arc::new(format_range))
             .with_string_to_value(Arc::new(parse_range)),
-            ratio: FloatParam::new(
-                "Ratio",
-                2.0,
-                FloatRange::Skewed { min: 1.0, max: 20.0, factor: FloatRange::skew_factor(-1.5) },
-            )
-            .with_step_size(0.01)
-            .with_value_to_string(Arc::new(|r| format!("1:{r:.2}")))
-            .with_string_to_value(Arc::new(|s| s.trim().trim_start_matches("1:").parse().ok())),
+            ratio: FloatParam::new("Ratio", 2.0, FloatRange::Skewed { min: 1.0, max: 20.0, factor: FloatRange::skew_factor(-1.5) })
+                .with_step_size(0.01)
+                .with_value_to_string(Arc::new(|r| format!("1:{r:.2}")))
+                .with_string_to_value(Arc::new(|s| s.trim().trim_start_matches("1:").parse().ok())),
             attack: time("Attack", 1.0, 0.0, 100.0),
             hold: time("Hold", 20.0, 0.0, 1000.0),
             release: time("Release", 100.0, 1.0, 2000.0),
@@ -347,11 +340,7 @@ impl Default for GatePlugin {
         let plugin = Self {
             params: Arc::new(GateParams::default()),
             shared: Arc::new(Shared {
-                history: Mutex::new(History {
-                    columns: vec![Column::default(); HISTORY_COLUMNS],
-                    next: 0,
-                    written: 0,
-                }),
+                history: Mutex::new(History { columns: vec![Column::default(); HISTORY_COLUMNS], next: 0, written: 0 }),
                 open: AtomicBool::new(false),
                 gain_db: AtomicF32::new(0.0),
                 latency: AtomicU32::new(0),
@@ -403,26 +392,14 @@ impl Plugin for GatePlugin {
             main_input_channels: NonZeroU32::new(2),
             main_output_channels: NonZeroU32::new(2),
             aux_input_ports: &[new_nonzero_u32(2)],
-            names: PortNames {
-                layout: Some("Stereo"),
-                main_input: None,
-                main_output: None,
-                aux_inputs: &["Sidechain"],
-                aux_outputs: &[],
-            },
+            names: PortNames { layout: Some("Stereo"), main_input: None, main_output: None, aux_inputs: &["Sidechain"], aux_outputs: &[] },
             ..AudioIOLayout::const_default()
         },
         AudioIOLayout {
             main_input_channels: NonZeroU32::new(1),
             main_output_channels: NonZeroU32::new(1),
             aux_input_ports: &[new_nonzero_u32(1)],
-            names: PortNames {
-                layout: Some("Mono"),
-                main_input: None,
-                main_output: None,
-                aux_inputs: &["Sidechain"],
-                aux_outputs: &[],
-            },
+            names: PortNames { layout: Some("Mono"), main_input: None, main_output: None, aux_inputs: &["Sidechain"], aux_outputs: &[] },
             ..AudioIOLayout::const_default()
         },
     ];
@@ -466,12 +443,7 @@ impl Plugin for GatePlugin {
         self.pending.clear();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut gate) = self.gate.take() else {
             return ProcessStatus::Normal;
         };
@@ -536,23 +508,16 @@ impl Plugin for GatePlugin {
 
 impl ClapPlugin for GatePlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.gate";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A noise gate and downward expander with sidechain, hold and lookahead");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A noise gate and downward expander with sidechain, hold and lookahead");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Gate,
-        ClapFeature::Expander,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Gate, ClapFeature::Expander, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for GatePlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireGate1";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
 }
 
 nice_export_clap!(GatePlugin);
@@ -635,10 +600,7 @@ mod tests {
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!presets::KEPT.contains(&id), "{}: sets kept {id}", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
                 assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }

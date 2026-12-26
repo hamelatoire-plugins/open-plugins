@@ -41,13 +41,9 @@ impl Default for SpringParams {
     fn default() -> Self {
         Self {
             mix: percent("Mix", 0.3),
-            decay: FloatParam::new(
-                "Decay",
-                2.0,
-                FloatRange::Skewed { min: 0.3, max: 8.0, factor: FloatRange::skew_factor(-2.0) },
-            )
-            .with_unit(" s")
-            .with_value_to_string(formatters::v2s_f32_rounded(2)),
+            decay: FloatParam::new("Decay", 2.0, FloatRange::Skewed { min: 0.3, max: 8.0, factor: FloatRange::skew_factor(-2.0) })
+                .with_unit(" s")
+                .with_value_to_string(formatters::v2s_f32_rounded(2)),
             tension: percent("Tension", 0.5),
             drip: percent("Drip", 0.3),
             low_cut: FloatParam::new(
@@ -66,14 +62,10 @@ impl Default for SpringParams {
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_unit(" Hz")
             .with_value_to_string(formatters::v2s_f32_rounded(0)),
-            output: FloatParam::new(
-                "Output",
-                0.0,
-                FloatRange::Linear { min: -24.0, max: 6.0 },
-            )
-            .with_smoother(SmoothingStyle::Linear(30.0))
-            .with_unit(" dB")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 6.0 })
+                .with_smoother(SmoothingStyle::Linear(30.0))
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -140,12 +132,7 @@ impl Plugin for OpenSpringReverb {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -157,9 +144,9 @@ impl Plugin for OpenSpringReverb {
             let output = util::db_to_gain(params.output.smoothed.next());
             let channels = frame.len().min(MAX_CHANNELS);
             let mut input = [0.0f32; MAX_CHANNELS];
-            for c in 0..channels {
+            for (input, sample) in input.iter_mut().zip(frame.iter_mut()) {
                 // Non-finite input is silence, on the dry path too.
-                input[c] = frame.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
+                *input = if sample.is_finite() { *sample } else { 0.0 };
             }
             let wet = engine.process(low_cut, high_cut, &input[..channels]);
             for c in 0..channels {
@@ -175,12 +162,10 @@ impl Plugin for OpenSpringReverb {
 
 impl ClapPlugin for OpenSpringReverb {
     const CLAP_ID: &'static str = "com.hamelatoire.spring-reverb";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A spring reverb: a spring tank's chirp and drip, with the low end kept dry");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A spring reverb: a spring tank's chirp and drip, with the low end kept dry");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] =
-        &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Stereo];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenSpringReverb {
