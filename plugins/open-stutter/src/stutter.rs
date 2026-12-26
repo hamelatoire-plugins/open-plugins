@@ -44,15 +44,7 @@ impl Biquad {
         let alpha = sin * FRAC_1_SQRT_2; // Q = 1/sqrt(2)
         let a0 = 1.0 + alpha;
         let b0 = (1.0 - cos) * 0.5 / a0;
-        Self {
-            b0,
-            b1: (1.0 - cos) / a0,
-            b2: b0,
-            a1: -2.0 * cos / a0,
-            a2: (1.0 - alpha) / a0,
-            z1: 0.0,
-            z2: 0.0,
-        }
+        Self { b0, b1: (1.0 - cos) / a0, b2: b0, a1: -2.0 * cos / a0, a2: (1.0 - alpha) / a0, z1: 0.0, z2: 0.0 }
     }
 
     /// The matching high-pass (RBJ cookbook), Butterworth Q.
@@ -62,15 +54,7 @@ impl Biquad {
         let alpha = sin * FRAC_1_SQRT_2;
         let a0 = 1.0 + alpha;
         let b0 = (1.0 + cos) * 0.5 / a0;
-        Self {
-            b0,
-            b1: -(1.0 + cos) / a0,
-            b2: b0,
-            a1: -2.0 * cos / a0,
-            a2: (1.0 - alpha) / a0,
-            z1: 0.0,
-            z2: 0.0,
-        }
+        Self { b0, b1: -(1.0 + cos) / a0, b2: b0, a1: -2.0 * cos / a0, a2: (1.0 - alpha) / a0, z1: 0.0, z2: 0.0 }
     }
 
     fn process(&mut self, x: f32) -> f32 {
@@ -216,11 +200,7 @@ impl Stutter {
         }
         let gate_open = settings.on && self.phase < settings.gate.clamp(0.0, 1.0) * step;
         let target = if gate_open { settings.mix.clamp(0.0, 1.0) } else { 0.0 };
-        self.amount = if self.amount < target {
-            (self.amount + fade_step).min(target)
-        } else {
-            (self.amount - fade_step).max(target)
-        };
+        self.amount = if self.amount < target { (self.amount + fade_step).min(target) } else { (self.amount - fade_step).max(target) };
 
         for c in 0..channels {
             let x = frame[c];
