@@ -1,13 +1,13 @@
 # Roadmap: moving the family in
 
-The plan for bringing every `open-*` plugin into this repository. The ADRs say why; this says what's left and in what order. The pull request that does an item deletes it and adds it to its stage's "Done" line; anything worth knowing about it goes in an ADR or a test.
+The plan for bringing every `open-*` plugin into this repository. The ADRs say why; this says what's left and in what order. The pull request that does an item deletes it and adds it to its stage's "Done" line; anything worth knowing about it goes in an ADR or a test. The [project board](https://github.com/orgs/hamelatoire-plugins/projects/1) has a card for each open item: update it with every change here (`AGENTS.md`).
 
 ## 0. Before the first plugin
 
 Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`.
 
 - [ ] The release App exists and has released Open De-Esser. Install it on the 16 release homes it doesn't cover yet (yours to do): open-compressor, open-multiband-compressor, open-channel-strip, open-chorus, open-flanger, open-phaser, open-vibrato, open-ring-modulator, open-pitch-shifter, open-pitch-to-midi, open-guitar-tuner, open-bitcrusher, open-ir-loader, open-nam-player, open-auto-pitch and open-bass-pedalboard (ADR 0013).
-- [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, but the bundle hasn't picked it up, and its release home still has its workflows and `dependabot.yml` (ADR 0013).
+- [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, and bundle 0.3.11 includes it (26 December 2026), but its release home still has its workflows and `dependabot.yml` (ADR 0013).
 - [ ] Release homes for the plugins with no repository, before their first release: open-amp-drive, open-octaver, open-correlation-meter, open-convolution-reverb, open-tap-tempo-midi-clock and open-tape-stop have no repository yet (ADR 0013).
 
 ## 1. Empty and one-commit repositories
@@ -85,3 +85,7 @@ New features for plugins already here. They aren't part of the move and can be d
   - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
   - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
+- [ ] Look up whether a sample finder is worth building: a plugin and app that scans sample folders, tags each sound, and finds and previews it. It waits for a good way to tag sounds by what they are, such as snare or pluck. This item is the research, not the plugin:
+  - Find sound-tagging models and try them on real samples, single hits as well as loops. One that fits has a GPL-compatible licence, for its weights too, runs on the user's computer and is small enough to ship.
+  - Find out whether a sample can be dragged from the plugin's window into a host, which the window toolkit can't do today.
+  - Write down what was found and the decision, to build it or not, in an ADR.
