@@ -227,7 +227,7 @@ class Dry(unittest.TestCase):
     def test_a_plugin_whose_tags_were_never_pushed_here_cannot_go_back_to_the_first_version(self):
         self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
         self.home("open-a", [release(OTHER, version="0.7.0")])
-        self.assertEqual(self.plan()["open-a"], "0.1.0")
+        self.assertIn("open-a (v0.7.0)", self.refused(self.plan))
         self.assertIn("v0.7.0", self.refused(self.publish, "open-a", "0.1.0"))
         self.assertEqual(len(self.home("open-a")), 1)
 
@@ -292,6 +292,27 @@ class Dry(unittest.TestCase):
         (self.stub / "down").touch()
         self.assertIn("502", self.refused(self.plan))
         self.assertIn("502", self.refused(self.publish, "open-a", "0.1.1"))
+
+    def test_a_plugin_released_before_but_with_no_tag_here_stops_the_plan(self):
+        self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
+        self.home("open-a", [release(OTHER, version=v) for v in ("0.9.0", "0.10.0", "0.1.0")])
+        self.assertIn("open-a (v0.10.0)", self.refused(self.plan))
+
+    def test_a_first_release_that_stopped_before_its_tag_can_be_planned_again(self):
+        self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
+        self.home("open-a", [])
+        self.assertEqual(self.plan()["open-a"], "0.1.0")
+        self.publish("open-a", "0.1.0")
+        self.assertEqual(self.plan()["open-a"], "0.1.0")
+
+    def test_a_plugin_with_no_release_home_yet_doesnt_stop_the_others(self):
+        self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
+        (self.stub / "open-a.json").unlink()
+        self.assertEqual(self.plan(), {"open-a": "0.1.0", "open-b": "0.1.1"})
+
+    def test_a_release_home_that_cant_be_looked_up_stops_the_plan(self):
+        (self.stub / "down").touch()
+        self.assertIn("502", self.refused(release_plan.untagged_release, "owner/open-a", SOURCE, COMMIT))
 
     def test_a_push_with_no_pull_request_or_no_release_label_releases_nothing(self):
         self.pulls()
