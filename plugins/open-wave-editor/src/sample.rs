@@ -397,8 +397,7 @@ impl Sample {
         let mut last = usize::MAX;
         for b in 1..n {
             let before = env[b.saturating_sub(8)..b].iter().sum::<f32>() / b.min(8) as f32;
-            if env[b] > before * ratio + global * 1e-4 && env[b] > global * 0.01 && (last == usize::MAX || b - last >= min_gap)
-            {
+            if env[b] > before * ratio + global * 1e-4 && env[b] > global * 0.01 && (last == usize::MAX || b - last >= min_gap) {
                 out.push(b * hop);
                 last = b;
             }
