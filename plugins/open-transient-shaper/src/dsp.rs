@@ -60,13 +60,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            attack_time_ms: 20.0,
-            sustain_time_ms: 200.0,
-            lookahead_ms: 0.0,
-            link: 1.0,
-            clip: false,
-        }
+        Self { attack_time_ms: 20.0, sustain_time_ms: 200.0, lookahead_ms: 0.0, link: 1.0, clip: false }
     }
 }
 
@@ -87,13 +81,7 @@ pub struct Amounts {
 
 impl Default for Amounts {
     fn default() -> Self {
-        Self {
-            attack: 0.0,
-            sustain: 0.0,
-            input_gain: 1.0,
-            output_gain: 1.0,
-            mix: 1.0,
-        }
+        Self { attack: 0.0, sustain: 0.0, input_gain: 1.0, output_gain: 1.0, mix: 1.0 }
     }
 }
 
@@ -227,9 +215,7 @@ impl Shaper {
             attack_pair_release: 0.0,
             fast_release: 0.0,
             slow_release: 0.0,
-            block_len: ((DETECTOR_MS / 1000.0 * sample_rate) / DETECTOR_BLOCKS as f32)
-                .round()
-                .max(1.0) as usize,
+            block_len: ((DETECTOR_MS / 1000.0 * sample_rate) / DETECTOR_BLOCKS as f32).round().max(1.0) as usize,
         };
         let settings = shaper.settings;
         shaper.settings.attack_time_ms = f32::NAN; // forces everything to be computed
@@ -241,9 +227,7 @@ impl Shaper {
     /// The lookahead in samples for these settings: the latency to report.
     pub fn latency_for(&self, settings: &Settings) -> usize {
         let max = self.channels[0].delay.len() - 1;
-        ((settings.lookahead_ms.clamp(0.0, MAX_LOOKAHEAD_MS) / 1000.0 * self.sample_rate).round()
-            as usize)
-            .min(max)
+        ((settings.lookahead_ms.clamp(0.0, MAX_LOOKAHEAD_MS) / 1000.0 * self.sample_rate).round() as usize).min(max)
     }
 
     pub fn latency(&self) -> usize {
@@ -299,38 +283,22 @@ impl Shaper {
 
         let len = self.channels[0].delay.len();
         let read = (self.write + len - self.lookahead) % len;
-        let mut frame = Frame {
-            input: 0.0,
-            output: 0.0,
-            gain_db: 0.0,
-        };
+        let mut frame = Frame { input: 0.0, output: 0.0, gain_db: 0.0 };
         for c in 0..n {
             let channel = &mut self.channels[c];
             let level = levels[c] + link * (loudest - levels[c]);
 
-            let af = channel
-                .attack_fast
-                .push(level, self.fast_attack, self.attack_pair_release);
-            let as_ = channel
-                .attack_slow
-                .push(level, self.slow_attack, self.attack_pair_release);
-            let sf = channel
-                .sustain_fast
-                .push(level, self.fast_attack, self.fast_release);
-            let ss = channel
-                .sustain_slow
-                .push(level, self.fast_attack, self.slow_release);
+            let af = channel.attack_fast.push(level, self.fast_attack, self.attack_pair_release);
+            let as_ = channel.attack_slow.push(level, self.slow_attack, self.attack_pair_release);
+            let sf = channel.sustain_fast.push(level, self.fast_attack, self.fast_release);
+            let ss = channel.sustain_slow.push(level, self.fast_attack, self.slow_release);
             let transient = (db_of_gain(af) - db_of_gain(as_)).clamp(0.0, MAX_DIFF_DB);
             let tail = (db_of_gain(ss) - db_of_gain(sf)).clamp(0.0, MAX_DIFF_DB);
             let gain_db = attack * transient + sustain * tail;
 
             channel.delay[self.write] = audio[c];
             let dry = channel.delay[read];
-            let wet = if gain_db == 0.0 {
-                dry
-            } else {
-                dry * gain_of_db(gain_db)
-            };
+            let wet = if gain_db == 0.0 { dry } else { dry * gain_of_db(gain_db) };
             let mut out = (dry + mix * (wet - dry)) * amounts.output_gain;
             if s.clip {
                 out = soft_clip(out);
@@ -381,31 +349,17 @@ mod tests {
 
     /// 200 ms of silence, then a 1 kHz sine at `amp` for 400 ms, then 200 ms of silence.
     fn gated_sine(amp: f32) -> Vec<f32> {
-        (0..ms(800.0))
-            .map(|i| {
-                if (ms(200.0)..ms(600.0)).contains(&i) {
-                    sine(i - ms(200.0), 1000.0, amp)
-                } else {
-                    0.0
-                }
-            })
-            .collect()
+        (0..ms(800.0)).map(|i| if (ms(200.0)..ms(600.0)).contains(&i) { sine(i - ms(200.0), 1000.0, amp) } else { 0.0 }).collect()
     }
 
     fn shaped(attack: f32, sustain: f32) -> Amounts {
-        Amounts {
-            attack,
-            sustain,
-            ..Amounts::default()
-        }
+        Amounts { attack, sustain, ..Amounts::default() }
     }
 
     #[test]
     fn neutral_settings_pass_audio_untouched() {
         let mut shaper = Shaper::new(SR);
-        let input: Vec<f32> = (0..ms(500.0))
-            .map(|i| sine(i, 440.0, 0.5) + sine(i, 3000.0, 0.2))
-            .collect();
+        let input: Vec<f32> = (0..ms(500.0)).map(|i| sine(i, 440.0, 0.5) + sine(i, 3000.0, 0.2)).collect();
         let (out, gains) = run(&mut shaper, &input, &Amounts::default());
         assert_eq!(out, input);
         assert!(gains.iter().all(|&g| g == 0.0));
@@ -420,10 +374,7 @@ mod tests {
             // After the onset has passed, the followers agree and the gain is 0 dB.
             let settled = &gains[ms(1000.0)..];
             let worst = settled.iter().fold(0.0f32, |a, &b| a.max(b.abs()));
-            assert!(
-                worst < 0.01,
-                "attack {attack} sustain {sustain}: {worst} dB on a steady tone"
-            );
+            assert!(worst < 0.01, "attack {attack} sustain {sustain}: {worst} dB on a steady tone");
         }
     }
 
@@ -435,20 +386,9 @@ mod tests {
         let (out, gains) = run(&mut shaper, &input, &shaped(1.0, 0.0));
         let onset = peak(&out[ms(200.0)..ms(210.0)]);
         let late = peak(&out[ms(500.0)..ms(600.0)]);
-        assert!(
-            db_of_gain(onset / steady) > 6.0,
-            "onset only {} dB up",
-            db_of_gain(onset / steady)
-        );
-        assert!(
-            (db_of_gain(late / steady)).abs() < 0.05,
-            "late part moved {} dB",
-            db_of_gain(late / steady)
-        );
-        assert!(
-            gains.iter().all(|&g| g >= 0.0),
-            "a positive attack only ever boosts"
-        );
+        assert!(db_of_gain(onset / steady) > 6.0, "onset only {} dB up", db_of_gain(onset / steady));
+        assert!((db_of_gain(late / steady)).abs() < 0.05, "late part moved {} dB", db_of_gain(late / steady));
+        assert!(gains.iter().all(|&g| g >= 0.0), "a positive attack only ever boosts");
     }
 
     #[test]
@@ -458,11 +398,7 @@ mod tests {
         let (out, gains) = run(&mut shaper, &input, &shaped(-1.0, 0.0));
         // Skip the very first cycle: without lookahead the detector needs a moment to see it.
         let onset = peak(&out[ms(201.0)..ms(205.0)]);
-        assert!(
-            db_of_gain(onset / 0.25) < -6.0,
-            "onset only {} dB down",
-            db_of_gain(onset / 0.25)
-        );
+        assert!(db_of_gain(onset / 0.25) < -6.0, "onset only {} dB down", db_of_gain(onset / 0.25));
         assert!(gains.iter().all(|&g| g <= 0.0));
         let late = peak(&out[ms(500.0)..ms(600.0)]);
         assert!((db_of_gain(late / 0.25)).abs() < 0.05);
@@ -472,28 +408,18 @@ mod tests {
     fn lookahead_catches_the_first_cycle() {
         let input = gated_sine(0.25);
         let mut shaper = Shaper::new(SR);
-        shaper.set(&Settings {
-            lookahead_ms: 2.0,
-            ..Settings::default()
-        });
+        shaper.set(&Settings { lookahead_ms: 2.0, ..Settings::default() });
         let latency = shaper.latency();
         assert_eq!(latency, ms(2.0));
         let (out, _) = run(&mut shaper, &input, &shaped(-1.0, 0.0));
         let onset = peak(&out[ms(200.0) + latency..ms(201.0) + latency]);
-        assert!(
-            db_of_gain(onset / 0.25) < -10.0,
-            "first cycle {} dB",
-            db_of_gain(onset / 0.25)
-        );
+        assert!(db_of_gain(onset / 0.25) < -10.0, "first cycle {} dB", db_of_gain(onset / 0.25));
     }
 
     #[test]
     fn lookahead_delays_the_audio_by_the_reported_latency() {
         let mut shaper = Shaper::new(SR);
-        shaper.set(&Settings {
-            lookahead_ms: 3.0,
-            ..Settings::default()
-        });
+        shaper.set(&Settings { lookahead_ms: 3.0, ..Settings::default() });
         let latency = shaper.latency();
         let mut input = vec![0.0; 1000];
         input[10] = 1.0;
@@ -512,10 +438,7 @@ mod tests {
         // 40 dB apart, but the hit rises out of the floor by more than the cap either way, so the
         // gain curves match.
         for (i, (a, b)) in g_loud.iter().zip(&g_quiet).enumerate() {
-            assert!(
-                (a - b).abs() < 0.05,
-                "sample {i}: {a} dB loud vs {b} dB quiet"
-            );
+            assert!((a - b).abs() < 0.05, "sample {i}: {a} dB loud vs {b} dB quiet");
         }
     }
 
@@ -551,16 +474,7 @@ mod tests {
     fn mix_at_zero_is_dry() {
         let input = gated_sine(0.3);
         let mut shaper = Shaper::new(SR);
-        let (out, _) = run(
-            &mut shaper,
-            &input,
-            &Amounts {
-                attack: 1.0,
-                sustain: -1.0,
-                mix: 0.0,
-                ..Amounts::default()
-            },
-        );
+        let (out, _) = run(&mut shaper, &input, &Amounts { attack: 1.0, sustain: -1.0, mix: 0.0, ..Amounts::default() });
         assert_eq!(out, input);
     }
 
@@ -568,11 +482,7 @@ mod tests {
     fn input_and_output_gain_cancel_at_neutral() {
         let input = gated_sine(0.3);
         let mut shaper = Shaper::new(SR);
-        let amounts = Amounts {
-            input_gain: gain_of_db(12.0),
-            output_gain: gain_of_db(-12.0),
-            ..Amounts::default()
-        };
+        let amounts = Amounts { input_gain: gain_of_db(12.0), output_gain: gain_of_db(-12.0), ..Amounts::default() };
         let (out, _) = run(&mut shaper, &input, &amounts);
         for (a, b) in out.iter().zip(&input) {
             assert!((a - b).abs() < 1e-5);
@@ -583,19 +493,8 @@ mod tests {
     fn clipper_keeps_boosted_peaks_under_full_scale() {
         let input = gated_sine(0.9);
         let mut shaper = Shaper::new(SR);
-        shaper.set(&Settings {
-            clip: true,
-            ..Settings::default()
-        });
-        let (out, _) = run(
-            &mut shaper,
-            &input,
-            &Amounts {
-                attack: 1.0,
-                output_gain: gain_of_db(6.0),
-                ..Amounts::default()
-            },
-        );
+        shaper.set(&Settings { clip: true, ..Settings::default() });
+        let (out, _) = run(&mut shaper, &input, &Amounts { attack: 1.0, output_gain: gain_of_db(6.0), ..Amounts::default() });
         assert!(peak(&out) <= 1.0);
         // Under the knee it's transparent.
         assert_eq!(soft_clip(0.5), 0.5);
@@ -613,11 +512,7 @@ mod tests {
         let mut max_diff = 0.0f32;
         for i in 0..ms(400.0) {
             // A hit on the left only, with a steady tone on the right.
-            let left = if i >= ms(200.0) {
-                sine(i, 1000.0, 0.5)
-            } else {
-                0.0
-            };
+            let left = if i >= ms(200.0) { sine(i, 1000.0, 0.5) } else { 0.0 };
             let right = sine(i, 1000.0, 0.05);
             let mut a = [left, right];
             shaper.process(&mut a, &amounts);
@@ -629,17 +524,10 @@ mod tests {
 
         // Unlinked, the right channel's steady tone is left alone.
         let mut shaper = Shaper::new(SR);
-        shaper.set(&Settings {
-            link: 0.0,
-            ..Settings::default()
-        });
+        shaper.set(&Settings { link: 0.0, ..Settings::default() });
         let mut right_out = Vec::new();
         for i in 0..ms(400.0) {
-            let left = if i >= ms(200.0) {
-                sine(i, 1000.0, 0.5)
-            } else {
-                0.0
-            };
+            let left = if i >= ms(200.0) { sine(i, 1000.0, 0.5) } else { 0.0 };
             let mut a = [left, sine(i, 1000.0, 0.05)];
             shaper.process(&mut a, &amounts);
             if i >= ms(200.0) {
@@ -652,20 +540,8 @@ mod tests {
     #[test]
     fn no_nans_or_denormals_after_long_silence() {
         let mut shaper = Shaper::new(SR);
-        shaper.set(&Settings {
-            attack_time_ms: 100.0,
-            sustain_time_ms: 2000.0,
-            lookahead_ms: 5.0,
-            link: 0.5,
-            clip: true,
-        });
-        let amounts = Amounts {
-            attack: 1.0,
-            sustain: -1.0,
-            input_gain: gain_of_db(24.0),
-            output_gain: gain_of_db(24.0),
-            mix: 0.5,
-        };
+        shaper.set(&Settings { attack_time_ms: 100.0, sustain_time_ms: 2000.0, lookahead_ms: 5.0, link: 0.5, clip: true });
+        let amounts = Amounts { attack: 1.0, sustain: -1.0, input_gain: gain_of_db(24.0), output_gain: gain_of_db(24.0), mix: 0.5 };
         let mut input = gated_sine(1.0);
         input.extend(std::iter::repeat_n(0.0, ms(20_000.0)));
         input.extend((0..ms(100.0)).map(|i| 1e-30 * sine(i, 100.0, 1.0)));
@@ -678,12 +554,7 @@ mod tests {
             }
         }
         for channel in &shaper.channels {
-            for f in [
-                channel.attack_fast,
-                channel.attack_slow,
-                channel.sustain_fast,
-                channel.sustain_slow,
-            ] {
+            for f in [channel.attack_fast, channel.attack_slow, channel.sustain_fast, channel.sustain_slow] {
                 assert!(f.level.is_normal() && f.level >= LEVEL_FLOOR);
             }
         }
