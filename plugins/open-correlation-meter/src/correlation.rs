@@ -18,12 +18,7 @@ pub struct Correlation {
 
 impl Correlation {
     pub fn new(sample_rate: f64) -> Self {
-        let mut c = Self {
-            coeff: 0.0,
-            lr: 0.0,
-            ll: 0.0,
-            rr: 0.0,
-        };
+        let mut c = Self { coeff: 0.0, lr: 0.0, ll: 0.0, rr: 0.0 };
         c.set_sample_rate(sample_rate);
         c
     }
@@ -109,10 +104,7 @@ mod tests {
             &mut c,
             (0..96_000).map(|i| {
                 let t = i as f64 / SR;
-                (
-                    (2.0 * std::f64::consts::PI * 110.0 * t).sin() as f32,
-                    (2.0 * std::f64::consts::PI * 173.0 * t).sin() as f32,
-                )
+                ((2.0 * std::f64::consts::PI * 110.0 * t).sin() as f32, (2.0 * std::f64::consts::PI * 173.0 * t).sin() as f32)
             }),
         );
         assert!(c.value().abs() < 0.15, "got {}", c.value());

@@ -18,11 +18,7 @@ pub struct CorrelationMeter {
 
 impl Default for CorrelationMeter {
     fn default() -> Self {
-        Self {
-            params: Arc::new(CorrelationParams {}),
-            correlation: None,
-            reading: AtomicF32::new(0.0),
-        }
+        Self { params: Arc::new(CorrelationParams {}), correlation: None, reading: AtomicF32::new(0.0) }
     }
 }
 
@@ -64,12 +60,7 @@ impl Plugin for CorrelationMeter {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(c) = self.correlation.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -93,25 +84,16 @@ impl Plugin for CorrelationMeter {
 
 impl ClapPlugin for CorrelationMeter {
     const CLAP_ID: &'static str = "com.hamelatoire.correlation";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A stereo correlation and true-peak meter");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A stereo correlation and true-peak meter");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Analyzer,
-        ClapFeature::Utility,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Utility, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for CorrelationMeter {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireCorrl";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
-        Vst3SubCategory::Fx,
-        Vst3SubCategory::Analyzer,
-        Vst3SubCategory::Tools,
-    ];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(CorrelationMeter);
