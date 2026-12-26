@@ -70,6 +70,25 @@ class Merge(unittest.TestCase):
         self.assertEqual(released(["plugins/open-chorus/src/lib.rs"], ["release:patch", "release:major"]), [("open-chorus", "2.0.0")])
 
 
+class ReleasedButNotTagged(unittest.TestCase):
+    """A plugin whose old tags were never pushed here has nothing to bump from."""
+
+    def plan(self, at_home, tags=TAGS):
+        changed = ["plugins/open-chorus/src/lib.rs", "plugins/open-guitar-tuner/src/lib.rs"]
+        return [(e["repo"], e["version"]) for e in plan_for_merge(PACKAGES, changed, {"release:patch"}, tags, at_home=at_home.get)]
+
+    def test_it_stops_the_plan_and_names_every_such_plugin(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.plan({"open-chorus": "0.7.0", "open-guitar-tuner": "0.5.0"}, tags=[])
+        self.assertIn("open-chorus (v0.7.0), open-guitar-tuner (v0.5.0)", stopped.exception.code)
+
+    def test_a_plugin_never_released_still_starts_at_0_1_0(self):
+        self.assertEqual(self.plan({}), [("open-chorus", "1.10.1"), ("open-guitar-tuner", "0.1.0")])
+
+    def test_a_plugin_with_tags_is_bumped_without_looking_at_its_release_home(self):
+        self.assertEqual(self.plan({"open-chorus": "1.10.0"})[0], ("open-chorus", "1.10.1"))
+
+
 class DevDependencies(unittest.TestCase):
     """release:all-affected follows what ships. CI's build still follows dev-dependencies."""
 
