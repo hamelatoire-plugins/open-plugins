@@ -4,12 +4,14 @@
     scripts/plugin_installers.py macos   --crates "lofi gate" --out installers [--releases JSON] [--check]
     scripts/plugin_installers.py windows --crates "lofi gate" --out installers
     scripts/plugin_installers.py linux   --crates "lofi gate" --out installers --format deb [--arch aarch64] [--check]
+    scripts/plugin_installers.py app     --crates "tuner" --out installers
 
 Run it after `cargo xtask bundle` (bundle-universal on macOS). For each plugin it prepares the
 plugin's folder (scripts/plugin_root.py), runs whichever of its scripts the platform needs, and
 copies what they made to <out>/<repo>/. On macOS the Audio Units also go back into the
 workspace's bundled folder, so they're in the plugin's macOS zip as before. A plugin without a
-script is skipped for it, so each plugin builds the kinds of asset its last release had.
+script is skipped for it. `app` builds the desktop app of a plugin that has one, for the platform
+it runs on. So each plugin builds the kinds of asset its last release had.
 
 With --check it runs what each plugin's own workflow checked: auval on the Audio Units, one
 bundle in each macOS component package, and installing then removing each Linux package. These
@@ -128,6 +130,12 @@ def windows(info, folder, env, out):
         collect(folder / "target/installer", "*-windows-setup.exe", out)
 
 
+def app(info, folder, env, out):
+    if info["app"]:
+        run(["bash", "installer/app/package.sh"], cwd=folder, env=env)
+        collect(folder / "target/app", "*-app-*", out)
+
+
 INSTALL = {
     "deb": (lambda pkg: ["apt-get", "install", "-y", f"./{pkg}"], lambda repo: ["apt-get", "remove", "-y", repo], "*.deb"),
     "rpm": (lambda pkg: ["dnf", "install", "-y", f"./{pkg}"], lambda repo: ["dnf", "remove", "-y", repo], "*.rpm"),
@@ -180,7 +188,7 @@ def collect(folder, pattern, out):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("platform", choices=["macos", "windows", "linux"])
+    parser.add_argument("platform", choices=["macos", "windows", "linux", "app"])
     parser.add_argument("--crates", required=True, help='the plugins, as "a b" or "-p a -p b"')
     parser.add_argument("--out", type=Path, required=True, help="writes <out>/<repo>/...")
     parser.add_argument("--releases", default="[]", help="the release plan's JSON: released plugins get its version")
@@ -207,6 +215,8 @@ def main(argv=None):
             macos(info, folder, env, version, bundled, out, args.check)
         elif args.platform == "windows":
             windows(info, folder, env, out)
+        elif args.platform == "app":
+            app(info, folder, env, out)
         else:
             linux(info, folder, env, version, out, args.format, args.arch, args.check)
         endgroup()

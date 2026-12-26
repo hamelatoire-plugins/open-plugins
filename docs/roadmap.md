@@ -38,7 +38,7 @@ Move each group, then make its shared crate (ADR 0005).
 
 ## 4. The pedalboard and what it copies from
 
-- [ ] open-guitar-tuner → `crates/pitch-detect`. Its move also needs CI to build `tuner-mic`, a desktop app and not a plugin, and its release archives.
+- [ ] open-guitar-tuner (moved) → `crates/pitch-detect`
 - [ ] open-bitcrusher (moved) → `crates/crusher`
 - [ ] open-nam-player (moved) → `crates/nam`, and its convolver into `crates/convolution`
 - [ ] open-cabinet-simulator's `cabinet.rs` → `crates/cabinet`

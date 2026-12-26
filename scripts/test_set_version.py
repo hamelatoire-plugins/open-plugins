@@ -30,6 +30,13 @@ class SetVersion(unittest.TestCase):
         self.assertEqual(self.manifest("open-a").read_bytes(), MANIFEST.replace(b"0.1.0", b"0.2.0"))
         self.assertEqual(self.manifest("open-b").read_bytes(), MANIFEST.replace(b"0.1.0", b"1.0.0"))
 
+    def test_a_crate_inside_the_plugin_gets_its_version(self):
+        app = self.manifest("open-a").parent / "app/Cargo.toml"
+        app.parent.mkdir()
+        app.write_bytes(MANIFEST)
+        self.stamp(("open-a", "0.2.0"))
+        self.assertEqual(app.read_bytes(), MANIFEST.replace(b"0.1.0", b"0.2.0"))
+
     def test_a_failure_on_any_plugin_fails(self):
         for releases in ([("open-none", "0.2.0"), ("open-a", "0.2.0")], [("open-a", "0.2.0"), ("open-b", "0.2")]):
             with self.assertRaises((SystemExit, FileNotFoundError)):

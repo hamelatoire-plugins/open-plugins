@@ -83,6 +83,11 @@ pub struct PitchShifterParams {
     pub user_preset: Arc<RwLock<String>>,
 }
 
+/// A whole number with its sign. Adding 0.0 turns -0.0 into 0.0, so zero always reads "+0".
+fn signed(v: f32) -> String {
+    format!("{:+.0}", v.round() + 0.0)
+}
+
 fn percent(name: &str, default: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
         .with_smoother(SmoothingStyle::Linear(30.0))
@@ -101,11 +106,11 @@ impl Default for PitchShifterParams {
             )
             .with_step_size(1.0)
             .with_unit(" st")
-            .with_value_to_string(Arc::new(|v| format!("{v:+.0}"))),
+            .with_value_to_string(Arc::new(signed)),
             fine: FloatParam::new("Fine", 0.0, FloatRange::Linear { min: -100.0, max: 100.0 })
                 .with_step_size(1.0)
                 .with_unit(" cents")
-                .with_value_to_string(Arc::new(|v| format!("{v:+.0}"))),
+                .with_value_to_string(Arc::new(signed)),
             grain: FloatParam::new(
                 "Grain size",
                 60.0,
@@ -213,6 +218,15 @@ impl PitchShifter {
     }
 }
 
+/// Tells the host that the latency changed while processing. CLAP only lets a plugin report that
+/// from `activate`, so there it asks for a restart, and `activate` reports the new latency.
+fn latency_changed<P: Plugin>(context: &impl ProcessContext<P>, samples: u32) {
+    match context.plugin_api() {
+        PluginApi::Clap => context.request_restart(),
+        _ => context.set_latency_samples(samples),
+    }
+}
+
 impl Plugin for PitchShifter {
     const NAME: &'static str = "Open Pitch Shifter";
     const VENDOR: &'static str = "hamelatoire";
@@ -285,7 +299,7 @@ impl Plugin for PitchShifter {
         if grain_ms != self.grain_ms {
             self.grain_ms = grain_ms;
             shifter.set_grain_ms(grain_ms);
-            context.set_latency_samples(shifter.latency() as u32);
+            latency_changed(context, shifter.latency() as u32);
             self.publish_latency(&shifter);
         }
         let midi = params.midi.value();
@@ -374,3 +388,104 @@ impl Vst3Plugin for PitchShifter {
 
 nice_export_clap!(PitchShifter);
 nice_export_vst3!(PitchShifter);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sets a parameter the way a host does.
+    fn set_plain<P: Param>(param: &P, value: P::Plain) {
+        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+    }
+
+    /// What the plugin asks of the host.
+    struct Host {
+        api: PluginApi,
+        transport: Transport,
+        latency: std::cell::Cell<Option<u32>>,
+        restarts: std::cell::Cell<u32>,
+    }
+
+    impl ActivateContext<PitchShifter> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute(&self, _task: ()) {}
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    impl ProcessContext<PitchShifter> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            self.api
+        }
+        fn execute_background(&self, _task: ()) {}
+        fn execute_gui(&self, _task: ()) {}
+        fn transport(&self) -> &Transport {
+            &self.transport
+        }
+        fn next_event(&mut self) -> Option<PluginNoteEvent<PitchShifter>> {
+            None
+        }
+        fn try_send_event(&mut self, event: PluginNoteEvent<PitchShifter>) -> Result<(), (PluginNoteEvent<PitchShifter>, nice_plug::context::process::SendEventError)> {
+            Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
+        }
+        fn set_latency_samples(&self, samples: u32) {
+            self.latency.set(Some(samples));
+        }
+        fn request_restart(&self) {
+            self.restarts.set(self.restarts.get() + 1);
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    /// CLAP lets a plugin report a latency change only from `activate`.
+    #[test]
+    fn a_latency_change_while_processing_restarts_a_clap_host() {
+        for api in [PluginApi::Clap, PluginApi::Vst3] {
+            let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
+            let mut plugin = PitchShifter::default();
+            let layout = PitchShifter::AUDIO_IO_LAYOUTS[0];
+            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            assert!(plugin.activate(&layout, &config, &mut host));
+            let before = host.latency.take().expect("activate reports the latency");
+
+            let run = |plugin: &mut PitchShifter, host: &mut Host| {
+                let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+                plugin.process(&mut Buffer::default(), &mut aux, host);
+            };
+            run(&mut plugin, &mut host);
+            assert_eq!((host.latency.get(), host.restarts.get()), (None, 0), "nothing changed");
+
+            set_plain(&plugin.params.grain, 120.0);
+            run(&mut plugin, &mut host);
+            run(&mut plugin, &mut host);
+            if api == PluginApi::Clap {
+                assert_eq!((host.latency.get(), host.restarts.get()), (None, 1), "one restart, and no report from process");
+                assert!(plugin.activate(&layout, &config, &mut host));
+            } else {
+                assert_eq!(host.restarts.get(), 0);
+            }
+            assert!(host.latency.get().is_some_and(|after| after != before), "the new latency is reported");
+        }
+    }
+
+    /// What a parameter shows can be typed back in and shows the same.
+    #[test]
+    fn every_parameter_text_round_trips() {
+        let params = PitchShifterParams::default();
+        for (id, ptr, _) in params.param_map() {
+            for i in 0..=1000 {
+                // SAFETY: the pointers point into `params`, which outlives this loop.
+                let text = unsafe { ptr.normalized_value_to_string(i as f32 / 1000.0, true) };
+                let back = unsafe { ptr.string_to_normalized_value(&text) }
+                    .unwrap_or_else(|| panic!("{id} doesn't parse its own text {text:?}"));
+                let again = unsafe { ptr.normalized_value_to_string(back, true) };
+                assert_eq!(again, text, "{id} at {i}/1000");
+            }
+        }
+    }
+}

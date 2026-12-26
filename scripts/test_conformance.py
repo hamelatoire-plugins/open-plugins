@@ -37,6 +37,7 @@ open-freeze
 open-frequency-shifter
 open-gate
 open-granular-delay
+open-guitar-tuner
 open-ir-loader
 open-key-detector
 open-looper

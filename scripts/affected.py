@@ -2,7 +2,8 @@
 """Which plugins and shared crates a change affects (ADR 0009).
 
 A package is affected when a changed file is in its directory, or when it depends, through a
-path dependency, on an affected package. A change to Cargo.lock affects the packages whose
+path dependency, on an affected package. A crate inside a plugin's directory, such as
+open-guitar-tuner's desktop app, counts as its plugin. A change to Cargo.lock affects the packages whose
 dependencies it changed, direct or not, and one to bundler.toml the plugins whose entries it
 changed; if either can't be compared, it affects everything. Any other change outside every
 package (the root Cargo.toml, xtask/, the build workflow, this script) affects everything. A
@@ -215,6 +216,13 @@ def dependents(packages, names):
     return result
 
 
+def fold(packages, names):
+    """`names` with each crate inside a plugin's directory, such as a desktop app, replaced by its plugin."""
+    plugins = {directory: name for name, (directory, _) in packages.items()}
+    # plugins/<repo>/<app> belongs to the crate at plugins/<repo>.
+    return {plugins["/".join(d.split("/")[:2])] if (d := packages[n][0]).startswith("plugins/") else n for n in names}
+
+
 def affected(packages, changed, versions=None):
     """Returns (everything, set of affected package names) for a list of changed paths.
 
@@ -222,7 +230,7 @@ def affected(packages, changed, versions=None):
     Cargo.lock or bundler.toml affects everything.
     """
     everything, direct = owners(packages, changed, versions)
-    return everything, set(packages) if everything else dependents(packages, direct)
+    return everything, fold(packages, set(packages) if everything else dependents(packages, direct))
 
 
 def split(packages, names):
@@ -245,7 +253,7 @@ def main(argv=None):
     packages = packages_from_metadata(metadata)
 
     if args.all:
-        everything, names = True, set(packages)
+        everything, names = True, fold(packages, set(packages))
         changed = []
     else:
         changed = subprocess.run(["git", "diff", "--name-only", args.base, "HEAD"],

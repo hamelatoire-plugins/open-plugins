@@ -64,6 +64,7 @@ def describe(plugin, root=ROOT):
         "name": name,
         "au": wrapper_codes(cmake, "target_add_auv2_wrapper") if exists("au/build.sh") else None,
         "auv3": wrapper_codes(cmake, "target_add_auv3_wrapper") if exists("au/build-auv3.sh") else None,
+        "app": exists("installer/app/package.sh"),
         "macos_installer": exists("installer/macos/build.sh"),
         "windows_installer": exists("installer/windows/build.ps1"),
         "linux_packages": bool(linux),
