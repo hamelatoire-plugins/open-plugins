@@ -14,8 +14,8 @@ pub mod presets;
 pub mod update_check;
 
 use chorus::{
-    BlockSettings, Character, Chorus, Mode, SampleSettings, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DELAY_MS, MAX_DEPTH_MS,
-    MAX_FEEDBACK, MAX_VOICES, MIN_DELAY_MS,
+    BlockSettings, Character, Chorus, Mode, SampleSettings, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DELAY_MS, MAX_DEPTH_MS, MAX_FEEDBACK,
+    MAX_VOICES, MIN_DELAY_MS,
 };
 use lfo::{Division, Rate};
 
@@ -262,7 +262,11 @@ pub fn hz_to_string(v: f32) -> String {
 /// "Off" for anything that would print as 20.0 Hz, so the text parses back to the same value
 /// (clap-validator's `param-conversions` round-trips it).
 fn low_cut_to_string(v: f32) -> String {
-    if v < LOW_CUT_OFF_HZ + 0.06 { "Off".to_owned() } else { hz_to_string(v) }
+    if v < LOW_CUT_OFF_HZ + 0.06 {
+        "Off".to_owned()
+    } else {
+        hz_to_string(v)
+    }
 }
 
 fn string_to_hz(text: &str) -> Option<f32> {
@@ -309,13 +313,15 @@ impl Default for ChorusParams {
                 .with_smoother(SmoothingStyle::Linear(50.0))
                 .with_unit(" ms")
                 .with_value_to_string(Arc::new(ms_to_string)),
-            delay: FloatParam::new("Delay", 8.0, FloatRange::Skewed { min: MIN_DELAY_MS, max: MAX_DELAY_MS, factor: FloatRange::skew_factor(-1.0) })
-                .with_smoother(SmoothingStyle::Linear(80.0))
-                .with_unit(" ms")
-                .with_value_to_string(Arc::new(ms_to_string)),
-            spread: FloatParam::new("Spread", 90.0, FloatRange::Linear { min: 0.0, max: 180.0 })
-                .with_step_size(1.0)
-                .with_unit("°"),
+            delay: FloatParam::new(
+                "Delay",
+                8.0,
+                FloatRange::Skewed { min: MIN_DELAY_MS, max: MAX_DELAY_MS, factor: FloatRange::skew_factor(-1.0) },
+            )
+            .with_smoother(SmoothingStyle::Linear(80.0))
+            .with_unit(" ms")
+            .with_value_to_string(Arc::new(ms_to_string)),
+            spread: FloatParam::new("Spread", 90.0, FloatRange::Linear { min: 0.0, max: 180.0 }).with_step_size(1.0).with_unit("°"),
             feedback: percent("Feedback", 0.0, -MAX_FEEDBACK, MAX_FEEDBACK),
             low_cut: FloatParam::new(
                 "Low cut",
@@ -465,12 +471,7 @@ impl Plugin for OpenChorus {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -527,12 +528,7 @@ impl ClapPlugin for OpenChorus {
         Some("A stereo chorus with one to four modulated voices, tempo sync, feedback and width");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Chorus,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Chorus, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenChorus {
@@ -674,8 +670,7 @@ mod tests {
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!presets::KEPT.contains(&id), "{}: sets kept parameter {id}", preset.name);
-                let (_, ptr, _) =
-                    map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
                 assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
