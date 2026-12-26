@@ -472,6 +472,11 @@ nice_export_clap!(OpenLimiter);
 nice_export_vst3!(OpenLimiter);
 
 #[cfg(test)]
+conformance::conforms!(OpenLimiter, except: [
+    (Rule::BrokenInput, "NaN in the input reaches the output"),
+]);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

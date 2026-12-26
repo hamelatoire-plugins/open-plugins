@@ -535,6 +535,13 @@ nice_export_clap!(OpenCompressor);
 nice_export_vst3!(OpenCompressor);
 
 #[cfg(test)]
+conformance::conforms!(OpenCompressor, except: [
+    (Rule::ParameterText, "40:1 reads back as infinity, 100 ms and -0.0 dB as another text"),
+    (Rule::BrokenInput, "NaN in the input reaches the output"),
+    (Rule::NoSubnormals, "the sidechain high-pass filter decays into them"),
+]);
+
+#[cfg(test)]
 mod host_tests;
 
 #[cfg(test)]

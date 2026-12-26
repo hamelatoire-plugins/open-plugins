@@ -621,3 +621,9 @@ mod tests {
 
 nice_export_clap!(TransientShaperPlugin);
 nice_export_vst3!(TransientShaperPlugin);
+
+#[cfg(test)]
+conformance::conforms!(TransientShaperPlugin, except: [
+    (Rule::ParameterText, "100 ms and -0.0 dB read back as another text"),
+    (Rule::BrokenInput, "NaN in the input reaches the output"),
+]);

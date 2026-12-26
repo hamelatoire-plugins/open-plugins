@@ -523,4 +523,7 @@ nice_export_clap!(OpenLofi);
 nice_export_vst3!(OpenLofi);
 
 #[cfg(test)]
+conformance::conforms!(OpenLofi);
+
+#[cfg(test)]
 mod tests;

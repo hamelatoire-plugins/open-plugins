@@ -45,9 +45,16 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml
 
-      # The toolchain build.yml uses. xtask needs no system libraries. The first plugin listed in
-      # scripts/lint.py, or a shared crate that uses egui, may need build.yml's "Install Linux
-      # dependencies" step here.
+      # build.yml's list: crates/conformance builds nice-plug, as a plugin does.
+      - name: Install Linux dependencies
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev \
+            libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev
+
+      # The toolchain build.yml uses.
       - uses: dtolnay/rust-toolchain@stable
         if: ${{ !cancelled() }}
         with:

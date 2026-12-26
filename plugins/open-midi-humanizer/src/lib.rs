@@ -143,3 +143,6 @@ impl Vst3Plugin for MidiHumanizer {
 
 nice_export_clap!(MidiHumanizer);
 nice_export_vst3!(MidiHumanizer);
+
+#[cfg(test)]
+conformance::conforms!(MidiHumanizer);

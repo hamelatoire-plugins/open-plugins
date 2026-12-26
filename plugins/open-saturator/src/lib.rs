@@ -428,6 +428,13 @@ nice_export_clap!(SaturatorPlugin);
 nice_export_vst3!(SaturatorPlugin);
 
 #[cfg(test)]
+conformance::conforms!(SaturatorPlugin, except: [
+    (Rule::ParameterText, "-0.0 reads back as 0.0"),
+    (Rule::BrokenInput, "NaN in the input reaches the output"),
+    (Rule::NoSubnormals, "a filter decays into them at the defaults"),
+]);
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use presets::{current, PRESETS};

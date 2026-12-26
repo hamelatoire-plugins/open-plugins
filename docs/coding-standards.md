@@ -41,7 +41,8 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 - **`cargo test -p <crate> --lib` runs without audio devices, files outside the repository or the network.**
 - **Test names are sentences** that state the behaviour: `every_pedal_off_is_a_bit_exact_bypass`, `changing_the_order_fades_instead_of_clicking`. A rule in an `AGENTS.md` names the test that holds it.
 - **Check signals by measuring them:** level in dB, pitch in cents, peak frequency, latency in samples. Tolerances are stated in the assertion, with a reason if they aren't obvious.
-- **Every plugin keeps:** the allocation test, the extreme-settings finite test, the defaults test, the old-ids test, and a bypass or mix-zero transparency test where it has a bypass or a mix.
+- **Every plugin runs the conformance test,** `conformance::conforms!(<its plugin type>);` in its `src/lib.rs`, which checks the family rules a host can see (ADR 0014). Fix a rule it breaks rather than adding an exception.
+- **Every plugin keeps,** unless the conformance test covers it: the allocation test, the extreme-settings finite test, the defaults test, the old-ids test, and a bypass or mix-zero transparency test where it has a bypass or a mix.
 - **Tests don't replace a listening check or a look at the editor** in a host or the standalone, at the editor's minimum size.
 
 ## Editor

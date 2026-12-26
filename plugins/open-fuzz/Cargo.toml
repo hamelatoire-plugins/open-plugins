@@ -18,3 +18,5 @@ path = "src/main.rs"
 # The same nice-plug revision as Open Bass Pedalboard and Open Bitcrusher (ADR 0001).
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 
+[dev-dependencies]
+conformance = { workspace = true }
