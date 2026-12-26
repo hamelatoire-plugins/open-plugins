@@ -1,7 +1,8 @@
 # Every plugin and shared crate in the family, in one workspace (ADR 0004).
 [workspace]
 resolver = "2"
-members = ["xtask", "plugins/*", "crates/*"]
+# open-guitar-tuner has a second crate, its desktop app (ADR 0012).
+members = ["xtask", "plugins/*", "plugins/open-guitar-tuner/tuner-mic", "crates/*"]
 
 [workspace.package]
 edition = "2021"

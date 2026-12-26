@@ -49,8 +49,8 @@ def merged_labels(repository, commit):
 
 
 def plugins_by_repo(packages):
-    """{repository name: crate name} for every package under plugins/."""
-    return {d.split("/", 1)[1]: name for name, (d, _) in packages.items() if d.startswith("plugins/")}
+    """{repository name: crate name} for every plugin. A crate inside a plugin's directory isn't one."""
+    return {d.split("/", 1)[1]: name for name, (d, _) in packages.items() if d.startswith("plugins/") and d.count("/") == 1}
 
 
 def versions_of(tags, repo):

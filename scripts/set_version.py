@@ -20,7 +20,14 @@ ROOT = Path(__file__).resolve().parent.parent
 def set_version(repo, version, root=ROOT):
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         sys.exit(f"Not a version: {version!r}")
-    path = root / "plugins" / repo / "Cargo.toml"
+    folder = root / "plugins" / repo
+    # A crate inside the plugin's folder, such as a desktop app, is released with it.
+    for path in [folder / "Cargo.toml", *sorted(folder.glob("*/Cargo.toml"))]:
+        stamp(path, version)
+    print(f"{repo}: version set to {version}")
+
+
+def stamp(path, version):
     # As bytes, because text mode would rewrite the line endings.
     text = path.read_bytes().decode("utf-8")
     # Only the package's own version: the first `version =` line under [package].
@@ -28,7 +35,6 @@ def set_version(repo, version, root=ROOT):
     if count != 1:
         sys.exit(f"No [package] version in {path}")
     path.write_bytes(new.encode("utf-8"))
-    print(f"{repo}: version set to {version}")
 
 
 def main(argv=None, root=ROOT):
