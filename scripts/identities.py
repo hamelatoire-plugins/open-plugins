@@ -5,10 +5,10 @@
     scripts/identities.py --list    # every plugin's identities, as JSON
 
 Reads each plugin's identities from its own source: its CLAP ID and VST3 class ID from src/,
-its Audio Unit codes (type, manufacturer and subtype, AUv2 and AUv3) from au/CMakeLists.txt,
-its installer AppId from installer/windows/*.iss, and its bundle name from the root
-bundler.toml. A plugin whose CLAP ID or VST3 class ID can't be found fails too, so a change in
-how they're written can't turn the check off. Runs on Python 3.10.
+its Audio Unit codes (type, manufacturer and subtype) and bundle identifiers, AUv2 and AUv3, from
+au/CMakeLists.txt, its installer AppId from installer/windows/*.iss, and its bundle name from the root
+bundler.toml. A plugin whose CLAP ID, VST3 class ID or Audio Unit bundle identifier can't be found
+fails too, so a change in how they're written can't turn the check off. Runs on Python 3.10.
 """
 
 import argparse
@@ -22,6 +22,7 @@ from plugin_root import wrapper_codes
 
 CLAP_ID = re.compile(r'''const\s+CLAP_ID\s*:\s*&\s*(?:'static\s+)?str\s*=\s*"([^"]+)"''')
 VST3_CLASS_ID = re.compile(r'const\s+VST3_CLASS_ID\s*:\s*\[\s*u8\s*;\s*16\s*\]\s*=\s*\*b"([^"]+)"')
+AU_IDENTIFIER = re.compile(r'^\s*BUNDLE_IDENTIFIER\s+"([^"]+)"', re.M)
 APP_ID = re.compile(r"^AppId=\{\{([0-9A-Fa-f-]+)\}", re.M)
 
 
@@ -44,6 +45,9 @@ def identities(folder, bundle_names):
         text = cmake.read_text(encoding="utf-8")
         codes = [wrapper_codes(text, f) for f in ("target_add_auv2_wrapper", "target_add_auv3_wrapper")]
         found["AU code"] = sorted({f'{c["type"]} {c["manufacturer"]} {c["subtype"]}' for c in codes if c})
+        found["AU bundle identifier"] = sorted(set(AU_IDENTIFIER.findall(text)))
+        if not found["AU bundle identifier"]:
+            problems.append(f"{folder.name}: no AU bundle identifier found in au/CMakeLists.txt")
     found["installer AppId"] = sorted({m.upper() for iss in sorted(folder.glob("installer/windows/*.iss"))
                                        for m in APP_ID.findall(iss.read_text(encoding="utf-8"))})
     crate = crate_name(folder / "Cargo.toml")
