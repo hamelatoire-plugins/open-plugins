@@ -1,20 +1,19 @@
 #![allow(clippy::needless_range_loop)]
-use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use crate::display::{self, Smoother};
 use crate::dynamics::FLOOR_DB;
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
+use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -30,11 +29,8 @@ const HOT: Color32 = Color32::from_rgb(235, 80, 70);
 const PRE: Color32 = Color32::from_rgb(110, 120, 135);
 const DIM: Color32 = Color32::from_gray(80);
 const SOLO: Color32 = Color32::from_rgb(230, 200, 80);
-const BAND_COLORS: [Color32; BANDS] = [
-    Color32::from_rgb(235, 110, 110),
-    Color32::from_rgb(120, 210, 140),
-    Color32::from_rgb(110, 160, 245),
-];
+const BAND_COLORS: [Color32; BANDS] =
+    [Color32::from_rgb(235, 110, 110), Color32::from_rgb(120, 210, 140), Color32::from_rgb(110, 160, 245)];
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1060.0, 680.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(980.0, 640.0);
@@ -60,11 +56,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<MultibandParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<MultibandParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -188,48 +180,46 @@ impl NiceEguiApp for MultibandEditor {
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("OPEN MULTIBAND COMPRESSOR").size(17.0).strong().color(Color32::from_gray(225)));
-                        ui.add_space(20.0);
-                        view_switch(ui, params);
-                        ui.add_space(20.0);
-                        preset_menu(ui, gui, params, &mut self.presets);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new("no latency").color(LABEL))
-                                .on_hover_text("The crossovers are minimum-phase filters, so nothing is delayed");
-                        });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("OPEN MULTIBAND COMPRESSOR").size(17.0).strong().color(Color32::from_gray(225)));
+                    ui.add_space(20.0);
+                    view_switch(ui, params);
+                    ui.add_space(20.0);
+                    preset_menu(ui, gui, params, &mut self.presets);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("no latency").color(LABEL))
+                            .on_hover_text("The crossovers are minimum-phase filters, so nothing is delayed");
                     });
-                    ui.add_space(6.0);
-
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let side = Rect::from_min_max(Pos2::new(full.right() - 230.0, full.top()), full.max);
-                    let main = Rect::from_min_max(full.min, Pos2::new(side.left() - gap, full.bottom()));
-                    // The simple view has one row of knobs per band, so the spectrum gets the rest.
-                    let strips_height = if advanced { 300.0 } else { 190.0 };
-                    let graph = Rect::from_min_max(main.min, Pos2::new(main.right(), main.bottom() - strips_height - gap));
-                    let strips = Rect::from_min_max(Pos2::new(main.left(), graph.bottom() + gap), main.max);
-                    let meters_rect = Rect::from_min_max(side.min, Pos2::new(side.right(), graph.bottom()));
-                    let globals = Rect::from_min_max(Pos2::new(side.left(), strips.top()), side.max);
-
-                    spectrum_view(ui, setter, graph, params, shared, meters, spectrum);
-                    level_meters(ui, meters_rect, meters, shared);
-                    global_controls(ui, setter, globals, params, advanced);
-                    let width = (strips.width() - 2.0 * gap) / BANDS as f32;
-                    for i in 0..BANDS {
-                        let rect = Rect::from_min_size(
-                            Pos2::new(strips.left() + i as f32 * (width + gap), strips.top()),
-                            Vec2::new(width, strips.height()),
-                        );
-                        band_strip(ui, setter, rect, params, i, meters.reduction[i], advanced);
-                    }
                 });
+                ui.add_space(6.0);
+
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let side = Rect::from_min_max(Pos2::new(full.right() - 230.0, full.top()), full.max);
+                let main = Rect::from_min_max(full.min, Pos2::new(side.left() - gap, full.bottom()));
+                // The simple view has one row of knobs per band, so the spectrum gets the rest.
+                let strips_height = if advanced { 300.0 } else { 190.0 };
+                let graph = Rect::from_min_max(main.min, Pos2::new(main.right(), main.bottom() - strips_height - gap));
+                let strips = Rect::from_min_max(Pos2::new(main.left(), graph.bottom() + gap), main.max);
+                let meters_rect = Rect::from_min_max(side.min, Pos2::new(side.right(), graph.bottom()));
+                let globals = Rect::from_min_max(Pos2::new(side.left(), strips.top()), side.max);
+
+                spectrum_view(ui, setter, graph, params, shared, meters, spectrum);
+                level_meters(ui, meters_rect, meters, shared);
+                global_controls(ui, setter, globals, params, advanced);
+                let width = (strips.width() - 2.0 * gap) / BANDS as f32;
+                for i in 0..BANDS {
+                    let rect = Rect::from_min_size(
+                        Pos2::new(strips.left() + i as f32 * (width + gap), strips.top()),
+                        Vec2::new(width, strips.height()),
+                    );
+                    band_strip(ui, setter, rect, params, i, meters.reduction[i], advanced);
+                }
             });
+        });
     }
 }
 
@@ -355,7 +345,8 @@ fn spectrum_view(
                 continue;
             }
             let x = x_of(plot, freq);
-            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if m == 1 { GRID } else { FAINT }));
+            painter
+                .line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if m == 1 { GRID } else { FAINT }));
             if matches!(m, 1 | 2 | 5) {
                 let text = if freq >= 1000.0 { format!("{}k", freq / 1000.0) } else { format!("{freq}") };
                 painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(10.0), DIM);
@@ -364,8 +355,15 @@ fn spectrum_view(
     }
     for db in [12.0, 0.0, -12.0, -24.0, -36.0] {
         let y = curve_y(plot, db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
-        painter.text(Pos2::new(plot.left() - 5.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}").replace("+0", "0"), FontId::proportional(10.0), DIM);
+        painter
+            .line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
+        painter.text(
+            Pos2::new(plot.left() - 5.0, y),
+            Align2::RIGHT_CENTER,
+            format!("{db:+.0}").replace("+0", "0"),
+            FontId::proportional(10.0),
+            DIM,
+        );
     }
 
     let painter = ui.painter_at(plot);
@@ -464,7 +462,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
             let fill = Rect::from_min_max(Pos2::new(bar.left(), y_of_level(db)), bar.max);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { SOLO } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                SOLO
+            } else {
+                LEVEL
+            };
             painter.rect_filled(fill, 2.0, color);
         }
         let y0 = y_of_level(0.0);
@@ -488,18 +492,20 @@ fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     let input = (&params.input, "INPUT", "Gain before the crossover, to drive the bands harder or softer");
     let output = (&params.output, "OUTPUT", "Gain after everything else");
     let mix = (&params.mix, "MIX", "The compressed sound against the dry one, for parallel compression. The dry sound gets the crossover's phase shift, so the two blend without comb filtering");
-    let link = (&params.link, "STEREO LINK", "At 100 % both channels get the same gain reduction in each band, so the stereo image holds still");
+    let link =
+        (&params.link, "STEREO LINK", "At 100 % both channels get the same gain reduction in each band, so the stereo image holds still");
     let knobs: Vec<(&FloatParam, &str, &str)> = if advanced { vec![input, output, mix, link] } else { vec![output, mix] };
     let cell = Vec2::new(rect.width() / 2.0, 92.0);
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(rect.left() + cell.x * (i % 2) as f32, rect.top() + 30.0 + cell.y * (i / 2) as f32),
-            cell,
-        );
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell.x * (i % 2) as f32, rect.top() + 30.0 + cell.y * (i / 2) as f32), cell);
         knob(ui, setter, param, label, hover, true, area, ACCENT);
     }
     if !advanced {
-        hidden_changes_note(ui, Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.top() + 126.0), rect.max - Vec2::new(12.0, 6.0)), params);
+        hidden_changes_note(
+            ui,
+            Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.top() + 126.0), rect.max - Vec2::new(12.0, 6.0)),
+            params,
+        );
         return;
     }
     let row = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 36.0), rect.max - Vec2::new(12.0, 8.0));
@@ -548,7 +554,13 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
         1 => format!("{} – {}", hz_to_string(freqs[0]), hz_to_string(freqs[1])),
         _ => format!("above {}", hz_to_string(freqs[1])),
     };
-    painter.text(rect.left_top() + Vec2::new(12.0, 10.0), Align2::LEFT_TOP, BAND_NAMES[index].to_uppercase(), FontId::proportional(14.0), color);
+    painter.text(
+        rect.left_top() + Vec2::new(12.0, 10.0),
+        Align2::LEFT_TOP,
+        BAND_NAMES[index].to_uppercase(),
+        FontId::proportional(14.0),
+        color,
+    );
     painter.text(rect.left_top() + Vec2::new(12.0, 28.0), Align2::LEFT_TOP, range, FontId::proportional(11.0), LABEL);
 
     // Solo, mute and bypass, top right.
@@ -582,7 +594,13 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
         painter.line_segment([Pos2::new(meter.right(), y), Pos2::new(meter.right() + 4.0, y)], Stroke::new(1.0, DIM));
     }
     let text = if reduction > -0.05 { "0.0".to_owned() } else { format!("{reduction:.1}") };
-    painter.text(Pos2::new(meter.center().x + 4.0, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, text, FontId::proportional(11.0), REDUCTION);
+    painter.text(
+        Pos2::new(meter.center().x + 4.0, rect.bottom() - 10.0),
+        Align2::CENTER_BOTTOM,
+        text,
+        FontId::proportional(11.0),
+        REDUCTION,
+    );
     painter.text(Pos2::new(meter.center().x, meter.top() - 4.0), Align2::CENTER_BOTTOM, "GR", FontId::proportional(10.0), LABEL);
 
     let enabled = !band.bypass.value();
@@ -605,10 +623,7 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
     let rows = knobs.len().div_ceil(3);
     let cell = Vec2::new(area.width() / 3.0, area.height() / rows as f32);
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let cell_rect = Rect::from_min_size(
-            Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32),
-            cell,
-        );
+        let cell_rect = Rect::from_min_size(Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32), cell);
         knob(ui, setter, param, label, hover, enabled, cell_rect, color);
     }
 }
@@ -648,9 +663,7 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     // Knobs whose range has zero inside it, like Makeup, fill from zero.

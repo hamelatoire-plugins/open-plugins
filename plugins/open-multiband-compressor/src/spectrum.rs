@@ -35,18 +35,9 @@ impl Plan {
     fn new(planner: &mut RealFftPlanner<f32>, size: usize) -> Self {
         let fft = planner.plan_fft_forward(size);
         // Hann.
-        let window: Vec<f32> = (0..size)
-            .map(|i| 0.5 - 0.5 * (TAU * i as f32 / size as f32).cos())
-            .collect();
+        let window: Vec<f32> = (0..size).map(|i| 0.5 - 0.5 * (TAU * i as f32 / size as f32).cos()).collect();
         let norm = 2.0 / window.iter().sum::<f32>();
-        Self {
-            input: fft.make_input_vec(),
-            output: fft.make_output_vec(),
-            scratch: fft.make_scratch_vec(),
-            fft,
-            window,
-            norm,
-        }
+        Self { input: fft.make_input_vec(), output: fft.make_output_vec(), scratch: fft.make_scratch_vec(), fft, window, norm }
     }
 
     fn size(&self) -> usize {
@@ -79,10 +70,7 @@ impl SpectrumAnalyzer {
     pub fn new(sample_rate: f32) -> Self {
         let base = fft_size_for(sample_rate);
         let mut planner = RealFftPlanner::<f32>::new();
-        let plans: Vec<Plan> = RESOLUTION_FACTORS
-            .iter()
-            .map(|factor| Plan::new(&mut planner, base * factor))
-            .collect();
+        let plans: Vec<Plan> = RESOLUTION_FACTORS.iter().map(|factor| Plan::new(&mut planner, base * factor)).collect();
         let largest = plans.iter().map(Plan::size).max().unwrap_or(base);
         let max_bins = largest / 2 + 1;
         Self {
@@ -175,21 +163,11 @@ impl SpectrumAnalyzer {
             *x = s * w;
         }
         // Only fails when the buffers have the wrong length, which `new()` rules out.
-        let _ = plan
-            .fft
-            .process_with_scratch(&mut plan.input, &mut plan.output, &mut plan.scratch);
+        let _ = plan.fft.process_with_scratch(&mut plan.input, &mut plan.output, &mut plan.scratch);
 
-        let keep = if averaging > 0.0 {
-            (-(self.hop as f32) / (self.sample_rate * averaging)).exp()
-        } else {
-            0.0
-        };
+        let keep = if averaging > 0.0 { (-(self.hop as f32) / (self.sample_rate * averaging)).exp() } else { 0.0 };
         let norm = plan.norm * plan.norm;
-        for ((raw, avg), c) in self.raw[..bins]
-            .iter_mut()
-            .zip(&mut self.averaged[..bins])
-            .zip(&plan.output)
-        {
+        for ((raw, avg), c) in self.raw[..bins].iter_mut().zip(&mut self.averaged[..bins]).zip(&plan.output) {
             let power = (c.norm_sqr() * norm).max(POWER_FLOOR);
             *raw = power;
             *avg = keep * *avg + (1.0 - keep) * power;
@@ -211,11 +189,7 @@ mod tests {
     }
 
     fn peak(analyzer: &SpectrumAnalyzer, spectrum: &[f32]) -> (f32, f32) {
-        let (bin, power) = spectrum
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1.total_cmp(b.1))
-            .unwrap();
+        let (bin, power) = spectrum.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap();
         (bin as f32 * analyzer.bin_hz(), 10.0 * power.log10())
     }
 
