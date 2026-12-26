@@ -186,10 +186,7 @@ pad_fields! {
 impl PadValues {
     /// The default settings of pad `index`, with its note on the chromatic map.
     pub fn for_pad(index: usize) -> Self {
-        Self {
-            note: (FIRST_NOTE as usize + index).min(127) as u8,
-            ..Self::default()
-        }
+        Self { note: (FIRST_NOTE as usize + index).min(127) as u8, ..Self::default() }
     }
 
     /// The values clamped to their ranges, with NaNs replaced by the defaults.
@@ -231,13 +228,7 @@ impl PadValues {
     /// points and the output stay: they belong to the pad's place in the kit, not to its sound,
     /// so a preset never moves them (ADR 0015).
     pub fn with_sound_of(&self, sound: &PadValues) -> PadValues {
-        PadValues {
-            note: self.note,
-            start: self.start,
-            end: self.end,
-            output: self.output,
-            ..sound.sanitized()
-        }
+        PadValues { note: self.note, start: self.start, end: self.end, output: self.output, ..sound.sanitized() }
     }
 
     /// The playback rate before the sample-rate conversion, with `extra` semitones on top.
@@ -311,16 +302,8 @@ mod tests {
 
     #[test]
     fn sanitizing_clamps_and_keeps_start_before_end() {
-        let v = PadValues {
-            tune: 99.0,
-            level_db: f32::NAN,
-            start: 0.8,
-            end: 0.2,
-            choke: 200,
-            output: 50,
-            ..PadValues::default()
-        }
-        .sanitized();
+        let v =
+            PadValues { tune: 99.0, level_db: f32::NAN, start: 0.8, end: 0.2, choke: 200, output: 50, ..PadValues::default() }.sanitized();
         assert_eq!(v.tune, 36.0);
         assert_eq!(v.level_db, 0.0);
         assert!(v.start <= v.end);

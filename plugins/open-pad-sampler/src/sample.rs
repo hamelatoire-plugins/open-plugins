@@ -63,29 +63,14 @@ impl Sample {
     /// Reads and decodes a file.
     pub fn load(path: &Path) -> Result<Self, String> {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let extension = path
-            .extension()
-            .map(|e| e.to_string_lossy().to_lowercase());
-        Self::decode(
-            name,
-            path.to_string_lossy().into_owned(),
-            bytes.into(),
-            extension.as_deref(),
-        )
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let extension = path.extension().map(|e| e.to_string_lossy().to_lowercase());
+        Self::decode(name, path.to_string_lossy().into_owned(), bytes.into(), extension.as_deref())
     }
 
     /// Decodes a WAV, AIFF or FLAC file held in memory. `extension` is a hint; the contents
     /// decide.
-    pub fn decode(
-        name: String,
-        path: String,
-        bytes: Arc<[u8]>,
-        extension: Option<&str>,
-    ) -> Result<Self, String> {
+    pub fn decode(name: String, path: String, bytes: Arc<[u8]>, extension: Option<&str>) -> Result<Self, String> {
         let source = MediaSourceStream::new(Box::new(Cursor::new(bytes.to_vec())), Default::default());
         let mut hint = Hint::new();
         if let Some(extension) = extension {
@@ -95,11 +80,7 @@ impl Sample {
             .format(&hint, source, &FormatOptions::default(), &MetadataOptions::default())
             .map_err(|e| format!("Not a WAV, AIFF or FLAC file ({e})"))?;
         let mut format = probed.format;
-        let track = format
-            .tracks()
-            .iter()
-            .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-            .ok_or("The file has no audio")?;
+        let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("The file has no audio")?;
         let track_id = track.id;
         let sample_rate = track.codec_params.sample_rate.ok_or("The file has no sample rate")?;
         let mut decoder = symphonia::default::get_codecs()
@@ -149,16 +130,7 @@ impl Sample {
         }
         let stereo = channels > 1;
         let peaks = peaks(&left, &right);
-        Ok(Self {
-            name,
-            path,
-            bytes,
-            sample_rate: sample_rate as f32,
-            left,
-            right,
-            stereo,
-            peaks,
-        })
+        Ok(Self { name, path, bytes, sample_rate: sample_rate as f32, left, right, stereo, peaks })
     }
 
     /// A sample made in memory, for tests and generated sounds. Its bytes are a 32-bit float WAV
@@ -168,16 +140,7 @@ impl Sample {
         let right = right.unwrap_or_else(|| left.clone());
         let bytes = wav_bytes(sample_rate as u32, &left, stereo.then_some(&right[..]));
         let peaks = peaks(&left, &right);
-        Self {
-            name: name.to_owned(),
-            path: String::new(),
-            bytes: bytes.into(),
-            sample_rate,
-            left,
-            right,
-            stereo,
-            peaks,
-        }
+        Self { name: name.to_owned(), path: String::new(), bytes: bytes.into(), sample_rate, left, right, stereo, peaks }
     }
 
     /// The file extension the bytes should be saved with.
@@ -196,9 +159,7 @@ fn peaks(left: &[f32], right: &[f32]) -> Vec<f32> {
         .map(|i| {
             let from = i * frames / PEAK_POINTS;
             let to = ((i + 1) * frames / PEAK_POINTS).max(from + 1).min(frames);
-            (from..to)
-                .map(|n| left[n].abs().max(right[n].abs()))
-                .fold(0.0, f32::max)
+            (from..to).map(|n| left[n].abs().max(right[n].abs())).fold(0.0, f32::max)
         })
         .collect()
 }

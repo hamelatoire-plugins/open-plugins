@@ -41,11 +41,8 @@ fn sixty_db_coef(ms: f32, sample_rate: f32) -> f32 {
 impl Envelope {
     pub fn new(values: &PadValues, sample_rate: f32) -> Self {
         let attack_samples = values.attack_ms * sample_rate / 1000.0;
-        let (stage, level, attack_step) = if attack_samples < 1.0 {
-            (Stage::Decay, 1.0, 1.0)
-        } else {
-            (Stage::Attack, 0.0, 1.0 / attack_samples)
-        };
+        let (stage, level, attack_step) =
+            if attack_samples < 1.0 { (Stage::Decay, 1.0, 1.0) } else { (Stage::Attack, 0.0, 1.0 / attack_samples) };
         Self {
             stage,
             level,
@@ -219,11 +216,7 @@ impl Voice {
             return false;
         }
         let cut = if values.reverse { from > 0.0 } else { to < frames };
-        let end_fade = if cut {
-            (END_FADE_MS as f64 * sample.sample_rate as f64 / 1000.0).min((to - from) / 4.0)
-        } else {
-            0.0
-        };
+        let end_fade = if cut { (END_FADE_MS as f64 * sample.sample_rate as f64 / 1000.0).min((to - from) / 4.0) } else { 0.0 };
         // Dropping the voice's old sample never frees it here: the engine's table or the kit's
         // retired list still holds it (ADR 0005).
         *self = Voice {
@@ -312,8 +305,7 @@ impl Voice {
             (angle.cos() * std::f32::consts::SQRT_2, angle.sin() * std::f32::consts::SQRT_2)
         };
         let block = Block {
-            step: values.pitch_ratio(self.extra_semitones) * sample.sample_rate as f64 / self.sample_rate as f64
-                * direction,
+            step: values.pitch_ratio(self.extra_semitones) * sample.sample_rate as f64 / self.sample_rate as f64 * direction,
             left: gain * pan_l,
             right: gain * pan_r,
             filter: values.filter,
