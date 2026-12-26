@@ -15,6 +15,7 @@ open-amp-drive
 open-arpeggiator
 open-auto-filter
 open-auto-gain
+open-auto-pitch
 open-band-splitter
 open-bass-overdrive
 open-bass-synth

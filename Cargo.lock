@@ -278,6 +278,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "auto_pitch"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

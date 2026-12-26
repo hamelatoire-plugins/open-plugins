@@ -136,3 +136,5 @@ name = "Tap Tempo Clock"
 name = "OpenTapeStop"
 [tuner]
 name = "Tuner"
+[auto_pitch]
+name = "AutoPitch"
