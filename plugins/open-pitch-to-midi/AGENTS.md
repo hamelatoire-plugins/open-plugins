@@ -19,6 +19,7 @@ Check changes to the editor or the MIDI output in a host that takes MIDI from an
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Range` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects, Windows keys the installer on its `AppId` and macOS the package on its identifiers (ADR 0011), and the Linux packages their names (ADR 0012). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 - **The detector is a copy:** `src/pitch.rs` came from Open Guitar Tuner (ADR 0001). A fix to it may belong in the tuner too.
+- **Note names are shared:** they come from `crates/notes`, at the root, which three other plugins use.
 
 ## Pull requests
 

@@ -1,4 +1,3 @@
-use crate::notes;
 use crate::{PitchToMidiParams, Shared, NO_NOTE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
