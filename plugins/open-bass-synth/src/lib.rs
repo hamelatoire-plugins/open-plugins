@@ -183,7 +183,8 @@ impl Plugin for OpenBassSynth {
             let channels = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0f32; MAX_CHANNELS];
             for (c, slot) in frame.iter_mut().enumerate().take(channels) {
-                *slot = samples.get_mut(c).copied().unwrap_or(0.0);
+                // Non-finite input is silence.
+                *slot = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
             engine.process(&mut frame, channels);
             for c in 0..channels {
