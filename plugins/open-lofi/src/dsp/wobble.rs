@@ -196,7 +196,7 @@ mod tests {
             }
             // The sources really do move it a good part of the way.
             assert!(most > WOW_MS, "{most}");
-            assert!(MAX_EXCURSION_MS < CENTER_MS - 1.0);
+            const { assert!(MAX_EXCURSION_MS < CENTER_MS - 1.0) };
         }
     }
 

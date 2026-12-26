@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::dsp::engine::Module;
-use crusher::quantize::{quantize, QuantizeMode};
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::{current, PRESETS};
+use crusher::quantize::{quantize, QuantizeMode};
 use std::collections::BTreeMap;
 
 const SR: f32 = 48_000.0;
@@ -285,11 +285,7 @@ fn processing_never_allocates() {
 
 /// The state a host saves: every parameter's normalized value by ID, plus persisted fields.
 fn save(params: &LofiParams) -> (BTreeMap<String, f32>, BTreeMap<String, String>) {
-    let values = params
-        .param_map()
-        .into_iter()
-        .map(|(id, ptr, _)| (id, unsafe { ptr.unmodulated_normalized_value() }))
-        .collect();
+    let values = params.param_map().into_iter().map(|(id, ptr, _)| (id, unsafe { ptr.unmodulated_normalized_value() })).collect();
     (values, params.serialize_fields())
 }
 
@@ -417,7 +413,10 @@ impl ProcessContext<OpenLofi> for Host {
     fn next_event(&mut self) -> Option<PluginNoteEvent<OpenLofi>> {
         None
     }
-    fn try_send_event(&mut self, event: PluginNoteEvent<OpenLofi>) -> Result<(), (PluginNoteEvent<OpenLofi>, nice_plug::context::process::SendEventError)> {
+    fn try_send_event(
+        &mut self,
+        event: PluginNoteEvent<OpenLofi>,
+    ) -> Result<(), (PluginNoteEvent<OpenLofi>, nice_plug::context::process::SendEventError)> {
         Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
     }
     fn set_latency_samples(&self, samples: u32) {
@@ -436,7 +435,8 @@ fn a_latency_change_while_processing_restarts_a_clap_host() {
         let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
         let mut plugin = OpenLofi::default();
         let layout = OpenLofi::AUDIO_IO_LAYOUTS[0];
-        let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+        let config =
+            BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
         assert!(plugin.activate(&layout, &config, &mut host));
         let before = host.latency.take().expect("activate reports the latency");
 

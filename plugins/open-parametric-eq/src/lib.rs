@@ -240,32 +240,20 @@ impl BandParams {
             freq: FloatParam::new(
                 format!("Band {n} Frequency"),
                 freq,
-                FloatRange::Skewed {
-                    min: MIN_FREQ,
-                    max: MAX_FREQ,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: MIN_FREQ, max: MAX_FREQ, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(20.0))
             .with_value_to_string(Arc::new(format_hz))
             .with_string_to_value(Arc::new(parse_hz)),
-            gain: FloatParam::new(
-                format!("Band {n} Gain"),
-                0.0,
-                FloatRange::Linear { min: -MAX_GAIN, max: MAX_GAIN },
-            )
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_step_size(0.1)
-            .with_unit(" dB")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            gain: FloatParam::new(format!("Band {n} Gain"), 0.0, FloatRange::Linear { min: -MAX_GAIN, max: MAX_GAIN })
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_step_size(0.1)
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             q: FloatParam::new(
                 format!("Band {n} Q"),
                 std::f32::consts::FRAC_1_SQRT_2,
-                FloatRange::Skewed {
-                    min: MIN_Q,
-                    max: MAX_Q,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: MIN_Q, max: MAX_Q, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(20.0))
             .with_value_to_string(Arc::new(|q| format!("{q:.2}"))),
@@ -327,15 +315,11 @@ impl Default for EqParams {
     fn default() -> Self {
         Self {
             bands: std::array::from_fn(BandParams::new),
-            output: FloatParam::new(
-                "Output",
-                0.0,
-                FloatRange::Linear { min: -24.0, max: 24.0 },
-            )
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_step_size(0.1)
-            .with_unit(" dB")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 })
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_step_size(0.1)
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             analyzer: EnumParam::new("Analyzer", AnalyzerMode::PrePost).non_automatable(),
             range: EnumParam::new("Display Range", DisplayRange::Db12).non_automatable(),
             advanced_view: Arc::new(AtomicBool::new(false)),
@@ -410,12 +394,7 @@ impl EqPlugin {
             return;
         };
         for (i, band) in self.params.bands.iter().enumerate() {
-            eq.set_band(
-                i,
-                band.smoothed_settings(steps),
-                band.enabled.value(),
-                band.placement.value().placement(),
-            );
+            eq.set_band(i, band.smoothed_settings(steps), band.enabled.value(), band.placement.value().placement());
         }
     }
 
@@ -509,12 +488,7 @@ impl Plugin for EqPlugin {
         self.since_update = CONTROL_BLOCK;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let analyze = self.editor_state.is_open() && self.params.analyzer.value() != AnalyzerMode::Off;
 
         for mut samples in buffer.iter_samples() {
@@ -546,10 +520,7 @@ impl Plugin for EqPlugin {
 
             if analyze {
                 self.output_peak = self.output_peak.max(out_l.abs()).max(out_r.abs());
-                let pre_measured = self
-                    .pre
-                    .as_mut()
-                    .is_some_and(|a| a.push(0.5 * (left + right), ANALYZER_AVERAGING));
+                let pre_measured = self.pre.as_mut().is_some_and(|a| a.push(0.5 * (left + right), ANALYZER_AVERAGING));
                 let _ = self.post.as_mut().map(|a| a.push(0.5 * (out_l + out_r), ANALYZER_AVERAGING));
                 if pre_measured {
                     self.publish();
@@ -566,13 +537,8 @@ impl ClapPlugin for EqPlugin {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("An eight-band parametric equalizer");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Equalizer,
-        ClapFeature::Filter,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Equalizer, ClapFeature::Filter, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for EqPlugin {

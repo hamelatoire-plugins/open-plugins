@@ -80,11 +80,7 @@ pub struct DcBlocker {
 
 impl DcBlocker {
     pub fn new(sample_rate: f32) -> Self {
-        Self {
-            r: (-2.0 * PI * DC_BLOCKER_HZ / sample_rate).exp(),
-            x1: 0.0,
-            y1: 0.0,
-        }
+        Self { r: (-2.0 * PI * DC_BLOCKER_HZ / sample_rate).exp(), x1: 0.0, y1: 0.0 }
     }
 
     #[inline]

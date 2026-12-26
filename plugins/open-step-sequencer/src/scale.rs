@@ -104,12 +104,7 @@ mod tests {
 
     #[test]
     fn quantized_notes_are_in_the_scale() {
-        for scale in [
-            Scale::Major,
-            Scale::Blues,
-            Scale::Locrian,
-            Scale::HarmonicMinor,
-        ] {
+        for scale in [Scale::Major, Scale::Blues, Scale::Locrian, Scale::HarmonicMinor] {
             for root in 0..12 {
                 for note in 0..128 {
                     assert!(scale.contains(root, scale.quantize(root, note)));

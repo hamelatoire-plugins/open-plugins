@@ -52,21 +52,22 @@ fn busy() -> (BlockSettings, SampleSettings) {
         attack_ms: 5.0,
         release_ms: 120.0,
     };
-    let sample = SampleSettings {
-        cutoff_hz: 700.0,
-        resonance: 0.7,
-        drive_db: 6.0,
-        lfo_depth: 2.0,
-        env_amount: 1.5,
-        mix: 0.8,
-        output_gain: 0.9,
-    };
+    let sample =
+        SampleSettings { cutoff_hz: 700.0, resonance: 0.7, drive_db: 6.0, lfo_depth: 2.0, env_amount: 1.5, mix: 0.8, output_gain: 0.9 };
     (block, sample)
 }
 
 /// Runs `input` the way the plugin does: `host_block` frames per host call, each call applying
 /// the block settings and the transport at the block's first frame.
-fn run_as_host(input: &[Frame], channels: usize, host_block: usize, sr: f32, tempo: Option<f64>, block: &BlockSettings, s: &SampleSettings) -> Vec<Frame> {
+fn run_as_host(
+    input: &[Frame],
+    channels: usize,
+    host_block: usize,
+    sr: f32,
+    tempo: Option<f64>,
+    block: &BlockSettings,
+    s: &SampleSettings,
+) -> Vec<Frame> {
     let mut engine = AutoFilter::new(sr);
     let mut out = input.to_vec();
     for (b, frames) in out.chunks_mut(host_block).enumerate() {

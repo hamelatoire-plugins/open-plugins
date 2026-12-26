@@ -27,31 +27,15 @@ pub const PRESETS: [Preset; 12] = [
         description: "Sums to mono, to hear what cancels and what disappears on a mono speaker",
         values: &[("mono", 1.0)],
     },
-    Preset {
-        name: "Mid Only",
-        description: "Only what's common to both sides, (L + R) / 2",
-        values: &[("channel-mode", 3.0)],
-    },
+    Preset { name: "Mid Only", description: "Only what's common to both sides, (L + R) / 2", values: &[("channel-mode", 3.0)] },
     Preset {
         name: "Side Only",
         description: "Only the difference between the sides, to hear the reverb, the wideners and any phase trouble",
         values: &[("channel-mode", 4.0)],
     },
-    Preset {
-        name: "Left Only",
-        description: "The left channel on both sides",
-        values: &[("channel-mode", 1.0)],
-    },
-    Preset {
-        name: "Right Only",
-        description: "The right channel on both sides",
-        values: &[("channel-mode", 2.0)],
-    },
-    Preset {
-        name: "Swap L/R",
-        description: "Exchanges the left and right channels",
-        values: &[("swap", 1.0)],
-    },
+    Preset { name: "Left Only", description: "The left channel on both sides", values: &[("channel-mode", 1.0)] },
+    Preset { name: "Right Only", description: "The right channel on both sides", values: &[("channel-mode", 2.0)] },
+    Preset { name: "Swap L/R", description: "Exchanges the left and right channels", values: &[("swap", 1.0)] },
     Preset {
         name: "Polarity Flip",
         description: "Inverts both channels' polarity, to check a track against another one",
@@ -72,11 +56,7 @@ pub const PRESETS: [Preset; 12] = [
         description: "Raises the side by half, for a wider stereo image that keeps the centre",
         values: &[("width", 1.5)],
     },
-    Preset {
-        name: "Narrow 50%",
-        description: "Halves the side, to pull a wide part in towards the centre",
-        values: &[("width", 0.5)],
-    },
+    Preset { name: "Narrow 50%", description: "Halves the side, to pull a wide part in towards the centre", values: &[("width", 0.5)] },
 ];
 
 /// The parameters a preset leaves where they are unless it names them: the track's level,
@@ -101,9 +81,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.

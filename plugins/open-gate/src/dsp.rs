@@ -306,8 +306,7 @@ impl Gate {
             hold: 0,
             attack_step: 0.0,
             release_step: 0.0,
-            block_len: ((DETECTOR_MS / 1000.0 * sample_rate) / DETECTOR_BLOCKS as f32).round().max(1.0)
-                as usize,
+            block_len: ((DETECTOR_MS / 1000.0 * sample_rate) / DETECTOR_BLOCKS as f32).round().max(1.0) as usize,
             hpf_on: false,
             lpf_on: false,
         };
@@ -326,8 +325,7 @@ impl Gate {
 
     /// The lookahead in samples.
     fn lookahead_samples(&self, settings: &Settings) -> usize {
-        ((settings.lookahead_ms.clamp(0.0, MAX_LOOKAHEAD_MS) / 1000.0 * self.sample_rate).round() as usize)
-            .min(self.latency)
+        ((settings.lookahead_ms.clamp(0.0, MAX_LOOKAHEAD_MS) / 1000.0 * self.sample_rate).round() as usize).min(self.latency)
     }
 
     pub fn settings(&self) -> &Settings {
@@ -432,13 +430,7 @@ impl Gate {
         // Listening, the filtered key in the delay line was already delayed on its way in.
         let delay = if s.listen { self.lookahead } else { self.latency };
         let read = (self.write + len - delay) % len;
-        let mut frame = Frame {
-            input: 0.0,
-            output: 0.0,
-            gain_db: 0.0,
-            key_db: SILENCE_DB,
-            open: false,
-        };
+        let mut frame = Frame { input: 0.0, output: 0.0, gain_db: 0.0, key_db: SILENCE_DB, open: false };
         for c in 0..n {
             let channel = &mut self.channels[c];
             let level_db = db_of_gain(levels[c] + link * (loudest - levels[c]));
@@ -509,12 +501,7 @@ mod tests {
     }
 
     fn fast() -> Settings {
-        Settings {
-            attack_ms: 0.0,
-            hold_ms: 0.0,
-            release_ms: 0.0,
-            ..Settings::default()
-        }
+        Settings { attack_ms: 0.0, hold_ms: 0.0, release_ms: 0.0, ..Settings::default() }
     }
 
     /// Runs a mono sine through the gate, one level per segment, and returns the gain in dB at
@@ -539,19 +526,11 @@ mod tests {
     #[test]
     fn hysteresis_keeps_the_gate_open_between_the_thresholds() {
         let mut gate = Gate::new(SR);
-        gate.set(&Settings {
-            threshold_db: -20.0,
-            hysteresis_db: 10.0,
-            range_db: -60.0,
-            ..fast()
-        });
-        let states: Vec<bool> = run(
-            &mut gate,
-            &[(-40.0, 50.0), (-25.0, 50.0), (-15.0, 50.0), (-25.0, 50.0), (-35.0, 50.0), (-25.0, 50.0)],
-        )
-        .into_iter()
-        .map(|(_, open)| open)
-        .collect();
+        gate.set(&Settings { threshold_db: -20.0, hysteresis_db: 10.0, range_db: -60.0, ..fast() });
+        let states: Vec<bool> = run(&mut gate, &[(-40.0, 50.0), (-25.0, 50.0), (-15.0, 50.0), (-25.0, 50.0), (-35.0, 50.0), (-25.0, 50.0)])
+            .into_iter()
+            .map(|(_, open)| open)
+            .collect();
         // Closed, stays closed between the thresholds, opens above -20, stays open down to -30,
         // closes below it, and stays closed when the level comes back between them.
         assert_eq!(states, [false, false, true, true, false, false]);
@@ -561,10 +540,7 @@ mod tests {
     fn without_hysteresis_the_gate_closes_just_below_the_threshold() {
         let mut gate = Gate::new(SR);
         gate.set(&Settings { threshold_db: -20.0, hysteresis_db: 0.0, ..fast() });
-        let states: Vec<bool> = run(&mut gate, &[(-15.0, 50.0), (-21.0, 50.0)])
-            .into_iter()
-            .map(|(_, open)| open)
-            .collect();
+        let states: Vec<bool> = run(&mut gate, &[(-15.0, 50.0), (-21.0, 50.0)]).into_iter().map(|(_, open)| open).collect();
         assert_eq!(states, [true, false]);
     }
 
@@ -632,13 +608,7 @@ mod tests {
     fn the_expander_follows_its_formula() {
         for (ratio, threshold, level) in [(2.0, -20.0, -26.0), (3.0, -20.0, -30.0), (4.0, -30.0, -32.5), (1.5, -10.0, -40.0)] {
             let mut gate = Gate::new(SR);
-            gate.set(&Settings {
-                mode: Mode::Expander,
-                threshold_db: threshold,
-                ratio,
-                range_db: -80.0,
-                ..fast()
-            });
+            gate.set(&Settings { mode: Mode::Expander, threshold_db: threshold, ratio, range_db: -80.0, ..fast() });
             let mut peak_in = 0.0f32;
             let mut peak_out = 0.0f32;
             for i in 0..ms(100.0) {
@@ -692,13 +662,7 @@ mod tests {
     #[test]
     fn lookahead_delays_the_audio_and_opens_before_the_transient() {
         let mut gate = Gate::new(SR);
-        let settings = Settings {
-            threshold_db: -30.0,
-            range_db: -60.0,
-            attack_ms: 2.0,
-            lookahead_ms: 5.0,
-            ..Settings::default()
-        };
+        let settings = Settings { threshold_db: -30.0, range_db: -60.0, attack_ms: 2.0, lookahead_ms: 5.0, ..Settings::default() };
         gate.set(&settings);
         assert_eq!(gate.latency(), 480);
         let start = 1000;
@@ -781,8 +745,7 @@ mod tests {
         let mut open = false;
         for i in 0..ms(1000.0) {
             let t = i as f32 / SR;
-            let hum = amp(-42.0)
-                * ((std::f32::consts::TAU * hz * t).sin() + 0.3 * (std::f32::consts::TAU * 2.0 * hz * t).sin());
+            let hum = amp(-42.0) * ((std::f32::consts::TAU * hz * t).sin() + 0.3 * (std::f32::consts::TAU * 2.0 * hz * t).sin());
             let tone = if i < ms(200.0) { sine(-6.0, i) } else { 0.0 };
             open = gate.process(&mut [hum + tone], &[hum + tone]).open;
         }

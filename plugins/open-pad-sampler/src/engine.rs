@@ -68,15 +68,7 @@ impl Engine {
     }
 
     /// Plays pad `pad`. `velocity` is from 0 to 1. Returns whether a voice started.
-    pub fn note_on(
-        &mut self,
-        kit: &Kit,
-        pad: usize,
-        trigger: Trigger,
-        velocity: f32,
-        full_level: bool,
-        polyphony: usize,
-    ) -> bool {
+    pub fn note_on(&mut self, kit: &Kit, pad: usize, trigger: Trigger, velocity: f32, full_level: bool, polyphony: usize) -> bool {
         let (source, forced_velocity, extra) = kit.levels().layer(pad).unwrap_or((pad, None, 0.0));
         let Some(sample) = self.samples.get(source).cloned().flatten() else {
             return false;
@@ -110,17 +102,7 @@ impl Engine {
                 .unwrap_or_else(|| (0..self.voices.len()).min_by_key(|&i| self.voices[i].age).unwrap_or(0)),
         };
         self.next_age += 1;
-        self.voices[slot].start(
-            pad,
-            source,
-            trigger,
-            sample,
-            &values,
-            velocity,
-            extra,
-            self.next_age,
-            self.sample_rate,
-        )
+        self.voices[slot].start(pad, source, trigger, sample, &values, velocity, extra, self.next_age, self.sample_rate)
     }
 
     /// Releases the gated voices a MIDI note started, or every note's with `None`. One-shot
@@ -193,9 +175,7 @@ impl Engine {
     }
 
     pub fn activity(&self) -> Activity {
-        Activity {
-            voices: self.voices.iter().filter(|v| v.sounding()).count(),
-        }
+        Activity { voices: self.voices.iter().filter(|v| v.sounding()).count() }
     }
 }
 
@@ -338,8 +318,7 @@ mod tests {
         engine.note_on(&kit, 0, Trigger::Note(36), 1.0, false, 8);
         engine.audition_off(0);
         run(&mut engine, &kit, 2000);
-        let active: Vec<(usize, Option<Trigger>)> =
-            engine.voices.iter().filter(|v| v.active).map(|v| (v.pad, v.trigger)).collect();
+        let active: Vec<(usize, Option<Trigger>)> = engine.voices.iter().filter(|v| v.active).map(|v| (v.pad, v.trigger)).collect();
         assert_eq!(active.len(), 2);
         assert!(active.contains(&(1, Some(Trigger::Audition))));
         assert!(active.contains(&(0, Some(Trigger::Note(36)))));
@@ -414,7 +393,10 @@ mod tests {
 
     #[test]
     fn rendering_never_allocates() {
-        let (kit, mut engine) = setup(&[(0, constant(48_000), flat()), (1, ramp(4800), PadValues { choke: 2, filter: crate::pad::FilterMode::LowPass, ..flat() })]);
+        let (kit, mut engine) = setup(&[
+            (0, constant(48_000), flat()),
+            (1, ramp(4800), PadValues { choke: 2, filter: crate::pad::FilterMode::LowPass, ..flat() }),
+        ]);
         nice_assert_no_alloc::assert_no_alloc(|| {
             for n in 0..200 {
                 engine.sync(&kit);

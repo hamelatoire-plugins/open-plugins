@@ -88,14 +88,10 @@ fn percent(name: &str, default: f32, max: f32) -> FloatParam {
 }
 
 fn frequency(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
-    FloatParam::new(
-        name,
-        default,
-        FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) },
-    )
-    .with_smoother(SmoothingStyle::Logarithmic(30.0))
-    .with_value_to_string(formatters::v2s_f32_hz_then_khz(1))
-    .with_string_to_value(formatters::s2v_f32_hz_then_khz())
+    FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
+        .with_smoother(SmoothingStyle::Logarithmic(30.0))
+        .with_value_to_string(formatters::v2s_f32_hz_then_khz(1))
+        .with_string_to_value(formatters::s2v_f32_hz_then_khz())
 }
 
 impl Default for ExpanderParams {
@@ -105,14 +101,10 @@ impl Default for ExpanderParams {
             high_pass: frequency("High Pass", 150.0, 20.0, 2000.0),
             low_pass: frequency("Low Pass", 8000.0, 1000.0, 20_000.0),
             resonance: percent("Resonance", 0.0, 1.0),
-            delay: FloatParam::new(
-                "Delay",
-                8.0,
-                FloatRange::Skewed { min: 0.5, max: MAX_DELAY_MS, factor: FloatRange::skew_factor(-1.0) },
-            )
-            .with_smoother(SmoothingStyle::Linear(100.0))
-            .with_step_size(0.1)
-            .with_unit(" ms"),
+            delay: FloatParam::new("Delay", 8.0, FloatRange::Skewed { min: 0.5, max: MAX_DELAY_MS, factor: FloatRange::skew_factor(-1.0) })
+                .with_smoother(SmoothingStyle::Linear(100.0))
+                .with_step_size(0.1)
+                .with_unit(" ms"),
             delay_depth: percent("Delay Depth", 0.0, 1.0),
             width: percent("Width", 1.0, 2.0),
             output: FloatParam::new(
@@ -221,14 +213,8 @@ impl Plugin for ExpanderPlugin {
         self.band_countdown = 0;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
-        let (Some(expander), Some(meter_in), Some(meter_out)) =
-            (self.expander.as_mut(), self.meter_in.as_mut(), self.meter_out.as_mut())
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+        let (Some(expander), Some(meter_in), Some(meter_out)) = (self.expander.as_mut(), self.meter_in.as_mut(), self.meter_out.as_mut())
         else {
             return ProcessStatus::Normal;
         };
@@ -285,22 +271,15 @@ impl Plugin for ExpanderPlugin {
 
 impl ClapPlugin for ExpanderPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.stereo-expander";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Widens a band of the mid into the side, without changing the mono fold-down");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Widens a band of the mid into the side, without changing the mono fold-down");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-        ClapFeature::Utility,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono, ClapFeature::Utility];
 }
 
 impl Vst3Plugin for ExpanderPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireStrEx";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Spatial];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Spatial];
 }
 
 nice_export_clap!(ExpanderPlugin);
@@ -340,16 +319,9 @@ mod tests {
         assert_eq!(names.len(), unique.len());
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
     }
@@ -377,11 +349,7 @@ mod tests {
             let params = ExpanderParams::default();
             apply(&params, preset);
             let mut e = Expander::new(SR);
-            e.set_band(
-                params.high_pass.value(),
-                params.low_pass.value(),
-                resonance_to_q(params.resonance.value()),
-            );
+            e.set_band(params.high_pass.value(), params.low_pass.value(), resonance_to_q(params.resonance.value()));
             let s = Settings {
                 depth: params.depth.value(),
                 width: params.width.value(),

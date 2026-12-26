@@ -3,16 +3,15 @@ use crate::deesser::{BandFilters, FilterMode, FLOOR_DB};
 use crate::display::{self, Smoother};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use user_presets::{Factory, PresetMenu};
 use crate::{DeEsserParams, DeEsserPlugin, Filter, Mode, Shared};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -133,11 +132,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<DeEsserParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DeEsserParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -201,31 +196,28 @@ impl NiceEguiApp for DeEsserEditor {
         state.take_frame(shared);
         state.update_meters(shared, dt);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, state, presets, advanced);
-                    ui.add_space(6.0);
-                    knobs(ui, setter, params, advanced);
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, state, presets, advanced);
+                ui.add_space(6.0);
+                knobs(ui, setter, params, advanced);
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    let meters_rect = Rect::from_min_max(Pos2::new(full.right() - METERS_WIDTH, full.top()), full.max);
-                    let left = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - 10.0, full.bottom()));
-                    let history_rect = Rect::from_min_max(Pos2::new(left.left(), left.bottom() - HISTORY_HEIGHT), left.max);
-                    let spectrum_rect =
-                        Rect::from_min_max(left.min, Pos2::new(left.right(), history_rect.top() - 8.0));
-                    ui.allocate_rect(full, Sense::hover());
+                let full = ui.available_rect_before_wrap();
+                let meters_rect = Rect::from_min_max(Pos2::new(full.right() - METERS_WIDTH, full.top()), full.max);
+                let left = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - 10.0, full.bottom()));
+                let history_rect = Rect::from_min_max(Pos2::new(left.left(), left.bottom() - HISTORY_HEIGHT), left.max);
+                let spectrum_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), history_rect.top() - 8.0));
+                ui.allocate_rect(full, Sense::hover());
 
-                    spectrum(ui, spectrum_rect, setter, params, shared, state);
-                    history(ui, history_rect, params, state);
-                    // In the history's corner, where it stays on screen at every size.
-                    let corner = Rect::from_min_size(history_rect.min + Vec2::new(160.0, 9.0), Vec2::new(110.0, 20.0));
-                    update_menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner)), updates);
-                    meters(ui, meters_rect, shared, state);
-                });
+                spectrum(ui, spectrum_rect, setter, params, shared, state);
+                history(ui, history_rect, params, state);
+                // In the history's corner, where it stays on screen at every size.
+                let corner = Rect::from_min_size(history_rect.min + Vec2::new(160.0, 9.0), Vec2::new(110.0, 20.0));
+                update_menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner)), updates);
+                meters(ui, meters_rect, shared, state);
             });
+        });
     }
 }
 
@@ -296,11 +288,7 @@ fn top_bar(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let listen = params.listen.value();
             let text = RichText::new("🎧 Listen").color(if listen { BAND } else { Color32::from_gray(210) });
-            if ui
-                .selectable_label(listen, text)
-                .on_hover_text("Plays what the detector hears, to find the sibilance")
-                .clicked()
-            {
+            if ui.selectable_label(listen, text).on_hover_text("Plays what the detector hears, to find the sibilance").clicked() {
                 set(setter, &params.listen, !listen);
             }
             if ui.button("⟲ Reset").on_hover_text("Clears the history and the most reduction").clicked() {
@@ -384,10 +372,7 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &DeEsserParams, advanc
         hidden_note(ui, Rect::from_min_max(Pos2::new(rect.left() + cell * 3.0 + 8.0, rect.top()), rect.max), params);
     }
     for (i, &(param, label, enabled)) in knobs.iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(rect.left() + cell * i as f32 + 8.0, rect.top() + 7.0),
-            Vec2::new(cell - 12.0, 48.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 8.0, rect.top() + 7.0), Vec2::new(cell - 12.0, 48.0));
         knob(ui, setter, param, label, area, enabled);
     }
 }
@@ -401,9 +386,9 @@ fn hidden_note(ui: &mut egui::Ui, rect: Rect, params: &DeEsserParams) {
     } else {
         (format!("Also set in Advanced: {}", hidden.join(", ")), BAND)
     };
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(8.0, 0.0))).layout(
-        egui::Layout::left_to_right(egui::Align::Center),
-    ));
+    let mut child = ui.new_child(
+        egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(8.0, 0.0))).layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
     let label = egui::Label::new(RichText::new(text).size(12.0).color(color)).truncate().sense(Sense::click());
     let hover = if hidden.is_empty() {
         "Click to show every control"
@@ -534,13 +519,7 @@ fn frequency_grid(painter: &egui::Painter, plot: Rect, labels: Rect) {
                 Stroke::new(1.0_f32, if major { GRID.gamma_multiply(1.6) } else { GRID }),
             );
             if matches!(m, 1 | 2 | 5) {
-                painter.text(
-                    Pos2::new(x, labels.bottom() - 2.0),
-                    Align2::CENTER_BOTTOM,
-                    hz_text(freq),
-                    FontId::proportional(12.0),
-                    LABEL,
-                );
+                painter.text(Pos2::new(x, labels.bottom() - 2.0), Align2::CENTER_BOTTOM, hz_text(freq), FontId::proportional(12.0), LABEL);
             }
         }
     }
@@ -548,14 +527,7 @@ fn frequency_grid(painter: &egui::Painter, plot: Rect, labels: Rect) {
 
 /// The input spectrum, the output over it, the detection band, and the cut being made now.
 /// Drag the band sideways to move it; scroll over the graph to change the Q.
-fn spectrum(
-    ui: &mut egui::Ui,
-    rect: Rect,
-    setter: &ParamSetter,
-    params: &DeEsserParams,
-    shared: &Shared,
-    state: &mut State,
-) {
+fn spectrum(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &DeEsserParams, shared: &Shared, state: &mut State) {
     let plot = Rect::from_min_max(rect.min + Vec2::new(48.0, 8.0), rect.max - Vec2::new(8.0, 22.0));
     let response = ui.interact(plot, ui.scope_id().with("band"), Sense::click_and_drag());
     if response.drag_started() {
@@ -591,13 +563,7 @@ fn spectrum(
     while db as f32 >= floor {
         let y = y_of(plot, db as f32, floor);
         painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0_f32, GRID));
-        painter.text(
-            Pos2::new(plot.left() - 6.0, y),
-            Align2::RIGHT_CENTER,
-            format!("{db} dB"),
-            FontId::proportional(12.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db} dB"), FontId::proportional(12.0), LABEL);
         db -= 15;
     }
     frequency_grid(&painter, plot, rect);
@@ -635,14 +601,7 @@ fn spectrum(
     if state.input.is_empty() {
         painter.text(plot.center(), Align2::CENTER_CENTER, "Waiting for audio", FontId::proportional(18.0), LABEL);
     } else {
-        state.smoother.curve(
-            &state.input,
-            state.bin_hz,
-            &state.freqs,
-            SPECTRUM_SMOOTHING_OCTAVES,
-            SPECTRUM_SLOPE,
-            &mut state.input_curve,
-        );
+        state.smoother.curve(&state.input, state.bin_hz, &state.freqs, SPECTRUM_SMOOTHING_OCTAVES, SPECTRUM_SLOPE, &mut state.input_curve);
         state.smoother.curve(
             &state.output,
             state.bin_hz,
@@ -651,9 +610,8 @@ fn spectrum(
             SPECTRUM_SLOPE,
             &mut state.output_curve,
         );
-        let points = |curve: &[f32]| -> Vec<Pos2> {
-            curve.iter().enumerate().map(|(i, &db)| Pos2::new(x_at(i), y_of(plot, db, floor))).collect()
-        };
+        let points =
+            |curve: &[f32]| -> Vec<Pos2> { curve.iter().enumerate().map(|(i, &db)| Pos2::new(x_at(i), y_of(plot, db, floor))).collect() };
         let input = points(&state.input_curve);
         let mut mesh = Mesh::default();
         let top = ACCENT.gamma_multiply(0.45);
@@ -692,7 +650,13 @@ fn spectrum(
         .collect();
     for db in [6.0, 12.0, 18.0, 24.0] {
         let y = cut_top + db / CUT_RANGE_DB * plot.height() / 2.0;
-        painter.text(Pos2::new(plot.right() - 4.0, y), Align2::RIGHT_CENTER, format!("-{db:.0}"), FontId::proportional(10.0), BAND.gamma_multiply(0.6));
+        painter.text(
+            Pos2::new(plot.right() - 4.0, y),
+            Align2::RIGHT_CENTER,
+            format!("-{db:.0}"),
+            FontId::proportional(10.0),
+            BAND.gamma_multiply(0.6),
+        );
     }
     painter.add(Shape::line(cut, Stroke::new(2.0_f32, BAND)));
 
@@ -782,18 +746,18 @@ fn meters(ui: &mut egui::Ui, rect: Rect, shared: &Shared, state: &mut State) {
 
     // Detection level, with the threshold in force.
     let level_bar = Rect::from_min_max(Pos2::new(inner.left() + 28.0, top), Pos2::new(inner.left() + half - 6.0, bottom));
-    painter.text(Pos2::new(level_bar.center().x, inner.top()), Align2::CENTER_TOP, "Level", FontId::proportional(14.0), Color32::from_gray(220));
+    painter.text(
+        Pos2::new(level_bar.center().x, inner.top()),
+        Align2::CENTER_TOP,
+        "Level",
+        FontId::proportional(14.0),
+        Color32::from_gray(220),
+    );
     let y_level = |db: f32| top + (db / LEVEL_FLOOR_DB).clamp(0.0, 1.0) * (bottom - top);
     for db in (0..=60).step_by(10) {
         let label = if db == 0 { "0".to_owned() } else { format!("-{db}") };
         let db = -(db as f32);
-        painter.text(
-            Pos2::new(level_bar.left() - 5.0, y_level(db)),
-            Align2::RIGHT_CENTER,
-            label,
-            FontId::proportional(11.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(level_bar.left() - 5.0, y_level(db)), Align2::RIGHT_CENTER, label, FontId::proportional(11.0), LABEL);
     }
     painter.rect_filled(level_bar, 2.0, GRAPH);
     let threshold = shared.threshold.load(Ordering::Relaxed);

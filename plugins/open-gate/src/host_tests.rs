@@ -13,7 +13,7 @@ fn input(sr: f32) -> Vec<[f32; 2]> {
     (0..sr as usize)
         .map(|n| {
             let t = n as f32 / sr;
-            let burst = if (t * 4.0) as usize % 2 == 0 { (-(t % 0.5) / 0.1).exp() } else { 0.0 };
+            let burst = if ((t * 4.0) as usize).is_multiple_of(2) { (-(t % 0.5) / 0.1).exp() } else { 0.0 };
             let x = 0.5 * burst * (TAU * 220.0 * t).sin() + 0.005 * (TAU * 50.0 * t).sin();
             [x, 0.7 * x]
         })

@@ -2,22 +2,15 @@ use crate::display::{self, Smoother};
 use crate::eq::BANDS;
 use crate::filter::{design, response_db_at_w, warp};
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
-use crate::{
-    AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared,
-    MAX_FREQ, MAX_GAIN, MIN_FREQ,
-};
-use egui::{
-    self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder,
-    Vec2,
-};
+use crate::{AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ};
+use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -63,16 +56,11 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<EqParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<EqParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
         EqEditor {
             presets: PresetMenu::new(EqPlugin::NAME, EqPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
@@ -172,27 +160,21 @@ impl NiceEguiApp for EqEditor {
         let peak = util::gain_to_db(shared.output_peak.swap(0.0, Ordering::Relaxed)).max(-80.0);
         state.output_db = peak.max(state.output_db - 24.0 * dt);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, state, presets);
-                    ui.add_space(8.0);
-                    let full = ui.available_rect_before_wrap();
-                    let graph_rect = Rect::from_min_max(
-                        full.min,
-                        Pos2::new(full.right(), full.bottom() - strip_height - 8.0),
-                    );
-                    let strip_rect =
-                        Rect::from_min_max(Pos2::new(full.left(), graph_rect.bottom() + 8.0), full.max);
-                    graph(ui, graph_rect, setter, params, shared, state);
-                    band_strip(ui, strip_rect, setter, params, state, advanced);
-                    if !advanced {
-                        hidden_warning(ui, plot_area(graph_rect), params);
-                    }
-                    ui.allocate_rect(full, Sense::hover());
-                });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, state, presets);
+                ui.add_space(8.0);
+                let full = ui.available_rect_before_wrap();
+                let graph_rect = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - strip_height - 8.0));
+                let strip_rect = Rect::from_min_max(Pos2::new(full.left(), graph_rect.bottom() + 8.0), full.max);
+                graph(ui, graph_rect, setter, params, shared, state);
+                band_strip(ui, strip_rect, setter, params, state, advanced);
+                if !advanced {
+                    hidden_warning(ui, plot_area(graph_rect), params);
+                }
+                ui.allocate_rect(full, Sense::hover());
             });
+        });
     }
 }
 
@@ -210,39 +192,30 @@ fn combo<E: Enum + PartialEq + Copy + 'static>(
     width: f32,
 ) {
     let current = param.value();
-    egui::ComboBox::from_id_salt(egui::Id::unique(id))
-        .selected_text(E::variants()[current.to_index()])
-        .width(width)
-        .truncate()
-        .show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(egui::Id::unique(id)).selected_text(E::variants()[current.to_index()]).width(width).truncate().show_ui(
+        ui,
+        |ui| {
             for (i, name) in E::variants().iter().enumerate() {
                 let option = E::from_index(i);
                 if ui.selectable_label(option == current, *name).clicked() {
                     set(setter, param, option);
                 }
             }
-        });
+        },
+    );
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &EqParams,
-    state: &mut State,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &EqParams, state: &mut State, presets: &mut PresetMenu) {
     let advanced = params.advanced_view.load(Ordering::Relaxed);
     ui.horizontal(|ui| {
-        ui.label(
-            RichText::new("OPEN PARAMETRIC EQ")
-                .size(17.0)
-                .strong()
-                .color(Color32::from_gray(225)),
-        );
+        ui.label(RichText::new("OPEN PARAMETRIC EQ").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(12.0);
         for (text, value, hover) in [
-            ("SIMPLE", false, "The curve, each band's type, frequency, gain and Q, and the output. The hidden controls keep working as set"),
+            (
+                "SIMPLE",
+                false,
+                "The curve, each band's type, frequency, gain and Q, and the output. The hidden controls keep working as set",
+            ),
             ("ADVANCED", true, "Every control: also each band's slope and stereo placement, and the analyzer and graph range"),
         ] {
             if ui.add_sized([74.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
@@ -259,11 +232,7 @@ fn top_bar(
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let (meter, _) = ui.allocate_exact_size(Vec2::new(70.0, 22.0), Sense::hover());
-            let text = if state.output_db <= -79.9 {
-                "-inf".to_owned()
-            } else {
-                format!("{:.1}", state.output_db)
-            };
+            let text = if state.output_db <= -79.9 { "-inf".to_owned() } else { format!("{:.1}", state.output_db) };
             let color = if state.output_db > -0.1 { Color32::from_rgb(255, 90, 80) } else { LABEL };
             ui.painter().rect_filled(meter, 4.0, PANEL);
             ui.painter().text(meter.center(), Align2::CENTER_CENTER, text, FontId::monospace(13.0), color);
@@ -297,11 +266,7 @@ fn hidden_warning(ui: &mut egui::Ui, plot: Rect, params: &EqParams) {
     let ui = &mut child;
     let text = format!("Also set in Advanced: {}", hidden.join(", "));
     let label = egui::Label::new(RichText::new(text).size(11.0).color(WARNING)).truncate().sense(Sense::click());
-    if ui
-        .add(label)
-        .on_hover_text("These controls are hidden here but still shape the sound. Click to show them")
-        .clicked()
-    {
+    if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
         params.advanced_view.store(true, Ordering::Relaxed);
     }
 }
@@ -339,13 +304,7 @@ fn drag_field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label
         Pos2::new(rect.left() + rect.width() * param.unmodulated_normalized_value(), rect.bottom()),
     );
     painter.rect_filled(fill, 1.0, color.gamma_multiply(0.8));
-    painter.text(
-        Pos2::new(rect.left() + 6.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        FontId::proportional(12.0),
-        LABEL,
-    );
+    painter.text(Pos2::new(rect.left() + 6.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), LABEL);
     painter.text(
         Pos2::new(rect.right() - 6.0, rect.center().y),
         Align2::RIGHT_CENTER,
@@ -404,13 +363,7 @@ fn grid(painter: &egui::Painter, rect: Rect, plot: Rect, range: f32) {
             );
             if matches!(m, 1 | 2 | 5) {
                 let text = if freq >= 1000.0 { format!("{}k", freq / 1000.0) } else { format!("{freq}") };
-                painter.text(
-                    Pos2::new(x, rect.bottom() - 4.0),
-                    Align2::CENTER_BOTTOM,
-                    text,
-                    FontId::proportional(12.0),
-                    LABEL,
-                );
+                painter.text(Pos2::new(x, rect.bottom() - 4.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), LABEL);
             }
         }
     }
@@ -424,13 +377,7 @@ fn grid(painter: &egui::Painter, rect: Rect, plot: Rect, range: f32) {
         let y = y_of(plot, db as f32, range);
         let stroke = if db == 0 { Stroke::new(1.0_f32, GRID.gamma_multiply(2.0)) } else { Stroke::new(1.0_f32, GRID) };
         painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], stroke);
-        painter.text(
-            Pos2::new(plot.left() - 6.0, y),
-            Align2::RIGHT_CENTER,
-            format!("{db:+}"),
-            FontId::proportional(12.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+}"), FontId::proportional(12.0), LABEL);
         db += step;
     }
     // The analyzer's own scale, on the right.
@@ -501,14 +448,7 @@ fn update_curves(state: &mut State, params: &EqParams, sample_rate: f32, columns
     }
 }
 
-fn graph(
-    ui: &mut egui::Ui,
-    rect: Rect,
-    setter: &ParamSetter,
-    params: &EqParams,
-    shared: &Shared,
-    state: &mut State,
-) {
+fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams, shared: &Shared, state: &mut State) {
     let plot = plot_area(rect);
     let response = ui.interact(plot, egui::Id::unique("graph"), Sense::click_and_drag());
     let range = params.range.value().db();
@@ -686,13 +626,7 @@ fn graph(
             Color32::WHITE,
         );
         painter.rect_filled(galley_rect.expand(4.0), 4.0, Color32::from_black_alpha(190));
-        painter.text(
-            anchor,
-            if below { Align2::CENTER_TOP } else { Align2::CENTER_BOTTOM },
-            text,
-            FontId::monospace(12.0),
-            Color32::WHITE,
-        );
+        painter.text(anchor, if below { Align2::CENTER_TOP } else { Align2::CENTER_BOTTOM }, text, FontId::monospace(12.0), Color32::WHITE);
     } else if let Some(p) = pointer.filter(|p| plot.contains(*p)) {
         let freq = freq_of(plot, p.x);
         let hz = if freq >= 1000.0 { format!("{:.2} kHz", freq / 1000.0) } else { format!("{freq:.0} Hz") };
@@ -725,7 +659,8 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
         let on = band.enabled.value();
         let row = 22.0;
         let gap = 4.0;
-        let at = |n: usize| Rect::from_min_size(Pos2::new(column.left(), column.top() + n as f32 * (row + gap)), Vec2::new(column.width(), row));
+        let at =
+            |n: usize| Rect::from_min_size(Pos2::new(column.left(), column.top() + n as f32 * (row + gap)), Vec2::new(column.width(), row));
 
         // The band's number, which switches it on and off.
         let head = at(0);

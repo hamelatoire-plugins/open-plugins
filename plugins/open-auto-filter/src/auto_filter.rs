@@ -62,15 +62,7 @@ pub struct SampleSettings {
 
 impl Default for SampleSettings {
     fn default() -> Self {
-        Self {
-            cutoff_hz: 1000.0,
-            resonance: 0.0,
-            drive_db: 0.0,
-            lfo_depth: 0.0,
-            env_amount: 0.0,
-            mix: 1.0,
-            output_gain: 1.0,
-        }
+        Self { cutoff_hz: 1000.0, resonance: 0.0, drive_db: 0.0, lfo_depth: 0.0, env_amount: 0.0, mix: 1.0, output_gain: 1.0 }
     }
 }
 
@@ -339,10 +331,23 @@ mod tests {
     fn no_nans_from_bad_input_or_extreme_settings() {
         for sr in [22_050.0, 44_100.0, 192_000.0] {
             let mut af = AutoFilter::new(sr);
-            for (shape, mode) in [(Shape::SampleAndHold, Mode::LowPass), (Shape::Square, Mode::HighPass), (Shape::SawUp, Mode::BandPass), (Shape::SawDown, Mode::Notch)] {
-                let block = BlockSettings { shape, mode, slope: Slope::Db24, rate: Rate::Hz(40.0), stereo_phase: 0.5, ..Default::default() };
+            for (shape, mode) in [
+                (Shape::SampleAndHold, Mode::LowPass),
+                (Shape::Square, Mode::HighPass),
+                (Shape::SawUp, Mode::BandPass),
+                (Shape::SawDown, Mode::Notch),
+            ] {
+                let block =
+                    BlockSettings { shape, mode, slope: Slope::Db24, rate: Rate::Hz(40.0), stereo_phase: 0.5, ..Default::default() };
                 af.set_block(&block, &Transport::default());
-                let s = SampleSettings { cutoff_hz: 20_000.0, resonance: 1.0, drive_db: 24.0, lfo_depth: 8.0, env_amount: 8.0, ..Default::default() };
+                let s = SampleSettings {
+                    cutoff_hz: 20_000.0,
+                    resonance: 1.0,
+                    drive_db: 24.0,
+                    lfo_depth: 8.0,
+                    env_amount: 8.0,
+                    ..Default::default()
+                };
                 let mut out = [0.0; 2];
                 for i in 0..20_000 {
                     let x = match i % 1000 {
@@ -383,7 +388,8 @@ mod tests {
         nice_assert_no_alloc::assert_no_alloc(|| {
             for i in 0..20_000 {
                 if i % 512 == 0 {
-                    let block = BlockSettings { shape: Shape::SampleAndHold, rate: Rate::Sync(Division::EighthTriplet), ..Default::default() };
+                    let block =
+                        BlockSettings { shape: Shape::SampleAndHold, rate: Rate::Sync(Division::EighthTriplet), ..Default::default() };
                     af.set_block(&block, &Transport { playing: true, tempo: Some(128.0), pos_beats: Some(i as f64 / 1000.0) });
                 }
                 let s = SampleSettings { lfo_depth: 3.0, env_amount: -2.0, resonance: 0.8, drive_db: 6.0, ..Default::default() };
