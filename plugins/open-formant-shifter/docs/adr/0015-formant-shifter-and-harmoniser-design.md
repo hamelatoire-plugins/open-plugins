@@ -8,8 +8,9 @@ Open Formant Shifter moves a bass's pitch and its formants (the spectral envelop
 vowel of the note) independently, and can add up to two harmony voices beside the dry sound. It's a
 standalone effect plugin (VST3, CLAP, AU), built on the template of Open Pitch Shifter.
 
-This note is the design. Nothing here is built on `main` yet except the skeleton, which is the
-granular shifter of Open Pitch Shifter ([its ADR 0003](https://github.com/hamelatoire-plugins/open-pitch-shifter/blob/main/docs/adr/0003-granular-pitch-shifting.md)) renamed. It doesn't have the formant control yet.
+This note is the design. None of it is built yet: no formant control, no harmoniser, no crossover.
+What runs today is the granular shifter of Open Pitch Shifter ([ADR 0003](0003-granular-pitch-shifting.md)),
+in a plugin with its own name, identities, installers and website.
 
 ## What it has to do
 
@@ -25,7 +26,7 @@ granular shifter of Open Pitch Shifter ([its ADR 0003](https://github.com/hamela
 ## Options considered
 
 - **Granular shifting (the Open Pitch Shifter engine):** the simplest, but formants move with the
-  pitch (ADR 0003 there), so it can't change the body on its own. Kept only as the skeleton.
+  pitch ([ADR 0003](0003-granular-pitch-shifting.md)), so it can't change the body on its own. Kept only until this design is built.
 - **Phase vocoder with a cepstral envelope warp:** handles chords and gives a clean formant warp, but
   its FFT adds a fixed latency of about 40 to 85 ms and smears attacks. The pedalboard measured this
   (its ADR 0057: 85 ms for the phase vocoder against about a third of that for PSOLA).
@@ -84,22 +85,24 @@ a few percent and the pitch within a few cents.
 - Formant shifting is for single notes. Chords and drums through the formant stage will sound rough,
   and the editor should say so next to the control.
 - The name "Formant shifter" is the plugin's, and its harmoniser is a second use of the same engine.
-- Everything the template defined as saved identity (the CLAP id, the VST3 class id, the AU codes,
-  the installer AppId, the package names) is still the template's. Before the first release, new
-  identities must be generated for this plugin so it doesn't install over Open Pitch Shifter.
+- The plugin has identities of its own, so it doesn't install over Open Pitch Shifter: its CLAP ID,
+  VST3 class ID, AU code ([ADR 0010](0010-audio-unit-through-clap-wrapper.md)), installer `AppId`
+  ([ADR 0009](0009-windows-installer-with-inno-setup.md)) and package names.
+- A release before step 2 would be Open Pitch Shifter under another name, and would make the granular
+  engine's parameters permanent, Grain size, Jitter and Correlate included.
 
 ## Plan
 
-1. **Skeleton (this PR):** the renamed template. It builds and runs the granular shifter as-is.
-   Nothing about formants yet. Done when `cargo test --lib` passes and the bundle builds.
+1. **Skeleton (done):** the granular shifter as it was, with this plugin's own name, identities,
+   installers and website. Nothing about formants yet.
 2. **Formant spike:** the grain resample in `shifter`'s PSOLA port, with the envelope-centroid and
    pitch tests above. Done when `f` and `r` are both within their tolerance on synthetic bass.
 3. **Low end:** the crossover, the dry low band and its delay, and the latency reporting. Done when
    the low-band and crossover tests pass and the reported latency is constant.
 4. **Harmoniser:** two voices, pan, scale snap. Done when the voices' intervals are within a few
    cents on synthetic bass.
-5. **Editor and release:** the controls, a window at 900 x 600, new identities, the installers and
-   the CI from the template. Listen on a real bass before the first release.
+5. **Editor and release:** the controls, a window at 900 x 600, and a website and presets that
+   describe them. Listen on a real bass before the first release.
 
 ## Not in scope
 

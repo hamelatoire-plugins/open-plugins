@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["hamelatoire"]
 license = "GPL-3.0-or-later"
-description = "A granular pitch shifter that will become a formant shifter (VST3 and CLAP), in development"
+description = "A granular pitch shifter for any sound (VST3 and CLAP), in development as a formant shifter"
 
 [lib]
 # `lib` is needed for the standalone binary and for the tests.

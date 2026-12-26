@@ -17,7 +17,7 @@ Prove the workspace, CI and the release mirror on plugins with little to lose (A
 Done: open-amp-drive, open-octaver, open-correlation-meter and open-tape-stop (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
 
 - [ ] open-convolution-reverb needs a screenshot of its own editor, in its `README.md` and on its site, and a download section with a `download.js` on its site, for its first release. Neither exists yet.
-- [ ] open-formant-shifter is still a skeleton made from open-pitch-shifter: its `AGENTS.md`, editor title and most of its ADRs describe Open Pitch Shifter, and it has no `au/`, `installer/` or `site/` yet. Give it its own before its first release.
+- [ ] open-formant-shifter has its own docs, packaging and site, but still only shifts pitch, as open-pitch-shifter does. Build its formant control and harmoniser (its ADR 0015) before its first release, which would make the parameters it has now permanent. Its site needs a download section with a `download.js` then.
 - [ ] Bundle names and VST3 IDs to settle while they're unreleased: open-bass-synth's bundler.toml key is `bass_synth`, not its crate `open_bass_synth`, and open-bass-overdrive has no bundler.toml, so both bundle under their crate names. The VST3 IDs of open-cabinet-simulator (`OpenCabinetSimlt`), open-arpeggiator (`OpenArpeggiator1`), open-vocoder (`OpenVocoderHmlt!`) and open-ab-comparator (`OpenABCompareHml`) don't start with `Hamelatoire`. (Two copied AU codes are settled: open-midi-humanizer's is now `aumi Hmlt Hmnz`, and open-convolution-reverb's `aufx Hmlt Cvrb`.)
 - [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
 
@@ -29,9 +29,7 @@ Done: open-auto-filter, open-de-esser, open-delay, open-gate, open-key-detector,
 
 Move each group, then make its shared crate (ADR 0005).
 
-Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/notes` (open-auto-pitch, open-pitch-to-midi, open-pitch-shifter, open-step-sequencer), `crates/presets` (26 plugins, every one with user presets but open-pad-sampler), `crates/convolution` (open-ir-loader, open-convolution-reverb, open-nam-player, open-bass-pedalboard).
-
-- [ ] Pitch and MIDI: point open-formant-shifter (moved) at `crates/notes`; its `notes.rs` is a copy of it
+Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/notes` (open-auto-pitch, open-pitch-to-midi, open-pitch-shifter, open-step-sequencer, open-formant-shifter), `crates/presets` (26 plugins, every one with user presets but open-pad-sampler), `crates/convolution` (open-ir-loader, open-convolution-reverb, open-nam-player, open-bass-pedalboard).
 
 ## 4. The pedalboard and what it copies from
 
