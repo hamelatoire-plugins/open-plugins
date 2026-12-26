@@ -86,11 +86,17 @@ impl Plugin for TapTempoClock {
 
     fn process(
         &mut self,
-        _buffer: &mut Buffer,
+        buffer: &mut Buffer,
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
         // Pass-through for now: the clock output is not written yet.
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
         ProcessStatus::Normal
     }
 }
