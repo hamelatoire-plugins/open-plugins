@@ -7,7 +7,7 @@
 //! `process`. The plugin's `process` itself needs a host, so it isn't driven here.
 
 use crate::cabinet::{Mic, Speaker};
-use crate::engine::{block_for, Engine, MAX_CHANNELS};
+use convolution::engine::{block_for, Engine, MAX_CHANNELS};
 use crate::tone::Tone;
 
 const SR: f32 = 48_000.0;

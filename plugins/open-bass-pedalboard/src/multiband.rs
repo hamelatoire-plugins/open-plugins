@@ -11,7 +11,7 @@
 //! and zero is a bit-exact bypass, as ADR 0056 asks); Balance moves the threshold of one band
 //! against the other; Blend and Output work as the compressor's do.
 
-use crate::dsp::{db_to_gain, flush, one_pole, Biquad, Coeffs, Fade};
+use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, Fade};
 use crate::pedals::{comp_gain_db, Frame, COMP_RMS_CAL_DB, MAX_CHANNELS};
 
 /// The crossover between the low band and the high band, in hertz (ADR 0056).

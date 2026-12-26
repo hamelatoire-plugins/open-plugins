@@ -2,8 +2,8 @@
 //! the audio thread. Runs on the background thread, or on the host's thread in `activate()`
 //! (ADR 0004).
 
-use crate::engine::{block_for, Engine, Mailbox};
-use crate::ir::{self, Ir, MAX_LENGTH_MS, MAX_START_MS};
+use convolution::engine::{block_for, Engine, Mailbox};
+use convolution::ir::{self, Ir, MAX_LENGTH_MS, MAX_START_MS};
 use crate::ConvolutionReverbParams;
 use nice_plug::prelude::AtomicF32;
 use std::path::{Path, PathBuf};
@@ -50,7 +50,7 @@ struct Cached {
 
 pub struct Loader {
     params: Arc<ConvolutionReverbParams>,
-    pub mailbox: Mailbox,
+    pub mailbox: Mailbox<Engine>,
     pub status: Mutex<Status>,
     pub sample_rate: AtomicF32,
     pub bus_channels: AtomicUsize,

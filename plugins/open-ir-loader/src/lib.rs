@@ -2,13 +2,10 @@ use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::{Arc, Mutex};
 
-pub mod convolver;
 mod accessibility;
 mod cabinet;
 mod editor;
-pub mod engine;
 pub mod filters;
-pub mod ir;
 pub mod loader;
 mod tone;
 mod update_check;
@@ -16,9 +13,9 @@ mod update_check;
 mod host_tests;
 
 use cabinet::{Mic, Speaker};
-use engine::{Engine, MAX_CHANNELS};
+use convolution::engine::{Engine, MAX_CHANNELS};
 use filters::{HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ};
-use ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
+use convolution::ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
 use loader::Loader;
 use tone::{Tone, FILTER_UPDATE};
 
@@ -444,8 +441,8 @@ nice_export_vst3!(IrLoader);
 
 #[cfg(test)]
 mod tests {
-    use super::convolver::{Convolver, Kernel};
-    use super::engine::{block_for, Engine, Mailbox};
+    use convolution::convolver::{Convolver, Kernel};
+    use convolution::engine::{block_for, Engine, Mailbox};
     use super::filters::{Biquad, Coefficients};
     use super::IrLoaderParams;
     use nice_plug::prelude::Params;

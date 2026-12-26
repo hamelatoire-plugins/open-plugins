@@ -1,7 +1,7 @@
 use crate::accessibility::key_step;
 use crate::cabinet::{self, Mic, Speaker};
 use crate::filters::Coefficients;
-use crate::ir::response_frequency;
+use convolution::ir::response_frequency;
 use crate::loader::{Loader, Status};
 use crate::update_check::{self, Notice, Updates};
 use crate::{CabinetParam, IrLoader, IrLoaderParams, MicParam, Task};

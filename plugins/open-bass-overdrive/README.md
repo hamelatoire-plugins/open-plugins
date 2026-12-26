@@ -30,7 +30,8 @@ cargo xtask bundle open_bass_overdrive --release
 - `src/lib.rs`: parameters and the plugin wrapper.
 
 The design is recorded in [`docs/adr/`](docs/adr). The helpers in `src/clip.rs`, `src/analogue.rs`
-and `src/dsp.rs` are copies from the bass pedalboard, so a fix goes there too.
+and `src/dsp.rs` are copies from the bass pedalboard, so a fix goes there too. The pedalboard's `dsp.rs` is now
+[`crates/pedal-blocks`](../../crates/pedal-blocks/src/lib.rs).
 
 ## Licence
 

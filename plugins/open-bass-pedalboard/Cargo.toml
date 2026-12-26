@@ -17,9 +17,15 @@ path = "src/main.rs"
 [dependencies]
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 nice-plug-egui = { workspace = true }
+cabinet = { workspace = true }
+pedal-blocks = { workspace = true }
+crusher = { workspace = true }
+pitch-detect = { workspace = true }
+convolution = { workspace = true }
+nam = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
-# The tuner pedal's pitch detection (src/pitch.rs, from Open Guitar Tuner). MIT or Apache-2.0.
+# The tuner pedal's stretch fit (src/stretch_fit.rs). MIT or Apache-2.0.
 realfft = "3"
 # The NAM and cabinet pedals (ADR 0021), as in Open NAM Player: WAV reading and file dialogs.
 # MIT or Apache-2.0.

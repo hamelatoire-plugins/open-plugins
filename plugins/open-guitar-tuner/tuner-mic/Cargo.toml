@@ -8,6 +8,7 @@ description = "A minimal standalone guitar tuner that listens to a microphone or
 
 [dependencies]
 tuner = { path = ".." }
+pitch-detect = { workspace = true }
 anyhow = "1"
 # The same cpal version nice-plug uses, so the lockfile keeps one copy.
 cpal = "0.18.2"

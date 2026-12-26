@@ -77,7 +77,7 @@ This needs a prototype before the plugin changes: the trail is a few lines in `D
 
 ## What was built
 
-- **Trail state.** `Trail` in `src/dsp.rs`: a pedal's tail is on while it rings, and parks once its output has been below −80 dB (`TRAIL_PARK_LEVEL`) for 100 ms, or after 6 s (`TRAIL_CAP_S`), whichever comes first.
+- **Trail state.** `Trail` in `crates/pedal-blocks`: a pedal's tail is on while it rings, and parks once its output has been below −80 dB (`TRAIL_PARK_LEVEL`) for 100 ms, or after 6 s (`TRAIL_CAP_S`), whichever comes first.
 - **Delay and Reverb.** A switch-off with TRAILS on starts a tail. The footswitch's 10 ms fade now feeds the input, so the new sound stops at once, and the wet level stays at full while the tail rings. A parked pedal is bypassed as before. `Delay::process` (`src/pedals.rs`) and `Reverb::process` (`src/effects.rs`) do this.
 - **Switches.** `delay_trails` and `reverb_trails` are host parameters, on by default. The delay's TRAILS switch is on its second page (click the echoes, beside SYNC and REL). Reverb has no switch on its screen yet; it's a host parameter only.
 - **Board.** `all_off` counts a ringing tail as sound, so the board is a bit-exact bypass only once the last tail has parked. A pedal moved off the chain is switched off: its tail rings out after the chain, and a pedal that joins the chain again starts from silence (`make_change`, `reset_pedal`). Moves within the chain keep the state.

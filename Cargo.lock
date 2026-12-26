@@ -383,12 +383,18 @@ dependencies = [
 name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
+ "cabinet",
+ "convolution",
+ "crusher",
  "dirs 7.0.0",
  "egui",
  "hound",
+ "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
+ "pitch-detect",
  "realfft",
  "rfd",
  "serde",
@@ -489,6 +495,14 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "cabinet"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pedal-blocks",
+]
 
 [[package]]
 name = "calloop"
@@ -786,15 +800,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "convolution"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "nice-assert-no-alloc",
+ "realfft",
+]
+
+[[package]]
 name = "convolution_reverb"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "egui",
- "hound",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
  "rfd",
 ]
 
@@ -1026,6 +1048,13 @@ name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
+
+[[package]]
+name = "crusher"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
 
 [[package]]
 name = "crypto-common"
@@ -1957,13 +1986,12 @@ dependencies = [
 name = "ir_loader"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "dirs 6.0.0",
  "egui",
- "hound",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
  "rfd",
  "serde",
  "serde_json",
@@ -2286,6 +2314,7 @@ name = "lofi"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "crusher",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -2461,15 +2490,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "nam"
+version = "0.1.0"
+dependencies = [
+ "convolution",
+ "hound",
+ "nice-assert-no-alloc",
+ "serde_json",
+]
+
+[[package]]
 name = "nam_player"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "egui",
- "hound",
+ "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
+ "pitch-detect",
  "rfd",
  "serde_json",
 ]
@@ -3104,6 +3144,7 @@ version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3143,6 +3184,7 @@ dependencies = [
  "egui",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3174,9 +3216,9 @@ dependencies = [
 name = "open_bitcrusher"
 version = "0.1.0"
 dependencies = [
+ "crusher",
  "dirs 6.0.0",
  "egui",
- "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "serde",
@@ -3189,7 +3231,9 @@ dependencies = [
 name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
+ "cabinet",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3295,6 +3339,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "pedal-blocks"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "peniko"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3369,6 +3420,14 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pitch-detect"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "realfft",
+]
 
 [[package]]
 name = "pitch_shifter"
@@ -4606,6 +4665,7 @@ dependencies = [
  "egui",
  "nice-plug",
  "nice-plug-egui",
+ "pitch-detect",
  "realfft",
  "serde",
  "serde_json",
@@ -4619,6 +4679,7 @@ dependencies = [
  "anyhow",
  "cpal",
  "eframe",
+ "pitch-detect",
  "tuner",
 ]
 

@@ -1,5 +1,5 @@
 use crate::filters::Coefficients;
-use crate::ir::response_frequency;
+use convolution::ir::response_frequency;
 use crate::loader::{Loader, Status};
 use crate::{ConvolutionReverb, ConvolutionReverbParams, Task};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};

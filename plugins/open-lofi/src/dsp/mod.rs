@@ -6,7 +6,6 @@ pub mod engine;
 pub mod filters;
 pub mod noise;
 pub mod oversampling;
-pub mod quantize;
 pub mod saturate;
 pub mod space;
 pub mod tone;

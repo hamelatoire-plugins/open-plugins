@@ -4,9 +4,10 @@ A convolution reverb that loads any WAV impulse response, in VST3 and CLAP forma
 Audio Unit on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-**Status: an unreleased skeleton.** There is nothing to download yet. The convolution, the
-loading, the filters and the editor were copied from [Open IR Loader](../open-ir-loader). No
-control made for a reverb, such as a pre-delay, is built yet.
+**Status: an unreleased skeleton.** There is nothing to download yet. The convolution is
+[`crates/convolution`](../../crates/convolution), shared with Open IR Loader. The loading, the
+filters and the editor were copied from [Open IR Loader](../open-ir-loader). No control made for a
+reverb, such as a pre-delay, is built yet.
 
 ## What it does today
 
