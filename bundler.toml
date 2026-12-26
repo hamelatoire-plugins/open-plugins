@@ -126,3 +126,5 @@ name = "OpenBitcrusher"
 name = "NAMPlayer"
 [looper]
 name = "OpenLooper"
+[open_ab_comparator]
+name = "OpenABComparator"
