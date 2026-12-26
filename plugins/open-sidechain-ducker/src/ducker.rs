@@ -257,15 +257,8 @@ mod tests {
 
     #[test]
     fn a_quiet_key_leaves_the_signal_bit_exact() {
-        let settings = Settings {
-            frequency_hz: 350.0,
-            q: 1.0,
-            max_cut_db: 6.0,
-            threshold_db: -30.0,
-            attack_ms: 5.0,
-            release_ms: 150.0,
-            mix: 1.0,
-        };
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 6.0, threshold_db: -30.0, attack_ms: 5.0, release_ms: 150.0, mix: 1.0 };
         let mut d = Ducker::new(SR);
         let key = vec![0.0f32; 256];
         let mut left: Vec<f32> = (0..256).map(|i| ((i as f32) * 0.37).sin() * 0.5).collect();
@@ -278,15 +271,8 @@ mod tests {
 
     #[test]
     fn a_loud_key_ducks_the_band() {
-        let settings = Settings {
-            frequency_hz: 350.0,
-            q: 1.0,
-            max_cut_db: 6.0,
-            threshold_db: -30.0,
-            attack_ms: 0.5,
-            release_ms: 150.0,
-            mix: 1.0,
-        };
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 6.0, threshold_db: -30.0, attack_ms: 0.5, release_ms: 150.0, mix: 1.0 };
         let mut d = Ducker::new(SR);
         let key: Vec<f32> = (0..4800).map(|i| ((i as f32) * 2.0 * PI * 80.0 / SR).sin()).collect();
         let mut main: Vec<f32> = (0..4800).map(|i| ((i as f32) * 2.0 * PI * 350.0 / SR).sin() * 0.5).collect();
@@ -297,15 +283,8 @@ mod tests {
 
     #[test]
     fn non_finite_input_comes_out_finite() {
-        let settings = Settings {
-            frequency_hz: 350.0,
-            q: 1.0,
-            max_cut_db: 12.0,
-            threshold_db: -60.0,
-            attack_ms: 1.0,
-            release_ms: 50.0,
-            mix: 1.0,
-        };
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 12.0, threshold_db: -60.0, attack_ms: 1.0, release_ms: 50.0, mix: 1.0 };
         let mut d = Ducker::new(SR);
         let key = vec![1.0f32; 64];
         let mut main = vec![f32::NAN; 64];
