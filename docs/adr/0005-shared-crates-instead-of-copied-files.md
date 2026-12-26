@@ -11,7 +11,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | Crate | Files today | Used by |
 |---|---|---|
 | `presets` | `user_presets.rs` | 25 plugins, from Open Lo-fi |
-| `pitch-detect` | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard |
+| `pitch-detect` (built) | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard, Open NAM Player |
 | `nam` (built) | `nam/`, `resample.rs`, and the engines in `engine.rs` | Open NAM Player, Open Bass Pedalboard |
 | `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard |

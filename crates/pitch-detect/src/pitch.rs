@@ -30,6 +30,7 @@ pub struct Pitch {
     pub clarity: f32,
 }
 
+/// Finds the pitch of a frame of samples. Its buffers are made in [`new()`][Self::new()].
 pub struct PitchDetector {
     size: usize,
     sample_rate: f32,
@@ -71,6 +72,7 @@ impl PitchDetector {
         ((sample_rate / MIN_FREQ) * 2.5).ceil().max(1024.0) as usize
     }
 
+    /// The frame size, in samples.
     pub fn size(&self) -> usize {
         self.size
     }
@@ -88,15 +90,11 @@ impl PitchDetector {
         // Autocorrelation r(tau) via the power spectrum.
         self.time[..n].copy_from_slice(&self.centered);
         self.time[n..].fill(0.0);
-        self.fft
-            .process_with_scratch(&mut self.time, &mut self.spectrum, &mut self.fft_scratch)
-            .ok()?;
+        self.fft.process_with_scratch(&mut self.time, &mut self.spectrum, &mut self.fft_scratch).ok()?;
         for bin in self.spectrum.iter_mut() {
             *bin = Complex::new(bin.norm_sqr(), 0.0);
         }
-        self.ifft
-            .process_with_scratch(&mut self.spectrum, &mut self.time, &mut self.ifft_scratch)
-            .ok()?;
+        self.ifft.process_with_scratch(&mut self.spectrum, &mut self.time, &mut self.ifft_scratch).ok()?;
         // `time` now holds r(tau) scaled by the FFT length; the scale cancels below.
 
         let min_tau = (self.sample_rate / MAX_FREQ).floor().max(1.0) as usize;
@@ -115,18 +113,11 @@ impl PitchDetector {
                 let b = self.centered[n - tau];
                 m -= a * a + b * b;
             }
-            self.nsdf[tau] = if m > 0.0 {
-                2.0 * self.time[tau] * r_scale / m
-            } else {
-                0.0
-            };
+            self.nsdf[tau] = if m > 0.0 { 2.0 * self.time[tau] * r_scale / m } else { 0.0 };
         }
 
         let (tau, clarity) = self.pick_peak(min_tau, max_tau)?;
-        Some(Pitch {
-            freq: self.sample_rate / tau,
-            clarity: clarity.min(1.0),
-        })
+        Some(Pitch { freq: self.sample_rate / tau, clarity: clarity.min(1.0) })
     }
 
     /// Returns the interpolated lag and height of the chosen NSDF peak.
@@ -146,7 +137,7 @@ impl PitchDetector {
         while tau <= max_tau {
             let v = nsdf[tau];
             if v > 0.0 {
-                if best.map_or(true, |(_, b)| v > b) {
+                if best.is_none_or(|(_, b)| v > b) {
                     best = Some((tau, v));
                 }
             } else if let Some(key) = best.take() {
@@ -199,15 +190,12 @@ impl PitchTracker {
     /// Consecutive misses after which the pitch is forgotten.
     const MAX_MISSES: u32 = 4;
 
+    /// A tracker that has heard nothing yet.
     pub fn new() -> Self {
-        Self {
-            recent: [0.0; Self::LEN],
-            filled: 0,
-            next: 0,
-            misses: 0,
-        }
+        Self { recent: [0.0; Self::LEN], filled: 0, next: 0, misses: 0 }
     }
 
+    /// Forgets every reading.
     pub fn reset(&mut self) {
         *self = Self::new();
     }
@@ -279,10 +267,7 @@ mod tests {
         (0..size)
             .map(|i| {
                 let t = i as f32 / sample_rate;
-                partials
-                    .iter()
-                    .map(|&(h, a)| a * (TAU * freq * h * t + h).sin())
-                    .sum()
+                partials.iter().map(|&(h, a)| a * (TAU * freq * h * t + h).sin()).sum()
             })
             .collect()
     }
@@ -290,26 +275,18 @@ mod tests {
     fn detect(freq: f32, sample_rate: f32, partials: &[(f32, f32)]) -> Pitch {
         let size = PitchDetector::frame_size_for(sample_rate);
         let mut detector = PitchDetector::new(size, sample_rate);
-        detector
-            .detect(&tone(freq, sample_rate, size, partials))
-            .unwrap_or_else(|| panic!("no pitch found for {freq} Hz"))
+        detector.detect(&tone(freq, sample_rate, size, partials)).unwrap_or_else(|| panic!("no pitch found for {freq} Hz"))
     }
 
     // Open strings of a 5-string bass and a guitar, plus A4 and a high fret.
-    const FREQS: [f32; 10] = [
-        30.87, 41.20, 55.00, 73.42, 82.41, 110.0, 146.83, 246.94, 440.0, 1046.5,
-    ];
+    const FREQS: [f32; 10] = [30.87, 41.20, 55.00, 73.42, 82.41, 110.0, 146.83, 246.94, 440.0, 1046.5];
 
     #[test]
     fn finds_pure_tones_within_a_cent() {
         for sample_rate in [44_100.0, 48_000.0, 96_000.0] {
             for freq in FREQS {
                 let p = detect(freq, sample_rate, &[(1.0, 0.5)]);
-                assert!(
-                    cents(p.freq, freq).abs() < 1.0,
-                    "{freq} Hz at {sample_rate}: got {} Hz",
-                    p.freq
-                );
+                assert!(cents(p.freq, freq).abs() < 1.0, "{freq} Hz at {sample_rate}: got {} Hz", p.freq);
                 assert!(p.clarity > 0.95);
             }
         }
@@ -321,11 +298,7 @@ mod tests {
         let partials = [(1.0, 0.25), (2.0, 1.0), (3.0, 0.6), (4.0, 0.3)];
         for freq in FREQS {
             let p = detect(freq, 48_000.0, &partials);
-            assert!(
-                cents(p.freq, freq).abs() < 2.0,
-                "{freq} Hz: got {} Hz",
-                p.freq
-            );
+            assert!(cents(p.freq, freq).abs() < 2.0, "{freq} Hz: got {} Hz", p.freq);
         }
     }
 

@@ -8,17 +8,15 @@ mod editor;
 pub mod update_check;
 pub mod amp;
 pub mod analogue;
-pub mod analyzer;
 pub mod auto_gain;
 pub mod output_tools;
 pub mod loading;
 pub mod chain;
 pub mod effects;
 pub mod multiband;
-pub mod pitch;
-// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, beside the tuner's `pitch.rs`.
+// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
 pub mod pitch_shift;
-// The tuner's stretch fit (ADR 0049): beside `pitch.rs` and `analyzer.rs`, which stay unchanged.
+// The tuner's stretch fit (ADR 0049): beside `crates/pitch-detect`, which stays unchanged.
 pub mod stretch_fit;
 pub mod layout;
 pub mod pages;

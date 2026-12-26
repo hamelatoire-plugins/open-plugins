@@ -1,6 +1,6 @@
 //! The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, built from the measurements in the ADR.
 //!
-//! The tracker is `PitchDetector` from `pitch.rs`, the tuner's detector. It reads the past frame
+//! The tracker is `PitchDetector` from `crates/pitch-detect`, the tuner's detector. It reads the past frame
 //! every `HOP` samples and sets the period. Pitch marks are placed one period apart, each snapped
 //! to the loudest sample within a quarter period of where it was predicted. Each output grain is a
 //! two-period Hann window centred on the latest mark at least one period behind its output place,
@@ -10,7 +10,7 @@
 
 use crate::dsp::{db_to_gain, Fade};
 use crate::pedals::{Frame, MAX_CHANNELS};
-use crate::pitch::{PitchDetector, MIN_FREQ};
+use pitch_detect::pitch::{PitchDetector, MIN_FREQ};
 use std::f32::consts::TAU;
 
 /// The pitch shifter's controls (ADR 0057).
@@ -289,7 +289,7 @@ impl PitchShifter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pitch::PitchDetector;
+    use pitch_detect::PitchDetector;
     use realfft::RealFftPlanner;
     use std::f32::consts::PI;
 

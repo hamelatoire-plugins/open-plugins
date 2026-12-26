@@ -1,7 +1,7 @@
 //! The tuner's stretch fit (ADR 0049, option S): the fundamental of a stiff string, read from the
 //! stretched partials, so the cents readout isn't pulled sharp by the string's stiffness. The
-//! fast needle still comes from `analyzer.rs` and `pitch.rs`, which are copied unchanged from
-//! Open Guitar Tuner; this file sits beside them.
+//! fast needle still comes from `crates/pitch-detect`, shared with Open Guitar Tuner; this file sits
+//! beside it.
 //!
 //! The fit takes the last 0.4 s, Hann-windowed and zero-padded to four times its length, finds
 //! each partial near `k * guess`, refines it by parabolic interpolation and fits

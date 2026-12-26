@@ -22,7 +22,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/convolution`, at the root and shared with Open IR Loader: the cabinet's zero-latency convolution and WAV reading (ADR 0008).
 - `src/lib.rs`: parameters, the saved file paths (ADR 0007), the engine swaps and crossfades, latency reporting and `process`. `src/editor.rs`: the window, the file dialogs and the tuner strip.
 - `installer/`: the Windows wizard (`windows/`, ADR 0011), the macOS package (`macos/`, ADR 0013) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
-- `src/tuner/`: the tuner's pitch detector (`pitch.rs`), analyzer (`analyzer.rs`) and note names (`mod.rs`), copied from Open Guitar Tuner (ADR 0014). `listen_to_tuner` in `src/lib.rs` feeds it the raw input before the model, and only while the editor shows it.
+- `src/tuner/mod.rs`: the tuner's note names. Its pitch detector and analyzer are `crates/pitch-detect`, at the root and shared with Open Guitar Tuner (ADR 0014). `listen_to_tuner` in `src/lib.rs` feeds it the raw input before the model, and only while the editor shows it.
 
 ## Rules the code depends on
 

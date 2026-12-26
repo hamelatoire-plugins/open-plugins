@@ -379,7 +379,7 @@ Neural Amp Modeler and the .nam format are by Steven Atkinson. The network code 
 > DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Some code is copied from sibling Hamelatoire plugins: the tuner's pitch detection from Open Guitar Tuner, the
+Some code is copied from sibling Hamelatoire plugins: the
 bitcrusher from Open Bitcrusher, the NAM loader from Open NAM Player, and the user presets from Open Lo-fi.
 See [ADR 0025](docs/adr/0025-bitcrusher-from-open-bitcrusher.md) and [ADR 0021](docs/adr/0021-nam-amp-and-cab-ir-pedals.md).
 

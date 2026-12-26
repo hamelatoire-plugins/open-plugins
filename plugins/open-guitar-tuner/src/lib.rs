@@ -4,13 +4,11 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 mod accessibility;
-pub mod analyzer;
 mod editor;
 #[cfg(test)]
 mod host_tests;
 mod measure;
 pub mod notes;
-pub mod pitch;
 mod stretch_fit;
 // The update notice (ADR 0015): opt-in, off by default, one request a day at most.
 pub mod update_check;

@@ -1,12 +1,21 @@
 //! Turns a stream of samples into a steady pitch reading.
 
 use crate::pitch::{PitchDetector, PitchTracker};
-use nice_plug::util;
 
 /// How often the pitch is measured.
 const ANALYSES_PER_SECOND: f32 = 60.0;
 /// Frames quieter than this (RMS) count as silence, so hum and noise don't move the needle.
 const GATE_DB: f32 = -55.0;
+/// The level of silence, in dBFS: the lowest [`Analyzer::level_db`] reads.
+pub const SILENCE_DB: f32 = -100.0;
+/// [`SILENCE_DB`] as a gain.
+const SILENCE_GAIN: f32 = 1e-5;
+
+/// A gain in dB, no lower than [`SILENCE_DB`]. The same arithmetic as nice-plug's
+/// `util::gain_to_db`, which the plugins used here before.
+fn gain_to_db(gain: f32) -> f32 {
+    f32::max(gain, SILENCE_GAIN).log10() * 20.0
+}
 
 /// Keeps the most recent frame of input and measures its pitch at a fixed rate. Allocates only
 /// in [`new()`][Self::new()], so [`push()`][Self::push()] is safe on the audio thread.
@@ -25,6 +34,7 @@ pub struct Analyzer {
 }
 
 impl Analyzer {
+    /// An analyzer for input at `sample_rate` Hz.
     pub fn new(sample_rate: f32) -> Self {
         let size = PitchDetector::frame_size_for(sample_rate);
         Self {
@@ -36,17 +46,18 @@ impl Analyzer {
             hop: (sample_rate / ANALYSES_PER_SECOND).round().max(1.0) as usize,
             since_analysis: 0,
             freq: None,
-            level_db: util::MINUS_INFINITY_DB,
+            level_db: SILENCE_DB,
         }
     }
 
+    /// Forgets the note and the input so far.
     pub fn reset(&mut self) {
         self.ring.fill(0.0);
         self.ring_pos = 0;
         self.since_analysis = 0;
         self.tracker.reset();
         self.freq = None;
-        self.level_db = util::MINUS_INFINITY_DB;
+        self.level_db = SILENCE_DB;
     }
 
     /// Adds one mono sample. Returns true when this sample triggered a new measurement.
@@ -78,13 +89,9 @@ impl Analyzer {
         self.frame[older.len()..].copy_from_slice(newer);
 
         let energy = self.frame.iter().map(|x| x * x).sum::<f32>();
-        self.level_db = util::gain_to_db((energy / self.frame.len() as f32).sqrt());
+        self.level_db = gain_to_db((energy / self.frame.len() as f32).sqrt());
 
-        let reading = if self.level_db > GATE_DB {
-            self.detector.detect(&self.frame)
-        } else {
-            None
-        };
+        let reading = if self.level_db > GATE_DB { self.detector.detect(&self.frame) } else { None };
         self.freq = self.tracker.update(reading);
     }
 }
@@ -100,10 +107,7 @@ mod tests {
         let count = (seconds * sample_rate) as usize;
         for i in *start..*start + count {
             let t = i as f32 / sample_rate;
-            let s = amplitude
-                * (0.6 * (TAU * freq * t).sin()
-                    + 0.3 * (TAU * 2.0 * freq * t).sin()
-                    + 0.1 * (TAU * 3.0 * freq * t).sin());
+            let s = amplitude * (0.6 * (TAU * freq * t).sin() + 0.3 * (TAU * 2.0 * freq * t).sin() + 0.1 * (TAU * 3.0 * freq * t).sin());
             analyzer.push(s);
         }
         *start += count;
@@ -111,6 +115,28 @@ mod tests {
 
     fn cents(a: f32, b: f32) -> f32 {
         1200.0 * (a / b).log2()
+    }
+
+    #[test]
+    fn levels_convert_as_nice_plug_does() {
+        // Values from nice-plug's `util::gain_to_db`.
+        for (gain, db) in [(1.0, 0.0), (0.1, -20.0), (10.0, 20.0), (1e-5, -100.0), (1e-7, -100.0), (0.0, -100.0), (f32::NAN, -100.0)] {
+            assert!((gain_to_db(gain) - db).abs() < 1e-4, "{gain}: {} dB", gain_to_db(gain));
+        }
+        assert_eq!(Analyzer::new(48_000.0).level_db(), -100.0);
+    }
+
+    #[test]
+    fn processing_never_allocates() {
+        let mut analyzer = Analyzer::new(48_000.0);
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            // Long enough to fill the frame and measure it many times.
+            for i in 0..24_000 {
+                analyzer.push(0.3 * (TAU * 110.0 * i as f32 / 48_000.0).sin());
+            }
+            assert!(analyzer.freq().is_some());
+            analyzer.reset();
+        });
     }
 
     #[test]

@@ -15,13 +15,13 @@ A guitar and bass tuner plugin, in VST3 and CLAP formats (plus Audio Unit on mac
 
 ## How it works
 
-`src/pitch.rs` finds the pitch with the McLeod Pitch Method. It works out the normalized square
+[`crates/pitch-detect`](../../crates/pitch-detect/src/pitch.rs) finds the pitch with the McLeod Pitch Method. It works out the normalized square
 difference function with an FFT-based autocorrelation, then picks the first strong peak. That
 finds the fundamental even when a harmonic is louder, which is common on bass. The frame is
 2.5 periods of 25 Hz (4800 samples at 48 kHz), measured 60 times a second. A median of
 recent readings keeps the needle steady.
 
-`src/analyzer.rs` keeps the most recent frame and decides when to measure. `src/notes.rs`
+Its `analyzer.rs` keeps the most recent frame and decides when to measure. `src/notes.rs`
 turns frequencies into notes, cents and strings. `src/editor.rs` draws the display.
 Measuring only happens while the plugin window is open, and every buffer is allocated
 before playback starts, so the audio thread never allocates.

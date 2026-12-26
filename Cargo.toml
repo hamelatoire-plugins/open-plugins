@@ -29,6 +29,7 @@ dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
 nam = { path = "crates/nam" }
+pitch-detect = { path = "crates/pitch-detect" }
 
 [profile.release]
 lto = "thin"

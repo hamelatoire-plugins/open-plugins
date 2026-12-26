@@ -388,6 +388,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pitch-detect",
  "realfft",
  "rfd",
  "serde",
@@ -2486,7 +2487,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
+ "pitch-detect",
  "rfd",
  "serde_json",
 ]
@@ -3387,6 +3388,14 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pitch-detect"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "realfft",
+]
 
 [[package]]
 name = "pitch_shifter"
@@ -4635,6 +4644,7 @@ dependencies = [
  "egui",
  "nice-plug",
  "nice-plug-egui",
+ "pitch-detect",
  "realfft",
  "serde",
  "serde_json",
@@ -4648,6 +4658,7 @@ dependencies = [
  "anyhow",
  "cpal",
  "eframe",
+ "pitch-detect",
  "tuner",
 ]
 

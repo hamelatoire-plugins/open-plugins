@@ -21,7 +21,7 @@ unchanged.
    length. Its frequency resolution is N-dependent: at 48 kHz, N = 2048 gives 23.4 Hz bins, which
    is wider than the spacing a low B's harmonics need.
 3. **Tracker-guided TD-PSOLA.** Analysis marks step by the period from `PitchDetector` (the MPM
-   tracker in `src/pitch.rs`, the same one the tuner uses), run on the past frame only. Each output
+   tracker in `crates/pitch-detect`, the same one the tuner uses), run on the past frame only. Each output
    mark, spaced by period / ratio, takes a two-period Hann grain from the nearest analysis mark.
    It is the pitch-synchronous overlap-add of ADR 0034's tracker, with the period from MPM.
 

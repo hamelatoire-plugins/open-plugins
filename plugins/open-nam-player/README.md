@@ -40,8 +40,8 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 the same file sounds the same, and runs it in blocks of 64 samples with no added latency. Its `resample.rs` bridges the
 session's rate to the model's. `src/loader.rs` reads, builds and prewarms models and IRs on a
 background thread and hands them to the audio thread without locks, crossfading from the
-previous one, so the audio thread never allocates, frees or waits. `src/tuner/` is the tuner: a
-pitch detector copied from Open Guitar Tuner (ADR 0014), reading the input before the model.
+previous one, so the audio thread never allocates, frees or waits. `src/tuner/` is the tuner: the
+pitch detector it shares with Open Guitar Tuner (ADR 0014), reading the input before the model.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in
 [`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked

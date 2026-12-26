@@ -5,7 +5,7 @@
 
 use crate::analogue::{ln_cosh, Adaa};
 use crate::oversampling::{Aligned, Oversampler};
-use crate::analyzer::Analyzer;
+use pitch_detect::Analyzer;
 use crate::crusher::{period_for_hz, Crusher, Settings as CrusherSettings};
 use crate::dsp::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Svf2, Trail};
 use crate::pedals::{drive_gain, Frame, MAX_CHANNELS};
