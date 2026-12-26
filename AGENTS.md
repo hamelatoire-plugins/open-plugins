@@ -54,8 +54,8 @@ Each script's docstring and each workflow's opening comment say what it does and
 ## Pull requests
 
 - **Merge every pull request with a merge commit:** `gh pr merge <n> --merge`, or `--auto --merge`. Squashing is turned off in the repository's settings, because it dropped the history of three plugin moves (PRs #39, #46 and #47). The merge commit takes the pull request's title, which is its line in the release notes. A plugin's move is still merged by hand (ADR 0006).
-- **Every `gh pr merge` sets the author:** `--author-email 9772365+Hamelatoire@users.noreply.github.com`. GitHub otherwise authors the merge with the account's commit email, which put a personal address in public commits.
-- **Commit with the GitHub noreply address.** The repository is public: personal email addresses, local paths and credentials stay out of commits.
+- **Every `gh pr merge` sets the author:** `--author-email "$(git config user.email)"`. GitHub otherwise authors the merge with the account's commit email, which put a work address in public commits.
+- **Commit with the owner's address in `git config user.email`,** not the GitHub noreply address. This replaces the noreply rule in the plugins' own files. The repository is public: any other personal address, local paths and credentials stay out of commits.
 - **Stage files by exact path.**
 - **Show visible changes with screenshots** in the description, or say there's nothing visible.
 - **`Build windows` passes on a pull request without building Windows** (ADR 0012). For a change that could break it, run `build.yml` by hand on the branch; that builds every plugin.
