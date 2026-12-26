@@ -114,3 +114,13 @@ name = "OpenFlanger"
 name = "OpenPhaser"
 [ring_modulator]
 name = "OpenRingModulator"
+[pitch_shifter]
+name = "PitchShifter"
+[pitch_to_midi]
+name = "Pitch to MIDI"
+[ir_loader]
+name = "IRLoader"
+[open_bitcrusher]
+name = "OpenBitcrusher"
+[nam_player]
+name = "NAMPlayer"

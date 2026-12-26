@@ -1491,6 +1491,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ir_loader"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "hound",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "rfd",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "is-docker"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1881,6 +1898,20 @@ name = "multiversion_no_op"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
+
+[[package]]
+name = "nam_player"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "hound",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "rfd",
+ "serde_json",
+]
 
 [[package]]
 name = "ndk"
@@ -2519,6 +2550,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "open_bitcrusher"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
@@ -2677,6 +2722,31 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pitch_shifter"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "pitch_to_midi"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+]
 
 [[package]]
 name = "pkg-config"
