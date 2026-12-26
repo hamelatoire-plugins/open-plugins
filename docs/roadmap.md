@@ -76,6 +76,11 @@ New features for plugins already here. They aren't part of the move and can be d
   5. Many more factory presets, built around the four targets, and a default sound that shows what the plugin does.
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
+- [ ] Refine the window of every plugin, one group of similar plugins at a time, each judged on screen with before and after screenshots.
+  - First agree on one shared look: colours, type, knobs, meters and the header. This work applies it and then goes further, to what is particular to each plugin.
+  - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
+  - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
+  - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
 - [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Eighteen plugins have both views.
   - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
   - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
