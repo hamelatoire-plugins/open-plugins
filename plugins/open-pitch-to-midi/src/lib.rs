@@ -7,7 +7,6 @@ use std::sync::Arc;
 pub mod analyzer;
 pub mod converter;
 mod editor;
-pub mod notes;
 pub mod pitch;
 pub mod tracker;
 
