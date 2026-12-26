@@ -2529,6 +2529,7 @@ dependencies = [
 name = "nam_player"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "convolution",
  "egui",
  "nam",
