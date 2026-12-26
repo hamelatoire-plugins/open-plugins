@@ -1,4 +1,3 @@
-use crate::notes;
 use crate::pattern::{tools, Lane, PatternData, MAX_STEPS, PATTERNS};
 use crate::{Shared, StepSequencerParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
