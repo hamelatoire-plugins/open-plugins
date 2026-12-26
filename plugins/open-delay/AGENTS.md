@@ -20,7 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/echo.rs`: the engine: the crossfading taps (ADR 0005), the loop (ADR 0006), the three modes (ADR 0007), ducking, width and mix (ADR 0008), and `echo_taps`, the echoes the editor draws.
 - `src/analogue.rs`: the bucket brigade (ADR 0022).
 - `src/host_tests.rs`: block-size, latency and saved-id checks (ADR 0019).
-- `src/update_check.rs`: the opt-in update notice (ADR 0018). `src/accessibility.rs`: keyboard steps and contrast checks (ADR 0021).
+- `crates/update-notice`, at the root: the opt-in update notice (ADR 0018, and ADR 0017 at the root). `src/accessibility.rs`: keyboard steps and contrast checks (ADR 0021).
 - `au/`: the AUv2 and AUv3 (ADRs 0012 and 0020).
 - `src/presets.rs`: the factory presets (ADR 0014). A new parameter goes back to its default in every preset that doesn't name it; Mix, Output, Trails and Bypass are never set by a preset.
 - `crates/presets`: user presets, shared by the family (ADR 0016).

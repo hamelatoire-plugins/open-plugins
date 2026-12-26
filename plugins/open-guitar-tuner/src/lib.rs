@@ -11,7 +11,6 @@ mod measure;
 pub mod notes;
 mod stretch_fit;
 // The update notice (ADR 0015): opt-in, off by default, one request a day at most.
-pub mod update_check;
 
 use measure::Measure;
 use notes::Tuning;

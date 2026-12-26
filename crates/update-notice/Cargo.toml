@@ -1,0 +1,21 @@
+[package]
+name = "update_notice"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "The update notice: an opt-in, once-a-day check for a plugin's newer release, and the menu that shows it."
+
+[dependencies]
+egui = { workspace = true }
+# The saved choices and the release file. MIT or Apache-2.0.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+# One GET of a small file on GitHub, only if the user turns the check on. MIT or Apache-2.0, with rustls.
+ureq = "3"
+
+[dev-dependencies]
+# The menu's tests lay out text, which needs a font.
+egui = { workspace = true, features = ["default_fonts"] }

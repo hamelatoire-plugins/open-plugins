@@ -1,7 +1,6 @@
 use crate::accessibility;
 use crate::echo::{echo_taps, mix_gains, Mode, MAX_TIME_MS};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use crate::{ms_to_string, DelayParams, ModeParam, OpenDelay, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -12,6 +11,7 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
@@ -35,6 +35,8 @@ const DISABLED: Color32 = Color32::from_gray(80);
 const SIDE: [Color32; 2] = [Color32::from_rgb(110, 200, 220), Color32::from_rgb(240, 170, 90)];
 const DRY: Color32 = Color32::from_gray(150);
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-delay", name: "OpenDelay", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
 
@@ -63,7 +65,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DelayParams>, shar
             shared,
             gui: None,
             meters: Meters::default(),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -195,7 +197,7 @@ fn top_bar(
         // Tight, so the preset menu and the update menu both fit at the minimum width.
         ui.spacing_mut().item_spacing.x = 4.0;
         ui.label(RichText::new("OPEN DELAY").size(17.0).strong().color(Color32::from_gray(225)));
-        ui.add_space(8.0);
+        ui.add_space(4.0);
         let mode = params.mode.value();
         for (m, text, hover) in [
             (ModeParam::Stereo, "STEREO", "Each side echoes itself, both at the same time"),
@@ -203,7 +205,7 @@ fn top_bar(
             (ModeParam::Dual, "DUAL", "Each side echoes itself at its own time"),
         ] {
             if ui
-                .add_sized([70.0, 22.0], egui::Button::selectable(mode == m, text).wrap_mode(egui::TextWrapMode::Extend))
+                .add_sized([62.0, 22.0], egui::Button::selectable(mode == m, text).wrap_mode(egui::TextWrapMode::Extend))
                 .on_hover_text(hover)
                 .clicked()
                 && mode != m
@@ -211,55 +213,24 @@ fn top_bar(
                 set(setter, &params.mode, m);
             }
         }
-        ui.add_space(8.0);
+        ui.add_space(4.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [
             ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
             ("ADVANCED", true, "Every control: adds wow, drive, modulation, the BBD, duck, width and trails"),
         ] {
-            if ui.add_sized([70.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
+            if ui.add_sized([62.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
-        ui.add_space(8.0);
+        ui.add_space(4.0);
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| update_menu(ui, updates));
-    });
-}
-
-/// The header's update menu (ADR 0018): the notice when a newer release is out, and the opt-in
-/// setting. The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("Update").color(NEGATIVE).strong(),
-        None => RichText::new("Updates"),
-    };
-    ui.menu_button(label, |ui| {
-        ui.set_width(260.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.label(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small());
+        ui.add_space(4.0);
+        updates.menu(ui);
     });
 }
 

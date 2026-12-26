@@ -1,7 +1,6 @@
 use crate::accessibility::{key_step, param_step};
 use crate::chorus::{voice_delay_ms, MAX_VOICES};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use crate::{CharacterParam, ChorusParams, ModeParam, OpenChorus, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
@@ -14,6 +13,7 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
@@ -36,6 +36,8 @@ const DISABLED: Color32 = Color32::from_gray(80);
 const VOICE: [Color32; MAX_VOICES] =
     [Color32::from_rgb(110, 200, 220), Color32::from_rgb(190, 130, 240), Color32::from_rgb(240, 170, 90), Color32::from_rgb(120, 220, 140)];
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-chorus", name: "OpenChorus", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
 
@@ -66,7 +68,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<ChorusParams>, sha
             gui: None,
             meters: Meters::default(),
             history: VecDeque::with_capacity(HISTORY),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -209,15 +211,16 @@ fn top_bar(
     updates: &mut Updates,
 ) {
     ui.horizontal(|ui| {
-        // The title is the update menu (ADR 0016), so the header keeps its width.
-        update_menu(ui, updates);
+        // Tight, so the preset menu and the update menu both fit at the minimum width.
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.label(RichText::new("OPEN CHORUS").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(4.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [
             ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
             ("ADVANCED", true, "Every control: tempo sync, spread, delay, feedback, low cut and output"),
         ] {
-            if ui.add_sized([70.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
+            if ui.add_sized([58.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
@@ -229,7 +232,7 @@ fn top_bar(
             (ModeParam::Lush, "LUSH", "Thick: each voice sits at a longer delay than the one before"),
         ] {
             if ui
-                .add_sized([72.0, 22.0], egui::Button::selectable(mode == m, text).wrap_mode(egui::TextWrapMode::Extend))
+                .add_sized([58.0, 22.0], egui::Button::selectable(mode == m, text).wrap_mode(egui::TextWrapMode::Extend))
                 .on_hover_text(hover)
                 .clicked()
                 && mode != m
@@ -244,50 +247,9 @@ fn top_bar(
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
+        ui.add_space(4.0);
+        updates.menu(ui);
     });
-}
-
-/// The header's title, which opens the update menu (ADR 0016): the notice when a newer release
-/// is out, and the opt-in setting. The text says exactly what is sent. Nothing is downloaded or
-/// installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the title, so the notice can't be missed or mistaken for the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("OPEN CHORUS  NEW").size(17.0).strong().color(NEGATIVE),
-        None => RichText::new("OPEN CHORUS").size(17.0).strong().color(Color32::from_gray(225)),
-    };
-    let hover = match &notice {
-        Some(n) => format!("{} is out. Version, updates and the update check", n.tag),
-        None => format!("Version {}, and the update check", update_check::CURRENT),
-    };
-    egui::ComboBox::from_id_salt("update-menu").selected_text(label).show_ui(ui, |ui| {
-        ui.set_min_width(260.0);
-        ui.label(RichText::new(format!("Open Chorus {}", update_check::CURRENT)).color(LABEL));
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-        }
-        ui.separator();
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        ui.label(
-            RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.")
-                .small(),
-        );
-    })
-    .response
-    .on_hover_text(hover);
 }
 
 /// The two characters (ADR 0020), as two stacked buttons in `area`.

@@ -2,7 +2,6 @@ use crate::accessibility::{key_step, KEY_STEP};
 use crate::modes::{Dither, QuantizeMode, RateMode};
 use crate::presets::{current, KEPT, PRESETS};
 use crusher::quantize::quantize;
-use crate::update_check::{self, Notice, Updates};
 use user_presets::{Factory, PresetMenu};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -14,6 +13,7 @@ use nice_plug_egui::{
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -115,6 +115,8 @@ impl State {
     }
 }
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-bitcrusher", name: "OpenBitcrusher", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 560.0);
 /// As wide as the default: the header's presets and Updates menu need it.
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 520.0);
@@ -146,7 +148,7 @@ pub fn create(
             shared,
             gui: None,
             state: State::default(),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -259,7 +261,7 @@ fn top_bar(
                 .strong()
                 .color(Color32::from_gray(225)),
         );
-        ui.add_space(14.0);
+        ui.add_space(8.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [
             (
@@ -284,7 +286,7 @@ fn top_bar(
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
-        ui.add_space(14.0);
+        ui.add_space(8.0);
         ui.label(RichText::new("PRESET").size(12.0).color(LABEL));
         let factory: Vec<Factory> = PRESETS
             .iter()
@@ -299,7 +301,7 @@ fn top_bar(
             preset.apply(params, gui);
         }
         ui.add_space(8.0);
-        update_menu(ui, updates);
+        updates.menu(ui);
     });
 }
 
@@ -342,48 +344,6 @@ fn view_controls(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
         }
         ui.label(RichText::new("VIEW").size(12.0).color(LABEL));
     });
-}
-
-/// The update menu (ADR 0017): the notice when a newer release is out, and the opt-in setting.
-/// The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(ACCENT).strong(),
-        None => RichText::new("Updates"),
-    };
-    egui::ComboBox::from_id_salt("update-menu")
-        .width(96.0)
-        .selected_text(label)
-        .show_ui(ui, |ui| {
-            ui.set_min_width(260.0);
-            if let Some(n) = &notice {
-                ui.label(format!("{} is out.", n.tag));
-                if ui.button("Open release page").clicked() {
-                    update_check::open_release_page(&n.url);
-                }
-                if ui.button("Skip this version").clicked() {
-                    updates.skip(&n.tag);
-                }
-                if ui.button("Dismiss").clicked() {
-                    updates.dismiss();
-                }
-                ui.separator();
-            }
-            let mut on = updates.state.enabled;
-            if ui.checkbox(&mut on, "Check for updates").changed() {
-                updates.set_enabled(on);
-            }
-            ui.label(
-                RichText::new(
-                    "Off by default. When on, at most once a day, it asks GitHub for the latest \
-                     release. Sent: your IP address and this plugin's version. Nothing is \
-                     downloaded or installed.",
-                )
-                .small(),
-            );
-        });
 }
 
 /// A switch drawn as a selectable label, lit in `color` while on.

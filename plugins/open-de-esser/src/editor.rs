@@ -2,7 +2,6 @@ use crate::accessibility::key_step;
 use crate::deesser::{BandFilters, FilterMode, FLOOR_DB};
 use crate::display::{self, Smoother};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::update_check::{self, Notice, Updates};
 use crate::{DeEsserParams, DeEsserPlugin, Filter, Mode, Shared};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -11,6 +10,7 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
@@ -122,6 +122,8 @@ impl State {
     }
 }
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-de-esser", name: "OpenDeEsser", version: env!("CARGO_PKG_VERSION") };
 /// The window's size when it first opens.
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1060.0, 600.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 520.0);
@@ -143,7 +145,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DeEsserParams>, sh
             shared,
             gui: None,
             state: State::default(),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -198,7 +200,7 @@ impl NiceEguiApp for DeEsserEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, state, presets, advanced);
+                top_bar(ui, gui, setter, params, state, presets, updates, advanced);
                 ui.add_space(6.0);
                 knobs(ui, setter, params, advanced);
                 ui.add_space(8.0);
@@ -212,9 +214,6 @@ impl NiceEguiApp for DeEsserEditor {
 
                 spectrum(ui, spectrum_rect, setter, params, shared, state);
                 history(ui, history_rect, params, state);
-                // In the history's corner, where it stays on screen at every size.
-                let corner = Rect::from_min_size(history_rect.min + Vec2::new(160.0, 9.0), Vec2::new(110.0, 20.0));
-                update_menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner)), updates);
                 meters(ui, meters_rect, shared, state);
             });
         });
@@ -227,6 +226,7 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn top_bar(
     ui: &mut egui::Ui,
     gui: &GuiContext,
@@ -234,6 +234,7 @@ fn top_bar(
     params: &DeEsserParams,
     state: &mut State,
     presets: &mut PresetMenu,
+    updates: &mut Updates,
     advanced: bool,
 ) {
     // Two rows: with every advanced control, one is wider than the window. Both views use two, so
@@ -304,39 +305,8 @@ fn top_bar(
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
-    });
-}
-
-/// The update menu (ADR 0016), in the history's top left corner: the notice when a newer release is out, and the opt-in
-/// setting. The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release colours the menu's text, and the words change, so it isn't colour alone.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(BAND).strong(),
-        None => RichText::new("Updates"),
-    };
-    egui::ComboBox::from_id_salt("update-menu").width(96.0).selected_text(label).show_ui(ui, |ui| {
-        ui.set_min_width(240.0);
-        if let Some(n) = &notice {
-            ui.label(format!("{} is out.", n.tag));
-            if ui.button("Open release page").clicked() {
-                update_check::open_release_page(&n.url);
-            }
-            if ui.button("Skip this version").clicked() {
-                updates.skip(&n.tag);
-            }
-            if ui.button("Dismiss").clicked() {
-                updates.dismiss();
-            }
-            ui.separator();
-        }
-        let mut on = updates.state.enabled;
-        if ui.checkbox(&mut on, "Check for updates").changed() {
-            updates.set_enabled(on);
-        }
-        let note = "Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.";
-        ui.add(egui::Label::new(RichText::new(note).small()).wrap());
+        ui.add_space(8.0);
+        updates.menu(ui);
     });
 }
 
