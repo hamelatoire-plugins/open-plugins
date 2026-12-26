@@ -403,6 +403,15 @@ mod tests {
         assert!((main - 1.0).abs() < 1e-3);
     }
 
+    /// The setup of the test below locks the kit when it loads samples, which hid this.
+    #[test]
+    fn the_first_sync_of_an_untouched_kit_never_allocates() {
+        let kit = Kit::default();
+        kit.prepare();
+        let mut engine = Engine::new(48_000.0);
+        nice_assert_no_alloc::assert_no_alloc(|| engine.sync(&kit));
+    }
+
     #[test]
     fn rendering_never_allocates() {
         let (kit, mut engine) = setup(&[(0, constant(48_000), flat()), (1, ramp(4800), PadValues { choke: 2, filter: crate::pad::FilterMode::LowPass, ..flat() })]);
