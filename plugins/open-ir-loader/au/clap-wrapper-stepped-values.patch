@@ -1,0 +1,122 @@
+diff --git a/src/detail/auv3/auv3_audiounit.mm b/src/detail/auv3/auv3_audiounit.mm
+index dcc3cc8..7d48aaa 100644
+--- a/src/detail/auv3/auv3_audiounit.mm
++++ b/src/detail/auv3/auv3_audiounit.mm
+@@ -733,6 +733,59 @@ void setupParameters(const clap_plugin_t *plugin, const clap_plugin_params_t *pa
+     }
+   }
+ 
++  // Refreshes the value cache from the plugin after a state restore or a value rescan. Collects
++  // first, so the lock is never held across a plugin call. A parameter keeps the value the host
++  // set when the plugin shows that value as it shows its own: the plugin snaps and rounds, so a
++  // host that set 1.05 on a stepped parameter, or 0.318359375 on a continuous one, finds the
++  // plugin at 1 or 0.31835938 after the restore. The host must read back what it set (auval
++  // checks this across a reset), and a value the plugin really changed shows differently.
++  void refreshParamValueCache()
++  {
++    if (!_plugin || !_plugin->_ext._params) return;
++    auto *params = _plugin->_ext._params;
++    auto *plug = _plugin->_plugin;
++
++    std::vector<std::pair<clap_id, double>> fresh;
++    uint32_t n = params->count(plug);
++    fresh.reserve(n);
++    for (uint32_t i = 0; i < n; ++i)
++    {
++      clap_param_info_t info;
++      if (params->get_info(plug, i, &info))
++      {
++        double value = 0;
++        if (params->get_value(plug, info.id, &value)) fresh.emplace_back(info.id, value);
++      }
++    }
++
++    std::unordered_map<clap_id, double> hostValues;
++    {
++      std::lock_guard<std::mutex> lock(_paramCacheMutex);
++      for (auto &v : fresh)
++      {
++        auto it = _paramValueCache.find(v.first);
++        if (it != _paramValueCache.end() && it->second != v.second) hostValues[it->first] = it->second;
++      }
++    }
++
++    auto sameText = [&](clap_id id, double a, double b)
++    {
++      char ta[256], tb[256];
++      return params->value_to_text(plug, id, a, ta, sizeof(ta)) &&
++             params->value_to_text(plug, id, b, tb, sizeof(tb)) && std::strcmp(ta, tb) == 0;
++    };
++    std::vector<std::pair<clap_id, double>> updates;
++    updates.reserve(fresh.size());
++    for (auto &v : fresh)
++    {
++      auto it = hostValues.find(v.first);
++      if (it == hostValues.end() || !sameText(v.first, it->second, v.second)) updates.push_back(v);
++    }
++
++    std::lock_guard<std::mutex> lock(_paramCacheMutex);
++    for (auto &v : updates) _paramValueCache[v.first] = v.second;
++  }
++
+   void param_rescan(clap_param_rescan_flags flags) override
+   {
+     AUV3LOG("IHost::param_rescan(flags=0x%x) called", (unsigned)flags);
+@@ -795,24 +848,8 @@ void param_rescan(clap_param_rescan_flags flags) override
+     }
+     else if (flags & CLAP_PARAM_RESCAN_VALUES)
+     {
+-      // Just refresh cached values — tree structure is unchanged. Collect
+-      // first so the lock is not held across get_value() calls.
+-      std::vector<std::pair<clap_id, double>> values;
+-      uint32_t n = params->count(plug);
+-      values.reserve(n);
+-      for (uint32_t i = 0; i < n; ++i)
+-      {
+-        clap_param_info_t info;
+-        if (params->get_info(plug, i, &info))
+-        {
+-          double value = 0;
+-          if (params->get_value(plug, info.id, &value)) values.emplace_back(info.id, value);
+-        }
+-      }
+-      {
+-        std::lock_guard<std::mutex> lock(_paramCacheMutex);
+-        for (auto &v : values) _paramValueCache[v.first] = v.second;
+-      }
++      // Just refresh cached values — tree structure is unchanged.
++      refreshParamValueCache();
+ 
+       // Notify host that values changed
+       __strong auto au = _audioUnit;
+@@ -2134,28 +2171,8 @@ - (void)setFullState:(NSDictionary<NSString *, id> *)fullState
+       _impl->_plugin->_ext._state->load(_impl->_plugin->_plugin, chunk);
+ 
+       // Refresh the parameter cache after state restore — all values may have
+-      // changed. Collect first so the lock is not held across get_value() calls.
+-      if (_impl->_plugin->_ext._params)
+-      {
+-        auto *params = _impl->_plugin->_ext._params;
+-        auto *plug = _impl->_plugin->_plugin;
+-        std::vector<std::pair<clap_id, double>> values;
+-        uint32_t numParams = params->count(plug);
+-        values.reserve(numParams);
+-        for (uint32_t i = 0; i < numParams; ++i)
+-        {
+-          clap_param_info_t info;
+-          if (params->get_info(plug, i, &info))
+-          {
+-            double value = 0;
+-            if (params->get_value(plug, info.id, &value)) values.emplace_back(info.id, value);
+-          }
+-        }
+-        {
+-          std::lock_guard<std::mutex> lock(_impl->_paramCacheMutex);
+-          for (auto &v : values) _impl->_paramValueCache[v.first] = v.second;
+-        }
+-      }
++      // changed.
++      _impl->refreshParamValueCache();
+       AUV3LOG("setFullState (restore): completed");
+     }
+     else
