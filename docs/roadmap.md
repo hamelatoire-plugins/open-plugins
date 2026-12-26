@@ -63,7 +63,7 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 
 The goal: this repository is the only one with code, and the release homes are archived, read-only, never deleted (ADR 0013). Each step starts with one plugin.
 
-- [ ] An ADR for serving each plugin's website from outside its release home at the same address, `hamelatoire-plugins.github.io/<repo>/`, reopening ADR 0011's choice.
+- [ ] Settle [ADR 0016](adr/0016-serving-the-websites-from-the-hub.md) (proposed), which serves each plugin's website from the hub at the same address, `hamelatoire-plugins.github.io/<repo>/`, reopening ADR 0011's choice: its questions, then its trial.
 - [ ] The websites move there, one at a time, each address checked before and after.
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. Each plugin's last release in its release home carries it.
