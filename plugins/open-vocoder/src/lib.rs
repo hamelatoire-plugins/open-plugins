@@ -117,7 +117,7 @@ impl ClapPlugin for OpenVocoder {
 }
 
 impl Vst3Plugin for OpenVocoder {
-    const VST3_CLASS_ID: [u8; 16] = *b"OpenVocoderHmlt!";
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireVocod";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx];
 }
 

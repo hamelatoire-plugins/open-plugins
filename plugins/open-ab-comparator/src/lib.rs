@@ -161,7 +161,7 @@ impl ClapPlugin for ComparatorPlugin {
 }
 
 impl Vst3Plugin for ComparatorPlugin {
-    const VST3_CLASS_ID: [u8; 16] = *b"OpenABCompareHml";
+    const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireABCmp";
     const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
         &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
