@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex, RwLock};
 
 pub mod dsp;
 mod editor;
-pub mod user_presets;
 pub mod presets;
 pub mod update_check;
 #[cfg(test)]

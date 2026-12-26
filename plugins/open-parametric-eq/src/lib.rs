@@ -9,7 +9,6 @@ pub mod eq;
 pub mod filter;
 pub mod presets;
 pub mod spectrum;
-pub mod user_presets;
 
 use eq::{Equalizer, Placement, BANDS};
 use filter::{BandSettings, FilterType, Slope};

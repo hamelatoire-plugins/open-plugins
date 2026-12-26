@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/compressor.rs`: the blocks wired together, auto makeup (ADR 0005), sidechain routing (ADR 0006) and the lookahead's latency (ADR 0007).
 - `src/lib.rs`: parameters, the sidechain bus, latency reporting and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). A new control goes in one view or the other; an advanced-only one also goes in `CompressorParams::hidden_changes`.
 - `src/presets.rs`: the factory presets and the menu's logic (ADR 0013). A new parameter goes back to its default when a preset is applied; give it a value in the presets that need one, or add it to `KEPT` if presets should leave it alone.
-- `src/user_presets.rs`: user presets as JSON files (ADR 0015), copied unchanged from Open Lo-fi, which is the reference. Don't edit it here: a fix goes to Open Lo-fi and is copied to every plugin. The editor's `PresetMenu` and the `user-preset` persist field are the only plugin-side parts.
+- `crates/presets`: user presets as JSON files (ADR 0015). The editor's `PresetMenu` and the `user-preset` persist field are the only plugin-side parts.
 - `src/host_tests.rs`: the plugin driven as a host drives it (ADRs 0017 and 0018). `src/update_check.rs`: the opt-in update notice (ADR 0019). `src/accessibility.rs`: keyboard steps and contrast arithmetic (ADR 0021); a new knob or switch needs the keyboard and screen-reader handling in `src/editor.rs`.
 - `installer/linux/build.sh`: the Linux packages (.deb, .rpm and Arch, ADR 0016) that install the plugins system-wide to `/usr/lib/vst3` and `/usr/lib/clap`. Its dependency lists must match the table in ADR 0016; a change to one goes to all three formats.
 

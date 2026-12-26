@@ -25,7 +25,9 @@ realfft = "3"
 # MIT or Apache-2.0.
 hound = "3"
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
-# User presets (src/user_presets.rs, copied from Open Lo-fi, ADR 0016 there).
+# User presets: JSON files in a per-user folder.
+user_presets = { workspace = true }
+# The update check's settings and answer, and the pedals' and boards' files.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "7"

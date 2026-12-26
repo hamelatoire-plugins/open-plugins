@@ -2,9 +2,9 @@
 status: accepted (built)
 ---
 
-# User presets are JSON files in a per-user folder, handled by a module every plugin copies
+# User presets are JSON files in a per-user folder, handled by a crate every plugin shares
 
-Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0016](0016-factory-presets-in-the-editor.md)), and delete it. All of it is in `src/user_presets.rs`, which has nothing specific to Open Channel Strip: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every Hamelatoire plugin copies that file unchanged, since the plugins share no crate.
+Users can save the current settings as a preset of their own, load it later from the same menu as the factory presets ([ADR 0016](0016-factory-presets-in-the-editor.md)), and delete it. All of it is in `crates/presets`, which has nothing specific to Open Channel Strip: the plugin passes in its name, its CLAP ID, the parameters a preset leaves alone (`presets::KEPT`) and its factory presets. Every plugin in the family uses that crate (root ADR 0005).
 
 ## Where the files go
 
@@ -54,19 +54,11 @@ The plugin name is `Plugin::NAME` ("Open Channel Strip"). Documents is where peo
 - **The host's own preset system:** it differs per host and format, doesn't move between hosts, and CLAP needs a preset-discovery factory nice-plug doesn't provide (ADR 0016).
 - **Normalized values:** what the host and `GuiContext` use, but a range change would silently turn every saved preset into a different sound.
 - **One file with every preset:** harder to share one preset, and one bad write loses them all.
-- **A shared crate:** the plugins are separate repositories with no shared crate; a copied file with its tests keeps each repository building on its own.
+- **A copied file in each plugin:** what the family did while each plugin had its own repository. A fix had to be copied to every one.
 - **`~/Library/Application Support` or a config folder everywhere:** hidden from most users, and on Windows and Linux not where people look for their files.
-
-## Adding user presets to another plugin
-
-1. Copy `src/user_presets.rs` unchanged, and add `pub mod user_presets;` to `lib.rs`.
-2. Add `serde` (with `derive`), `serde_json` and `dirs` to `Cargo.toml`, as here.
-3. Add `#[persist = "user-preset"] pub user_preset: Arc<RwLock<String>>` to the params, defaulting to an empty string.
-4. In the editor, keep a `PresetMenu::new(Plugin::NAME, CLAP_ID, &KEPT, params.user_preset.clone())`, call `refresh()` in `build`, and replace the preset `ComboBox` with `menu.ui(...)`, applying the factory preset whose index it returns.
-5. Update the plugin's README, AGENTS.md and preset ADR, and run `cargo test`: the module's own tests come with it.
 
 ## Consequences
 
 - Keyboard input in the name prompt depends on the host passing keys to the plugin window, like any text field in the editor.
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
-- A fix to `user_presets.rs` has to be copied to every plugin.
+- A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.

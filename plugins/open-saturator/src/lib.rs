@@ -6,7 +6,6 @@ use std::sync::{Arc, RwLock};
 pub mod dsp;
 mod editor;
 pub mod presets;
-pub mod user_presets;
 
 use dsp::curves::Curve;
 use dsp::oversampling::Factor;

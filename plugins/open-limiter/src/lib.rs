@@ -8,7 +8,6 @@ pub mod limiter;
 pub mod meter;
 pub mod presets;
 pub mod true_peak;
-pub mod user_presets;
 
 use limiter::{Limiter, Settings, MAX_LOOKAHEAD_MS};
 use meter::Meter;

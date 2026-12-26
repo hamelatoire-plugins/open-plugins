@@ -23,7 +23,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/update_check.rs`: the opt-in update notice (ADR 0018). `src/accessibility.rs`: keyboard steps and contrast checks (ADR 0021).
 - `au/`: the AUv2 and AUv3 (ADRs 0012 and 0020).
 - `src/presets.rs`: the factory presets (ADR 0014). A new parameter goes back to its default in every preset that doesn't name it; Mix, Output, Trails and Bypass are never set by a preset.
-- `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0016).
+- `crates/presets`: user presets, shared by the family (ADR 0016).
 - `installer/linux/build.sh`: the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0017).
 - `src/lib.rs`: parameters, the host tempo and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `DelayParams::hidden_changes`.
 

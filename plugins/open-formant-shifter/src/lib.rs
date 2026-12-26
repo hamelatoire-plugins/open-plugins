@@ -10,7 +10,6 @@ pub mod notes;
 mod pitch;
 pub mod presets;
 pub mod shifter;
-pub mod user_presets;
 
 use shifter::{Settings, Shifter, MAX_CHANNELS, MAX_GRAIN_MS, MAX_SEMITONES, MIN_GRAIN_MS};
 

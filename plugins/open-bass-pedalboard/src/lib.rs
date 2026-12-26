@@ -30,7 +30,6 @@ pub mod pages;
 pub mod dsp;
 pub mod pedals;
 pub mod preset_menu;
-pub mod user_presets;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
 // The bitcrusher's DSP (ADR 0025), copied unchanged from Open Bitcrusher.

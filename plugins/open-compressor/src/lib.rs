@@ -9,7 +9,6 @@ pub mod accessibility;
 mod editor;
 pub mod presets;
 pub mod update_check;
-pub mod user_presets;
 
 use compressor::{lookahead_samples, Compressor, Settings, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
 use crate::dynamics::detector::Detection;

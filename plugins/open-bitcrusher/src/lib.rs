@@ -12,7 +12,6 @@ mod host_tests;
 pub mod presets;
 pub mod quantize;
 pub mod update_check;
-pub mod user_presets;
 
 use crusher::{period_for_hz, Crusher, Dither, PeakMeter, RateMode, Settings, Tap};
 use quantize::{QuantizeMode, MAX_BITS, MIN_BITS};

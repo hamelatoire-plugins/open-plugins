@@ -10,7 +10,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 
 | Crate | Files today | Used by |
 |---|---|---|
-| `presets` | `user_presets.rs` | 25 plugins, from Open Lo-fi |
+| `presets` (built, as the crate `user_presets`) | `user_presets.rs` | 26 plugins, from Open Lo-fi |
 | `pitch-detect` | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard |
 | `nam` | `nam/`, `resample.rs`, `engine.rs` | Open NAM Player, Open Bass Pedalboard |
 | `convolution` | `convolver.rs`, `ir.rs`, `filters.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |

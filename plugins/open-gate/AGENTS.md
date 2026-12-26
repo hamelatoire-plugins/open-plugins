@@ -9,7 +9,7 @@ A noise gate and downward expander plugin (VST3 and CLAP, plus an Audio Unit on 
 - `src/editor.rs`: the egui window: knobs, the scrolling waveform with thresholds and gain envelope, the open/closed light, and the simple and advanced views (ADR 0012). A new control goes in one view or the other; an advanced-only one also goes in `GateParams::hidden_changes`.
 - `src/presets.rs`: the factory presets and the menu's logic (ADR 0013). A new parameter goes back to its default when a preset is applied; give it a value in the presets that need one, or add it to `KEPT` if presets should leave it alone.
 - `src/update_check.rs`: the opt-in update notice (ADR 0017). `src/accessibility.rs`: keyboard steps and colour checks (ADR 0021). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0019).
-- `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0015).
+- `crates/presets`: user presets, shared by the family (ADR 0015).
 - `installer/`: the Windows wizard (`windows/`, ADR 0010), and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
 
 ## Commands
