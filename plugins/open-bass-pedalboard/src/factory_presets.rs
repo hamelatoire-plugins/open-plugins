@@ -10,7 +10,7 @@
 //! kept in `user-preset` as `factory:<name>`: `:` isn't a character a file name can hold, so no
 //! user preset can have that name.
 
-use crate::user_presets::{UserPreset, FORMAT};
+use user_presets::{UserPreset, FORMAT};
 use nice_plug::prelude::ClapPlugin;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -83,7 +83,7 @@ mod tests {
     use super::*;
     use crate::chain::{Layout, Pedal, KINDS};
     use crate::preset_menu::{apply_board, board_from_values, board_matches, KEPT};
-    use crate::user_presets::sanitize;
+    use user_presets::sanitize;
     use crate::{BassPedalboardParams, OpenBassPedalboard};
     use nice_plug::prelude::*;
     use std::collections::BTreeSet;

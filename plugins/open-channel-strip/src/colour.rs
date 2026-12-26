@@ -298,6 +298,8 @@ impl ColourStage {
         let shaped = self.shaper.antialiased(self.previous[channel], x);
         self.previous[channel] = x;
         let y = shaped - self.dc_in[channel] + self.dc_pole * self.dc_out[channel];
+        // Under -400 dB it is silence, so the blocker never decays into subnormals.
+        let y = if y.abs() < 1e-20 { 0.0 } else { y };
         self.dc_in[channel] = shaped;
         self.dc_out[channel] = y;
         let y = self.bump.process(channel, y as f32);

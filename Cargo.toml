@@ -28,6 +28,8 @@ dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
 notes = { path = "crates/notes" }
+# User presets: the crate in crates/presets.
+user_presets = { path = "crates/presets" }
 
 [profile.release]
 lto = "thin"

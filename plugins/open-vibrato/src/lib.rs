@@ -6,7 +6,6 @@ use std::sync::{Arc, RwLock};
 mod editor;
 pub mod delay;
 pub mod presets;
-pub mod user_presets;
 pub mod vibrato;
 
 use lfo::{Division, Rate};
@@ -226,7 +225,8 @@ impl Default for VibratoParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -407,6 +407,9 @@ impl Vst3Plugin for OpenVibrato {
 
 nice_export_clap!(OpenVibrato);
 nice_export_vst3!(OpenVibrato);
+
+#[cfg(test)]
+conformance::conforms!(OpenVibrato);
 
 #[cfg(test)]
 mod tests {

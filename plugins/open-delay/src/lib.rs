@@ -14,7 +14,6 @@ pub mod presets;
 pub mod sync;
 pub mod tape;
 pub mod update_check;
-pub mod user_presets;
 
 use echo::{
     BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS,
@@ -276,7 +275,8 @@ impl Default for DelayParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             trails: BoolParam::new("Trails", true),
             bypass: BoolParam::new("Bypass", false).make_bypass(),
             user_preset: Arc::new(RwLock::new(String::new())),
@@ -495,6 +495,9 @@ impl Vst3Plugin for OpenDelay {
 
 nice_export_clap!(OpenDelay);
 nice_export_vst3!(OpenDelay);
+
+#[cfg(test)]
+conformance::conforms!(OpenDelay);
 
 #[cfg(test)]
 mod tests {

@@ -342,3 +342,6 @@ impl Vst3Plugin for PadSampler {
 
 nice_export_clap!(PadSampler);
 nice_export_vst3!(PadSampler);
+
+#[cfg(test)]
+conformance::conforms!(PadSampler);

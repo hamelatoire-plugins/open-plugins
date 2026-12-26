@@ -40,7 +40,7 @@ and side with the bass mono high pass, and the output gains for gain, pan and mu
 Each stage is a set of coefficients that glide to their targets (ADR 0004), so switches crossfade
 instead of jumping. `PeakMeter` keeps the output's peaks. `src/lib.rs` holds the parameters and
 hands them to the utility every 16 samples. `src/presets.rs` holds the factory presets (ADR 0013),
-and `src/user_presets.rs` saves, loads and deletes the user presets as JSON files (ADR 0015).
+and `crates/presets` saves, loads and deletes the user presets as JSON files (ADR 0015).
 `src/editor.rs` draws the knobs, the switches and the
 meter. Measuring only happens while the plugin window is open, and nothing is allocated on the
 audio thread.

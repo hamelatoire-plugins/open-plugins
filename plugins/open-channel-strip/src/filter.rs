@@ -112,6 +112,10 @@ pub fn warp(freq: f32, sample_rate: f32) -> f64 {
     (PI * f).tan()
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// One filter for up to two channels. It redesigns itself only when its settings change.
 #[derive(Clone, Debug)]
 pub struct Filter {
@@ -162,6 +166,10 @@ impl Filter {
         let v2 = *ic2 + a2 * *ic1 + a3 * v3;
         *ic1 = 2.0 * v1 - *ic1;
         *ic2 = 2.0 * v2 - *ic2;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if ic1.abs() < SILENCE && ic2.abs() < SILENCE {
+            (*ic1, *ic2) = (0.0, 0.0);
+        }
         m0 * x + m1 * v1 + m2 * v2
     }
 }

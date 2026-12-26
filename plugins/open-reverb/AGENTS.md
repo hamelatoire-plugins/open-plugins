@@ -19,14 +19,14 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/plate.rs`: the plate tank (ADR 0010).
 - `src/line.rs`: the delay line with Hermite interpolation, the allpass, and the wet filters. `src/sync.rs`: the note lengths and the tempo fallback (ADR 0006).
 - `src/presets.rs`: the factory presets (ADR 0016). Choices are stored by index, so reordering the modes means updating its constants.
-- `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0018). Its `user-preset` persisted field is the name of the last one loaded or saved.
+- `crates/presets`: user presets, shared by the family (ADR 0018). Its `user-preset` persisted field is the name of the last one loaded or saved.
 - `src/lib.rs`: parameters, the host tempo, what the editor reads and which hidden controls the simple view names (`hidden_changes`). `src/editor.rs`: the window, its simple and advanced views (ADR 0017) and the decay display.
 - `installer/`: the Windows wizard (`windows/`, ADR 0014), the macOS package (`macos/`, ADR 0017) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0019).
 
 ## Rules the code depends on
 
 - **Real-time safe `process`:** allocate nothing in `process` and never lock on the audio thread. Every line is allocated in `activate`, for the longest setting.
-- **Mix 0 is bit-transparent and there's no latency:** the dry path is never delayed or filtered (`mix_zero_is_bit_transparent`, `the_dry_signal_is_not_delayed`, ADR 0006).
+- **Mix 0 is bit-transparent and there's no latency:** the dry path is never delayed or filtered, only a NaN or infinite sample becomes silence (`mix_zero_is_bit_transparent`, `non_finite_input_is_silence_at_mix_zero`, `the_dry_signal_is_not_delayed`, ADR 0006).
 - **The decay knob is the RT60:** line gains come from `line_gain`, the plate's from the same with its measured stretch (`measured_rt60_follows_the_decay`, which covers every mode). Every loop gain stays below 1 except when frozen.
 - **Freeze is lossless and bounded:** frozen, the gains are exactly 1, the damping is open and the wander stops, so reads are whole-sample and exact; every state is held within `LIMIT` (`freeze_sustains_without_blowing_up`, `freeze_stays_bounded_with_loud_input_and_every_setting`, ADR 0007).
 - **The display matches the sound:** the early reflections, the gated taps, the damping and the decay are drawn from the same functions the engine uses (`early_taps`, `gated_taps`, `Voicing::damping`, `high_decay_s`). Change both together.

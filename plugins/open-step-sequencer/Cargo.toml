@@ -25,6 +25,7 @@ notes = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
+conformance = { workspace = true }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 

@@ -7,7 +7,6 @@ mod editor;
 pub mod lfo;
 pub mod presets;
 pub mod tremolo;
-pub mod user_presets;
 
 use lfo::{Division, Rate, Shape};
 use tremolo::{BlockSettings, Mode, SampleSettings, Tremolo, MAX_CHANNELS, MAX_CROSSOVER_HZ, MIN_CROSSOVER_HZ};
@@ -282,7 +281,7 @@ impl Default for TremoloParams {
             sync: BoolParam::new("Sync", false),
             rate: FloatParam::new("Rate", 4.0, FloatRange::Skewed { min: 0.05, max: 30.0, factor: FloatRange::skew_factor(-2.0) })
                 .with_unit(" Hz")
-                .with_value_to_string(Arc::new(|v| if v < 1.0 { format!("{v:.3}") } else { format!("{v:.2}") })),
+                .with_value_to_string(Arc::new(|v| if v < 0.9995 { format!("{v:.3}") } else { format!("{v:.2}") })),
             division: EnumParam::new("Sync rate", DivisionParam::Eighth),
             depth: percent("Depth", 0.6),
             smooth: percent("Smooth", 0.1),
@@ -302,7 +301,8 @@ impl Default for TremoloParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -518,6 +518,9 @@ impl Vst3Plugin for OpenTremolo {
 
 nice_export_clap!(OpenTremolo);
 nice_export_vst3!(OpenTremolo);
+
+#[cfg(test)]
+conformance::conforms!(OpenTremolo);
 
 #[cfg(test)]
 mod tests {

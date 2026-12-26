@@ -6,7 +6,6 @@ use std::sync::{Arc, RwLock};
 pub mod dsp;
 mod editor;
 pub mod presets;
-pub mod user_presets;
 
 use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ};
 use dsp::engine::{Engine, Settings, MAX_CHANNELS};
