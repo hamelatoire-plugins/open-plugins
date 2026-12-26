@@ -252,6 +252,8 @@ pub struct SaturatorPlugin {
     saturator: Option<Saturator>,
     input_peak: [f32; MAX_CHANNELS],
     output_peak: [f32; MAX_CHANNELS],
+    /// Samples since the last control update. Kept between blocks, so a glide takes as long at any block size.
+    since_update: usize,
 }
 
 impl Default for SaturatorPlugin {
@@ -267,6 +269,7 @@ impl Default for SaturatorPlugin {
             saturator: None,
             input_peak: [0.0; MAX_CHANNELS],
             output_peak: [0.0; MAX_CHANNELS],
+            since_update: CONTROL_BLOCK,
         }
     }
 }
@@ -355,6 +358,7 @@ impl Plugin for SaturatorPlugin {
         }
         self.input_peak = [0.0; MAX_CHANNELS];
         self.output_peak = [0.0; MAX_CHANNELS];
+        self.since_update = CONTROL_BLOCK;
     }
 
     fn process(
@@ -371,14 +375,13 @@ impl Plugin for SaturatorPlugin {
         }
         saturator.set_curve(self.params.curve.value().curve());
 
-        let mut since_update = CONTROL_BLOCK;
         for mut samples in buffer.iter_samples() {
             let settings = self.params.next_settings();
-            if since_update >= CONTROL_BLOCK {
+            if self.since_update >= CONTROL_BLOCK {
                 saturator.update(&settings);
-                since_update = 0;
+                self.since_update = 0;
             }
-            since_update += 1;
+            self.since_update += 1;
 
             let channels = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0_f32; MAX_CHANNELS];
