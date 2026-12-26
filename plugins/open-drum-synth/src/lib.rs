@@ -170,3 +170,6 @@ impl Vst3Plugin for DrumSynth {
 
 nice_export_clap!(DrumSynth);
 nice_export_vst3!(DrumSynth);
+
+#[cfg(test)]
+conformance::conforms!(DrumSynth);

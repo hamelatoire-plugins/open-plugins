@@ -18,5 +18,6 @@ path = "src/main.rs"
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 
 [dev-dependencies]
+conformance = { workspace = true }
 nice-assert-no-alloc = { workspace = true }
 

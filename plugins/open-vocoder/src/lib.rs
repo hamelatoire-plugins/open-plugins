@@ -100,7 +100,8 @@ impl Plugin for OpenVocoder {
         for channel_samples in buffer.iter_samples() {
             let output_gain = self.params.output.smoothed.next();
             for sample in channel_samples {
-                *sample *= output_gain;
+                // Non-finite input is silence.
+                *sample = if sample.is_finite() { *sample * output_gain } else { 0.0 };
             }
         }
         ProcessStatus::Normal
@@ -122,6 +123,9 @@ impl Vst3Plugin for OpenVocoder {
 
 nice_export_clap!(OpenVocoder);
 nice_export_vst3!(OpenVocoder);
+
+#[cfg(test)]
+conformance::conforms!(OpenVocoder);
 
 #[cfg(test)]
 mod tests {

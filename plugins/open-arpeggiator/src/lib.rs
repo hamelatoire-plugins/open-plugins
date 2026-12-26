@@ -160,6 +160,9 @@ nice_export_clap!(Arpeggiator);
 nice_export_vst3!(Arpeggiator);
 
 #[cfg(test)]
+conformance::conforms!(Arpeggiator);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
