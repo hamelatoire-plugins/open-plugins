@@ -65,7 +65,8 @@ impl Default for FuzzParams {
             )
             .with_step_size(0.1)
             .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_unit(" dB"),
+            .with_unit(" dB")
+            .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -197,9 +198,7 @@ nice_export_clap!(FuzzPlugin);
 nice_export_vst3!(FuzzPlugin);
 
 #[cfg(test)]
-conformance::conforms!(FuzzPlugin, except: [
-    (Rule::ParameterText, "-0.0 dB reads back as 0.0 dB"),
-]);
+conformance::conforms!(FuzzPlugin);
 
 #[cfg(test)]
 mod tests {
