@@ -87,13 +87,14 @@ impl ExciterParams {
         }
     }
 
+    /// The smoothed settings, [`CONTROL_BLOCK`] samples on.
     fn next_settings(&self) -> Settings {
         Settings {
-            crossover_hz: self.crossover.smoothed.next(),
-            drive: util::db_to_gain_fast(self.drive.smoothed.next()),
-            bias: self.bias.smoothed.next(),
-            amount: self.amount.smoothed.next(),
-            output: util::db_to_gain_fast(self.output.smoothed.next()),
+            crossover_hz: self.crossover.smoothed.next_step(CONTROL_BLOCK as u32),
+            drive: util::db_to_gain_fast(self.drive.smoothed.next_step(CONTROL_BLOCK as u32)),
+            bias: self.bias.smoothed.next_step(CONTROL_BLOCK as u32),
+            amount: self.amount.smoothed.next_step(CONTROL_BLOCK as u32),
+            output: util::db_to_gain_fast(self.output.smoothed.next_step(CONTROL_BLOCK as u32)),
         }
     }
 }
@@ -101,11 +102,13 @@ impl ExciterParams {
 pub struct ExciterPlugin {
     params: Arc<ExciterParams>,
     exciter: Option<Exciter>,
+    /// Samples since the last control update. Kept between blocks, so a glide takes as long at any block size.
+    since_update: usize,
 }
 
 impl Default for ExciterPlugin {
     fn default() -> Self {
-        Self { params: Arc::new(ExciterParams::default()), exciter: None }
+        Self { params: Arc::new(ExciterParams::default()), exciter: None, since_update: CONTROL_BLOCK }
     }
 }
 
@@ -156,6 +159,7 @@ impl Plugin for ExciterPlugin {
         if let Some(exciter) = self.exciter.as_mut() {
             exciter.reset();
         }
+        self.since_update = CONTROL_BLOCK;
     }
 
     fn process(
@@ -167,13 +171,12 @@ impl Plugin for ExciterPlugin {
         let Some(exciter) = self.exciter.as_mut() else {
             return ProcessStatus::Normal;
         };
-        let mut since_update = CONTROL_BLOCK;
         for mut samples in buffer.iter_samples() {
-            if since_update >= CONTROL_BLOCK {
+            if self.since_update >= CONTROL_BLOCK {
                 exciter.update(&self.params.next_settings());
-                since_update = 0;
+                self.since_update = 0;
             }
-            since_update += 1;
+            self.since_update += 1;
 
             let channels = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0_f32; MAX_CHANNELS];

@@ -14,6 +14,10 @@ use std::f32::consts::FRAC_1_SQRT_2;
 /// The most channels the exciter processes (a stereo pair).
 pub const MAX_CHANNELS: usize = 2;
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// A second-order biquad (transposed direct form II), with the RBJ high-pass and low-pass
 /// formulas. Two of them in series make a fourth-order Linkwitz-Riley split.
 #[derive(Debug, Clone, Copy, Default)]
@@ -42,6 +46,11 @@ impl Biquad {
         }
     }
 
+    /// Takes another filter's response and keeps its own state, so it can change while playing.
+    fn retune(&mut self, to: Self) {
+        *self = Self { z1: self.z1, z2: self.z2, ..to };
+    }
+
     fn angle(hz: f32, sample_rate: f32, q: f32) -> (f32, f32) {
         let hz = hz.clamp(10.0, sample_rate * 0.45);
         let w = 2.0 * std::f32::consts::PI * hz / sample_rate;
@@ -52,6 +61,10 @@ impl Biquad {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z1.abs() < SILENCE && self.z2.abs() < SILENCE {
+            self.reset();
+        }
         y
     }
 
@@ -69,9 +82,11 @@ struct HighPass4 {
 }
 
 impl HighPass4 {
-    fn new(hz: f32, sample_rate: f32) -> Self {
+    /// Moves the cutoff and keeps the state.
+    fn set_cutoff(&mut self, hz: f32, sample_rate: f32) {
         let stage = Biquad::high_pass(hz, sample_rate);
-        Self { first: stage, second: stage }
+        self.first.retune(stage);
+        self.second.retune(stage);
     }
 
     fn process(&mut self, x: f32) -> f32 {
@@ -132,7 +147,7 @@ impl Exciter {
             sample_rate,
             crossover_hz: 0.0,
             band: [HighPass4::default(); MAX_CHANNELS],
-            dc: [Biquad::default(); MAX_CHANNELS],
+            dc: [Biquad::high_pass(20.0, sample_rate); MAX_CHANNELS],
             settings,
         };
         exciter.set_crossover(settings.crossover_hz);
@@ -144,8 +159,9 @@ impl Exciter {
             return;
         }
         self.crossover_hz = hz;
-        self.band = [HighPass4::new(hz, self.sample_rate); MAX_CHANNELS];
-        self.dc = [Biquad::high_pass(20.0, self.sample_rate); MAX_CHANNELS];
+        for band in &mut self.band {
+            band.set_cutoff(hz, self.sample_rate);
+        }
     }
 
     /// Takes new settings. The crossover is rebuilt here, so call this once per control
@@ -274,6 +290,26 @@ mod tests {
             let mut frame = [x, x];
             exciter.process(&mut frame);
             assert!(frame.iter().all(|v| v.is_finite()), "input {x} gave {frame:?}");
+        }
+    }
+
+    #[test]
+    fn moving_the_crossover_keeps_the_sound_going() {
+        let settings = |hz| Settings { crossover_hz: hz, amount: 1.0, ..Settings::default() };
+        let mut moved = Exciter::new(48_000.0);
+        moved.update(&settings(1_500.0));
+        let mut still = Exciter::new(48_000.0);
+        still.update(&settings(1_500.0));
+        for i in 0..4_800 {
+            if i == 2_400 {
+                moved.update(&settings(1_501.0));
+            }
+            let x = 0.5 * (std::f32::consts::TAU * 3_000.0 * i as f32 / 48_000.0).sin();
+            let (mut a, mut b) = ([x], [x]);
+            moved.process(&mut a);
+            still.process(&mut b);
+            // 1 Hz changes next to nothing. Starting the filters from silence would click.
+            assert!((a[0] - b[0]).abs() < 0.005, "{} and {} at sample {i}", a[0], b[0]);
         }
     }
 }
