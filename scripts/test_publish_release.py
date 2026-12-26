@@ -183,6 +183,31 @@ class Dry(unittest.TestCase):
         self.assertNotIn("- Start", new["body"])
         self.assertEqual(publish_release.tag_commit("open-a/v0.1.1"), self.first)
 
+    def test_the_notes_name_a_merged_pull_request_once_and_keep_a_moved_plugins_history(self):
+        # A pull request of two commits, merged with a merge commit.
+        self.git("checkout", "-q", "-b", "fix")
+        self.commit("Try one thing")
+        self.commit("Try another")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "-m", "Fix the hiss (#26)", "fix")
+        body = publish_release.write_notes("open-a", "0.1.1", SOURCE, COMMIT)
+        self.assertIn(f"- Fix the hiss ([{SOURCE}#26]", body)
+        self.assertIn(f"- Fix both ([{SOURCE}#25]", body)
+        self.assertNotIn("- Try", body)
+        # A plugin moved in, whose history starts outside this repository.
+        self.git("checkout", "-q", "--orphan", "moved")
+        self.git("rm", "-rfq", ".")
+        path = self.work / "plugins" / "open-c" / "lib.rs"
+        path.parent.mkdir(parents=True)
+        path.write_text("c")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "Old fix (#8)")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--allow-unrelated-histories", "-m", "Move open-c in with its history (#27)", "moved")
+        body = publish_release.write_notes("open-c", "0.1.0", SOURCE, COMMIT)
+        self.assertIn("- Old fix (#8)\n", body)
+        self.assertIn(f"- Move open-c in with its history ([{SOURCE}#27]", body)
+
     def test_a_rerun_after_a_failed_tag_push_only_tags(self):
         self.publish("open-a", "0.1.1")
         before = self.home("open-a")
