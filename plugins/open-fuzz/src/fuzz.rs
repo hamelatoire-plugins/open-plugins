@@ -81,7 +81,7 @@ pub struct Fuzz {
     lows: [[Biquad; 2]; MAX_CHANNELS],
     /// 2x oversampling of the clipper (ADR 0053). The wet path is `OVERSAMPLE_LATENCY` late.
     os: [Oversampler; MAX_CHANNELS],
-    /// The dry path, delayed to line up with the wet one for the blend.
+    /// The dry path, delayed to line up with the wet one for the blend, the fade and the bypass.
     dry: [Aligned; MAX_CHANNELS],
     anti: [Biquad; MAX_CHANNELS],
     gain: f32,
@@ -128,13 +128,17 @@ impl Fuzz {
         }
     }
 
-    /// Runs one frame (one sample per channel) in place. Allocation-free.
+    /// Runs one frame (one sample per channel) in place. Allocation-free. The output is
+    /// `OVERSAMPLE_LATENCY` samples late whether the fuzz is on, off or fading, so the latency the
+    /// plugin reports never changes.
     pub fn process(&mut self, frame: &mut [f32]) {
         let fade = self.fade.next();
-        if fade == 0.0 {
-            return;
-        }
         for (c, x) in frame.iter_mut().enumerate().take(MAX_CHANNELS) {
+            let dry = self.dry[c].process(*x);
+            if fade == 0.0 {
+                *x = dry;
+                continue;
+            }
             // The operating point moves with the charge: a loud note shifts the clipper and a
             // decaying one lets it relax, the fuzz's sputter (ADR 0036). Bias 0 leaves the input.
             let u = *x * self.gain - self.bias_k * self.charge[c];
@@ -143,11 +147,10 @@ impl Fuzz {
             let k = if r > self.charge[c] { self.bias_rise } else { self.bias_fall };
             self.charge[c] += (r - self.charge[c]) * k;
             let fuzzed = self.anti[c].process(self.tone[c].process(self.dc[c].process(clipped)));
-            let dry = self.dry[c].process(*x);
             let first = self.lows[c][0].process(dry);
             let clean_lows = self.lows[c][1].process(first);
             let out = fuzzed * self.level + clean_lows * self.blend * BLEND_GAIN;
-            *x += (out - *x) * fade;
+            *x = dry + (out - dry) * fade;
         }
     }
 
@@ -171,6 +174,7 @@ impl Fuzz {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::oversampling::OVERSAMPLE_LATENCY;
 
     const SR: f32 = 48_000.0;
 
@@ -193,12 +197,43 @@ mod tests {
             .collect()
     }
 
+    /// Off, the only change is the reported latency, so the host lines the track up sample for sample.
     #[test]
-    fn off_is_a_bit_exact_bypass() {
+    fn off_is_a_bit_exact_bypass_delayed_by_the_latency() {
         let mut f = Fuzz::new(SR);
         f.set(&settings(false, 1.0));
         let input = sine(41.2, 4_800, 0.8);
-        assert_eq!(run(&mut f, &input), input);
+        let output = run(&mut f, &input);
+        assert_eq!(output[..OVERSAMPLE_LATENCY], [0.0; OVERSAMPLE_LATENCY]);
+        assert_eq!(output[OVERSAMPLE_LATENCY..], input[..input.len() - OVERSAMPLE_LATENCY]);
+    }
+
+    /// The clipper's round trip, from an impulse, is the reported latency.
+    #[test]
+    fn the_round_trip_is_the_reported_latency() {
+        let mut os = Oversampler::new();
+        let output: Vec<f32> = (0..200)
+            .map(|k| {
+                let pair = os.up(if k == 100 { 1.0 } else { 0.0 });
+                os.down(pair)
+            })
+            .collect();
+        let peak = (0..output.len()).max_by(|&a, &b| output[a].abs().total_cmp(&output[b].abs())).unwrap();
+        assert_eq!(peak - 100, OVERSAMPLE_LATENCY);
+    }
+
+    /// The footswitch's fade mixes two signals with the same delay, so the timing never jumps.
+    #[test]
+    fn switching_on_fades_from_the_delayed_input() {
+        let input = sine(2_000.0, 1_000, 0.8);
+        let mut f = Fuzz::new(SR);
+        f.set(&settings(false, 1.0));
+        run(&mut f, &input[..500]);
+        f.set(&settings(true, 1.0));
+        let first = run(&mut f, &input[500..501])[0];
+        let delayed = input[500 - OVERSAMPLE_LATENCY];
+        // The 10 ms fade's first step lets in 1/480 of the fuzz.
+        assert!((first - delayed).abs() < 0.01, "{first} against {delayed}");
     }
 
     #[test]

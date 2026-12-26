@@ -13,6 +13,7 @@ pub mod fuzz;
 pub mod oversampling;
 
 use fuzz::{Fuzz, FuzzSettings, MAX_CHANNELS};
+use oversampling::OVERSAMPLE_LATENCY;
 
 pub struct FuzzPlugin {
     params: Arc<FuzzParams>,
@@ -124,11 +125,14 @@ impl Plugin for FuzzPlugin {
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl ActivateContext<Self>,
+        context: &mut impl ActivateContext<Self>,
     ) -> bool {
         let mut fuzz = Fuzz::new(buffer_config.sample_rate);
         fuzz.set(&self.params.settings());
         self.fuzz = Some(fuzz);
+        // The same whatever the settings, on or off, so the host never has to be told again (CLAP
+        // forbids a latency change outside `activate`).
+        context.set_latency_samples(OVERSAMPLE_LATENCY as u32);
         true
     }
 
@@ -191,3 +195,33 @@ impl Vst3Plugin for FuzzPlugin {
 
 nice_export_clap!(FuzzPlugin);
 nice_export_vst3!(FuzzPlugin);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    /// Keeps the latency the plugin reports from `activate`.
+    struct Host(Cell<Option<u32>>);
+
+    impl ActivateContext<FuzzPlugin> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            PluginApi::Clap
+        }
+        fn execute(&self, _task: ()) {}
+        fn set_latency_samples(&self, samples: u32) {
+            self.0.set(Some(samples));
+        }
+        fn set_current_voice_capacity(&self, _capacity: u32) {}
+    }
+
+    #[test]
+    fn activate_reports_the_latency_with_the_fuzz_off() {
+        let mut host = Host(Cell::new(None));
+        let mut plugin = FuzzPlugin::default();
+        assert!(!plugin.params.on.value());
+        let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+        assert!(plugin.activate(&FuzzPlugin::AUDIO_IO_LAYOUTS[0], &config, &mut host));
+        assert_eq!(host.0.get(), Some(OVERSAMPLE_LATENCY as u32));
+    }
+}

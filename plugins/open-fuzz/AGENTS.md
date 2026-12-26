@@ -18,8 +18,8 @@ cargo run --release --bin fuzz-standalone -- --input-device ""
 
 ## Rules the code depends on
 
-- **Everything off is a bit-exact bypass:** with the footswitch off, `process` returns without touching the frame. Pedals start off.
-- **No latency beyond the oversampler:** the 2x oversampler's 3 samples are the only latency, and they are not reported (as in the pedalboard, ADR 0078 there). The dry path is delayed to match, so the Blend stays comb-free.
+- **Off is a bit-exact bypass, delayed by the latency** (`off_is_a_bit_exact_bypass_delayed_by_the_latency`). Pedals start off.
+- **Latency is fixed:** the 2x oversampler's `OVERSAMPLE_LATENCY` (3 samples) is the only latency, reported from `activate` (`activate_reports_the_latency_with_the_fuzz_off`, ADR 0001). The dry path always has the same delay, on, off or fading, so no setting changes the latency and the Blend and the fade stay comb-free.
 - **No NaNs or denormals out:** non-finite input is treated as silence, and the outputs are flushed.
 - **Saved identities are permanent:** the parameter `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and, once they exist, the AU's codes and the installer's `AppId`.
 - **Every effect is voiced for bass guitar:** keep the low end solid (the Blend, the DC block at 8 Hz) and track down to 25 Hz.

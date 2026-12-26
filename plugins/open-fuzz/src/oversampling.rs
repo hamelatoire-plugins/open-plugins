@@ -8,8 +8,8 @@
 
 use crate::analogue::Adaa;
 
-/// The delay the oversampler adds, round trip, in host samples. The board reports it while a
-/// clipper is on, and the dry path is delayed by the same amount.
+/// The delay the oversampler adds, round trip, in host samples. The plugin always
+/// reports it, and the dry path is delayed by the same amount, on or off (ADR 0001).
 pub const OVERSAMPLE_LATENCY: usize = 3;
 
 /// The even branch's allpass coefficients (`A0`), and the odd branch's (`A1`).
