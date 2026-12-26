@@ -15,13 +15,25 @@ from affected import packages_from_metadata
 
 # The plugins kept clean, by directory in plugins/. Add one in the pull request that cleans it up.
 LINTED_PLUGINS = [
+    "open-auto-filter",
     "open-chorus",
+    "open-de-esser",
     "open-delay",
     "open-flanger",
+    "open-gate",
+    "open-limiter",
+    "open-lofi",
+    "open-pad-sampler",
+    "open-parametric-eq",
     "open-phaser",
     "open-reverb",
     "open-ring-modulator",
+    "open-saturator",
+    "open-step-sequencer",
+    "open-stereo-expander",
+    "open-transient-shaper",
     "open-tremolo",
+    "open-utility",
     "open-vibrato",
 ]
 
