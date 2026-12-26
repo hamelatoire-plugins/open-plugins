@@ -77,7 +77,7 @@ New features for plugins already here. They aren't part of the move and can be d
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
 - [ ] Refine the window of every plugin, one group of similar plugins at a time, each judged on screen with before and after screenshots.
-  - First agree on one shared look: colours, type, knobs, meters and the header. This work applies it and then goes further, to what is particular to each plugin.
+  - The shared look is agreed: ADR 0018 and `crates/look`. It goes into every window first, a group of plugins at a time. This work then goes further, to what is particular to each plugin.
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.

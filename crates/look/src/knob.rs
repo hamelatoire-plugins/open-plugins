@@ -1,0 +1,270 @@
+//! The family's knob.
+
+use crate::{keep_arrows, key_step, set, Theme};
+use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
+use nice_plug::prelude::*;
+use std::f32::consts::PI;
+
+/// The width of a knob with its name under it, in points.
+pub const KNOB_SIZE: f32 = 44.0;
+
+/// A knob for a parameter, with its name and value under it.
+///
+/// Drag up and down to turn it, with Shift for fine steps, and double-click to reset it. Tab
+/// reaches it: then the arrow keys and Page Up and Down turn it, and Delete resets it. A click
+/// doesn't take the keyboard focus, because the host loses its space bar while anything has it.
+#[must_use = "a knob is drawn by `show`"]
+pub struct Knob<'a, P: Param> {
+    param: &'a P,
+    name: &'a str,
+    hover: &'a str,
+    origin: f32,
+    active: bool,
+    beside: bool,
+}
+
+impl<'a, P: Param> Knob<'a, P> {
+    /// `name` is also what the knob is told apart by, so it's used once in each `Ui`.
+    pub fn new(param: &'a P, name: &'a str) -> Self {
+        Self { param, name, hover: "", origin: 0.0, active: true, beside: false }
+    }
+
+    /// What the parameter does, shown over the knob.
+    pub fn hover(mut self, text: &'a str) -> Self {
+        self.hover = text;
+        self
+    }
+
+    /// Where the lit part of the ring starts, such as 0 dB. Without it, that's the bottom.
+    pub fn origin(mut self, value: P::Plain) -> Self {
+        self.origin = self.param.preview_normalized(value);
+        self
+    }
+
+    /// Whether the parameter does anything now. The knob still turns when it doesn't.
+    pub fn active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
+
+    /// Puts the name and value to the right of the knob, which is then as tall as its area.
+    pub fn beside(mut self) -> Self {
+        self.beside = true;
+        self
+    }
+
+    /// Draws the knob at the top of `area`, in the middle, or at its left with [`Self::beside`].
+    pub fn show(self, ui: &mut Ui, setter: &ParamSetter, theme: &Theme, area: Rect) -> Response {
+        let rect = if self.beside {
+            Rect::from_min_size(area.min, Vec2::splat(area.height()))
+        } else {
+            Rect::from_center_size(Pos2::new(area.center().x, area.top() + KNOB_SIZE / 2.0), Vec2::splat(KNOB_SIZE))
+        };
+        let mut response = ui.interact(rect, ui.scope_id().with(self.name), Sense::click_and_drag());
+        if !self.hover.is_empty() {
+            response = response.on_hover_text(self.hover);
+        }
+        self.turn_with_the_mouse(ui, setter, &response);
+        if response.has_focus() {
+            self.turn_with_the_keyboard(ui, setter, &response);
+        }
+        response.widget_info(|| WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.name, self.param)));
+        self.paint(ui, theme, area, rect, &response);
+        response
+    }
+
+    fn turn_with_the_mouse(&self, ui: &Ui, setter: &ParamSetter, response: &Response) {
+        let param = self.param;
+        if response.double_clicked() {
+            set(setter, param, param.default_plain_value());
+        } else if response.drag_started() {
+            setter.begin_set_parameter(param);
+            ui.data_mut(|d| d.insert_temp(response.id, param.unmodulated_normalized_value()));
+        } else if response.dragged() {
+            // Add the drag up separately, since the parameter rounds to its step size.
+            let fine = ui.input(|i| i.modifiers.shift);
+            let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
+            let normalized = ui.data_mut(|d| {
+                let value = d.get_temp_mut_or(response.id, param.unmodulated_normalized_value());
+                *value = (*value + delta).clamp(0.0, 1.0);
+                *value
+            });
+            setter.set_parameter_normalized(param, normalized);
+        }
+        if response.drag_stopped() {
+            setter.end_set_parameter(param);
+        }
+    }
+
+    fn turn_with_the_keyboard(&self, ui: &Ui, setter: &ParamSetter, response: &Response) {
+        let param = self.param;
+        keep_arrows(ui, response.id);
+        if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
+            set(setter, param, param.default_plain_value());
+            return;
+        }
+        let step = key_step(ui);
+        if step == 0.0 {
+            return;
+        }
+        let from = param.unmodulated_normalized_value();
+        let mut to = (from + step).clamp(0.0, 1.0);
+        if param.preview_plain(to) == param.unmodulated_plain_value() {
+            // The parameter's own steps are wider, so take one of those.
+            to = if step > 0.0 { param.next_normalized_step(from, false) } else { param.previous_normalized_step(from, false) };
+        }
+        setter.begin_set_parameter(param);
+        setter.set_parameter_normalized(param, to);
+        setter.end_set_parameter(param);
+    }
+
+    fn paint(&self, ui: &Ui, theme: &Theme, area: Rect, rect: Rect, response: &Response) {
+        let painter = ui.painter();
+        let center = rect.center();
+        let radius = rect.width() / 2.0 - 3.0;
+        let (start, sweep) = (0.75 * PI, 1.5 * PI);
+        let arc = |from: f32, to: f32| -> Vec<Pos2> {
+            (0..=32).map(|i| center + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
+        };
+        let value = self.param.unmodulated_normalized_value();
+        let lit = match self.active {
+            false => theme.off,
+            true if value < self.origin => theme.negative,
+            true => theme.accent,
+        };
+        painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0, theme.grid)));
+        painter.add(Shape::line(arc(self.origin.min(value), self.origin.max(value)), Stroke::new(4.0, lit)));
+        let hovered = response.hovered() || response.dragged();
+        painter.circle_filled(center, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
+        if response.has_focus() {
+            painter.circle_stroke(center, radius + 4.0, Stroke::new(1.5, Color32::WHITE));
+        }
+        let pointer = Vec2::angled(start + sweep * value);
+        painter.line_segment(
+            [center + pointer * (radius - 14.0), center + pointer * (radius - 7.0)],
+            Stroke::new(3.0, if self.active { Color32::WHITE } else { theme.dim }),
+        );
+
+        let (name_at, name_align, value_at, value_align, size) = if self.beside {
+            let x = rect.right() + 8.0;
+            let y = area.center().y;
+            (Pos2::new(x, y - 2.0), Align2::LEFT_BOTTOM, Pos2::new(x, y + 2.0), Align2::LEFT_TOP, 13.0)
+        } else {
+            let (x, y) = (area.center().x, rect.bottom());
+            (Pos2::new(x, y + 5.0), Align2::CENTER_TOP, Pos2::new(x, y + 21.0), Align2::CENTER_TOP, 12.0)
+        };
+        let (name_color, value_color) = if self.active { (theme.text, theme.label) } else { (theme.dim, theme.dim) };
+        painter.text(name_at, name_align, self.name, FontId::proportional(size), name_color);
+        painter.text(value_at, value_align, self.param.to_string(), FontId::proportional(size), value_color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::headless::{Gesture, Headless};
+    use crate::BLUE;
+    use egui::{Event, Modifiers, PointerButton};
+
+    #[derive(Enum, PartialEq, Clone, Copy, Debug)]
+    enum Shape {
+        Sine,
+        Triangle,
+        Square,
+    }
+
+    fn mix() -> FloatParam {
+        FloatParam::new("Mix", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 })
+    }
+
+    fn draw<P: Param>(ui: &mut Ui, gui: &nice_plug::context::gui::GuiContext, param: &P) {
+        let area = Rect::from_min_size(Pos2::ZERO, Vec2::new(80.0, 84.0));
+        Knob::new(param, "MIX").show(ui, &gui.param_setter(), &Theme::new(BLUE), area);
+    }
+
+    /// A window with one knob that has the keyboard focus.
+    fn focused<P: Param>(param: &P) -> (Headless, nice_plug::context::gui::GuiContext) {
+        let mut window = Headless::new(80.0, 84.0);
+        let gui = window.gui();
+        window.frame(vec![], |ui| draw(ui, &gui, param));
+        window.press(Key::Tab, Modifiers::NONE, |ui| draw(ui, &gui, param));
+        (window, gui)
+    }
+
+    #[test]
+    fn tab_reaches_a_knob_and_gives_its_name_and_value() {
+        let param = mix();
+        let (window, _) = focused(&param);
+        assert_eq!(window.focused(), Some(format!("MIX: {param}").as_str()));
+    }
+
+    #[test]
+    fn keys_turn_a_focused_knob_and_the_arrows_stay_on_it() {
+        let param = mix();
+        let (mut window, gui) = focused(&param);
+        for (key, modifiers, expected) in [
+            (Key::ArrowUp, Modifiers::NONE, 0.51),
+            (Key::ArrowRight, Modifiers::NONE, 0.52),
+            (Key::ArrowDown, Modifiers::SHIFT, 0.519),
+            (Key::PageUp, Modifiers::NONE, 0.619),
+            (Key::Delete, Modifiers::NONE, 0.5),
+        ] {
+            window.press(key, modifiers, |ui| draw(ui, &gui, &param));
+            assert!((param.value() - expected).abs() < 1e-4, "{key:?} gave {} and not {expected}", param.value());
+        }
+    }
+
+    #[test]
+    fn an_arrow_moves_a_choice_by_a_whole_step() {
+        let param = EnumParam::new("Shape", Shape::Sine);
+        let (mut window, gui) = focused(&param);
+        window.press(Key::ArrowUp, Modifiers::NONE, |ui| draw(ui, &gui, &param));
+        assert_eq!(param.value(), Shape::Triangle);
+        window.press(Key::ArrowDown, Modifiers::SHIFT, |ui| draw(ui, &gui, &param));
+        assert_eq!(param.value(), Shape::Sine);
+    }
+
+    fn button(at: Pos2, pressed: bool) -> Event {
+        Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }
+    }
+
+    #[test]
+    fn a_drag_is_one_gesture_and_200_points_is_the_whole_range() {
+        let param = mix();
+        let mut window = Headless::new(80.0, 84.0);
+        let gui = window.gui();
+        let (from, to) = (Pos2::new(40.0, 60.0 - 38.0), Pos2::new(40.0, 22.0 - 20.0));
+        for events in [
+            vec![Event::PointerMoved(from)],
+            vec![button(from, true)],
+            vec![Event::PointerMoved(from - Vec2::new(0.0, 10.0))],
+            vec![Event::PointerMoved(to)],
+            vec![button(to, false)],
+        ] {
+            window.frame(events, |ui| draw(ui, &gui, &param));
+        }
+        let gestures = window.take_gestures();
+        assert_eq!((gestures.first(), gestures.last()), (Some(&Gesture::Begin), Some(&Gesture::End)));
+        assert!(gestures[1..gestures.len() - 1].iter().all(|g| matches!(g, Gesture::Set(_))), "{gestures:?}");
+        // The first 10 points start the drag, and egui may count them or not.
+        assert!((0.55..=0.6).contains(&param.value()), "20 points gave {}", param.value());
+    }
+
+    #[test]
+    fn a_double_click_resets_and_a_click_leaves_the_keyboard_to_the_host() {
+        let param = mix();
+        let mut window = Headless::new(80.0, 84.0);
+        let gui = window.gui();
+        gui.param_setter().set_parameter(&param, 0.9);
+        let at = Pos2::new(40.0, 22.0);
+        for events in [vec![Event::PointerMoved(at)], vec![button(at, true)], vec![button(at, false)]] {
+            window.frame(events, |ui| draw(ui, &gui, &param));
+        }
+        assert_eq!(param.value(), 0.9);
+        assert!(!window.ctx().egui_wants_keyboard_input());
+        for events in [vec![button(at, true)], vec![button(at, false)]] {
+            window.frame(events, |ui| draw(ui, &gui, &param));
+        }
+        assert_eq!(param.value(), 0.5);
+    }
+}

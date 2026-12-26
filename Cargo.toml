@@ -30,6 +30,7 @@ crusher = { path = "crates/crusher" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
+look = { path = "crates/look" }
 nam = { path = "crates/nam" }
 notes = { path = "crates/notes" }
 pedal-blocks = { path = "crates/pedal-blocks" }

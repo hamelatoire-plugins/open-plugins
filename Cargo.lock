@@ -2355,6 +2355,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "look"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "look",
+ "nice-plug",
+ "png",
+]
+
+[[package]]
 name = "looper"
 version = "0.1.0"
 dependencies = [
@@ -3297,6 +3307,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",
@@ -4901,6 +4912,7 @@ dependencies = [
  "conformance",
  "egui",
  "lfo",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",

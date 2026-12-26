@@ -1,0 +1,17 @@
+//! The family's shared look (ADR 0018): one set of colours, and the controls most editors draw.
+//!
+//! A plugin makes a [`Theme`] with its own accent, applies it once in `build`, and draws with it.
+//! What a plugin shows and where it goes stay in its `editor.rs`. Everything here runs on the GUI
+//! thread, and nothing here is saved: parameters, IDs and window sizes belong to the plugins.
+
+mod controls;
+#[cfg(feature = "headless")]
+pub mod headless;
+mod keyboard;
+mod knob;
+mod theme;
+
+pub use controls::{choice, level_bar, panel, panel_title, section, set, title, toggle};
+pub use keyboard::{keep_arrows, key_step};
+pub use knob::{Knob, KNOB_SIZE};
+pub use theme::{contrast, mix, Theme, AMBER, BLUE};
