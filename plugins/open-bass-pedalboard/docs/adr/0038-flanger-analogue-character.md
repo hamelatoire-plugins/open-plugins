@@ -158,7 +158,7 @@ Build options 1 and 2 first: they fix the two measured faults (a sterile loop, a
 Accepted and built into the flanger (`src/effects.rs`), as the user asked for the researched sound to become the default:
 
 - **Option 1 (loop filter and saturation):** the regen loop goes through a 4.5 kHz one-pole and a `tanh` soft clip (`FLANGER_LOOP_LP_HZ`). This is on for every session with regen above zero. Built loop-only: the prototype's BBD sample-and-hold, anti-alias and reconstruction filter were not built (gap 7).
-- **Option 2 (Hermite interpolation):** the flanger's tap and the through-zero reference use `DelayLine::read_hermite` (new, in `src/dsp.rs`). `DelayLine::read` is unchanged for the other pedals.
+- **Option 2 (Hermite interpolation):** the flanger's tap and the through-zero reference use `DelayLine::read_hermite` (new, in `crates/pedal-blocks`). `DelayLine::read` is unchanged for the other pedals.
 - **Option 3 (log-time sweep):** new `flanger_sweep` (a switch, LIN or LOG). Default off, which is the linear sweep old sessions had.
 - **Option 4 (through-zero):** new `flanger_through_zero`. Default off. When on: the swept tap against a fixed tap at the middle of the sweep, with the 150 Hz high-pass on the wet pair, and the output is `(1 - mix) × dry + mix × wet`.
 - **Option 5 (negative regen):** new `flanger_regen_invert`. Default off.

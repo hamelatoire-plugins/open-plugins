@@ -4,7 +4,7 @@
 //! clipper uses the first-order antiderivative anti-aliasing of ADR 0025, not oversampling.
 
 use crate::analogue::{ln_cosh, Adaa};
-use crate::dsp::{db_to_gain, Biquad, Coeffs, Fade};
+use pedal_blocks::{db_to_gain, Biquad, Coeffs, Fade};
 use crate::pedals::{drive_antiderivative, drive_curve, drive_gain};
 use crate::pedals::MAX_CHANNELS;
 

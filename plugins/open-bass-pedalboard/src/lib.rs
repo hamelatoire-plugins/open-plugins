@@ -20,7 +20,6 @@ pub mod pitch_shift;
 pub mod stretch_fit;
 pub mod layout;
 pub mod pages;
-pub mod dsp;
 pub mod pedals;
 pub mod preset_menu;
 pub mod user_presets;

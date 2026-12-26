@@ -43,7 +43,7 @@ Item 3 is covered already. Items 1 and 2 are the real additions, and item 2's lo
 - **Blend** (0 to 1): mixes the untouched input back in. At 1 the output is the input, bit for bit (tested).
 - **Level**: the output level, 0.7 at unity as the amp drive's.
 
-Every band is a biquad from `Coeffs` in `dsp.rs`, as the other pedals'. The clipper is a biased `tanh` with first-order antiderivative anti-aliasing (ADR 0025, `Adaa` in `analogue.rs`), so there is no oversampling and no latency. No allocation in `process`.
+Every band is a biquad from `Coeffs` in `crates/pedal-blocks`, as the other pedals'. The clipper is a biased `tanh` with first-order antiderivative anti-aliasing (ADR 0025, `Adaa` in `analogue.rs`), so there is no oversampling and no latency. No allocation in `process`.
 
 ## Measurements
 

@@ -13,7 +13,7 @@ use crate::loading::Engines;
 use std::sync::Arc;
 pub use crate::effects::*;
 use crate::bass_overdrive::{BassOverdrive, BassOverdriveSettings};
-use crate::dsp::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Trail};
+use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Trail};
 pub use crate::pitch_shift::PitchSettings;
 use crate::pitch_shift::PitchShifter;
 use std::f32::consts::TAU;

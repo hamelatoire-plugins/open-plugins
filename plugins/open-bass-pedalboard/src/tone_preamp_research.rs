@@ -9,7 +9,7 @@
 //! Run the measurements with `cargo test --lib tone_preamp_research -- --nocapture`.
 
 use crate::analogue::{ln_cosh, Adaa};
-use crate::dsp::{Biquad, Coeffs};
+use pedal_blocks::{Biquad, Coeffs};
 use crate::pedals::drive_gain;
 use std::f64::consts::PI;
 

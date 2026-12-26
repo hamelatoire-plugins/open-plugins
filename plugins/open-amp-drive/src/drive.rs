@@ -5,7 +5,7 @@
 //! Not yet ported: the 2x oversampling the pedalboard runs the clipper through (ADR 0053), so
 //! the clipper aliases here. Its latency is 0 for now.
 
-use crate::dsp::{db_to_gain, Biquad, Coeffs};
+use pedal_blocks::{db_to_gain, Biquad, Coeffs};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DriveSettings {

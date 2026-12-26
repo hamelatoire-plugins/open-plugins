@@ -3,7 +3,7 @@
 //! roll-off, and the mic's position. The design values are the ADR's, not measured from a real
 //! cabinet. Everything here is allocation-free, so the audio thread can take the stages.
 
-use crate::dsp::Coeffs;
+use pedal_blocks::Coeffs;
 
 /// The cabinet types, in the order the parameter lists them.
 pub const TYPES: usize = 4;
@@ -113,7 +113,7 @@ pub fn response_db(cab_type: usize, enclosure_kind: usize, mic_kind: usize, freq
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dsp::Biquad;
+    use pedal_blocks::Biquad;
     use std::f32::consts::TAU;
 
     const SR: f32 = 48_000.0;

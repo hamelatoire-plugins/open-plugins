@@ -1,4 +1,8 @@
-//! The small building blocks the pedals share: filters, a delay line and a bypass fade.
+//! The small building blocks the pedals share: filters, a delay line, a bypass fade and the tail
+//! that rings on after it. Used by Open Bass Pedalboard and the plugins that began as its pedals:
+//! Open Amp Drive, Open Octaver and Open Cabinet Simulator. ADR numbers in this crate are Open
+//! Bass Pedalboard's.
+//!
 //! Nothing here allocates after construction.
 
 use std::f64::consts::PI;
@@ -13,6 +17,7 @@ pub fn flush(x: f32) -> f32 {
     }
 }
 
+/// A level in dB as a gain.
 pub fn db_to_gain(db: f32) -> f32 {
     10f32.powf(db / 20.0)
 }
@@ -28,6 +33,7 @@ pub struct Coeffs {
 }
 
 impl Coeffs {
+    /// Passes the sound through unchanged.
     pub const PASS: Coeffs = Coeffs { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 };
 
     fn normalise(b0: f64, b1: f64, b2: f64, a0: f64, a1: f64, a2: f64) -> Self {
@@ -50,12 +56,14 @@ impl Coeffs {
         (10.0 * (num / den).log10()) as f32
     }
 
+    /// A second-order low-pass at `freq` Hz.
     pub fn lowpass(sample_rate: f32, freq: f32, q: f32) -> Self {
         let (c, _, alpha) = Self::parts(sample_rate, freq, q);
         let s = (1.0 - c) / 2.0;
         Self::normalise(s, 2.0 * s, s, 1.0 + alpha, -2.0 * c, 1.0 - alpha)
     }
 
+    /// A second-order high-pass at `freq` Hz.
     pub fn highpass(sample_rate: f32, freq: f32, q: f32) -> Self {
         let (c, _, alpha) = Self::parts(sample_rate, freq, q);
         let s = (1.0 + c) / 2.0;
@@ -68,12 +76,14 @@ impl Coeffs {
         Self::normalise(1.0, -2.0 * c, 1.0, 1.0 + alpha, -2.0 * c, 1.0 - alpha)
     }
 
+    /// A bell of `gain_db` at `freq` Hz.
     pub fn peaking(sample_rate: f32, freq: f32, q: f32, gain_db: f32) -> Self {
         let (c, _, alpha) = Self::parts(sample_rate, freq, q);
         let a = 10f64.powf(gain_db as f64 / 40.0);
         Self::normalise(1.0 + alpha * a, -2.0 * c, 1.0 - alpha * a, 1.0 + alpha / a, -2.0 * c, 1.0 - alpha / a)
     }
 
+    /// A shelf of `gain_db` below `freq` Hz.
     pub fn low_shelf(sample_rate: f32, freq: f32, gain_db: f32) -> Self {
         let (c, s, _) = Self::parts(sample_rate, freq, 0.707);
         let a = 10f64.powf(gain_db as f64 / 40.0);
@@ -88,6 +98,7 @@ impl Coeffs {
         )
     }
 
+    /// A shelf of `gain_db` above `freq` Hz.
     pub fn high_shelf(sample_rate: f32, freq: f32, gain_db: f32) -> Self {
         let (c, s, _) = Self::parts(sample_rate, freq, 0.707);
         let a = 10f64.powf(gain_db as f64 / 40.0);
@@ -112,6 +123,7 @@ pub struct Biquad {
 }
 
 impl Biquad {
+    /// A biquad with nothing in its memory.
     pub fn new(c: Coeffs) -> Self {
         Self { c, z1: 0.0, z2: 0.0 }
     }
@@ -121,11 +133,13 @@ impl Biquad {
         self.c = c;
     }
 
+    /// Clears the memory, as if the input had always been silent.
     pub fn reset(&mut self) {
         self.z1 = 0.0;
         self.z2 = 0.0;
     }
 
+    /// Filters one sample.
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
         let c = &self.c;
@@ -149,6 +163,7 @@ pub struct Svf {
 }
 
 impl Svf {
+    /// Clears the memory, as if the input had always been silent.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -196,6 +211,7 @@ pub struct Svf2 {
 }
 
 impl Svf2 {
+    /// Clears the memory, as if the input had always been silent.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -224,19 +240,23 @@ pub struct DelayLine {
 }
 
 impl DelayLine {
+    /// A line that reads back up to about `max_samples`. Allocates, so call it off the audio thread.
     pub fn new(max_samples: usize) -> Self {
         Self { buffer: vec![0.0; max_samples.max(4)], write: 0 }
     }
 
+    /// Clears the memory, as if the input had always been silent.
     pub fn reset(&mut self) {
         self.buffer.fill(0.0);
         self.write = 0;
     }
 
+    /// The longest delay it reads, in samples.
     pub fn max_delay(&self) -> f32 {
         (self.buffer.len() - 2) as f32
     }
 
+    /// Writes one sample.
     #[inline]
     pub fn push(&mut self, x: f32) {
         self.buffer[self.write] = x;
@@ -282,11 +302,13 @@ pub struct Fade {
 }
 
 impl Fade {
+    /// A fade already at rest, on or off. It takes 10 ms from one to the other.
     pub fn new(on: bool, sample_rate: f32) -> Self {
         let v = if on { 1.0 } else { 0.0 };
         Self { value: v, target: v, step: 1.0 / (0.01 * sample_rate) }
     }
 
+    /// Heads for on or off.
     pub fn set(&mut self, on: bool) {
         self.target = if on { 1.0 } else { 0.0 };
     }
@@ -301,7 +323,9 @@ impl Fade {
         self.target == 1.0
     }
 
+    /// Moves one sample and returns the level, from 0 to 1.
     #[inline]
+    #[allow(clippy::should_implement_trait)] // It never ends, so it isn't an iterator.
     pub fn next(&mut self) -> f32 {
         if self.value < self.target {
             self.value = (self.value + self.step).min(self.target);
@@ -331,10 +355,12 @@ pub struct Trail {
 }
 
 impl Trail {
+    /// Starts the tail.
     pub fn start(&mut self) {
         *self = Self { active: true, quiet: 0, age: 0 };
     }
 
+    /// Parks it.
     pub fn stop(&mut self) {
         *self = Self::default();
     }
@@ -351,9 +377,41 @@ impl Trail {
     }
 }
 
+/// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it.
+#[cfg(test)]
+#[global_allocator]
+static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn processing_never_allocates() {
+        let mut biquad = Biquad::new(Coeffs::PASS);
+        let (mut svf, mut svf2) = (Svf::default(), Svf2::default());
+        let mut line = DelayLine::new(1_000);
+        let mut fade = Fade::new(false, 48_000.0);
+        let mut trail = Trail::default();
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            trail.start();
+            for i in 0..10_000 {
+                let x = (i as f32 * 0.05).sin();
+                let freq = 200.0 + (i % 500) as f32;
+                biquad.set(Coeffs::peaking(48_000.0, freq, 1.0, 6.0));
+                let (low, band) = svf2.tick(biquad.process(x), 48_000.0, freq, 2.0);
+                line.push(svf.lowpass(low, 48_000.0, freq, 1.0) + svf.bandpass(band, 48_000.0, freq, 1.0));
+                fade.set(i % 2_000 < 1_000);
+                let y = fade.next() * (line.read(100.5) + line.read_hermite(300.25));
+                trail.step(y.abs(), 48_000.0);
+                std::hint::black_box(y);
+            }
+            biquad.reset();
+            svf.reset();
+            svf2.reset();
+            line.reset();
+        });
+    }
 
     fn gain_at(c: Coeffs, sr: f32, freq: f32) -> f32 {
         let mut f = Biquad::new(c);
@@ -389,7 +447,9 @@ mod tests {
 
     #[test]
     fn magnitude_matches_the_measured_gain() {
-        for c in [Coeffs::low_shelf(48_000.0, 100.0, 9.0), Coeffs::peaking(48_000.0, 500.0, 0.8, -6.0), Coeffs::lowpass(48_000.0, 800.0, 2.0)] {
+        for c in
+            [Coeffs::low_shelf(48_000.0, 100.0, 9.0), Coeffs::peaking(48_000.0, 500.0, 0.8, -6.0), Coeffs::lowpass(48_000.0, 800.0, 2.0)]
+        {
             for f in [40.0, 500.0, 2_000.0] {
                 let measured = 20.0 * gain_at(c, 48_000.0, f).log10();
                 assert!((c.magnitude_db(48_000.0, f) - measured).abs() < 0.3, "{c:?} at {f}: {measured}");

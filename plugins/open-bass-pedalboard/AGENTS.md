@@ -14,7 +14,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/dsp.rs`: biquads, the state-variable filter, the delay line and the footswitch fade.
+- `crates/pedal-blocks`, at the root: biquads, the state-variable filters, the delay line, the footswitch fade and `Trail`. Shared with Open Amp Drive, Open Octaver and Open Cabinet Simulator, so a change there changes their sound too.
 - `src/chain.rs`: which effect is in each slot, and which path (A or B) it's on, saved with the session as one atomic word (ADR 0013, ADR 0018, ADR 0019). `Pedal`'s numbers are saved: never renumber them, add new effects at the end. `Tuner` (7) is built into the input now (ADR 0026): the effect list skips it, and in a slot it's an empty slot. `Split` is 17, `Merge` 18, `Nam` 19, `Cab` 20, `Crush` 21 (ADR 0025) and `Overdrive` 25 (ADR 0072; 22 to 24 are left to the effects added beside it). `ALL` is a slice in number order, and `KINDS` is the number space.
 - `src/user_presets.rs`: copied unchanged from Open Lo-fi (its ADR 0016): the preset files, with save, load, delete and the folder. Don't edit it here. `src/preset_menu.rs`: the header's preset menu and the board in a preset (ADR 0020). Presets leave out Input and Output (`KEPT`).
 - `src/pages.rs`: which page of a split board each slot is on, how a page's pedals make rows of four, and the saved `board-page` (ADR 0024). Editor only.

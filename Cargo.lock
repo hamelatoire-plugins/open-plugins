@@ -389,6 +389,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "pitch-detect",
  "realfft",
  "rfd",
@@ -3127,6 +3128,7 @@ version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3166,6 +3168,7 @@ dependencies = [
  "egui",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3212,6 +3215,7 @@ name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3318,6 +3322,13 @@ dependencies = [
  "redox_syscall 0.5.18",
  "smallvec",
  "windows-link 0.2.1",
+]
+
+[[package]]
+name = "pedal-blocks"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
 ]
 
 [[package]]

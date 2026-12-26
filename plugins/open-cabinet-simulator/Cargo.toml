@@ -16,4 +16,5 @@ path = "src/main.rs"
 
 [dependencies]
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+pedal-blocks = { workspace = true }
 

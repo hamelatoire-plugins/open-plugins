@@ -5,7 +5,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-pub mod dsp;
 pub mod drive;
 
 use drive::{AmpDrive, DriveSettings};
@@ -229,7 +228,7 @@ nice_export_vst3!(AmpDrivePlugin);
 #[cfg(test)]
 mod tests {
     use super::drive::*;
-    use super::dsp::Coeffs;
+    use pedal_blocks::Coeffs;
 
     const SR: f32 = 48_000.0;
 

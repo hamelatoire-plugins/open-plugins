@@ -2,7 +2,7 @@
 //! jack to the output jack in signal order, each with a live display of what it does.
 
 use crate::chain::{category_of, moved, paths_of, toggled, with, Layout, Order, Pedal as Kind, CATEGORIES, SLOTS};
-use crate::dsp::Coeffs;
+use pedal_blocks::Coeffs;
 use crate::layout::{resized, row_widths, MIN_PEDAL_WIDTH};
 use crate::pages;
 use crate::expression;

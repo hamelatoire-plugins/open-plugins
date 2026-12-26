@@ -4,7 +4,7 @@
 //! goes back to the loader to be freed, so the audio thread never allocates or frees.
 
 use crate::cabinet;
-use crate::dsp::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
+use pedal_blocks::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
 use nam::engine::{CabEngine, Mailbox, ModelEngine};
 use crate::loading::Engines;
 use crate::pedals::{Frame, MAX_CHANNELS};

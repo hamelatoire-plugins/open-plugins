@@ -8,7 +8,7 @@
 //! The output lags the input by one period of the lowest note tracked (`latency`), so every grain
 //! is complete before it's needed. Everything is allocated in `new`; `process` allocates nothing.
 
-use crate::dsp::{db_to_gain, Fade};
+use pedal_blocks::{db_to_gain, Fade};
 use crate::pedals::{Frame, MAX_CHANNELS};
 use pitch_detect::pitch::{PitchDetector, MIN_FREQ};
 use std::f32::consts::TAU;
