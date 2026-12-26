@@ -98,3 +98,19 @@ name = "OpenPadSampler"
 name = "OpenWaveEditor"
 [key_detector]
 name = "KeyDetector"
+[compressor]
+name = "Compressor"
+[multiband_compressor]
+name = "OpenMultibandCompressor"
+[channel_strip]
+name = "ChannelStrip"
+[chorus]
+name = "OpenChorus"
+[vibrato]
+name = "OpenVibrato"
+[flanger]
+name = "OpenFlanger"
+[phaser]
+name = "OpenPhaser"
+[ring_modulator]
+name = "OpenRingModulator"
