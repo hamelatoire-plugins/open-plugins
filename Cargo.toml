@@ -22,6 +22,8 @@ nice-assert-no-alloc = "1.0"
 log = { version = "0.4", features = ["std"] }
 # Checks the family rules in each plugin's tests (ADR 0014). Only ever a dev-dependency.
 conformance = { path = "crates/conformance" }
+# Shared DSP (ADR 0005).
+hilbert = { path = "crates/hilbert" }
 
 [profile.release]
 lto = "thin"
