@@ -52,7 +52,7 @@ only turns its phase, more and more towards the top; mixed with the dry signal, 
 frequencies the chain turns by an odd multiple of 180° cancel out, which makes the notches.
 The stages are topology-preserving filters, so they can be swept every sample without zipper
 noise, and the feedback around the chain is solved in the same sample rather than through a
-delay, so the notches land exactly where the editor draws them. [`src/lfo.rs`](src/lfo.rs) is
+delay, so the notches land exactly where the editor draws them. [`crates/lfo`](../../crates/lfo/src/lib.rs) is
 the LFO and [`src/phaser.rs`](src/phaser.rs) the engine, each with its own tests. Nothing is
 allocated on the audio thread.
 

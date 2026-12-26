@@ -5,7 +5,7 @@
 //! The dry signal is never delayed or filtered, so there's no latency and mix 0 is the input
 //! bit for bit.
 
-use crate::lfo::{shape_value, Lfo, Rate, Shape, Transport};
+use lfo::{shape_value, Lfo, Rate, Shape, Transport};
 
 pub const MAX_CHANNELS: usize = 2;
 pub const MIN_STAGES: usize = 2;
@@ -273,7 +273,7 @@ impl Phaser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lfo::Division;
+    use lfo::Division;
 
     const SR: f32 = 48_000.0;
 

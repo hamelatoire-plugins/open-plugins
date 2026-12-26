@@ -4,7 +4,7 @@
 //! gain.
 
 use crate::delay::{flush, DelayLine, OnePoleLowPass};
-use crate::lfo::{shape_value, Lfo, Rate, Shape, Transport};
+use lfo::{shape_value, Lfo, Rate, Shape, Transport};
 
 pub const MAX_CHANNELS: usize = 2;
 /// The shortest delay the sweep can reach, in ms.
@@ -306,7 +306,7 @@ impl Flanger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lfo::Division;
+    use lfo::Division;
 
     const SR: f32 = 48_000.0;
 

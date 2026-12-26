@@ -1,6 +1,6 @@
 use crate::accessibility::{key_step, param_step};
 use crate::chorus::{voice_delay_ms, MAX_VOICES};
-use crate::lfo::shape_value;
+use lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::user_presets::{Factory, PresetMenu};
 use crate::update_check::{self, Notice, Updates};

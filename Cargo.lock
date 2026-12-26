@@ -624,6 +624,7 @@ version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -1506,6 +1507,7 @@ version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -2174,6 +2176,13 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
+
+[[package]]
+name = "lfo"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
 
 [[package]]
 name = "libc"
@@ -3330,6 +3339,7 @@ version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -4772,6 +4782,7 @@ version = "0.1.0"
 dependencies = [
  "dirs 7.0.0",
  "egui",
+ "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
