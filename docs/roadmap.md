@@ -49,8 +49,11 @@ Move each group, then make its shared crate (ADR 0005).
 
 ## 5. After the move
 
-Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates.
+Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; `crates/conformance`, in the first eight plugins.
 
+- [ ] The conformance test (ADR 0014) in the plugins still in `NOT_YET` in `scripts/test_conformance.py`, then the exceptions fixed, one group of plugins at a time.
+- [ ] Block size as a conformance rule, with a tolerance for plugins that update once per block.
+- [ ] `release:all-affected` ignoring dev-dependencies, so a change to `crates/conformance` never releases a plugin (ADR 0008).
 - [ ] Every plugin formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`. The first one also adds the Linux libraries it needs to `lint.yml`.
 - [ ] Make `scripts/move-plugin.sh` delete a moved plugin's `.claude/skills/update-website/`, which is one skill at the root now (ADR 0006, step 6).
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).

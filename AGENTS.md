@@ -29,6 +29,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, `au/` and `installer/` (ADR 0004).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
+- **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.

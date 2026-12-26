@@ -10,6 +10,8 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 - **Move:** bringing one plugin into `plugins/<repo>/` with its history, in one pull request that changes no code beyond the workspace wiring (ADR 0006).
 - **Shared crate:** code under `crates/` that two or more plugins depend on, in place of a copied file (ADR 0005).
 - **Copied file:** a file a plugin took unchanged from another, with the rule "a fix goes there too". What shared crates replace.
+- **Family rule:** something every plugin does, such as never allocating in `process`. The ones a test can check are the `Rule`s of `crates/conformance` (ADR 0014).
+- **Conformance:** keeping the family rules, checked by one test each plugin runs, `conforms_to_the_family_rules`. An **exception** is a rule a plugin may break for now, with its reason (ADR 0014).
 - **Affected plugins:** the plugins a change can alter: those whose directory it changed, and those that use a shared crate it changed. CI builds these (ADR 0009).
 - **Bundle:** `open-plugins-bundle`, the one installer per platform with every released plugin, built from the release homes.
 - **Hub:** `hamelatoire-plugins.github.io`, the family's website with a card per plugin.

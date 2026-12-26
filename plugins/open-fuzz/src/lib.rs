@@ -197,6 +197,11 @@ nice_export_clap!(FuzzPlugin);
 nice_export_vst3!(FuzzPlugin);
 
 #[cfg(test)]
+conformance::conforms!(FuzzPlugin, except: [
+    (Rule::ParameterText, "-0.0 dB reads back as 0.0 dB"),
+]);
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::Cell;
