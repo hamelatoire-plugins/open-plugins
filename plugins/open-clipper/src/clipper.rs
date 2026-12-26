@@ -254,9 +254,7 @@ mod tests {
         let mut c = Clipper::default();
         let s = Settings { ceiling_db: -6.0, ..LOUD };
         let ceiling = 10.0_f32.powf(-6.0 / 20.0);
-        let peak = (0..4096)
-            .map(|k| c.process((k as f32 * 0.01).sin() * 4.0, &s).abs())
-            .fold(0.0, f32::max);
+        let peak = (0..4096).map(|k| c.process((k as f32 * 0.01).sin() * 4.0, &s).abs()).fold(0.0, f32::max);
         assert!(peak < ceiling * 1.1, "peak {peak} over ceiling {ceiling}");
     }
 

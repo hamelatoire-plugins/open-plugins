@@ -7,10 +7,7 @@
 /// An offset in `-1.0..=1.0` for one note: `purpose` picks which of the note's values it
 /// is (ADR 0002), so velocity, timing and length don't move together.
 pub fn offset(seed: u32, note: u8, count: u32, purpose: u32) -> f32 {
-    let mut h = (seed as u64)
-        ^ ((note as u64) << 32)
-        ^ ((count as u64) << 40)
-        ^ ((purpose as u64) << 56);
+    let mut h = (seed as u64) ^ ((note as u64) << 32) ^ ((count as u64) << 40) ^ ((purpose as u64) << 56);
     // SplitMix64 finaliser: every input bit reaches every output bit.
     h = h.wrapping_add(0x9E37_79B9_7F4A_7C15);
     h = (h ^ (h >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);

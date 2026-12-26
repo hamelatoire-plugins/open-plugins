@@ -120,12 +120,7 @@ impl Plugin for ClipperPlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let shape = self.params.shape.value().shape();
         for mut samples in buffer.iter_samples() {
             let settings = Settings {
@@ -134,11 +129,8 @@ impl Plugin for ClipperPlugin {
                 shape,
                 mix: self.params.mix.smoothed.next(),
             };
-            let channels = samples.len().min(MAX_CHANNELS);
-            for ch in 0..channels {
-                if let Some(s) = samples.get_mut(ch) {
-                    *s = self.clippers[ch].process(*s, &settings);
-                }
+            for (s, clipper) in samples.iter_mut().zip(&mut self.clippers) {
+                *s = clipper.process(*s, &settings);
             }
         }
         ProcessStatus::Normal
@@ -150,18 +142,13 @@ impl ClapPlugin for ClipperPlugin {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Soft and hard clipping, oversampled");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Distortion,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for ClipperPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireClipr";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(ClipperPlugin);
