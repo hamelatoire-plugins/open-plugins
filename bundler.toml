@@ -140,3 +140,7 @@ name = "Tuner"
 name = "AutoPitch"
 [bass-pedalboard]
 name = "OpenBassPedalboard"
+[formant_shifter]
+name = "FormantShifter"
+[spring]
+name = "OpenSpringReverb"
