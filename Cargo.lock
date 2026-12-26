@@ -3245,6 +3245,7 @@ dependencies = [
 name = "open_bitcrusher"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "crusher",
  "dirs 6.0.0",
  "egui",

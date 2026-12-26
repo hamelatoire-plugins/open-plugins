@@ -11,7 +11,6 @@ CONFORMS = re.compile(r"^#\[cfg\(test\)\]\nconformance::conforms!\(\w+", re.M)
 # plugin's move adds one, because a move changes no code (ADR 0006).
 NOT_YET = """
 open-bass-pedalboard
-open-bitcrusher
 open-cabinet-simulator
 open-convolution-reverb
 open-formant-shifter
