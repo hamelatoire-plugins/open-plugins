@@ -1,13 +1,12 @@
-use convolution::ir::response_frequency;
 use crate::loader::{CabStatus, Loader, ModelStatus};
 use crate::tone::{Coefficients, GATE_OFF_DB};
 use crate::tuner::{nearest_note, note_name};
 use crate::{Meters, NamPlayer, NamPlayerParams, Task};
+use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
@@ -158,8 +157,7 @@ impl NamPlayerEditor {
         let current = PathBuf::from(self.path(kind));
         let Some(folder) = current.parent() else { return };
         let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> =
-            entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && kind.matches(p)).collect();
+        let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && kind.matches(p)).collect();
         if files.is_empty() {
             return;
         }
@@ -218,45 +216,41 @@ impl NiceEguiApp for NamPlayerEditor {
         let gate = self.meters.gate.load(Ordering::Relaxed);
         let params = self.params.clone();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("OPEN NAM PLAYER").size(17.0).strong().color(Color32::from_gray(228)));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let (text, hover) = rate_note(&model, sample_rate);
-                            ui.label(RichText::new(text).color(LABEL)).on_hover_text(hover);
-                        });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("OPEN NAM PLAYER").size(17.0).strong().color(Color32::from_gray(228)));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let (text, hover) = rate_note(&model, sample_rate);
+                        ui.label(RichText::new(text).color(LABEL)).on_hover_text(hover);
                     });
-                    ui.add_space(6.0);
-
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bar = 58.0;
-                    let model_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), bar));
-                    let cab_rect = Rect::from_min_size(Pos2::new(full.left(), model_rect.bottom() + gap), Vec2::new(full.width(), bar));
-                    let tuner_rect = Rect::from_min_size(Pos2::new(full.left(), cab_rect.bottom() + gap), Vec2::new(full.width(), 64.0));
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 108.0), full.max);
-                    let middle = Rect::from_min_max(
-                        Pos2::new(full.left(), tuner_rect.bottom() + gap),
-                        Pos2::new(full.right(), bottom.top() - gap),
-                    );
-                    let meter_rect = Rect::from_min_max(Pos2::new(middle.right() - 150.0, middle.top()), middle.max);
-                    let curve_rect = Rect::from_min_max(middle.min, Pos2::new(meter_rect.left() - gap, middle.bottom()));
-                    let switch_rect = Rect::from_min_max(Pos2::new(bottom.right() - 150.0, bottom.top()), bottom.max);
-                    let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
-
-                    self.file_bar(ui, setter, model_rect, Kind::Model, &model.name, model.error.as_deref(), &model_details(&model));
-                    self.file_bar(ui, setter, cab_rect, Kind::Cab, &cab.name, cab.error.as_deref(), &cab_details(&cab));
-                    tuner_strip(ui, tuner_rect, tuner_hz);
-                    tone_curve(ui, curve_rect, &params, &cab, sample_rate);
-                    meters(ui, meter_rect, self.shown, gate, params.gate.value() > GATE_OFF_DB);
-                    knobs(ui, setter, knobs_rect, &params);
-                    normalize_switch(ui, setter, switch_rect, &params, model.metadata.loudness.is_some() || model.name.is_empty());
                 });
+                ui.add_space(6.0);
+
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bar = 58.0;
+                let model_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), bar));
+                let cab_rect = Rect::from_min_size(Pos2::new(full.left(), model_rect.bottom() + gap), Vec2::new(full.width(), bar));
+                let tuner_rect = Rect::from_min_size(Pos2::new(full.left(), cab_rect.bottom() + gap), Vec2::new(full.width(), 64.0));
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 108.0), full.max);
+                let middle =
+                    Rect::from_min_max(Pos2::new(full.left(), tuner_rect.bottom() + gap), Pos2::new(full.right(), bottom.top() - gap));
+                let meter_rect = Rect::from_min_max(Pos2::new(middle.right() - 150.0, middle.top()), middle.max);
+                let curve_rect = Rect::from_min_max(middle.min, Pos2::new(meter_rect.left() - gap, middle.bottom()));
+                let switch_rect = Rect::from_min_max(Pos2::new(bottom.right() - 150.0, bottom.top()), bottom.max);
+                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
+
+                self.file_bar(ui, setter, model_rect, Kind::Model, &model.name, model.error.as_deref(), &model_details(&model));
+                self.file_bar(ui, setter, cab_rect, Kind::Cab, &cab.name, cab.error.as_deref(), &cab_details(&cab));
+                tuner_strip(ui, tuner_rect, tuner_hz);
+                tone_curve(ui, curve_rect, &params, &cab, sample_rate);
+                meters(ui, meter_rect, self.shown, gate, params.gate.value() > GATE_OFF_DB);
+                knobs(ui, setter, knobs_rect, &params);
+                normalize_switch(ui, setter, switch_rect, &params, model.metadata.loudness.is_some() || model.name.is_empty());
             });
+        });
     }
 }
 
@@ -287,7 +281,10 @@ impl NamPlayerEditor {
         };
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            ui.add_sized([34.0, 30.0], egui::Label::new(RichText::new(tag).size(12.0).strong().color(if kind == Kind::Model { ACCENT } else { CAB })));
+            ui.add_sized(
+                [34.0, 30.0],
+                egui::Label::new(RichText::new(tag).size(12.0).strong().color(if kind == Kind::Model { ACCENT } else { CAB })),
+            );
             let dialog_open = self.dialog_open.load(Ordering::Acquire);
             if ui
                 .add_enabled(!dialog_open, egui::Button::new(RichText::new(button).size(14.0)).min_size(Vec2::new(104.0, 30.0)))
@@ -296,10 +293,18 @@ impl NamPlayerEditor {
             {
                 self.open_dialog(kind);
             }
-            if ui.add_enabled(loaded, egui::Button::new("◀").min_size(Vec2::new(30.0, 30.0))).on_hover_text("The previous file in this folder").clicked() {
+            if ui
+                .add_enabled(loaded, egui::Button::new("◀").min_size(Vec2::new(30.0, 30.0)))
+                .on_hover_text("The previous file in this folder")
+                .clicked()
+            {
                 self.step(kind, -1);
             }
-            if ui.add_enabled(loaded, egui::Button::new("▶").min_size(Vec2::new(30.0, 30.0))).on_hover_text("The next file in this folder").clicked() {
+            if ui
+                .add_enabled(loaded, egui::Button::new("▶").min_size(Vec2::new(30.0, 30.0)))
+                .on_hover_text("The next file in this folder")
+                .clicked()
+            {
                 self.step(kind, 1);
             }
             ui.add_space(8.0);
@@ -322,7 +327,11 @@ impl NamPlayerEditor {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(loaded, egui::Button::new("Clear").min_size(Vec2::new(60.0, 30.0))).on_hover_text("Unload the file").clicked() {
+                if ui
+                    .add_enabled(loaded, egui::Button::new("Clear").min_size(Vec2::new(60.0, 30.0)))
+                    .on_hover_text("Unload the file")
+                    .clicked()
+                {
                     self.load(kind, String::new());
                 }
                 if kind == Kind::Cab {
@@ -416,12 +425,19 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
     let x_of = |hz: f32| plot.left() + plot.width() * (hz / 20.0).ln() / (1000.0f32).ln();
     for db in [-12.0f32, -6.0, 0.0, 6.0, 12.0] {
         let y = y_of(db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT_GRID }));
+        painter.line_segment(
+            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+            Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT_GRID }),
+        );
         painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), DIM);
     }
-    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")] {
+    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")]
+    {
         let x = x_of(hz);
-        painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if label.is_empty() { FAINT_GRID } else { GRID }));
+        painter.line_segment(
+            [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
+            Stroke::new(1.0, if label.is_empty() { FAINT_GRID } else { GRID }),
+        );
         if !label.is_empty() {
             painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), DIM);
         }
@@ -437,7 +453,8 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
     // The cabinet, centred on its level around 1 kHz, behind the tone curve.
     if params.cab.value() && cab.response.len() > 1 && cab.error.is_none() {
         let m = cab.response.len();
-        let reference = (0..m).filter(|&i| (500.0..2000.0).contains(&response_frequency(i, m))).map(|i| cab.response[i]).fold(-200.0f32, f32::max);
+        let reference =
+            (0..m).filter(|&i| (500.0..2000.0).contains(&response_frequency(i, m))).map(|i| cab.response[i]).fold(-200.0f32, f32::max);
         let points: Vec<Pos2> = (0..m)
             .map(|i| {
                 let hz = response_frequency(i, m);
@@ -446,7 +463,13 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
             .filter(|p| p.x <= plot.right())
             .collect();
         painter.add(Shape::line(points, Stroke::new(1.5, CAB.gamma_multiply(0.8))));
-        painter.text(rect.right_top() + Vec2::new(-12.0, 10.0), Align2::RIGHT_TOP, "with the cabinet", FontId::proportional(11.0), CAB.gamma_multiply(0.8));
+        painter.text(
+            rect.right_top() + Vec2::new(-12.0, 10.0),
+            Align2::RIGHT_TOP,
+            "with the cabinet",
+            FontId::proportional(11.0),
+            CAB.gamma_multiply(0.8),
+        );
     }
 
     let points: Vec<Pos2> = (0..n)
@@ -526,7 +549,13 @@ fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bo
         let bar = Rect::from_min_max(Pos2::new(x - 9.0, top), Pos2::new(x + 9.0, bottom));
         painter.rect_filled(bar, 2.0, GRAPH);
         let db = 20.0 * value.max(1e-6).log10();
-        let color = if db > -1.0 { WARM } else if db > -12.0 { ACCENT } else { GOOD };
+        let color = if db > -1.0 {
+            WARM
+        } else if db > -12.0 {
+            ACCENT
+        } else {
+            GOOD
+        };
         if db > floor {
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
@@ -570,8 +599,15 @@ fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
     } else {
         "This model's file doesn't record its loudness, so it plays at its own level"
     };
-    ui.painter().text(rect.center_top() + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, "NORMALIZE", FontId::proportional(13.0), Color32::from_gray(225));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
+    ui.painter().text(
+        rect.center_top() + Vec2::new(0.0, 16.0),
+        Align2::CENTER_CENTER,
+        "NORMALIZE",
+        FontId::proportional(13.0),
+        Color32::from_gray(225),
+    );
+    let mut child =
+        ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
     child.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let on = params.normalize.value();
@@ -582,7 +618,13 @@ fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
         }
     });
     if !available {
-        ui.painter().text(rect.center_bottom() - Vec2::new(0.0, 14.0), Align2::CENTER_CENTER, "no loudness in file", FontId::proportional(11.0), DIM);
+        ui.painter().text(
+            rect.center_bottom() - Vec2::new(0.0, 14.0),
+            Align2::CENTER_CENTER,
+            "no loudness in file",
+            FontId::proportional(11.0),
+            DIM,
+        );
     }
 }
 
@@ -645,8 +687,20 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
         [c + Vec2::angled(angle) * (radius - 14.0), c + Vec2::angled(angle) * (radius - 7.0)],
         Stroke::new(3.0, Color32::WHITE),
     );
-    painter.text(Pos2::new(area.center().x, knob_rect.bottom() + 6.0), Align2::CENTER_TOP, label, FontId::proportional(13.0), Color32::from_gray(225));
-    painter.text(Pos2::new(area.center().x, knob_rect.bottom() + 23.0), Align2::CENTER_TOP, param.to_string(), FontId::proportional(12.0), LABEL);
+    painter.text(
+        Pos2::new(area.center().x, knob_rect.bottom() + 6.0),
+        Align2::CENTER_TOP,
+        label,
+        FontId::proportional(13.0),
+        Color32::from_gray(225),
+    );
+    painter.text(
+        Pos2::new(area.center().x, knob_rect.bottom() + 23.0),
+        Align2::CENTER_TOP,
+        param.to_string(),
+        FontId::proportional(12.0),
+        LABEL,
+    );
 }
 
 #[cfg(test)]
