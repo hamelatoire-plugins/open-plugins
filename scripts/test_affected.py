@@ -47,6 +47,15 @@ class Affected(unittest.TestCase):
                     ".github/workflows/pages.yml", ".github/workflows/auto-author-assign.yml",
                     "plugins/.gitkeep"], False, [])
 
+    def test_the_bundle_affects_nothing(self):
+        self.check(["bundle/plugins.json", "bundle/installer/windows/bundle.iss", "bundle/installer/linux/build.sh",
+                    "bundle/.github/workflows/build.yml", "bundle/COPYING"], False, [])
+        self.check(["bundle/plugins.json", "plugins/open-chorus/src/lib.rs"], False, ["chorus"])
+
+    def test_the_bundle_is_only_the_directory_at_the_root(self):
+        self.check(["plugins/open-chorus/bundle/x.rs"], False, ["chorus"])
+        self.check(["bundler.toml"], True, ["chorus", "compressor", "tuner"], ["dynamics", "presets"])
+
     def test_the_linters_affect_nothing(self):
         self.check([".github/workflows/lint.yml", ".github/actionlint.yaml", "scripts/lint.py",
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])

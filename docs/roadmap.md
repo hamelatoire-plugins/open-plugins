@@ -46,7 +46,7 @@ Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channe
 
 ## 5. After the move
 
-Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; `crates/conformance`, in the first eight plugins.
+Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; `crates/conformance`, in the first eight plugins; the bundle's source and history in `bundle/`, not yet released from here.
 
 - [ ] The conformance test (ADR 0014) in the plugins still in `NOT_YET` in `scripts/test_conformance.py`, then the exceptions fixed, one group of plugins at a time.
 - [ ] Block size as a conformance rule, with a tolerance for plugins that update once per block.
@@ -55,7 +55,7 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 - [ ] Make `scripts/move-plugin.sh` delete a moved plugin's `.claude/skills/update-website/`, which is one skill at the root now (ADR 0006, step 6).
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012).
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
-- [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
+- [ ] Switch the bundle over: bring `bundle/` up to date with `open-plugins-bundle`, turn that repository's workflows off, then run its daily release and release bot here and publish to it (ADR 0011).
 - [ ] Move the family rules and the identity registry here from the bundle (ADR 0011).
 - [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). Then the `update-nice-plug` workflow goes too.
 

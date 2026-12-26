@@ -35,5 +35,6 @@ A plugin's site source moves here with the plugin, to `plugins/<repo>/site/`, bu
 
 - Moving a plugin, or the bundle, changes no address anyone has.
 - The bundle's move comes once the release job publishes to release homes: it needs the same GitHub App ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)).
-- `bundle/` holds no Rust. Its move adds `bundle/` to the files `scripts/affected.py` ignores, with a test, so a bundle change doesn't build every plugin; the bundle's own jobs run for changes under `bundle/` instead.
+- **It moves in two steps.** First its source and history, with its workflows left in `bundle/.github/`, where GitHub doesn't run them. Then the switch: its workflows are turned off in its own repository before they run here, so two copies never publish. Until the switch, the bundle is released from its own repository, and a change is made in both places.
+- `bundle/` holds no Rust. Its move adds `bundle/` to the files `scripts/affected.py` ignores, with a test, so a bundle change doesn't build every plugin; after the switch, the bundle's own jobs run for changes under `bundle/` instead.
 - This repository's `AGENTS.md` takes over the "Rules for the plugin family" from the bundle's.
