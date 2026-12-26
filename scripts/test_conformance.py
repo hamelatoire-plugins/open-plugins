@@ -40,15 +40,11 @@ open-loudness-meter
 open-nam-player
 open-octaver
 open-phase-alignment
-open-pitch-to-midi
 open-polysynth
-open-reverb
-open-ring-modulator
 open-rotary-speaker
 open-shimmer-reverb
 open-spectrum-analyzer
 open-spring-reverb
-open-stereo-expander
 open-stereo-scope
 open-stutter
 open-tap-tempo-midi-clock
@@ -56,9 +52,6 @@ open-tape-stop
 open-test-tone
 open-tilt-eq
 open-trance-gate
-open-tremolo
-open-utility
-open-vibrato
 open-vocoder
 open-wah
 open-wave-editor

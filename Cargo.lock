@@ -3221,6 +3221,7 @@ dependencies = [
 name = "open_utility"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -3400,6 +3401,7 @@ dependencies = [
 name = "pitch_to_midi"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3655,6 +3657,7 @@ checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 name = "reverb"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3705,6 +3708,7 @@ dependencies = [
 name = "ring_modulator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "hilbert",
  "nice-assert-no-alloc",
@@ -4137,6 +4141,7 @@ dependencies = [
 name = "stereo_expander"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -4599,6 +4604,7 @@ dependencies = [
 name = "tremolo"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4788,6 +4794,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "vibrato"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "lfo",
  "nice-assert-no-alloc",

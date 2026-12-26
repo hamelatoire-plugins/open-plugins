@@ -404,3 +404,6 @@ impl Vst3Plugin for PitchToMidi {
 
 nice_export_clap!(PitchToMidi);
 nice_export_vst3!(PitchToMidi);
+
+#[cfg(test)]
+conformance::conforms!(PitchToMidi);

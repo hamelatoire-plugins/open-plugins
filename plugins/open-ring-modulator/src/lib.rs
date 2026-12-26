@@ -491,6 +491,9 @@ nice_export_clap!(OpenRingModulator);
 nice_export_vst3!(OpenRingModulator);
 
 #[cfg(test)]
+conformance::conforms!(OpenRingModulator);
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use presets::{current, Preset, PRESETS};

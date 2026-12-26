@@ -325,6 +325,9 @@ nice_export_clap!(UtilityPlugin);
 nice_export_vst3!(UtilityPlugin);
 
 #[cfg(test)]
+conformance::conforms!(UtilityPlugin);
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::presets::{current, Preset, PRESETS};

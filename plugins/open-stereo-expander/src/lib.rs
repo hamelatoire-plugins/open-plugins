@@ -307,6 +307,9 @@ nice_export_clap!(ExpanderPlugin);
 nice_export_vst3!(ExpanderPlugin);
 
 #[cfg(test)]
+conformance::conforms!(ExpanderPlugin);
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::presets::{current, PRESETS};

@@ -520,6 +520,9 @@ nice_export_clap!(OpenTremolo);
 nice_export_vst3!(OpenTremolo);
 
 #[cfg(test)]
+conformance::conforms!(OpenTremolo);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

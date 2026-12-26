@@ -409,6 +409,9 @@ nice_export_clap!(OpenVibrato);
 nice_export_vst3!(OpenVibrato);
 
 #[cfg(test)]
+conformance::conforms!(OpenVibrato);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
