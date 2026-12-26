@@ -184,8 +184,8 @@ impl PatternBank {
     /// Copies a pattern out, without allocating, for the audio thread.
     pub fn load_into(&self, pattern: usize, data: &mut PatternData) {
         for lane in Lane::ALL {
-            for step in 0..MAX_STEPS {
-                data.steps[lane.index()][step] = self.get(pattern, lane, step);
+            for (step, value) in data.steps[lane.index()].iter_mut().enumerate() {
+                *value = self.get(pattern, lane, step);
             }
             data.lengths[lane.index()] = self.length(pattern, lane) as u8;
         }
