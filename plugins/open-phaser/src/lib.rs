@@ -255,7 +255,8 @@ fn percent(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Linear { min, max })
         .with_smoother(SmoothingStyle::Linear(30.0))
         .with_unit("%")
-        .with_value_to_string(formatters::v2s_f32_percentage(0))
+        // Adding 0.0 turns -0.0 into 0.0, so nothing shows as "-0%".
+        .with_value_to_string(Arc::new(|v| format!("{:.0}", (v * 100.0).round() + 0.0)))
         .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
@@ -266,7 +267,7 @@ impl Default for PhaserParams {
             sync: BoolParam::new("Sync", false),
             rate: FloatParam::new("Rate", 0.4, FloatRange::Skewed { min: 0.02, max: 10.0, factor: FloatRange::skew_factor(-2.0) })
                 .with_unit(" Hz")
-                .with_value_to_string(Arc::new(|v| if v < 1.0 { format!("{v:.3}") } else { format!("{v:.2}") })),
+                .with_value_to_string(Arc::new(|v| if v < 0.9995 { format!("{v:.3}") } else { format!("{v:.2}") })),
             division: EnumParam::new("Sync rate", DivisionParam::Bar1),
             shape: EnumParam::new("Shape", ShapeParam::Sine),
             depth: percent("Depth", 0.5, 0.0, 1.0),
@@ -286,7 +287,8 @@ impl Default for PhaserParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
