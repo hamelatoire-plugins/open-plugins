@@ -73,7 +73,7 @@ impl NiceEguiApp for PitchToMidiEditor {
             ui.add_space(8.0);
             level_meter(ui, level_db, params.gate.value());
             ui.add_space(12.0);
-            controls(ui, setter, &params, frame_ms);
+            controls(ui, setter, params, frame_ms);
         });
     }
 }

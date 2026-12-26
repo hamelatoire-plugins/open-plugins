@@ -216,7 +216,7 @@ mod no_allocations {
             .map(|i| {
                 let t = i as f32 / 48_000.0;
                 // A new note every 100 ms, so notes start, change and stop.
-                let midi = 28 + (i / 4_800) as i32 * 3;
+                let midi = 28 + (i / 4_800) * 3;
                 let f = 440.0 * 2f32.powf((midi - 69) as f32 / 12.0);
                 0.3 * (-(t % 0.1) / 0.2).exp() * (TAU * f * t).sin()
             })
