@@ -37,7 +37,11 @@ pub fn key_step(ui: &Ui) -> f32 {
 pub fn luminance(c: [u8; 3]) -> f64 {
     let lin = |v: u8| {
         let v = v as f64 / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
     };
     0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
 }
@@ -72,5 +76,4 @@ mod tests {
         assert!(contrast([g, g, g], [0, 0, 0]) >= 4.5);
         assert!(contrast([g - 1, g - 1, g - 1], [0, 0, 0]) < 4.5);
     }
-
 }
