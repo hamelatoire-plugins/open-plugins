@@ -9,6 +9,7 @@ Both are safe to run again on the same commit. The release notes hold a line, in
 page, with this repository and the full commit the release was built from. A release that is
 already published is accepted only if it has that line for this commit and every asset this run
 would publish; anything else with the same version stops the job, and nothing is ever overwritten.
+A version older than the release home's newest stops it too, such as a mistyped tag.
 A lookup that fails stops the job too: it doesn't mean there is nothing there. `publish` needs
 GH_TOKEN for the release home, `tag` a checkout that can push. Runs on Python 3.10.
 """
@@ -28,6 +29,12 @@ NOTES_LIMIT = 50
 def link_pull_request(subject, source):
     """Links a trailing (#25) to `source`: in the release home, #25 is another pull request."""
     return re.sub(r"\(#(\d+)\)$", rf"([{source}#\1](https://github.com/{source}/pull/\1))", subject)
+
+
+def change(subject, body):
+    """A commit's line in the notes: a merge commit GitHub named after its branch gives its pull request's title."""
+    merge = re.fullmatch(r"Merge pull request #(\d+) from \S+", subject)
+    return f"{body.strip().splitlines()[0]} (#{merge[1]})" if merge and body.strip() else subject
 
 
 def notes(repo, source, commit, commits, made_here):
@@ -82,8 +89,11 @@ def write_notes(repo, version, source, commit):
     older = [v for t in tags if VERSION.fullmatch(v := t[len(repo) + 2:]) and as_numbers(v) < as_numbers(version)]
     previous = newest(older)
     span = f"{repo}/v{previous}..HEAD" if previous else "HEAD"
-    log = lambda *options: [line.split("\t", 1) for line in
-                            run("git", "log", *options, "--format=%H%x09%s", span, "--", f"plugins/{repo}").splitlines()]
+
+    def log(*options):
+        entries = run("git", "log", "-z", *options, "--format=%H%x09%s%x09%b", span, "--", f"plugins/{repo}").split("\0")
+        return [(commit, change(*rest)) for commit, *rest in (e.split("\t", 2) for e in entries if e)]
+
     # main's first parents are the pull requests merged here, one commit each, whether merged or
     # squashed. The commits inside a merged one are left out: its title stands for them.
     merged = log("--first-parent")
@@ -120,6 +130,9 @@ def publish(args):
     previous = newest(published)
     if previous is None:
         print(f"No earlier release in {args.home}")
+    elif newest([previous, args.version]) == previous:
+        sys.exit(f"::error::{args.home} already has v{previous}, which is newer than {tag}. Nothing was published. "
+                 "Release a higher version, or installed copies would never be told of this one.")
     elif check_assets([previous, args.version, *(a["name"] for a in published[previous]["assets"]), "--", *names]):
         return 1
 

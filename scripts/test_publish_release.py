@@ -208,6 +208,29 @@ class Dry(unittest.TestCase):
         self.assertIn("- Old fix (#8)\n", body)
         self.assertIn(f"- Move open-c in with its history ([{SOURCE}#27]", body)
 
+    def test_a_merge_commit_named_after_its_branch_shows_the_pull_requests_title(self):
+        self.git("checkout", "-q", "-b", "fix")
+        self.commit("Try one thing")
+        self.git("checkout", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #26 from owner/fix", "-m", "Fix the hiss\n\nMore about it.", "fix")
+        body = publish_release.write_notes("open-a", "0.1.1", SOURCE, COMMIT)
+        self.assertIn(f"- Fix the hiss ([{SOURCE}#26](https://github.com/{SOURCE}/pull/26))\n", body)
+        self.assertNotIn("Merge pull request", body)
+        self.assertNotIn("More about it", body)
+
+    def test_a_version_older_than_the_release_homes_newest_is_refused(self):
+        self.home("open-a", [release(OTHER, version="0.9.0"), release(OTHER, version="0.10.0")])
+        before = self.home("open-a")
+        self.assertIn("v0.10.0", self.refused(self.publish, "open-a", "0.9.1"))
+        self.assertEqual(self.home("open-a"), before)
+
+    def test_a_plugin_whose_tags_were_never_pushed_here_cannot_go_back_to_the_first_version(self):
+        self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
+        self.home("open-a", [release(OTHER, version="0.7.0")])
+        self.assertIn("open-a (v0.7.0)", self.refused(self.plan))
+        self.assertIn("v0.7.0", self.refused(self.publish, "open-a", "0.1.0"))
+        self.assertEqual(len(self.home("open-a")), 1)
+
     def test_a_rerun_after_a_failed_tag_push_only_tags(self):
         self.publish("open-a", "0.1.1")
         before = self.home("open-a")

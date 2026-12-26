@@ -50,7 +50,7 @@ $TRAILER}" "refs/move/$repo"
 git update-ref -d "refs/move/$repo"
 
 # 2. The wiring.
-for f in xtask .github .cargo Cargo.lock bundler.toml; do
+for f in xtask .github .cargo Cargo.lock bundler.toml .claude/skills/update-website; do
   [[ -e $dest/$f ]] && git rm -r --quiet "$dest/$f"
 done
 # A plugin with no bundler.toml bundles under its crate name, which package.py also expects.
@@ -67,7 +67,8 @@ python3 "$root/scripts/wire_manifest.py" "$dest/Cargo.toml"
 git add bundler.toml "$dest/Cargo.toml"
 git commit --quiet -m "Wire $repo into the workspace
 
-Deletes what the workspace holds once (xtask, workflows, .cargo, Cargo.lock), $bundle${TRAILER:+
+Deletes what the workspace holds once (xtask, workflows, .cargo, Cargo.lock,
+the update-website skill), $bundle${TRAILER:+
 
 $TRAILER}"
 echo "Moved $repo. Now: cargo test -p <crate> --lib, cargo xtask bundle -p <crate> --release,"
