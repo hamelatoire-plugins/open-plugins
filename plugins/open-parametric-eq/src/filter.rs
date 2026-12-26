@@ -109,10 +109,7 @@ impl Coefs {
         let (num_re, num_im) = (m0 + m2 - m0 * s * s, (m0 * k + m1) * s);
         let (den_re, den_im) = (1.0 - s * s, k * s);
         let den = den_re * den_re + den_im * den_im;
-        (
-            (num_re * den_re + num_im * den_im) / den,
-            (num_im * den_re - num_re * den_im) / den,
-        )
+        ((num_re * den_re + num_im * den_im) / den, (num_im * den_re - num_re * den_im) / den)
     }
 }
 
@@ -140,13 +137,7 @@ pub fn design(settings: &BandSettings, sample_rate: f32) -> [Coefs; MAX_STAGES] 
     let k = 1.0 / q;
     let a = 10f64.powf(settings.gain_db as f64 / 40.0);
     let mut stages = [Coefs::passthrough(g0 as f32, k as f32); MAX_STAGES];
-    let stage = |g: f64, k: f64, m0: f64, m1: f64, m2: f64| Coefs {
-        g: g as f32,
-        k: k as f32,
-        m0: m0 as f32,
-        m1: m1 as f32,
-        m2: m2 as f32,
-    };
+    let stage = |g: f64, k: f64, m0: f64, m1: f64, m2: f64| Coefs { g: g as f32, k: k as f32, m0: m0 as f32, m1: m1 as f32, m2: m2 as f32 };
 
     match settings.kind {
         // (s² + s·A/Q + 1) / (s² + s/(A·Q) + 1)
@@ -172,11 +163,7 @@ pub fn design(settings: &BandSettings, sample_rate: f32) -> [Coefs; MAX_STAGES] 
                 // A first-order filter is s/(s + 1) or 1/(s + 1). With k = 2 the denominator is
                 // (s + 1)², so multiply the numerator by (s + 1) too.
                 Slope::Db6 => {
-                    stages[0] = if high_pass {
-                        stage(g0, 2.0, 1.0, -1.0, -1.0)
-                    } else {
-                        stage(g0, 2.0, 0.0, 1.0, 1.0)
-                    };
+                    stages[0] = if high_pass { stage(g0, 2.0, 1.0, -1.0, -1.0) } else { stage(g0, 2.0, 0.0, 1.0, 1.0) };
                 }
                 slope => {
                     let mut qs = [std::f64::consts::FRAC_1_SQRT_2; MAX_STAGES];
@@ -186,11 +173,7 @@ pub fn design(settings: &BandSettings, sample_rate: f32) -> [Coefs; MAX_STAGES] 
                     qs[n - 1] *= q / std::f64::consts::FRAC_1_SQRT_2;
                     for (s, &q) in stages.iter_mut().zip(&qs[..n]) {
                         let k = 1.0 / q;
-                        *s = if high_pass {
-                            stage(g0, k, 1.0, -k, -1.0)
-                        } else {
-                            stage(g0, k, 0.0, 0.0, 1.0)
-                        };
+                        *s = if high_pass { stage(g0, k, 1.0, -k, -1.0) } else { stage(g0, k, 0.0, 0.0, 1.0) };
                     }
                 }
             }
@@ -324,11 +307,7 @@ mod tests {
                 let high = s.kind == FilterType::LowCut;
                 let order = s.slope.order();
                 if order == 1 {
-                    return if high {
-                        ratio(&[1.0, 0.0], &[1.0, 1.0])
-                    } else {
-                        ratio(&[1.0], &[1.0, 1.0])
-                    };
+                    return if high { ratio(&[1.0, 0.0], &[1.0, 1.0]) } else { ratio(&[1.0], &[1.0, 1.0]) };
                 }
                 // Butterworth poles, with the sharpest pair's Q scaled by Q/√½.
                 let pairs = order / 2;
@@ -386,10 +365,7 @@ mod tests {
                     continue;
                 }
                 let tol = 0.01;
-                assert!(
-                    (got - want).abs() < tol,
-                    "{s:?} at {freq} Hz: designed {got:.4} dB, analytic {want:.4} dB"
-                );
+                assert!((got - want).abs() < tol, "{s:?} at {freq} Hz: designed {got:.4} dB, analytic {want:.4} dB");
             }
         }
     }
@@ -435,10 +411,7 @@ mod tests {
                     continue;
                 }
                 let got = measured_db(freq, &impulse);
-                assert!(
-                    (got - want).abs() < 0.02,
-                    "{s:?} at {freq} Hz: measured {got:.4} dB, analytic {want:.4} dB"
-                );
+                assert!((got - want).abs() < 0.02, "{s:?} at {freq} Hz: measured {got:.4} dB, analytic {want:.4} dB");
             }
         }
     }

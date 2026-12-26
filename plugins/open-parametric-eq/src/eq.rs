@@ -112,11 +112,7 @@ impl Band {
             Placement::Right => (left, self.run(1, right)),
             Placement::Mid | Placement::Side => {
                 let (mid, side) = (0.5 * (left + right), 0.5 * (left - right));
-                let (mid, side) = if self.placement == Placement::Mid {
-                    (self.run(0, mid), side)
-                } else {
-                    (mid, self.run(1, side))
-                };
+                let (mid, side) = if self.placement == Placement::Mid { (self.run(0, mid), side) } else { (mid, self.run(1, side)) };
                 (mid + side, mid - side)
             }
         };
