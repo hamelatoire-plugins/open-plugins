@@ -102,6 +102,10 @@ impl Coeffs {
     }
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// One channel's state. Its bandpass output has unity gain at the band's centre.
 #[derive(Clone, Copy, Default)]
 struct Svf {
@@ -117,6 +121,10 @@ impl Svf {
         let v2 = self.ic2 + c.a2 * self.ic1 + c.a3 * v3;
         self.ic1 = 2.0 * v1 - self.ic1;
         self.ic2 = 2.0 * v2 - self.ic2;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.ic1.abs() < SILENCE && self.ic2.abs() < SILENCE {
+            *self = Self::default();
+        }
         v1
     }
 }
