@@ -25,16 +25,9 @@ pub struct MidiHumanizerParams {
 impl Default for MidiHumanizerParams {
     fn default() -> Self {
         Self {
-            velocity: FloatParam::new(
-                "Velocity",
-                8.0,
-                FloatRange::Linear {
-                    min: 0.0,
-                    max: MAX_VELOCITY_STEPS,
-                },
-            )
-            .with_step_size(0.5)
-            .with_unit(" steps"),
+            velocity: FloatParam::new("Velocity", 8.0, FloatRange::Linear { min: 0.0, max: MAX_VELOCITY_STEPS })
+                .with_step_size(0.5)
+                .with_unit(" steps"),
             seed: IntParam::new("Seed", 1, IntRange::Linear { min: 0, max: 9999 }),
             bypass: BoolParam::new("Bypass", false).make_bypass(),
         }
@@ -49,10 +42,7 @@ pub struct MidiHumanizer {
 
 impl Default for MidiHumanizer {
     fn default() -> Self {
-        Self {
-            params: Arc::new(MidiHumanizerParams::default()),
-            note_count: 0,
-        }
+        Self { params: Arc::new(MidiHumanizerParams::default()), note_count: 0 }
     }
 }
 
@@ -65,11 +55,7 @@ impl Plugin for MidiHumanizer {
 
     // A MIDI effect with no audio, like the step sequencer (ADR 0001).
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        AudioIOLayout {
-            main_input_channels: None,
-            main_output_channels: NonZeroU32::new(2),
-            ..AudioIOLayout::const_default()
-        },
+        AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() },
         AudioIOLayout::const_default(),
     ];
 
@@ -85,12 +71,7 @@ impl Plugin for MidiHumanizer {
         self.params.clone()
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         for channel in buffer.as_slice() {
             channel.fill(0.0);
         }
@@ -100,13 +81,7 @@ impl Plugin for MidiHumanizer {
 
         while let Some(event) = context.next_event() {
             let event = match event {
-                NoteEvent::NoteOn {
-                    timing,
-                    voice_id,
-                    channel,
-                    key: Key::Number(note),
-                    velocity,
-                } if !bypass => {
+                NoteEvent::NoteOn { timing, voice_id, channel, key: Key::Number(note), velocity } if !bypass => {
                     let count = self.note_count;
                     self.note_count = self.note_count.wrapping_add(1);
                     let shift = offset(seed, note, count, PURPOSE_VELOCITY) * amount;
@@ -128,8 +103,7 @@ impl Plugin for MidiHumanizer {
 
 impl ClapPlugin for MidiHumanizer {
     const CLAP_ID: &'static str = "com.hamelatoire.open-midi-humanizer";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A MIDI humanizer: seeded velocity, timing and length jitter");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A MIDI humanizer: seeded velocity, timing and length jitter");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::NoteEffect, ClapFeature::Utility];
@@ -137,8 +111,7 @@ impl ClapPlugin for MidiHumanizer {
 
 impl Vst3Plugin for MidiHumanizer {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireMidHu";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(MidiHumanizer);
