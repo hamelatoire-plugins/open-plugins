@@ -155,15 +155,13 @@ impl Plugin for OpenStutter {
         let mut frame = [0.0f32; MAX_CHANNELS];
         for mut samples in buffer.iter_samples() {
             let channels = samples.len().min(MAX_CHANNELS);
-            for c in 0..channels {
+            for (value, sample) in frame.iter_mut().zip(samples.iter_mut()) {
                 // Non-finite input is silence.
-                frame[c] = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
+                *value = if sample.is_finite() { *sample } else { 0.0 };
             }
             engine.process_frame(&settings, &mut frame[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = frame[c];
-                }
+            for (sample, value) in samples.iter_mut().zip(&frame) {
+                *sample = *value;
             }
         }
         ProcessStatus::Normal

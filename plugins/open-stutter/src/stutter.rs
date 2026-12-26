@@ -247,14 +247,14 @@ mod tests {
         (0..n)
             .flat_map(|i| {
                 let v = 0.5 * (std::f32::consts::TAU * hz * i as f32 / SR).sin();
-                std::iter::repeat(v).take(channels)
+                std::iter::repeat_n(v, channels)
             })
             .collect()
     }
 
     fn run(engine: &mut Stutter, settings: &Settings, input: &[f32]) -> Vec<f32> {
         let mut out = input.to_vec();
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             engine.process_frame(settings, frame);
         }
         out
