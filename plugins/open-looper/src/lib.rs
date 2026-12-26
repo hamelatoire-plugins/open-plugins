@@ -93,3 +93,6 @@ impl Vst3Plugin for OpenLooper {
 
 nice_export_clap!(OpenLooper);
 nice_export_vst3!(OpenLooper);
+
+#[cfg(test)]
+conformance::conforms!(OpenLooper);

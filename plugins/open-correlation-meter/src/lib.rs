@@ -116,3 +116,6 @@ impl Vst3Plugin for CorrelationMeter {
 
 nice_export_clap!(CorrelationMeter);
 nice_export_vst3!(CorrelationMeter);
+
+#[cfg(test)]
+conformance::conforms!(CorrelationMeter);

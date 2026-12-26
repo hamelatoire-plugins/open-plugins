@@ -904,6 +904,7 @@ dependencies = [
 name = "correlation"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -1194,6 +1195,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 name = "drum_synth"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -1208,6 +1210,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 name = "dynamic_eq"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -1452,6 +1455,7 @@ dependencies = [
 name = "exciter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -1603,6 +1607,7 @@ checksum = "8878864ba14bb86e818a412bfd6f18f9eabd4ec0f008a28e8f7eb61db532fcf9"
 name = "freeze"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -1611,6 +1616,7 @@ dependencies = [
 name = "frequency_shifter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "hilbert",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -1829,6 +1835,7 @@ dependencies = [
 name = "granular_delay"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -2141,6 +2148,7 @@ dependencies = [
 name = "key_detector"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -2303,6 +2311,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "looper"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]

@@ -110,6 +110,9 @@ nice_export_clap!(OpenGranularDelay);
 nice_export_vst3!(OpenGranularDelay);
 
 #[cfg(test)]
+conformance::conforms!(OpenGranularDelay);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

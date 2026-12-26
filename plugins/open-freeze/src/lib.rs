@@ -178,6 +178,9 @@ nice_export_clap!(OpenFreeze);
 nice_export_vst3!(OpenFreeze);
 
 #[cfg(test)]
+conformance::conforms!(OpenFreeze);
+
+#[cfg(test)]
 mod tests {
     use super::freeze::{Freeze, PeriodFinder, Settings};
 

@@ -21,3 +21,5 @@ nice-plug-egui = { workspace = true }
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 realfft = "3"
 
+[dev-dependencies]
+conformance = { workspace = true }
