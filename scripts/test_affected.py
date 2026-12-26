@@ -2,7 +2,7 @@
 
 import unittest
 
-from affected import affected, packages_from_metadata, split
+from affected import affected, needs_mac, packages_from_metadata, split
 
 
 def metadata(*packages):
@@ -91,6 +91,19 @@ class Affected(unittest.TestCase):
         packages = packages_from_metadata(metadata(
             ("conformance", "crates/conformance", []), ("chorus", "plugins/open-chorus", [], ["conformance"])))
         self.assertEqual(affected(packages, ["crates/conformance/src/lib.rs"]), (False, {"conformance", "chorus"}))
+
+    def test_a_pull_request_builds_macos_only_for_what_a_mac_checks(self):
+        for path in ["plugins/open-gate/au/build.sh", "plugins/open-gate/installer/macos/build.sh",
+                     "plugins/open-guitar-tuner/installer/app/package.sh", "packaging/au/build.sh",
+                     "scripts/plugin_installers.py", "scripts/something_new.py", "xtask/src/main.rs",
+                     ".github/workflows/build.yml"]:
+            with self.subTest(path=path):
+                self.assertTrue(needs_mac(["docs/roadmap.md", path]))
+        self.assertFalse(needs_mac([
+            "plugins/open-gate/src/lib.rs", "crates/presets/src/lib.rs", "Cargo.toml", "Cargo.lock", "bundler.toml",
+            "plugins/open-gate/installer/linux/build.sh", "plugins/open-gate/installer/windows/build.ps1",
+            "scripts/lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
+        self.assertFalse(needs_mac([]))
 
     def test_no_change_affects_nothing(self):
         self.check([], False, [])

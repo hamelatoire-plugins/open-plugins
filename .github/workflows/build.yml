@@ -49,6 +49,8 @@ jobs:
       packaged: ${{ steps.packaged.outputs.packaged }}
       test_args: ${{ steps.affected.outputs.test_args }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
+      mac: ${{ steps.runners.outputs.mac }}
+      mac_runner: ${{ steps.runners.outputs.mac_runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -113,15 +115,25 @@ jobs:
           echo "packaged=$packaged" >> "$GITHUB_OUTPUT"
           echo "Packaged: ${packaged:-nothing}"
 
-      # Where the Windows build runs. A pull request doesn't build Windows: its check passes on
-      # ubuntu-latest.
+      # Where the Windows and macOS builds run. A pull request doesn't build Windows, and builds
+      # macOS only if it changes what a Mac checks (affected.py) or has the build:all label
+      # (ADR 0009). Otherwise their checks pass on ubuntu-latest.
       - id: runners
+        env:
+          NEEDS_MAC: ${{ steps.affected.outputs.mac }}
         run: |
           windows='"windows-latest"'
+          mac=true
+          mac_runner='"macos-26"'
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             windows='"ubuntu-latest"'
+            if [[ "$NEEDS_MAC" != true ]]; then
+              mac=false
+              mac_runner='"ubuntu-latest"'
+            fi
           fi
-          echo "windows_runner=$windows" >> "$GITHUB_OUTPUT"
+          { echo "windows_runner=$windows"; echo "mac=$mac"; echo "mac_runner=$mac_runner"; } >> "$GITHUB_OUTPUT"
+          echo "Windows on $windows, macOS on $mac_runner"
 
   # One job per platform builds every affected plugin in one cargo invocation, so the shared
   # dependencies compile once per job (ADR 0009). With nothing affected, every step is skipped and
@@ -140,9 +152,9 @@ jobs:
     concurrency:
       group: build-job-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
-    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && '"macos-26"' || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.mac_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
     env:
-      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') }}
+      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
