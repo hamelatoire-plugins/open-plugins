@@ -187,7 +187,8 @@ impl Plugin for TiltEq {
             for ch in 0..samples.len().min(2) {
                 if let Some(s) = samples.get_mut(ch) {
                     let ch_state = &mut self.channels[ch];
-                    let mut x = *s;
+                    // Non-finite input is silence: in a filter it would stay for good.
+                    let mut x = if s.is_finite() { *s } else { 0.0 };
                     x = ch_state.tilt_low.process(&c_tilt_low, x);
                     x = ch_state.tilt_high.process(&c_tilt_high, x);
                     x = ch_state.boost.process(&c_boost, x);
