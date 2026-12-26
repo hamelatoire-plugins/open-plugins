@@ -3,7 +3,6 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
-pub mod crossover;
 pub mod display;
 pub mod dynamics;
 mod editor;

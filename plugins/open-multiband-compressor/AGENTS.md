@@ -14,7 +14,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/crossover.rs`: the Linkwitz-Riley crossovers, the allpass compensation and the dry path's matching allpasses (ADR 0003, 0004), the crossover spacing, and `band_response_db`, which the editor draws.
+- `crates/crossover`, shared with Open Band Splitter: the Linkwitz-Riley crossovers, the allpass compensation and the dry path's matching allpasses (ADR 0003, 0004), the crossover spacing, and `band_response_db`, which the editor draws.
 - `src/multiband.rs`: the bands' compressors, solo/mute/bypass (ADR 0005), mix, link and the global gains.
 - `src/dynamics/`: Open Compressor's blocks (ADR 0006). The detector and gain computer are from `crates/dynamics`; `envelope.rs` is this plugin's own version, so keep it in step with Open Compressor's.
 - `src/lib.rs`: parameters, the audio path and what the editor reads. `src/editor.rs`: the spectrum with the crossover handles, the band strips and the meters.

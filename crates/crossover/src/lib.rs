@@ -1,7 +1,6 @@
-#![allow(clippy::needless_range_loop)]
 //! The crossover: Linkwitz-Riley 4th-order (24 dB/oct) filters that split the signal into
-//! three bands, with allpass compensation so the bands add back up to a flat response (ADR
-//! 0003).
+//! three bands, with allpass compensation so the bands add back up to a flat response (Open
+//! Multiband Compressor's ADR 0003). Nothing here allocates.
 //!
 //! Every filter here is a second-order Butterworth section (Q = 1/√2) built as a trapezoidal
 //! (TPT) state-variable filter, as in Open Parametric EQ. One section gives a low-pass, a
@@ -28,7 +27,7 @@
 //!
 //! The mid and high bands add up to `HP(f1)·AP(f2)`, so the low band goes through `AP(f2)` too,
 //! and all three add up to `AP(f1)·AP(f2)`. [`Crossover::allpass`] runs the dry signal through
-//! the same two allpasses, so dry and wet line up in phase for the Mix knob (ADR 0004).
+//! the same two allpasses, so dry and wet line up in phase for a Mix knob (its ADR 0004).
 
 use std::f32::consts::{PI, SQRT_2};
 
@@ -36,8 +35,9 @@ use std::f32::consts::{PI, SQRT_2};
 pub const BANDS: usize = 3;
 /// The number of crossover frequencies.
 pub const SPLITS: usize = BANDS - 1;
-/// The lowest and highest crossover frequency.
+/// The lowest crossover frequency, in Hz.
 pub const MIN_FREQ: f32 = 20.0;
+/// The highest crossover frequency, in Hz.
 pub const MAX_FREQ: f32 = 16_000.0;
 /// The crossover frequencies are kept at least this far apart (half an octave), so the middle
 /// band never shrinks to nothing.
@@ -64,6 +64,7 @@ pub struct Coefs {
 }
 
 impl Coefs {
+    /// The factors for a cutoff and a sample rate, both in Hz.
     pub fn new(freq: f32, sample_rate: f32) -> Self {
         let f = (freq / sample_rate).clamp(1e-6, MAX_CUTOFF);
         let g = (PI * f).tan();
@@ -166,13 +167,11 @@ pub struct Crossover<const N: usize> {
 }
 
 impl<const N: usize> Crossover<N> {
+    /// A silent crossover for a sample rate and crossover frequencies in Hz (kept apart by
+    /// [`spaced`]).
     pub fn new(sample_rate: f32, freqs: [f32; SPLITS]) -> Self {
-        let mut crossover = Self {
-            sample_rate,
-            freqs: [0.0; SPLITS],
-            coefs: [Coefs::default(); SPLITS],
-            channels: [Channel::default(); N],
-        };
+        let mut crossover =
+            Self { sample_rate, freqs: [0.0; SPLITS], coefs: [Coefs::default(); SPLITS], channels: [Channel::default(); N] };
         crossover.set_freqs(freqs);
         crossover
     }
@@ -194,6 +193,7 @@ impl<const N: usize> Crossover<N> {
         self.freqs
     }
 
+    /// Clears every filter.
     pub fn reset(&mut self) {
         self.channels = [Channel::default(); N];
     }
@@ -370,6 +370,29 @@ mod tests {
         // Not exact while moving (the sections' states were built at other frequencies), but
         // close: no clicks.
         assert!(worst < 0.05, "{worst}");
+    }
+
+    // Without this, `assert_no_alloc` checks nothing.
+    #[global_allocator]
+    static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;
+
+    #[test]
+    fn processing_never_allocates() {
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            let mut x = Crossover::<2>::new(48_000.0, [120.0, 2_500.0]);
+            for i in 0..10_000 {
+                let v = (i % 100) as f32 / 50.0 - 1.0;
+                x.set_freqs([120.0 + i as f32 * 0.1, 2_500.0]);
+                for c in 0..2 {
+                    let bands = x.split(c, v);
+                    assert!((bands.iter().sum::<f32>() + x.allpass(c, v)).is_finite());
+                }
+                if i % 64 == 0 {
+                    x.flush();
+                }
+            }
+            x.reset();
+        });
     }
 
     #[test]

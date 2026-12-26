@@ -1,0 +1,11 @@
+[package]
+name = "crossover"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "A three-band Linkwitz-Riley crossover whose bands sum flat (ADR 0005)."
+
+[dev-dependencies]
+nice-assert-no-alloc = { workspace = true }

@@ -23,5 +23,5 @@ This writes `target/bundled/OpenBandSplitter.vst3` and `OpenBandSplitter.clap`.
 
 ## Licence
 
-GPL-3.0-or-later. See [COPYING](COPYING). `src/crossover.rs` is copied from
+GPL-3.0-or-later. See [COPYING](COPYING). The crossover is shared with
 [Open Multiband Compressor](https://github.com/hamelatoire-plugins/open-multiband-compressor).
