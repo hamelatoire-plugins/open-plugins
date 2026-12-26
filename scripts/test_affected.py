@@ -55,7 +55,7 @@ class Affected(unittest.TestCase):
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])
 
     def test_scripts_no_build_runs_affect_nothing(self):
-        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/publish_release.py",
+        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
                     "scripts/wire_manifest.py", "scripts/move-plugin.sh"], False, [])
 

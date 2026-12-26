@@ -38,7 +38,7 @@ IGNORED = [
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
     # and those for moves, websites and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
-    re.compile(r"^scripts/(check_assets|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
+    re.compile(r"^scripts/(check_assets|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
