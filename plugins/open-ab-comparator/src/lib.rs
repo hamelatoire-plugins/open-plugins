@@ -63,10 +63,7 @@ pub struct ComparatorParams {
 
 impl Default for ComparatorParams {
     fn default() -> Self {
-        Self {
-            compare: EnumParam::new("Compare", Compare::A),
-            level_match: BoolParam::new("Level Match", true),
-        }
+        Self { compare: EnumParam::new("Compare", Compare::A), level_match: BoolParam::new("Level Match", true) }
     }
 }
 
@@ -78,10 +75,7 @@ pub struct ComparatorPlugin {
 
 impl Default for ComparatorPlugin {
     fn default() -> Self {
-        Self {
-            params: Arc::new(ComparatorParams::default()),
-            loudness_db: [FLOOR_DB, FLOOR_DB],
-        }
+        Self { params: Arc::new(ComparatorParams::default()), loudness_db: [FLOOR_DB, FLOOR_DB] }
     }
 }
 
@@ -109,12 +103,7 @@ impl Plugin for ComparatorPlugin {
         self.params.clone()
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let index = match self.params.compare.value() {
             Compare::A => 0,
             Compare::B => 1,
@@ -153,17 +142,12 @@ impl ClapPlugin for ComparatorPlugin {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A level-matched A/B comparator");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Utility,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Utility];
 }
 
 impl Vst3Plugin for ComparatorPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireABCmp";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(ComparatorPlugin);
