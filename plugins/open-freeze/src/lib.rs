@@ -64,16 +64,10 @@ impl FreezeParams {
     }
 }
 
-#[derive(Params)]
+#[derive(Default, Params)]
 pub struct FreezeBoard {
     #[nested(id_prefix = "freeze", group = "Freeze")]
     pub freeze: FreezeParams,
-}
-
-impl Default for FreezeBoard {
-    fn default() -> Self {
-        Self { freeze: FreezeParams::default() }
-    }
 }
 
 pub struct OpenFreeze {
