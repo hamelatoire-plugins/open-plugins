@@ -212,3 +212,6 @@ impl Vst3Plugin for OpenBassSynth {
 
 nice_export_clap!(OpenBassSynth);
 nice_export_vst3!(OpenBassSynth);
+
+#[cfg(test)]
+conformance::conforms!(OpenBassSynth);

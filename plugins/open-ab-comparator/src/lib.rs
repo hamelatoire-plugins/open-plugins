@@ -170,6 +170,9 @@ nice_export_clap!(ComparatorPlugin);
 nice_export_vst3!(ComparatorPlugin);
 
 #[cfg(test)]
+conformance::conforms!(ComparatorPlugin);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

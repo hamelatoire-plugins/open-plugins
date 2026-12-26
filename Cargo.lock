@@ -186,6 +186,7 @@ dependencies = [
 name = "arpeggiator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -273,6 +274,7 @@ dependencies = [
 name = "auto_gain"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -610,6 +612,7 @@ dependencies = [
 name = "chord_generator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -692,6 +695,7 @@ dependencies = [
 name = "clipper"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-plug",
 ]
 
@@ -738,6 +742,7 @@ checksum = "5ce183b975b8fc736a20919c4002717255fbd867df575c792aeefa9a56a73ad0"
 name = "comb-filter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3125,6 +3130,7 @@ dependencies = [
 name = "open_ab_comparator"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3142,6 +3148,7 @@ dependencies = [
 name = "open_band_splitter"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3151,6 +3158,7 @@ dependencies = [
 name = "open_bass_overdrive"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]
@@ -3159,6 +3167,7 @@ dependencies = [
 name = "open_bass_synth"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
 ]

@@ -10,23 +10,14 @@ CONFORMS = re.compile(r"^#\[cfg\(test\)\]\nconformance::conforms!\(\w+", re.M)
 # The plugins that don't run it yet. Take one off in the pull request that adds its test. Only a
 # plugin's move adds one, because a move changes no code (ADR 0006).
 NOT_YET = """
-open-ab-comparator
 open-amp-drive
-open-arpeggiator
 open-auto-filter
-open-auto-gain
 open-auto-pitch
-open-band-splitter
-open-bass-overdrive
 open-bass-pedalboard
-open-bass-synth
 open-bitcrusher
 open-cabinet-simulator
 open-channel-strip
-open-chord-generator
 open-chorus
-open-clipper
-open-comb-filter
 open-convolution-reverb
 open-correlation-meter
 open-de-esser

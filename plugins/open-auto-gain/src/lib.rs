@@ -157,6 +157,9 @@ nice_export_clap!(OpenAutoGain);
 nice_export_vst3!(OpenAutoGain);
 
 #[cfg(test)]
+conformance::conforms!(OpenAutoGain);
+
+#[cfg(test)]
 mod tests {
     use super::auto_gain::{AutoGain, AUTO_GAIN_RANGE_DB};
     use std::f32::consts::TAU;

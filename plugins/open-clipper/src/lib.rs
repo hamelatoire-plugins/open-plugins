@@ -166,3 +166,6 @@ impl Vst3Plugin for ClipperPlugin {
 
 nice_export_clap!(ClipperPlugin);
 nice_export_vst3!(ClipperPlugin);
+
+#[cfg(test)]
+conformance::conforms!(ClipperPlugin);

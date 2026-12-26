@@ -183,3 +183,6 @@ impl Vst3Plugin for OverdrivePlugin {
 
 nice_export_clap!(OverdrivePlugin);
 nice_export_vst3!(OverdrivePlugin);
+
+#[cfg(test)]
+conformance::conforms!(OverdrivePlugin);
