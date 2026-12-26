@@ -9,14 +9,14 @@
 #   2. the workspace wiring: what the workspace holds once is deleted, the bundle name moves to
 #      the root bundler.toml, and the plugin's Cargo.toml takes the workspace's pins.
 # It changes no code. Merge the pull request by hand with a merge commit, never a squash and never
-# with auto-merge: gh pr merge <n> --merge --author-email <noreply address> (ADR 0006).
+# with auto-merge: gh pr merge <n> --merge --author-email "$(git config user.email)" (ADR 0006).
 # Needs git-filter-repo (brew install git-filter-repo). Set TRAILER to add a trailer line, such as
 # a Co-Authored-By, to both commits.
 set -euo pipefail
 
 repo=${1:?usage: scripts/move-plugin.sh <repo>}
 org=hamelatoire-plugins
-noreply=9772365+Hamelatoire@users.noreply.github.com
+email=$(git config user.email)
 root=$(git rev-parse --show-toplevel)
 dest="plugins/$repo"
 cd "$root"
@@ -32,10 +32,10 @@ git clone --quiet --no-local "https://github.com/$org/$repo.git" "$work/$repo"
 branch=$(git -C "$work/$repo" symbolic-ref --short HEAD)
 original=$(git -C "$work/$repo" rev-parse --short "$branch")
 # Every author and committer address that isn't a GitHub noreply address becomes the
-# organization owner's noreply address, so no personal or machine address comes in with it.
+# address this checkout commits with, so no other personal or machine address comes in with it.
 git -C "$work/$repo" filter-repo --quiet --force \
   --to-subdirectory-filter "$dest" --tag-rename "":"$repo/" \
-  --email-callback 'return email if email.endswith(b"@users.noreply.github.com") else b"'"$noreply"'"'
+  --email-callback 'return email if email.endswith(b"@users.noreply.github.com") else b"'"$email"'"'
 
 
 # 1. The history.
