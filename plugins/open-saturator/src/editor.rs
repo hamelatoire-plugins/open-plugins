@@ -1,16 +1,15 @@
 use crate::dsp::curves::Curve;
 use crate::dsp::saturator::{auto_gain, harmonics, MAX_CHANNELS};
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::{CurveType, OversamplingFactor, SaturatorParams, SaturatorPlugin, Shared};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(22, 18, 18);
 const PANEL: Color32 = Color32::from_rgb(36, 29, 28);
@@ -44,16 +43,11 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<SaturatorParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<SaturatorParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
         SaturatorEditor {
             presets: PresetMenu::new(SaturatorPlugin::NAME, SaturatorPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
@@ -74,11 +68,7 @@ struct State {
 
 impl Default for State {
     fn default() -> Self {
-        Self {
-            input_db: [METER_FLOOR_DB; MAX_CHANNELS],
-            output_db: [METER_FLOOR_DB; MAX_CHANNELS],
-            output_max_db: f32::NEG_INFINITY,
-        }
+        Self { input_db: [METER_FLOOR_DB; MAX_CHANNELS], output_db: [METER_FLOOR_DB; MAX_CHANNELS], output_max_db: f32::NEG_INFINITY }
     }
 }
 
@@ -131,38 +121,28 @@ impl NiceEguiApp for SaturatorEditor {
             state.output_max_db = state.output_max_db.max(output);
         }
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    let advanced = params.advanced_view.load(Ordering::Relaxed);
-                    top_bar(ui, gui, setter, params, advanced, presets);
-                    ui.add_space(8.0);
-                    let full = ui.available_rect_before_wrap();
-                    let strip_height = if advanced { ADVANCED_STRIP_HEIGHT } else { SIMPLE_STRIP_HEIGHT };
-                    let main_bottom = full.bottom() - strip_height - 8.0;
-                    let curve_size = (main_bottom - full.top()).min(full.width() * 0.45);
-                    let curve_rect = Rect::from_min_size(full.min, Vec2::splat(curve_size));
-                    let meter_rect = Rect::from_min_max(
-                        Pos2::new(full.right() - 112.0, full.top()),
-                        Pos2::new(full.right(), main_bottom),
-                    );
-                    let harmonic_rect = Rect::from_min_max(
-                        Pos2::new(curve_rect.right() + 8.0, full.top()),
-                        Pos2::new(meter_rect.left() - 8.0, main_bottom),
-                    );
-                    let strip_rect = Rect::from_min_max(
-                        Pos2::new(full.left(), main_bottom + 8.0),
-                        full.max,
-                    );
-                    let level = state.input_db[0].max(state.input_db[1]);
-                    transfer_curve(ui, curve_rect, params, level);
-                    harmonic_view(ui, harmonic_rect, params, level);
-                    meters(ui, meter_rect, state);
-                    controls(ui, strip_rect, setter, params, advanced);
-                    ui.allocate_rect(full, Sense::hover());
-                });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                let advanced = params.advanced_view.load(Ordering::Relaxed);
+                top_bar(ui, gui, setter, params, advanced, presets);
+                ui.add_space(8.0);
+                let full = ui.available_rect_before_wrap();
+                let strip_height = if advanced { ADVANCED_STRIP_HEIGHT } else { SIMPLE_STRIP_HEIGHT };
+                let main_bottom = full.bottom() - strip_height - 8.0;
+                let curve_size = (main_bottom - full.top()).min(full.width() * 0.45);
+                let curve_rect = Rect::from_min_size(full.min, Vec2::splat(curve_size));
+                let meter_rect = Rect::from_min_max(Pos2::new(full.right() - 112.0, full.top()), Pos2::new(full.right(), main_bottom));
+                let harmonic_rect =
+                    Rect::from_min_max(Pos2::new(curve_rect.right() + 8.0, full.top()), Pos2::new(meter_rect.left() - 8.0, main_bottom));
+                let strip_rect = Rect::from_min_max(Pos2::new(full.left(), main_bottom + 8.0), full.max);
+                let level = state.input_db[0].max(state.input_db[1]);
+                transfer_curve(ui, curve_rect, params, level);
+                harmonic_view(ui, harmonic_rect, params, level);
+                meters(ui, meter_rect, state);
+                controls(ui, strip_rect, setter, params, advanced);
+                ui.allocate_rect(full, Sense::hover());
             });
+        });
     }
 }
 
@@ -172,14 +152,7 @@ fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
     setter.end_set_parameter(param);
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &SaturatorParams,
-    advanced: bool,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &SaturatorParams, advanced: bool, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN SATURATOR").size(17.0).strong().color(Color32::from_gray(230)));
         ui.add_space(16.0);
@@ -252,10 +225,7 @@ fn transfer_curve(ui: &mut egui::Ui, rect: Rect, params: &SaturatorParams, level
     let plot = rect.shrink2(Vec2::new(14.0, 14.0));
     painter.rect_filled(plot, 0.0, GRAPH);
     let to_screen = |x: f32, y: f32| {
-        Pos2::new(
-            plot.center().x + x / RANGE * plot.width() / 2.0,
-            plot.center().y - (y / RANGE).clamp(-1.02, 1.02) * plot.height() / 2.0,
-        )
+        Pos2::new(plot.center().x + x / RANGE * plot.width() / 2.0, plot.center().y - (y / RANGE).clamp(-1.02, 1.02) * plot.height() / 2.0)
     };
     for v in [-1.0, -0.5, 0.5, 1.0] {
         let stroke = Stroke::new(1.0_f32, if f32::abs(v) == 1.0 { GRID.gamma_multiply(1.6) } else { GRID });
@@ -333,7 +303,13 @@ fn harmonic_view(ui: &mut egui::Ui, rect: Rect, params: &SaturatorParams, level_
     for (i, &level) in levels.iter().enumerate() {
         let db = 20.0 * (level / fundamental).max(1e-9).log10();
         let x = plot.left() + cell * (i as f32 + 0.5);
-        let color = if i == 0 { CURVE } else if i % 2 == 1 { EVEN } else { ACCENT };
+        let color = if i == 0 {
+            CURVE
+        } else if i % 2 == 1 {
+            EVEN
+        } else {
+            ACCENT
+        };
         if db > HARMONIC_FLOOR_DB {
             let bar = Rect::from_min_max(Pos2::new(x - cell * 0.32, y_of(db)), Pos2::new(x + cell * 0.32, plot.bottom()));
             painter.rect_filled(bar, 2.0, color.gamma_multiply(0.85));
@@ -364,18 +340,28 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
             let track = Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + width, bottom));
             painter.rect_filled(track, 2.0, GRAPH);
             if db > METER_FLOOR_DB {
-                let color = if db > -0.1 { HOT } else if db > -6.0 { CURVE } else { ACCENT };
+                let color = if db > -0.1 {
+                    HOT
+                } else if db > -6.0 {
+                    CURVE
+                } else {
+                    ACCENT
+                };
                 painter.rect_filled(Rect::from_min_max(Pos2::new(x, y_of(db)), track.max), 2.0, color);
             }
         }
     }
     for db in [0.0, -12.0, -24.0, -48.0] {
         let y = y_of(db);
-        painter.line_segment([Pos2::new(rect.left() + 14.0, y), Pos2::new(rect.right() - 6.0, y)], Stroke::new(1.0_f32, GRID.gamma_multiply(0.8)));
+        painter.line_segment(
+            [Pos2::new(rect.left() + 14.0, y), Pos2::new(rect.right() - 6.0, y)],
+            Stroke::new(1.0_f32, GRID.gamma_multiply(0.8)),
+        );
         painter.text(Pos2::new(rect.left() + 52.0, y), Align2::CENTER_CENTER, format!("{db:.0}"), FontId::proportional(10.0), LABEL);
     }
     // The loudest output so far; click to clear it.
-    let readout = Rect::from_min_max(Pos2::new(rect.left() + 8.0, rect.bottom() - 26.0), Pos2::new(rect.right() - 8.0, rect.bottom() - 6.0));
+    let readout =
+        Rect::from_min_max(Pos2::new(rect.left() + 8.0, rect.bottom() - 26.0), Pos2::new(rect.right() - 8.0, rect.bottom() - 6.0));
     if ui.interact(readout, egui::Id::unique("peak-readout"), Sense::click()).clicked() {
         state.output_max_db = f32::NEG_INFINITY;
     }
@@ -435,7 +421,13 @@ fn toggle(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &st
         set(setter, param, !on);
     }
     let painter = ui.painter();
-    let fill = if on { ACCENT.gamma_multiply(0.85) } else if response.hovered() { Color32::from_gray(52) } else { Color32::from_gray(40) };
+    let fill = if on {
+        ACCENT.gamma_multiply(0.85)
+    } else if response.hovered() {
+        Color32::from_gray(52)
+    } else {
+        Color32::from_gray(40)
+    };
     painter.rect_filled(rect, 4.0, fill);
     let text = if on { Color32::from_gray(20) } else { LABEL };
     painter.text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.0), text);
@@ -445,7 +437,13 @@ fn toggle(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &st
 fn option_button(ui: &mut egui::Ui, id: egui::Id, selected: bool, label: &str, hover: &str, rect: Rect) -> bool {
     let response = ui.interact(rect, id, Sense::click()).on_hover_text(hover);
     let painter = ui.painter();
-    let fill = if selected { ACCENT.gamma_multiply(0.85) } else if response.hovered() { Color32::from_gray(52) } else { Color32::from_gray(40) };
+    let fill = if selected {
+        ACCENT.gamma_multiply(0.85)
+    } else if response.hovered() {
+        Color32::from_gray(52)
+    } else {
+        Color32::from_gray(40)
+    };
     painter.rect_filled(rect, 4.0, fill);
     let text = if selected { Color32::from_gray(20) } else { LABEL };
     painter.text(rect.center(), Align2::CENTER_CENTER, label, FontId::proportional(13.0), text);
@@ -476,10 +474,7 @@ fn controls(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &Satura
     let columns = 4;
     let cell = (inner.width() - 6.0 * (columns - 1) as f32) / columns as f32;
     let at = |r: usize, c: usize| {
-        Rect::from_min_size(
-            Pos2::new(inner.left() + c as f32 * (cell + 6.0), inner.top() + r as f32 * (row + 6.0)),
-            Vec2::new(cell, row),
-        )
+        Rect::from_min_size(Pos2::new(inner.left() + c as f32 * (cell + 6.0), inner.top() + r as f32 * (row + 6.0)), Vec2::new(cell, row))
     };
     curve_buttons(ui, setter, params, Rect::from_min_size(inner.min, Vec2::new(inner.width(), row)));
     if advanced {

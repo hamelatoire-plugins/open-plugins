@@ -125,12 +125,7 @@ impl Stage {
         let h = half_band(taps);
         let centre = (taps - 1) / 2;
         let up_even: Vec<f32> = (0..=centre).map(|j| (2.0 * h[2 * j]) as f32).collect();
-        let down_taps = h
-            .iter()
-            .enumerate()
-            .filter(|&(_, &tap)| tap != 0.0)
-            .map(|(k, &tap)| (k, tap as f32))
-            .collect();
+        let down_taps = h.iter().enumerate().filter(|&(_, &tap)| tap != 0.0).map(|(k, &tap)| (k, tap as f32)).collect();
         Self {
             centre,
             up_history: vec![0.0; 2 * up_even.len()],
@@ -216,11 +211,7 @@ impl Pad {
 
 /// The stage delays in host samples, as a fraction over `MAX_RATIO`.
 fn latency_eighths(factor: Factor, stages: &[Stage]) -> usize {
-    stages[..factor.stages()]
-        .iter()
-        .enumerate()
-        .map(|(k, stage)| (stage.centre * MAX_RATIO) >> k)
-        .sum()
+    stages[..factor.stages()].iter().enumerate().map(|(k, stage)| (stage.centre * MAX_RATIO) >> k).sum()
 }
 
 /// One channel's oversampler, with room for every factor so switching never allocates.
@@ -234,11 +225,7 @@ pub struct Oversampler {
 
 impl Oversampler {
     pub fn new(factor: Factor) -> Self {
-        let stages = vec![
-            Stage::new(FIRST_STAGE_TAPS),
-            Stage::new(LATER_STAGE_TAPS),
-            Stage::new(LATER_STAGE_TAPS),
-        ];
+        let stages = vec![Stage::new(FIRST_STAGE_TAPS), Stage::new(LATER_STAGE_TAPS), Stage::new(LATER_STAGE_TAPS)];
         let mut this = Self { factor, stages, pad: Pad::new(MAX_RATIO), latency: 0 };
         this.set_factor(factor);
         this
@@ -247,16 +234,8 @@ impl Oversampler {
     /// The round trip's delay in host samples, for `factor`.
     pub fn latency_for(factor: Factor) -> usize {
         // The stage lengths are fixed, so this doesn't depend on the instance.
-        let centres = [
-            (FIRST_STAGE_TAPS - 1) / 2,
-            (LATER_STAGE_TAPS - 1) / 2,
-            (LATER_STAGE_TAPS - 1) / 2,
-        ];
-        let eighths: usize = centres[..factor.stages()]
-            .iter()
-            .enumerate()
-            .map(|(k, c)| (c * MAX_RATIO) >> k)
-            .sum();
+        let centres = [(FIRST_STAGE_TAPS - 1) / 2, (LATER_STAGE_TAPS - 1) / 2, (LATER_STAGE_TAPS - 1) / 2];
+        let eighths: usize = centres[..factor.stages()].iter().enumerate().map(|(k, c)| (c * MAX_RATIO) >> k).sum();
         eighths.div_ceil(MAX_RATIO)
     }
 
@@ -382,20 +361,15 @@ mod tests {
             let input: Vec<f32> = (0..4800)
                 .map(|n| {
                     let t = n as f32 / sr;
-                    0.5 * (2.0 * std::f32::consts::PI * 997.0 * t).sin()
-                        + 0.3 * (2.0 * std::f32::consts::PI * 7_919.0 * t).sin()
+                    0.5 * (2.0 * std::f32::consts::PI * 997.0 * t).sin() + 0.3 * (2.0 * std::f32::consts::PI * 7_919.0 * t).sin()
                 })
                 .collect();
             let output: Vec<f32> = input.iter().map(|&x| os.process(x, |v| v)).collect();
-            let worst = (1000..input.len())
-                .map(|n| (output[n] - input[n - latency]).abs())
-                .fold(0.0_f32, f32::max);
+            let worst = (1000..input.len()).map(|n| (output[n] - input[n - latency]).abs()).fold(0.0_f32, f32::max);
             assert!(worst < 2e-3, "{factor:?}: off by {worst} at latency {latency}");
             // One sample either side is clearly worse, so the latency isn't just close.
             for wrong in [Some(latency + 1), latency.checked_sub(1)].into_iter().flatten() {
-                let off = (1000..input.len())
-                    .map(|n| (output[n] - input[n - wrong]).abs())
-                    .fold(0.0_f32, f32::max);
+                let off = (1000..input.len()).map(|n| (output[n] - input[n - wrong]).abs()).fold(0.0_f32, f32::max);
                 assert!(off > 0.05, "{factor:?}: latency {wrong} also fits ({off})");
             }
         }

@@ -156,23 +156,15 @@ impl Default for SaturatorParams {
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.01)
                 .with_value_to_string(formatters::v2s_f32_rounded(2)),
-            tilt: FloatParam::new(
-                "Emphasis",
-                0.0,
-                FloatRange::Linear { min: -MAX_TILT_DB, max: MAX_TILT_DB },
-            )
-            .with_smoother(SmoothingStyle::Linear(30.0))
-            .with_step_size(0.1)
-            .with_unit(" dB")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            tilt: FloatParam::new("Emphasis", 0.0, FloatRange::Linear { min: -MAX_TILT_DB, max: MAX_TILT_DB })
+                .with_smoother(SmoothingStyle::Linear(30.0))
+                .with_step_size(0.1)
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             tilt_freq: FloatParam::new(
                 "Emphasis Freq",
                 800.0,
-                FloatRange::Skewed {
-                    min: MIN_TILT_HZ,
-                    max: MAX_TILT_HZ,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: MIN_TILT_HZ, max: MAX_TILT_HZ, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_value_to_string(Arc::new(format_hz))
@@ -277,10 +269,9 @@ impl Default for SaturatorPlugin {
 impl SaturatorPlugin {
     fn publish_meters(&mut self) {
         for ch in 0..MAX_CHANNELS {
-            for (local, shared) in [
-                (&mut self.input_peak[ch], &self.shared.input_peak[ch]),
-                (&mut self.output_peak[ch], &self.shared.output_peak[ch]),
-            ] {
+            for (local, shared) in
+                [(&mut self.input_peak[ch], &self.shared.input_peak[ch]), (&mut self.output_peak[ch], &self.shared.output_peak[ch])]
+            {
                 if *local > shared.load(Ordering::Relaxed) {
                     shared.store(*local, Ordering::Relaxed);
                 }
@@ -339,11 +330,7 @@ impl Plugin for SaturatorPlugin {
     ) -> bool {
         let sample_rate = buffer_config.sample_rate;
         self.shared.sample_rate.store(sample_rate, Ordering::Relaxed);
-        let mut saturator = Saturator::new(
-            sample_rate,
-            self.params.oversampling.value().factor(),
-            self.params.curve.value().curve(),
-        );
+        let mut saturator = Saturator::new(sample_rate, self.params.oversampling.value().factor(), self.params.curve.value().curve());
         // Start at the saved settings rather than gliding there.
         saturator.update(&self.params.settings());
         saturator.settle();
@@ -361,12 +348,7 @@ impl Plugin for SaturatorPlugin {
         self.since_update = CONTROL_BLOCK;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(saturator) = self.saturator.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -412,22 +394,16 @@ impl Plugin for SaturatorPlugin {
 
 impl ClapPlugin for SaturatorPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.saturator";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Saturation and distortion with six curves and oversampling");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Saturation and distortion with six curves and oversampling");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Distortion,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for SaturatorPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireSatr_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(SaturatorPlugin);
@@ -569,13 +545,9 @@ mod tests {
 
     #[test]
     fn every_curve_type_maps_to_its_own_curve() {
-        let curves: Vec<Curve> = (0..CurveType::variants().len())
-            .map(|i| CurveType::from_index(i).curve())
-            .collect();
+        let curves: Vec<Curve> = (0..CurveType::variants().len()).map(|i| CurveType::from_index(i).curve()).collect();
         assert_eq!(curves, Curve::ALL);
-        let factors: Vec<Factor> = (0..OversamplingFactor::variants().len())
-            .map(|i| OversamplingFactor::from_index(i).factor())
-            .collect();
+        let factors: Vec<Factor> = (0..OversamplingFactor::variants().len()).map(|i| OversamplingFactor::from_index(i).factor()).collect();
         assert_eq!(factors, Factor::ALL);
     }
 
@@ -583,10 +555,7 @@ mod tests {
     fn parameter_ids_are_stable() {
         let params = SaturatorParams::default();
         let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
-        for id in [
-            "drive", "curve", "bias", "tilt", "tilt_freq", "dc", "auto_gain", "output", "mix",
-            "oversampling",
-        ] {
+        for id in ["drive", "curve", "bias", "tilt", "tilt_freq", "dc", "auto_gain", "output", "mix", "oversampling"] {
             assert!(ids.iter().any(|i| i == id), "{id} missing from {ids:?}");
         }
     }
@@ -622,7 +591,10 @@ mod tests {
         fn next_event(&mut self) -> Option<PluginNoteEvent<SaturatorPlugin>> {
             None
         }
-        fn try_send_event(&mut self, event: PluginNoteEvent<SaturatorPlugin>) -> Result<(), (PluginNoteEvent<SaturatorPlugin>, nice_plug::context::process::SendEventError)> {
+        fn try_send_event(
+            &mut self,
+            event: PluginNoteEvent<SaturatorPlugin>,
+        ) -> Result<(), (PluginNoteEvent<SaturatorPlugin>, nice_plug::context::process::SendEventError)> {
             Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
         }
         fn set_latency_samples(&self, samples: u32) {
@@ -641,7 +613,8 @@ mod tests {
             let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
             let mut plugin = SaturatorPlugin::default();
             let layout = SaturatorPlugin::AUDIO_IO_LAYOUTS[0];
-            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            let config =
+                BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
             assert!(plugin.activate(&layout, &config, &mut host));
             let before = host.latency.take().expect("activate reports the latency");
 
