@@ -7,7 +7,8 @@ status: accepted (built)
 A NAM network learned its sound at one sample rate, nearly always 48 kHz. Its dilations count samples, so running it at 44.1 kHz stretches every delay inside it by 9% and changes the tone; at 96 kHz it sounds like a different amp. When the session's rate differs from the model's, `resample::RateBridge` converts the input to the model's rate, runs the model there, and converts back.
 
 - Both directions are windowed-sinc filters (16 zero crossings at the lower rate, Blackman window, passband to 92% of the lower Nyquist), streamed with exact integer timing, so they stay locked together however long the session plays. Each output's position between two inputs repeats in a cycle (160 positions between 44.1 and 48 kHz), so the filter for every position is computed when the bridge is built and each output is one dot product; a rate pair with over a million filter taps' worth of positions interpolates the filter instead. The bridge converts up to 64 session samples at a time and hands the model the matching samples at its rate, at most 64, which is one of its blocks.
-- The output queue is filled with the bridge's whole delay at the start, so the delay is a fixed number of samples: about 40 at 44.1 kHz, or 0.9 ms. The plugin reports it to the host with `set_latency_samples`, when it's activated and whenever a new model changes it, and the editor's header shows it.
+- The output queue is filled with the bridge's whole delay at the start, so the delay is a fixed number of samples: about 40 at 44.1 kHz, or 0.9 ms. The plugin reports it to the host with `set_latency_samples` when it's activated, and the editor's header shows it.
+- When a new model changes the delay while playing, the model starts at once and `latency_changed` tells the host. CLAP only lets the latency change in `activate`, so there `process` calls `request_restart` and `activate` reports the new latency (Open Bass Pedalboard's ADR 0078). In VST3 and the standalone `process` calls `set_latency_samples`: nice-plug passes it to a VST3 host as `kLatencyChanged`, and the standalone has no latency to compensate.
 - At the model's own rate there's no bridge and no latency.
 
 ## Considered Options
@@ -17,5 +18,8 @@ A NAM network learned its sound at one sample rate, nearly always 48 kHz. Its di
 
 ## Consequences
 
+- `a_model_that_changes_the_latency_while_playing_restarts_a_clap_host` loads a resampled model while playing and checks who is told, and when.
+- A model that changes the latency restarts the plugin twice in a CLAP host. nice-plug (`93940e8`) treats the latency that `activate` reports as another change, and asks for a restart of its own before it calls the host's `latency.changed()`. A plugin can't avoid it. Each restart rebuilds the engines from the cached files, about 6 ms for a standard WaveNet, and the new model plays on after it. Calling `set_latency_samples` from `process` restarts once, but changes the latency the host reads while the plugin is still active.
+- A CLAP host that ignores `request_restart` compensates for the old latency until the plugin is next activated.
 - `round_trip_returns_the_signal_delayed_by_the_latency` checks the bridge at several rate pairs, and `removes_what_the_lower_rate_cant_carry` that nothing aliases.
 - A model whose file has no sample rate runs at the session's rate, as NAM Core does.
