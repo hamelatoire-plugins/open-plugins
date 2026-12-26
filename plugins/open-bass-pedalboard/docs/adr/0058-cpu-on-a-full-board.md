@@ -71,7 +71,7 @@ The brief asked for the MPM, the freeze period search, the dense reverb, the NAM
 - **Freeze period search (`PeriodFinder::estimate` and `lock`).** The autocorrelation runs over a decimated window (`SEARCH_RATE` 12 kHz, `LAG_MAX` 480) and only when the freeze switches on, not per sample. Steady cost is 0.1 to 0.4 %, which is what a per-sample pass looks like, so the lock cost itself is invisible to this benchmark. The lock copies `need` samples per channel and runs the search once. Not measured as a burst.
 - **Dense reverb (`Dense` / `Reverb` in `src/effects.rs`).** An 8-line feedback delay network with an explicit 8 by 8 Hadamard mix per sample. It returns early when off (`fade.next() == 0`), which is why the off cost is zero. At maximum decay and mix, 0.3 to 1.0 %.
 - **NAM amp (`src/amp.rs`, `crates/nam`).** Not measured. The benchmark loads no model, so `has_model()` is false and the pedal passes through at about 0.0 to 0.1 %. A real capture (the NAM WaveNet or LSTM) is much heavier, and that cost is the largest unknown on this board. Measuring it needs a `.nam` file, which this sandbox does not have.
-- **Built-in cab (`src/cabinet.rs`).** Biquad stages (up to `MAX_STAGES` 7) per channel, plus a crossfade. 0.2 to 0.6 %. Cheap.
+- **Built-in cab (`crates/cabinet`).** Biquad stages (up to `MAX_STAGES` 7) per channel, plus a crossfade. 0.2 to 0.6 %. Cheap.
 - **Bucket-brigade chorus (`src/pedals.rs` `Chorus`, with `src/analogue.rs`).** 0.2 to 0.5 % per slot. The brigade's delay is an interpolated read, which is a few multiplies per sample.
 
 ## Options

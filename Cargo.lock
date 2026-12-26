@@ -380,6 +380,7 @@ dependencies = [
 name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
+ "cabinet",
  "convolution",
  "crusher",
  "dirs 7.0.0",
@@ -490,6 +491,14 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
+
+[[package]]
+name = "cabinet"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pedal-blocks",
+]
 
 [[package]]
 name = "calloop"
@@ -3214,6 +3223,7 @@ dependencies = [
 name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
+ "cabinet",
  "nice-plug",
  "pedal-blocks",
 ]

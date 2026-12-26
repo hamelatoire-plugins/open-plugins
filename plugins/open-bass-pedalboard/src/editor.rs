@@ -17,7 +17,6 @@ use crate::pedals::{
 };
 use crate::{BassPedalboardParams, CabEnclosureParam, DiLowCutParam, CabMicParam, CabTypeParam, DelayDivisionParam, DelayModeParam, MainsParam, OpenBassPedalboard, RatioParam, Shared, SynthVoice, Task, WahRange, FLOOR_DB};
 use crate::amp::{cab_high_cut_hz, cab_low_cut_hz};
-use crate::cabinet;
 use crate::accessibility::key_step;
 use convolution::ir::response_frequency;
 use crate::loading::{Loader, RESPONSE_POINTS};

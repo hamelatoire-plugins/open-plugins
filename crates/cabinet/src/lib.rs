@@ -1,7 +1,8 @@
-//! The built-in bass cabinet (ADR 0040): what the Cab IR pedal plays when no impulse response is
-//! loaded. A cabinet is written as biquads: the enclosure's low end, the speaker's peak and top
-//! roll-off, and the mic's position. The design values are the ADR's, not measured from a real
-//! cabinet. Everything here is allocation-free, so the audio thread can take the stages.
+//! The built-in bass cabinet (Open Bass Pedalboard's ADR 0040): what its Cab IR pedal plays when no
+//! impulse response is loaded, and all of Open Cabinet Simulator. A cabinet is written as biquads:
+//! the enclosure's low end, the speaker's peak and top roll-off, and the mic's position. The design
+//! values are the ADR's, not measured from a real cabinet. Everything here is allocation-free, so
+//! the audio thread can take the stages.
 
 use pedal_blocks::Coeffs;
 
@@ -16,7 +17,9 @@ pub const MAX_STAGES: usize = 7;
 
 /// 4x10, ported, on-axis near: the cabinet a session gets with the pedal on and no file.
 pub const DEFAULT_TYPE: usize = 1;
+/// Ported.
 pub const DEFAULT_ENCLOSURE: usize = 0;
+/// On-axis near.
 pub const DEFAULT_MIC: usize = 0;
 
 /// The sample rate the editor's response curve is drawn at.
@@ -110,6 +113,11 @@ pub fn response_db(cab_type: usize, enclosure_kind: usize, mic_kind: usize, freq
     out[..n].iter().map(|c| c.magnitude_db(DISPLAY_SAMPLE_RATE, freq_hz.max(1.0))).sum()
 }
 
+/// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it.
+#[cfg(test)]
+#[global_allocator]
+static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,15 +154,18 @@ mod tests {
     fn the_default_is_a_4x10_ported_on_axis_near() {
         let (out, n) = stages(DEFAULT_TYPE, DEFAULT_ENCLOSURE, DEFAULT_MIC, SR);
         assert_eq!(n, 6, "ported (3), speaker (2), near mic (1)");
-        assert_eq!(out[..n], {
-            let mut want = [Coeffs::PASS; MAX_STAGES];
-            let (b, bn) = enclosure(&SPECS[1], 0, SR);
-            want[..bn].copy_from_slice(&b[..bn]);
-            want[3] = Coeffs::peaking(SR, 3_500.0, 1.5, 3.0);
-            want[4] = Coeffs::lowpass(SR, 5_500.0, 0.707);
-            want[5] = Coeffs::low_shelf(SR, 110.0, 4.0);
-            want[..n].to_vec()
-        }[..]);
+        assert_eq!(
+            out[..n],
+            {
+                let mut want = [Coeffs::PASS; MAX_STAGES];
+                let (b, bn) = enclosure(&SPECS[1], 0, SR);
+                want[..bn].copy_from_slice(&b[..bn]);
+                want[3] = Coeffs::peaking(SR, 3_500.0, 1.5, 3.0);
+                want[4] = Coeffs::lowpass(SR, 5_500.0, 0.707);
+                want[5] = Coeffs::low_shelf(SR, 110.0, 4.0);
+                want[..n].to_vec()
+            }[..]
+        );
     }
 
     #[test]
@@ -199,11 +210,21 @@ mod tests {
             for e in 0..ENCLOSURES {
                 for m in 0..MICS {
                     let (out, n) = stages(t, e, m, SR);
-                    assert!(n >= 2 && n <= MAX_STAGES, "{t} {e} {m}: {n}");
+                    assert!((2..=MAX_STAGES).contains(&n), "{t} {e} {m}: {n}");
                     assert!(out[..n].iter().all(|c| [30.0f32, 1_000.0, 20_000.0].iter().all(|&f| c.magnitude_db(SR, f).is_finite())));
                 }
             }
         }
+    }
+
+    #[test]
+    fn making_the_stages_never_allocates() {
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            for i in 0..TYPES * ENCLOSURES * MICS {
+                std::hint::black_box(stages(i % TYPES, i % ENCLOSURES, i % MICS, SR));
+                std::hint::black_box(response_db(i % TYPES, i % ENCLOSURES, i % MICS, 1_000.0));
+            }
+        });
     }
 
     #[test]

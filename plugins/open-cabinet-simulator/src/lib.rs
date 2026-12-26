@@ -5,8 +5,6 @@ use nice_plug::prelude::*;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-pub mod cabinet;
-
 use pedal_blocks::Biquad;
 
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]

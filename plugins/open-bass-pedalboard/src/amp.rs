@@ -3,7 +3,6 @@
 //! through the `Engines` mailboxes. A new engine crossfades with the old one, and the old one
 //! goes back to the loader to be freed, so the audio thread never allocates or frees.
 
-use crate::cabinet;
 use pedal_blocks::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
 use nam::engine::{CabEngine, Mailbox, ModelEngine};
 use crate::loading::Engines;

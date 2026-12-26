@@ -17,7 +17,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `crusher` (built) | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard, Open Lo-fi (the quantizer) |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `pedal-blocks` (built) | `dsp.rs` | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator |
-| `cabinet` | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
+| `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |

@@ -231,7 +231,7 @@ impl Default for Settings {
             // loaded, the built-in 4x10 ported cabinet (ADR 0040).
             cab: CabSettings {
                 on: false, mix: 1.0, level_db: 0.0, low_cut: 0.2, high_cut: 0.5,
-                cab_type: crate::cabinet::DEFAULT_TYPE, enclosure: crate::cabinet::DEFAULT_ENCLOSURE, mic: crate::cabinet::DEFAULT_MIC,
+                cab_type: cabinet::DEFAULT_TYPE, enclosure: cabinet::DEFAULT_ENCLOSURE, mic: cabinet::DEFAULT_MIC,
             },
         }
     }
