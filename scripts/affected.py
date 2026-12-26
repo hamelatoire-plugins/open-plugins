@@ -40,6 +40,8 @@ IGNORED = [
     re.compile(r"^scripts/test_[^/]+\.py$"),
     re.compile(r"^scripts/(check_assets|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
+    # The record of the packaging identities: only scripts/identities.py reads it.
+    re.compile(r"^packaging/identities\.json$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
 ]

@@ -619,7 +619,14 @@ mod tests {
             for i in 0..20_000 {
                 if i % 512 == 0 {
                     let mode = if (i / 512) % 2 == 0 { Mode::Flange } else { Mode::ThroughZero };
-                    let block = BlockSettings { mode, shape: Shape::Sine, rate: Rate::Sync(Division::Half), stereo_phase: 0.3, invert: i % 1024 == 0, sweep: if i % 4096 < 2048 { Sweep::Log } else { Sweep::Linear } };
+                    let block = BlockSettings {
+                        mode,
+                        shape: Shape::Sine,
+                        rate: Rate::Sync(Division::Half),
+                        stereo_phase: 0.3,
+                        invert: i % 1024 == 0,
+                        sweep: if i % 4096 < 2048 { Sweep::Log } else { Sweep::Linear },
+                    };
                     f.set_block(&block, &Transport { playing: true, tempo: Some(128.0), pos_beats: Some(i as f64 / 1000.0) });
                 }
                 let s = SampleSettings { manual_ms: 0.4, depth_ms: 4.0, feedback: 0.7, mix: 0.5, output_gain: 1.0 };

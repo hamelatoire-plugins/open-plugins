@@ -105,6 +105,10 @@ impl Coefficients {
     }
 }
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// One biquad in transposed direct form II.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Biquad {
@@ -118,6 +122,10 @@ impl Biquad {
         let y = c.b0 * x + self.s1;
         self.s1 = c.b1 * x - c.a1 * y + self.s2;
         self.s2 = c.b2 * x - c.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.s1.abs() < SILENCE && self.s2.abs() < SILENCE {
+            *self = Self::default();
+        }
         y
     }
 
@@ -208,6 +216,16 @@ mod tests {
         let middle = Coefficients::middle(9.0, sr);
         assert!((middle.gain_db(MIDDLE_HZ, sr) - 9.0).abs() < 0.05);
         assert_eq!(Coefficients::middle(0.0, sr), Coefficients::IDENTITY);
+    }
+
+    #[test]
+    fn a_filter_decays_to_silence_and_not_to_subnormals() {
+        let c = Coefficients::high_pass(20.0, 48_000.0);
+        let mut f = Biquad::default();
+        f.process(&c, 1.0);
+        let tail: Vec<f32> = (0..96_000).map(|_| f.process(&c, 0.0)).collect();
+        assert!(tail.iter().all(|y| !y.is_subnormal()));
+        assert_eq!(tail.last(), Some(&0.0));
     }
 
     #[test]

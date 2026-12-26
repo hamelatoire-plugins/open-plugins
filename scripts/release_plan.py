@@ -6,9 +6,10 @@
     scripts/release_plan.py --tag open-tilt-eq/v0.2.0                  # a pushed tag
 
 A merged pull request with release:patch, release:minor or release:major releases every plugin
-whose own directory it changed, each bumped from its newest <repo>/vX.Y.Z tag (0.1.0 if it has
-none). With release:all-affected as well, it also releases every other plugin the change affects
-(scripts/affected.py), such as the users of a changed shared crate, but not those that use it
+whose own directory it changed, each bumped from its newest <repo>/vX.Y.Z tag. One with no tag
+starts at 0.1.0, unless its release home already has a release: then its old tags were never pushed
+here, and the plan stops rather than go back below what users have. With release:all-affected as
+well, it also releases every other plugin the change affects (scripts/affected.py), such as the users of a changed shared crate, but not those that use it
 only as a dev-dependency, in their tests. A plugin already tagged at
 this commit keeps that version, so running the workflow again doesn't release it twice, and one
 already released from a later commit is left out. A pushed tag releases that plugin at that
@@ -60,6 +61,39 @@ def versions_of(tags, repo):
                   if t.startswith(repo + "/v") and (m := VERSION.fullmatch(t[len(repo) + 2:])))
 
 
+def source_line(source, commit):
+    """The line of the release notes that says which commit a release was built from."""
+    return f"<!-- built-from: {source}@{commit} -->"
+
+
+def built_from(release, source, commit):
+    """Whether the notes of `release` say it was built from `commit` of `source`, and from nothing else."""
+    lines = [line for line in (release.get("body") or "").splitlines() if line.startswith("<!-- built-from: ")]
+    return lines == [source_line(source, commit)]
+
+
+def releases_in(home):
+    """Every release of the repository `home`, with its drafts if the token can see them.
+
+    A repository with none answers with an empty list, so an error is always an error.
+    """
+    return [r for page in gh_json("--paginate", "--slurp", f"repos/{home}/releases?per_page=100") for r in page]
+
+
+def untagged_release(home, source, commit):
+    """The newest version published in `home` from anything but `commit`. None if there is none.
+
+    A release built from `commit` is this one, published by an attempt that stopped before it tagged.
+    A home that doesn't exist yet has no release: the release job stops there (ADR 0013).
+    """
+    exists = subprocess.run(["gh", "api", f"repos/{home}"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+    if exists.returncode and "HTTP 404" in exists.stderr:
+        return None
+    versions = [tuple(map(int, m.groups())) for r in releases_in(home)
+                if not r["draft"] and not built_from(r, source, commit) and (m := VERSION.fullmatch(r["tag_name"].removeprefix("v")))]
+    return ".".join(map(str, max(versions))) if versions else None
+
+
 def bump(tags, repo, level):
     """The next version of `repo` from its tags, bumped by `level`."""
     versions = versions_of(tags, repo)
@@ -69,11 +103,12 @@ def bump(tags, repo, level):
     return {"major": f"{major + 1}.0.0", "minor": f"{major}.{minor + 1}.0", "patch": f"{major}.{minor}.{patch + 1}"}[level]
 
 
-def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), versions=None, ignored=None):
+def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), versions=None, ignored=None, at_home=lambda repo: None):
     """The releases of a merge. `here` are the tags at its commit, `containing` those at it or later.
 
     `versions` and `ignored` are what affected() takes. The build passes the same `versions` and
-    ignores nothing, so it builds all this releases.
+    ignores nothing, so it builds all this releases. `at_home` gives the version a plugin with no tag
+    has already released, or None.
     """
     level = next((lv for lv in LEVELS if f"release:{lv}" in labels), None)
     if level is None:
@@ -89,7 +124,7 @@ def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), vers
     if "release:all-affected" in labels:
         _, names = affected(packages, changed, versions, ignored)
         released |= {repo for repo, crate in repos.items() if crate in names}
-    plan = []
+    plan, untagged = [], []
     for repo in sorted(released):
         if done := versions_of(here, repo):
             # Released from this commit already, by an earlier attempt or a pushed tag.
@@ -99,9 +134,15 @@ def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), vers
             # A bump would publish this older code as the newest version.
             print(f"::warning::{repo}: already released from a later commit, which has this change, so not released again", file=sys.stderr)
             continue
+        elif not versions_of(tags, repo) and (last := at_home(repo)):
+            untagged.append(f"{repo} (v{last})")
+            continue
         else:
             version = bump(tags, repo, level)
         plan.append(entry(repo, repos[repo], version))
+    if untagged:
+        sys.exit(f"::error::Already released, but with no <repo>/vX.Y.Z tag here to bump from: {', '.join(untagged)}. Nothing was released. "
+                 "Push the tags the plugin moved in with (scripts/move-plugin.sh says how), then re-run all jobs.")
     return plan
 
 
@@ -153,8 +194,11 @@ def main(argv=None):
             labels = {label.strip() for label in args.labels.split(",") if label.strip()}
         changed = run("git", "diff", "--name-only", args.base, "HEAD").split()
         tags = lambda *which: run("git", "tag", "--list", *which).split()
+        source = args.repository or "hamelatoire-plugins/open-plugins"
+        head = run("git", "rev-parse", "HEAD").strip()
         plan = plan_for_merge(packages, changed, labels, tags(), tags("--points-at", "HEAD"), tags("--contains", "HEAD"),
-                              versions_since(args.base), dev_only(metadata))
+                              versions_since(args.base), dev_only(metadata),
+                              lambda repo: untagged_release(f"{source.split('/')[0]}/{repo}", source, head))
     for item in plan:
         item["title"] = title(root, item["repo"])
 

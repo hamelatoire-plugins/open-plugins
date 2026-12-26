@@ -154,6 +154,10 @@ impl Plugin for Tuner {
             .filter(|_| self.editor_state.is_open());
 
         for mut samples in buffer.iter_samples() {
+            // Non-finite input is silence, for the readings too.
+            for s in samples.iter_mut().filter(|s| !s.is_finite()) {
+                *s = 0.0;
+            }
             if let Some(measure) = measure.as_deref_mut() {
                 let channels = samples.len() as f32;
                 let mono = samples.iter_mut().map(|s| *s).sum::<f32>() / channels;
@@ -195,3 +199,6 @@ impl Vst3Plugin for Tuner {
 
 nice_export_clap!(Tuner);
 nice_export_vst3!(Tuner);
+
+#[cfg(test)]
+conformance::conforms!(Tuner);

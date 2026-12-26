@@ -525,7 +525,8 @@ impl Echo {
             } else {
                 // Bypassing: the plugin's output fades to the dry input, while a trail keeps
                 // the echoes at their level as they ring out (ADR 0023).
-                let tail = if self.trail.active { wet[c] * wet_gain * duck_gain * s.output_gain * (1.0 - send) * self.trail.gain } else { 0.0 };
+                let tail =
+                    if self.trail.active { wet[c] * wet_gain * duck_gain * s.output_gain * (1.0 - send) * self.trail.gain } else { 0.0 };
                 clean(dry[c]) * (1.0 - send) + processed * send + tail
             };
         }
@@ -593,7 +594,18 @@ mod tests {
         input[8] = f32::NAN;
         for mode in [Mode::Stereo, Mode::PingPong, Mode::Dual] {
             let mut e = echo(mode, 10.0, 17.0);
-            let s = SampleSettings { feedback: 0.9, low_cut_hz: 300.0, high_cut_hz: 2_000.0, wobble: 1.0, drive: 1.0, duck: 1.0, width: 2.0, mix: 0.0, output_gain: 1.0, ..Default::default() };
+            let s = SampleSettings {
+                feedback: 0.9,
+                low_cut_hz: 300.0,
+                high_cut_hz: 2_000.0,
+                wobble: 1.0,
+                drive: 1.0,
+                duck: 1.0,
+                width: 2.0,
+                mix: 0.0,
+                output_gain: 1.0,
+                ..Default::default()
+            };
             let (l, r) = run(&mut e, &s, &input, None);
             for i in 0..input.len() {
                 assert_eq!(l[i].to_bits(), input[i].to_bits(), "{mode:?} {i}");
@@ -789,21 +801,33 @@ mod tests {
                 (f32::NAN, f32::INFINITY, f32::NAN, f32::NAN, f32::NAN, f32::NAN, f32::NAN),
                 (5.0, 5.0, 2.0, 500.0, 5_000.0, 0.5, 0.5),
             ] {
-              for bbd in [false, true] {
-                let mut e = Echo::new(SR);
-                e.set_block(&BlockSettings { mode, time_ms: [left, right], bbd, ..Default::default() });
-                let s = SampleSettings { feedback, low_cut_hz: low, high_cut_hz: high, wobble, drive, duck: 0.5, width: 2.0, mix: 1.0, output_gain: 1.0, mod_ms: wobble * MAX_MOD_MS, mod_hz: MAX_MOD_HZ };
-                let mut input = noise(24_000, 5);
-                input[100] = f32::NAN;
-                input[200] = f32::INFINITY;
-                input[300] = 1e30;
-                input.extend(std::iter::repeat_n(0.0, SR as usize * 4));
-                let (l, r) = run(&mut e, &s, &input, None);
-                for y in l.iter().chain(&r) {
-                    assert!(y.is_finite(), "{mode:?}");
-                    assert!(*y == 0.0 || y.abs() >= f32::MIN_POSITIVE, "denormal {y:e} in {mode:?}");
+                for bbd in [false, true] {
+                    let mut e = Echo::new(SR);
+                    e.set_block(&BlockSettings { mode, time_ms: [left, right], bbd, ..Default::default() });
+                    let s = SampleSettings {
+                        feedback,
+                        low_cut_hz: low,
+                        high_cut_hz: high,
+                        wobble,
+                        drive,
+                        duck: 0.5,
+                        width: 2.0,
+                        mix: 1.0,
+                        output_gain: 1.0,
+                        mod_ms: wobble * MAX_MOD_MS,
+                        mod_hz: MAX_MOD_HZ,
+                    };
+                    let mut input = noise(24_000, 5);
+                    input[100] = f32::NAN;
+                    input[200] = f32::INFINITY;
+                    input[300] = 1e30;
+                    input.extend(std::iter::repeat_n(0.0, SR as usize * 4));
+                    let (l, r) = run(&mut e, &s, &input, None);
+                    for y in l.iter().chain(&r) {
+                        assert!(y.is_finite(), "{mode:?}");
+                        assert!(*y == 0.0 || y.abs() >= f32::MIN_POSITIVE, "denormal {y:e} in {mode:?}");
+                    }
                 }
-              }
             }
         }
     }
@@ -1063,7 +1087,19 @@ mod tests {
                     let (bbd, bypass) = ((i / 1024) % 2 == 1, (i / 2048) % 3 == 2);
                     e.set_block(&BlockSettings { mode, time_ms: [10.0 + i as f32 * 0.01, 30.0], bbd, bypass, ..Default::default() });
                 }
-                let s = SampleSettings { feedback: 0.7, low_cut_hz: 150.0, high_cut_hz: 5_000.0, wobble: 0.5, drive: 0.5, duck: 0.5, width: 1.5, mix: 0.5, output_gain: 1.0, mod_ms: 1.0, mod_hz: 2.0 };
+                let s = SampleSettings {
+                    feedback: 0.7,
+                    low_cut_hz: 150.0,
+                    high_cut_hz: 5_000.0,
+                    wobble: 0.5,
+                    drive: 0.5,
+                    duck: 0.5,
+                    width: 1.5,
+                    mix: 0.5,
+                    output_gain: 1.0,
+                    mod_ms: 1.0,
+                    mod_hz: 2.0,
+                };
                 let x = (i as f32 * 0.01).sin();
                 e.process(&s, &[x, x], &mut [0.0; 2]);
             }

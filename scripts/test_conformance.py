@@ -1,7 +1,9 @@
 """Checks that every plugin here runs the conformance test (ADR 0014)."""
 
 import re
+import tempfile
 import unittest
+from pathlib import Path
 
 from package import ROOT
 
@@ -10,15 +12,6 @@ CONFORMS = re.compile(r"^#\[cfg\(test\)\]\nconformance::conforms!\(\w+", re.M)
 # The plugins that don't run it yet. Take one off in the pull request that adds its test. Only a
 # plugin's move adds one, because a move changes no code (ADR 0006).
 NOT_YET = """
-open-amp-drive
-open-bass-pedalboard
-open-bitcrusher
-open-cabinet-simulator
-open-convolution-reverb
-open-guitar-tuner
-open-ir-loader
-open-nam-player
-open-octaver
 """.split()
 
 
@@ -40,8 +33,15 @@ class Conformance(unittest.TestCase):
         self.assertEqual(problems(ROOT, NOT_YET), [])
 
     def test_a_plugin_without_it_is_named(self):
-        self.assertEqual(len(problems(ROOT, NOT_YET[1:])), 1)
-        self.assertIn(NOT_YET[0], problems(ROOT, NOT_YET[1:])[0])
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "plugins/open-a/src/lib.rs"
+            source.parent.mkdir(parents=True)
+            source.write_text("pub struct A;\n", encoding="utf-8")
+            (source.parent.parent / "Cargo.toml").touch()
+            self.assertEqual(problems(Path(tmp), ["open-a"]), [])
+            found = problems(Path(tmp), [])
+            self.assertEqual(len(found), 1)
+            self.assertIn("open-a needs", found[0])
 
     def test_a_listed_plugin_that_runs_it_is_named(self):
         self.assertEqual(problems(ROOT, NOT_YET + ["open-fuzz"]), ["open-fuzz runs the conformance test: take it off NOT_YET"])

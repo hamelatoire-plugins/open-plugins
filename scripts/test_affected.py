@@ -57,7 +57,7 @@ class Affected(unittest.TestCase):
     def test_scripts_no_build_runs_affect_nothing(self):
         self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
-                    "scripts/wire_manifest.py", "scripts/move-plugin.sh"], False, [])
+                    "scripts/wire_manifest.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
 
     def test_scripts_the_build_runs_and_new_ones_affect_everything(self):
         for name in ["affected", "package", "plugin_installers", "plugin_root", "set_version", "something_new"]:

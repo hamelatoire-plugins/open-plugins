@@ -21,14 +21,9 @@ import tempfile
 from pathlib import Path
 
 from check_assets import main as check_assets
-from release_plan import VERSION, gh_json, run
+from release_plan import VERSION, built_from, releases_in, run, source_line
 
 NOTES_LIMIT = 50
-
-
-def source_line(source, commit):
-    """The line of the release notes that says which commit a release was built from."""
-    return f"<!-- built-from: {source}@{commit} -->"
 
 
 def link_pull_request(subject, source):
@@ -61,8 +56,7 @@ def notes(repo, source, commit, commits, made_here):
 
 def problems(release, source, commit, assets):
     """Why the published `release` isn't this one, complete. Empty if it is."""
-    built_from = [line for line in (release.get("body") or "").splitlines() if line.startswith("<!-- built-from: ")]
-    if built_from != [source_line(source, commit)]:
+    if not built_from(release, source, commit):
         return [f"its notes don't say it was built from {source}@{commit}"]
     uploaded = {a["name"] for a in release["assets"] if a["state"] == "uploaded"}
     return [f"it has no {name}" for name in sorted(set(assets) - uploaded)]
@@ -118,9 +112,7 @@ def publish(args):
     names = [p.name for p in files]
     check_tag(f"{args.repo}/v{args.version}", commit)
 
-    # Every release, drafts included. A repository with none answers with an empty list, so an
-    # error is always an error.
-    releases = [r for page in gh_json("--paginate", "--slurp", f"repos/{args.home}/releases?per_page=100") for r in page]
+    releases = releases_in(args.home)
     tag = f"v{args.version}"
     same = [r for r in releases if r["tag_name"] == tag]
     if any(r["draft"] for r in same):

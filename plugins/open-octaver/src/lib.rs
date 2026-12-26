@@ -163,6 +163,9 @@ nice_export_clap!(Octaver);
 nice_export_vst3!(Octaver);
 
 #[cfg(test)]
+conformance::conforms!(Octaver);
+
+#[cfg(test)]
 mod tests {
     use super::octaver::{OctSettings, OctaveEngine, MAX_CHANNELS};
     use std::f32::consts::TAU;

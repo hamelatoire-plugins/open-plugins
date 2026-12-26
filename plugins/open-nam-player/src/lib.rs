@@ -91,7 +91,10 @@ impl Default for NamPlayerParams {
             ir_path: Mutex::new(String::new()),
             input: decibels("Input", -24.0, 24.0),
             gate: FloatParam::new("Gate", GATE_OFF_DB, FloatRange::Linear { min: GATE_OFF_DB, max: GATE_MAX_DB })
-                .with_value_to_string(Arc::new(|v| if v <= GATE_OFF_DB { "Off".to_owned() } else { format!("{v:.0} dB") }))
+                .with_value_to_string(Arc::new(|v| {
+                    // Also where it would show as "-100 dB", which reads back as "Off".
+                    if v < GATE_OFF_DB + 0.5 { "Off".to_owned() } else { format!("{v:.0} dB") }
+                }))
                 .with_string_to_value(Arc::new(|s| {
                     let s = s.trim().trim_end_matches("dB").trim();
                     if s.eq_ignore_ascii_case("off") {
@@ -390,7 +393,11 @@ impl Plugin for NamPlayer {
         _aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
-        // First, so the tuner hears the input even when no model is loaded yet.
+        // Non-finite input is silence, for the tuner, the model and the meters.
+        for x in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()).filter(|x| !x.is_finite()) {
+            *x = 0.0;
+        }
+        // Before the model, so the tuner hears the input even when none is loaded yet.
         self.listen_to_tuner(buffer);
         if self.model.swap(&self.loader.models) {
             let latency = self.model_latency();
@@ -512,6 +519,9 @@ impl Vst3Plugin for NamPlayer {
 
 nice_export_clap!(NamPlayer);
 nice_export_vst3!(NamPlayer);
+
+#[cfg(test)]
+conformance::conforms!(NamPlayer);
 
 #[cfg(test)]
 mod tests {

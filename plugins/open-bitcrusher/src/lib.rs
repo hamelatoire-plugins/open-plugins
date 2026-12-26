@@ -473,6 +473,9 @@ nice_export_clap!(BitcrusherPlugin);
 nice_export_vst3!(BitcrusherPlugin);
 
 #[cfg(test)]
+conformance::conforms!(BitcrusherPlugin);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -1,18 +1,17 @@
 use crate::lfo::{shape_value, Shape};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::tremolo::tremolo_gain;
-use user_presets::{Factory, PresetMenu};
-use crate::{ModeParam, OpenTremolo, Shared, ShapeParam, TremoloParams, FLOOR_DB};
+use crate::{ModeParam, OpenTremolo, ShapeParam, Shared, TremoloParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(20, 20, 26);
 const PANEL: Color32 = Color32::from_rgb(31, 31, 40);
@@ -126,31 +125,29 @@ impl NiceEguiApp for TremoloEditor {
         let presets = &mut self.presets;
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
-                    let gain_rect = Rect::from_min_max(
-                        Pos2::new(meters_rect.left() - gap - 130.0, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let lfo_rect = Rect::from_min_max(top.min, Pos2::new(gain_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let gain_rect = Rect::from_min_max(
+                    Pos2::new(meters_rect.left() - gap - 130.0, top.top()),
+                    Pos2::new(meters_rect.left() - gap, top.bottom()),
+                );
+                let lfo_rect = Rect::from_min_max(top.min, Pos2::new(gain_rect.left() - gap, top.bottom()));
 
-                    lfo_view(ui, lfo_rect, params, shared);
-                    gain_view(ui, gain_rect, params, shared);
-                    level_meters(ui, meters_rect, meters, shared);
-                    controls(ui, setter, bottom, params, shared);
-                });
+                lfo_view(ui, lfo_rect, params, shared);
+                gain_view(ui, gain_rect, params, shared);
+                level_meters(ui, meters_rect, meters, shared);
+                controls(ui, setter, bottom, params, shared);
             });
+        });
     }
 }
 
@@ -169,14 +166,7 @@ fn panning(params: &TremoloParams, shared: &Shared) -> bool {
     params.mode.value() == ModeParam::Pan && stereo(shared)
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &TremoloParams,
-    shared: &Shared,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &TremoloParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN TREMOLO").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(20.0);
@@ -252,7 +242,10 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
     let grid: &[(f32, &str)] = if pan { &[(-1.0, "L"), (0.0, "C"), (1.0, "R")] } else { &[(0.0, "0%"), (0.5, "50%"), (1.0, "100%")] };
     for &(v, text) in grid {
         let y = y_of(v);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if v == 0.0 && pan { GRID } else { FAINT }));
+        painter.line_segment(
+            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+            Stroke::new(1.0, if v == 0.0 && pan { GRID } else { FAINT }),
+        );
         painter.text(Pos2::new(plot.left() - 8.0, y), Align2::RIGHT_CENTER, text, FontId::proportional(10.0), DIM);
     }
     for i in 1..4 {
@@ -305,7 +298,13 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
     let what = if pan { "pan position over one cycle" } else { "gain over one cycle" };
     painter.text(rect.left_top() + Vec2::new(46.0, 10.0), Align2::LEFT_TOP, what, FontId::proportional(12.0), DIM);
     let rate = if params.sync.value() { params.division.to_string() } else { params.rate.to_string() };
-    painter.text(rect.right_top() + Vec2::new(-14.0, 10.0), Align2::RIGHT_TOP, format!("{}   {}", params.shape, rate), FontId::proportional(12.0), TEXT);
+    painter.text(
+        rect.right_top() + Vec2::new(-14.0, 10.0),
+        Align2::RIGHT_TOP,
+        format!("{}   {}", params.shape, rate),
+        FontId::proportional(12.0),
+        TEXT,
+    );
     let mut legend = String::new();
     if stereo && !pan {
         legend.push_str("dot: left   ring: right");
@@ -328,6 +327,8 @@ fn gain_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Sha
     let harmonic = shared.harmonic.load(Ordering::Relaxed) > 0.0 || params.harmonic.value();
     let bars = Rect::from_min_max(rect.min + Vec2::new(12.0, 32.0), rect.max - Vec2::new(12.0, 28.0));
     let column = bars.width() / channels as f32;
+    // `c` is a channel: it places the column and names it, and indexes the second level of `gain`.
+    #[allow(clippy::needless_range_loop)]
     for c in 0..channels {
         let area = Rect::from_min_size(Pos2::new(bars.left() + column * c as f32, bars.top()), Vec2::new(column, bars.height()));
         let bands: &[(usize, Color32)] = if harmonic { &[(0, ACCENT), (1, HIGH)] } else { &[(0, ACCENT)] };
@@ -339,7 +340,13 @@ fn gain_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Sha
             let g = shared.gain[band][c].load(Ordering::Relaxed).clamp(0.0, 1.0);
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), bar.bottom() - g * bar.height()), bar.max), 2.0, color);
         }
-        let name = if channels == 1 { "MONO" } else if c == 0 { "L" } else { "R" };
+        let name = if channels == 1 {
+            "MONO"
+        } else if c == 0 {
+            "L"
+        } else {
+            "R"
+        };
         painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, name, FontId::proportional(12.0), TEXT);
     }
 }
@@ -358,7 +365,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -395,7 +408,10 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Tremol
 
     // The shapes, two rows of three.
     {
-        let area = Rect::from_min_max(Pos2::new(lfo_rect.left() + 12.0, lfo_rect.top() + 34.0), Pos2::new(lfo_rect.left() + cell * 2.4, lfo_rect.top() + 100.0));
+        let area = Rect::from_min_max(
+            Pos2::new(lfo_rect.left() + 12.0, lfo_rect.top() + 34.0),
+            Pos2::new(lfo_rect.left() + cell * 2.4, lfo_rect.top() + 100.0),
+        );
         let current = params.shape.value();
         let (w, h) = ((area.width() - 8.0) / 3.0, 28.0);
         let shapes = [
@@ -417,12 +433,24 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Tremol
 
     let sync = params.sync.value();
     if sync {
-        knob(ui, setter, &params.division, "RATE", "The LFO's cycle as a note length at the host's tempo. A bar is four beats", true, 0.0, knob_area(lfo_rect, 2.6));
+        knob(
+            ui,
+            setter,
+            &params.division,
+            "RATE",
+            "The LFO's cycle as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            knob_area(lfo_rect, 2.6),
+        );
     } else {
         knob(ui, setter, &params.rate, "RATE", "The LFO's speed in cycles per second", true, 0.0, knob_area(lfo_rect, 2.6));
     }
     {
-        let area = Rect::from_min_max(Pos2::new(lfo_rect.left() + cell * 3.6 + 4.0, lfo_rect.top() + 34.0), Pos2::new(lfo_rect.left() + cell * 4.6 - 4.0, lfo_rect.top() + 100.0));
+        let area = Rect::from_min_max(
+            Pos2::new(lfo_rect.left() + cell * 3.6 + 4.0, lfo_rect.top() + 34.0),
+            Pos2::new(lfo_rect.left() + cell * 4.6 - 4.0, lfo_rect.top() + 100.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
         let w = area.width();
@@ -440,15 +468,58 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Tremol
     }
     if advanced {
         let smooths = params.shape.value().shape().uses_smoothing();
-        knob(ui, setter, &params.smooth, "SMOOTH", "Rounds off the jumps of the square, the saws and the random steps. 100% turns the square into a sine", smooths, 0.0, knob_area(lfo_rect, 4.8));
+        knob(
+            ui,
+            setter,
+            &params.smooth,
+            "SMOOTH",
+            "Rounds off the jumps of the square, the saws and the random steps. 100% turns the square into a sine",
+            smooths,
+            0.0,
+            knob_area(lfo_rect, 4.8),
+        );
     }
 
-    knob(ui, setter, &params.depth, "DEPTH", "How far the level (or the pan) moves. 0% leaves the sound untouched", true, 0.0, knob_area(mod_rect, 0.0));
+    knob(
+        ui,
+        setter,
+        &params.depth,
+        "DEPTH",
+        "How far the level (or the pan) moves. 0% leaves the sound untouched",
+        true,
+        0.0,
+        knob_area(mod_rect, 0.0),
+    );
     if advanced {
-        knob(ui, setter, &params.stereo_phase, "STEREO", "How far ahead the right channel's LFO runs of the left's. 180° makes the tremolo bounce between the sides", stereo && !pan, 0.0, knob_area(mod_rect, 1.0));
-        knob(ui, setter, &params.crossover, "CROSSOVER", "Where the harmonic mode splits the lows from the highs", params.harmonic.value(), 0.0, knob_area(mod_rect, 2.0));
+        knob(
+            ui,
+            setter,
+            &params.stereo_phase,
+            "STEREO",
+            "How far ahead the right channel's LFO runs of the left's. 180° makes the tremolo bounce between the sides",
+            stereo && !pan,
+            0.0,
+            knob_area(mod_rect, 1.0),
+        );
+        knob(
+            ui,
+            setter,
+            &params.crossover,
+            "CROSSOVER",
+            "Where the harmonic mode splits the lows from the highs",
+            params.harmonic.value(),
+            0.0,
+            knob_area(mod_rect, 2.0),
+        );
     } else {
-        simple_hidden_note(ui, params, Rect::from_min_max(Pos2::new(mod_rect.left() + cell, mod_rect.top() + 30.0), Pos2::new(mod_rect.right() - 12.0, mod_rect.bottom() - 10.0)));
+        simple_hidden_note(
+            ui,
+            params,
+            Rect::from_min_max(
+                Pos2::new(mod_rect.left() + cell, mod_rect.top() + 30.0),
+                Pos2::new(mod_rect.right() - 12.0, mod_rect.bottom() - 10.0),
+            ),
+        );
     }
 
     let zero = params.output.preview_normalized(0.0);
@@ -515,9 +586,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {
@@ -551,4 +620,3 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
         if enabled { LABEL } else { DIM },
     );
 }
-

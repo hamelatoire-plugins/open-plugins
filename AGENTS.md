@@ -17,7 +17,7 @@ Run from the root. A crate's name is in its `Cargo.toml` and often differs from 
 ```sh
 cargo test -p <crate> --lib                      # one plugin's or shared crate's tests
 cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
-python3 -m unittest discover -s scripts          # the scripts' tests, and that no two plugins share an identity
+python3 -m unittest discover -s scripts          # the scripts' tests, and that no identity is shared or changed
 actionlint .github/workflows/*.yml               # the workflows
 scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
 scripts/affected.py --base main                  # what CI would build for this branch
@@ -34,6 +34,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
+- **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **A plugin's own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
 

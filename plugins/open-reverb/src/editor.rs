@@ -1,18 +1,17 @@
 use crate::presets::{current, KEPT, PRESETS};
 use crate::reverb::{balance_gains, high_decay_s, mix_gains, MAX_DECAY_S};
 use crate::space::{early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, GROUPS};
-use user_presets::{Factory, PresetMenu};
 use crate::{ms_to_string, seconds_to_string, OpenReverb, ReverbParams, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 20, 28);
 const PANEL: Color32 = Color32::from_rgb(29, 32, 45);
@@ -137,27 +136,25 @@ impl NiceEguiApp for ReverbEditor {
         let presets = &mut self.presets;
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 170.0, top.top()), top.max);
-                    let decay_rect = Rect::from_min_max(top.min, Pos2::new(meters_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 170.0, top.top()), top.max);
+                let decay_rect = Rect::from_min_max(top.min, Pos2::new(meters_rect.left() - gap, top.bottom()));
 
-                    decay_view(ui, decay_rect, params, shared, meters);
-                    level_meters(ui, meters_rect, meters, shared, params);
-                    let advanced = params.advanced_view.load(Ordering::Relaxed);
-                    controls(ui, setter, bottom, params, shared, advanced);
-                });
+                decay_view(ui, decay_rect, params, shared, meters);
+                level_meters(ui, meters_rect, meters, shared, params);
+                let advanced = params.advanced_view.load(Ordering::Relaxed);
+                controls(ui, setter, bottom, params, shared, advanced);
             });
+        });
     }
 }
 
@@ -173,14 +170,7 @@ fn host_tempo(shared: &Shared) -> Option<f64> {
     (tempo > 0.0).then_some(tempo as f64)
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &ReverbParams,
-    shared: &Shared,
-    presets: &mut PresetMenu,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &ReverbParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("OPEN REVERB").size(17.0).strong().color(Color32::from_gray(225)));
         ui.add_space(20.0);
@@ -219,7 +209,9 @@ fn top_bar(
                     }
                     ui.label(RichText::new(group.to_uppercase()).size(10.0).color(LABEL));
                     for space in Space::all().filter(|m| m.group() == g) {
-                        if ui.selectable_label(space == current, space.name()).on_hover_text(space.description()).clicked() && space != current {
+                        if ui.selectable_label(space == current, space.name()).on_hover_text(space.description()).clicked()
+                            && space != current
+                        {
                             set(setter, &params.algorithm, space);
                         }
                     }
@@ -254,7 +246,16 @@ fn nice_step(span: f32, lines: f32) -> f32 {
     let raw = span / lines;
     let power = 10f32.powf(raw.log10().floor());
     let m = raw / power;
-    power * if m < 1.5 { 1.0 } else if m < 3.5 { 2.0 } else if m < 7.5 { 5.0 } else { 10.0 }
+    power
+        * if m < 1.5 {
+            1.0
+        } else if m < 3.5 {
+            2.0
+        } else if m < 7.5 {
+            5.0
+        } else {
+            10.0
+        }
 }
 
 /// The reverb of one hit, in dB against time: the early reflections as stems after the
@@ -282,11 +283,8 @@ fn decay_view(ui: &mut egui::Ui, rect: Rect, params: &ReverbParams, shared: &Sha
     let (early_gain, late_gain) = balance_gains(params.balance.value());
     let gate_s = gate_ms(decay) / 1000.0;
 
-    let span = if gated {
-        predelay_s + gate_s * 1.3 + 0.05
-    } else {
-        (predelay_s + peak_s + if freeze { 3.0 } else { decay * 1.15 }).max(0.3)
-    };
+    let span =
+        if gated { predelay_s + gate_s * 1.3 + 0.05 } else { (predelay_s + peak_s + if freeze { 3.0 } else { decay * 1.15 }).max(0.3) };
     let x_of = |s: f32| plot.left() + (s / span).clamp(0.0, 1.0) * plot.width();
     let y_of = |db: f32| plot.top() + (db / GRAPH_FLOOR_DB).clamp(0.0, 1.0) * plot.height();
 
@@ -363,7 +361,10 @@ fn decay_view(ui: &mut egui::Ui, rect: Rect, params: &ReverbParams, shared: &Sha
             early_taps(block.space, scale, c, |tap| {
                 let db = 20.0 * (tap.gain.abs() * early_gain).max(1e-6).log10();
                 let x = x_of(predelay_s + tap.time_ms / 1000.0) + if c == 0 { -1.0 } else { 1.0 };
-                painter.line_segment([Pos2::new(x, y_of(db)), Pos2::new(x, plot.bottom())], Stroke::new(1.5, EARLY.gamma_multiply(if c == 0 { 1.0 } else { 0.6 })));
+                painter.line_segment(
+                    [Pos2::new(x, y_of(db)), Pos2::new(x, plot.bottom())],
+                    Stroke::new(1.5, EARLY.gamma_multiply(if c == 0 { 1.0 } else { 0.6 })),
+                );
             });
         }
     }
@@ -374,7 +375,10 @@ fn decay_view(ui: &mut egui::Ui, rect: Rect, params: &ReverbParams, shared: &Sha
             gated_taps(decay, c, |tap| {
                 let db = 20.0 * (tap.gain.abs() * late_gain).max(1e-6).log10() + 6.0;
                 let x = x_of(predelay_s + tap.time_ms / 1000.0);
-                painter.line_segment([Pos2::new(x, y_of(db)), Pos2::new(x, plot.bottom())], Stroke::new(1.5, ACCENT.gamma_multiply(if c == 0 { 1.0 } else { 0.6 })));
+                painter.line_segment(
+                    [Pos2::new(x, y_of(db)), Pos2::new(x, plot.bottom())],
+                    Stroke::new(1.5, ACCENT.gamma_multiply(if c == 0 { 1.0 } else { 0.6 })),
+                );
             });
         }
         let end = x_of(predelay_s + gate_s);
@@ -385,7 +389,11 @@ fn decay_view(ui: &mut egui::Ui, rect: Rect, params: &ReverbParams, shared: &Sha
     if meters.wet > GRAPH_FLOOR_DB {
         let y = y_of(meters.wet);
         let x = plot.right() + 6.0;
-        painter.add(Path::convex_polygon(vec![Pos2::new(x, y), Pos2::new(x + 8.0, y - 5.0), Pos2::new(x + 8.0, y + 5.0)], TEXT, Stroke::NONE));
+        painter.add(Path::convex_polygon(
+            vec![Pos2::new(x, y), Pos2::new(x + 8.0, y - 5.0), Pos2::new(x + 8.0, y + 5.0)],
+            TEXT,
+            Stroke::NONE,
+        ));
     }
 
     painter.text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "DECAY", FontId::proportional(12.0), LABEL);
@@ -400,7 +408,13 @@ fn decay_view(ui: &mut egui::Ui, rect: Rect, params: &ReverbParams, shared: &Sha
         }
         s
     };
-    painter.text(rect.right_top() + Vec2::new(-12.0, 8.0), Align2::RIGHT_TOP, summary, FontId::proportional(12.0), if freeze { FROZEN } else { TEXT });
+    painter.text(
+        rect.right_top() + Vec2::new(-12.0, 8.0),
+        Align2::RIGHT_TOP,
+        summary,
+        FontId::proportional(12.0),
+        if freeze { FROZEN } else { TEXT },
+    );
     let mut legend = vec![("early", EARLY), ("late", if freeze { FROZEN } else { ACCENT })];
     if !freeze && !gated && damping > 0.0 {
         legend.push(("highs", HIGH));
@@ -420,7 +434,8 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     painter.rect_filled(rect, 6.0, PANEL);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
-    let mix_bar = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
+    let mix_bar =
+        Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
     let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_bar.top() - 44.0));
     let column = bars.width() / 3.0;
     let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
@@ -431,7 +446,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -454,8 +475,20 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     }
     let mix = params.mix.value();
     let (dry, wet) = mix_gains(mix);
-    painter.text(Pos2::new(mix_bar.left(), mix_bar.top() - 4.0), Align2::LEFT_BOTTOM, format!("DRY {:.0}%", dry * 100.0), FontId::proportional(10.0), LABEL);
-    painter.text(Pos2::new(mix_bar.right(), mix_bar.top() - 4.0), Align2::RIGHT_BOTTOM, format!("WET {:.0}%", wet * 100.0), FontId::proportional(10.0), LABEL);
+    painter.text(
+        Pos2::new(mix_bar.left(), mix_bar.top() - 4.0),
+        Align2::LEFT_BOTTOM,
+        format!("DRY {:.0}%", dry * 100.0),
+        FontId::proportional(10.0),
+        LABEL,
+    );
+    painter.text(
+        Pos2::new(mix_bar.right(), mix_bar.top() - 4.0),
+        Align2::RIGHT_BOTTOM,
+        format!("WET {:.0}%", wet * 100.0),
+        FontId::proportional(10.0),
+        LABEL,
+    );
     painter.rect_filled(mix_bar, 2.0, GRAPH);
     painter.rect_filled(Rect::from_min_max(mix_bar.min, Pos2::new(mix_bar.left() + mix * mix_bar.width(), mix_bar.bottom())), 2.0, ACCENT);
 }
@@ -500,9 +533,27 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Reverb
     // Space: the pre-delay with its MS/SYNC switch, then size, diffusion and early/late.
     let sync = params.predelay_sync.value();
     if sync {
-        knob(ui, setter, &params.predelay_note, "PRE-DELAY", "The pre-delay as a note length at the host's tempo", true, 0.0, knob_area(space_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.predelay_note,
+            "PRE-DELAY",
+            "The pre-delay as a note length at the host's tempo",
+            true,
+            0.0,
+            knob_area(space_rect, 0),
+        );
     } else {
-        knob(ui, setter, &params.predelay, "PRE-DELAY", "How long before the reverb starts. Type a value like 30 ms", true, 0.0, knob_area(space_rect, 0));
+        knob(
+            ui,
+            setter,
+            &params.predelay,
+            "PRE-DELAY",
+            "How long before the reverb starts. Type a value like 30 ms",
+            true,
+            0.0,
+            knob_area(space_rect, 0),
+        );
     }
     {
         let w = (cell - 8.0).min(64.0);
@@ -522,17 +573,57 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Reverb
             set(setter, &params.predelay_sync, true);
         }
     }
-    knob(ui, setter, &params.size, "SIZE", "How big the space is: scales every reflection and line together", true, 0.0, knob_area(space_rect, 2));
+    knob(
+        ui,
+        setter,
+        &params.size,
+        "SIZE",
+        "How big the space is: scales every reflection and line together",
+        true,
+        0.0,
+        knob_area(space_rect, 2),
+    );
     if advanced {
-        knob(ui, setter, &params.diffusion, "DIFFUSION", "How far the input is smeared before the reverb: low keeps the attack, high is smooth", true, 0.0, knob_area(space_rect, 3));
+        knob(
+            ui,
+            setter,
+            &params.diffusion,
+            "DIFFUSION",
+            "How far the input is smeared before the reverb: low keeps the attack, high is smooth",
+            true,
+            0.0,
+            knob_area(space_rect, 3),
+        );
         let middle = params.balance.preview_normalized(0.5);
-        knob(ui, setter, &params.balance, "EARLY/LATE", "Early reflections against the late reverb: both at full level at 50%", true, middle, knob_area(space_rect, 4));
+        knob(
+            ui,
+            setter,
+            &params.balance,
+            "EARLY/LATE",
+            "Early reflections against the late reverb: both at full level at 50%",
+            true,
+            middle,
+            knob_area(space_rect, 4),
+        );
     }
 
     // Decay: the decay time, the damping and the freeze switch.
-    let decay_hover = if gated { "How long the gate stays open: a fifth of the decay time, 50 to 800 ms" } else { "RT60: how long the reverb takes to fall by 60 dB" };
+    let decay_hover = if gated {
+        "How long the gate stays open: a fifth of the decay time, 50 to 800 ms"
+    } else {
+        "RT60: how long the reverb takes to fall by 60 dB"
+    };
     knob(ui, setter, &params.decay, "DECAY", decay_hover, !freeze, 0.0, knob_area(decay_rect, 0));
-    knob(ui, setter, &params.damping, "DAMPING", "How much faster the highs die: at 100%, sound at 5 kHz dies 10 times faster. Some modes add air absorption of their own", !freeze && !gated, 0.0, knob_area(decay_rect, 1));
+    knob(
+        ui,
+        setter,
+        &params.damping,
+        "DAMPING",
+        "How much faster the highs die: at 100%, sound at 5 kHz dies 10 times faster. Some modes add air absorption of their own",
+        !freeze && !gated,
+        0.0,
+        knob_area(decay_rect, 1),
+    );
     {
         let area = knob_area(decay_rect, 2);
         let button = Rect::from_center_size(Pos2::new(area.center().x, area.top() + 22.0), Vec2::new((cell - 10.0).min(70.0), 40.0));
@@ -545,7 +636,13 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Reverb
         if ui.add_enabled_ui(!gated, |ui| ui.put(button, b)).inner.on_hover_text(hover).on_disabled_hover_text(hover).clicked() {
             set(setter, &params.freeze, !params.freeze.value());
         }
-        ui.painter().text(Pos2::new(area.center().x, area.top() + 49.0), Align2::CENTER_TOP, if freeze { "ON" } else { "OFF" }, FontId::proportional(12.0), if freeze { FROZEN } else { LABEL });
+        ui.painter().text(
+            Pos2::new(area.center().x, area.top() + 49.0),
+            Align2::CENTER_TOP,
+            if freeze { "ON" } else { "OFF" },
+            FontId::proportional(12.0),
+            if freeze { FROZEN } else { LABEL },
+        );
     }
 
     knob(ui, setter, &params.low_cut, "LOW CUT", "A high-pass on the reverb: keeps the low end clear", true, 0.0, knob_area(tone_rect, 0));
@@ -562,11 +659,38 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Reverb
 
     let mod_rect = rects[3];
     knob(ui, setter, &params.mod_rate, "RATE", "How fast the reverb's lines wander", true, 0.0, knob_area(mod_rect, 0));
-    knob(ui, setter, &params.mod_depth, "DEPTH", "How far the lines wander: smooths out metallic ringing, adds a gentle chorus", true, 0.0, knob_area(mod_rect, 1));
+    knob(
+        ui,
+        setter,
+        &params.mod_depth,
+        "DEPTH",
+        "How far the lines wander: smooths out metallic ringing, adds a gentle chorus",
+        true,
+        0.0,
+        knob_area(mod_rect, 1),
+    );
 
-    knob(ui, setter, &params.duck, "DUCK", "Pushes the reverb down while you play, and lets it bloom in the gaps", true, 0.0, knob_area(out_rect, 0));
+    knob(
+        ui,
+        setter,
+        &params.duck,
+        "DUCK",
+        "Pushes the reverb down while you play, and lets it bloom in the gaps",
+        true,
+        0.0,
+        knob_area(out_rect, 0),
+    );
     let unity = params.width.preview_normalized(1.0);
-    knob(ui, setter, &params.width, "WIDTH", "The reverb's stereo width. 0% is mono, 200% twice as wide", stereo, unity, knob_area(out_rect, 1));
+    knob(
+        ui,
+        setter,
+        &params.width,
+        "WIDTH",
+        "The reverb's stereo width. 0% is mono, 200% twice as wide",
+        stereo,
+        unity,
+        knob_area(out_rect, 1),
+    );
     knob(ui, setter, &params.mix, "MIX", mix_hover, true, 0.0, knob_area(out_rect, 2));
     let zero = params.output.preview_normalized(0.0);
     knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, 3));
@@ -577,11 +701,7 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Reverb
 fn hidden_note(ui: &mut egui::Ui, rect: Rect, params: &ReverbParams) {
     let hidden = params.hidden_changes();
     let (text, color, hover) = if hidden.is_empty() {
-        (
-            "Diffusion, early/late, modulation, ducking, width and output are in Advanced".to_owned(),
-            DIM,
-            "Click to show every control",
-        )
+        ("Diffusion, early/late, modulation, ducking, width and output are in Advanced".to_owned(), DIM, "Click to show every control")
     } else {
         (
             format!("Also set in Advanced: {}", hidden.join(", ")),
@@ -631,9 +751,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {
