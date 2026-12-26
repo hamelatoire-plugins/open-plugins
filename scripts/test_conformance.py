@@ -28,7 +28,6 @@ open-correlation-meter
 open-drum-synth
 open-dynamic-eq
 open-exciter
-open-formant-shifter
 open-freeze
 open-frequency-shifter
 open-granular-delay

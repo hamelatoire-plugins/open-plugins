@@ -125,10 +125,10 @@ pub fn current(params: &dyn Params) -> Option<&'static Preset> {
 mod tests {
     use super::*;
     use crate::shifter::{ratio_of, Settings, Shifter};
-    use crate::PitchShifterParams;
+    use crate::FormantShifterParams;
 
     /// Sets the parameters the way the host would once the editor applies `preset`.
-    fn load(params: &PitchShifterParams, preset: &Preset) {
+    fn load(params: &FormantShifterParams, preset: &Preset) {
         for (id, ptr, _) in params.param_map() {
             unsafe {
                 if let Some(t) = preset.target(&id, ptr) {
@@ -138,14 +138,14 @@ mod tests {
         }
     }
 
-    fn set_plain(params: &PitchShifterParams, id: &str, plain: f32) {
+    fn set_plain(params: &FormantShifterParams, id: &str, plain: f32) {
         let (_, ptr, _) = params.param_map().into_iter().find(|(i, _, _)| i == id).unwrap();
         unsafe { ptr._internal_set_normalized_value(ptr.preview_normalized(plain)) };
     }
 
     #[test]
     fn presets_name_real_parameters_in_range() {
-        let params = PitchShifterParams::default();
+        let params = FormantShifterParams::default();
         let map = params.param_map();
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
-        let params = PitchShifterParams::default();
+        let params = FormantShifterParams::default();
         assert!(current(&params).is_none());
         for preset in &PRESETS {
             load(&params, preset);
@@ -188,7 +188,7 @@ mod tests {
     fn every_preset_shifts_a_tone_without_nans() {
         const SR: f32 = 48_000.0;
         for preset in &PRESETS {
-            let params = PitchShifterParams::default();
+            let params = FormantShifterParams::default();
             load(&params, preset);
             let settings = Settings {
                 ratio: ratio_of(params.knob_shift()),
