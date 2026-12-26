@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # One look for every window
 
-The windows share one set of colours and one set of controls, from `crates/look`. **A plugin chooses its accent, its layout and its graphs. Everything else that two windows draw alike is the crate's.** Built so far: the crate, Open Utility and Open Vibrato. The rest wait for this ADR to be accepted.
+The windows share one set of colours and one set of controls, from `crates/look`. **A plugin chooses its accent, its layout and its graphs. Everything else that two windows draw alike is the crate's.** Built first: the crate, Open Utility and Open Vibrato. The other windows follow, a group at a time.
 
 ## What the windows look like today
 
@@ -42,7 +42,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 
 - **Open Bass Pedalboard** keeps its board, its pedals and their colours, and takes the text greys and the keyboard code.
 - **Open Wave Editor** keeps its small type and dense rows, **Open Guitar Tuner** its large note display, and **Open Step Sequencer** and **Open Pad Sampler** their grids. All four take the colours, switches and title.
-- **The tinted five** take the shared backgrounds and keep their accents. Their tints have no recorded reason, and they are the most visible change here, so this is the choice to confirm.
+- **The tinted five** take the shared backgrounds and keep their accents. Their tints had no recorded reason, and they are the most visible change here.
 
 ## How it rolls out
 
