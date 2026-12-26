@@ -2,9 +2,12 @@
 """Which plugins and shared crates a change affects (ADR 0009).
 
 A package is affected when a changed file is in its directory, or when it depends, through a
-path dependency, on an affected package. A change outside every package (the root Cargo.toml,
-Cargo.lock, xtask/, the build workflow, this script) affects everything. A change only to
-documentation or a website affects nothing.
+path dependency, on an affected package. A change to Cargo.lock affects the packages whose
+dependencies it changed, direct or not, and one to bundler.toml the plugins whose entries it
+changed; if either can't be compared, it affects everything. Any other change outside every
+package (the root Cargo.toml, xtask/, the build workflow, this script) affects everything. A
+change only to documentation, a website or a script no build runs affects nothing.
+Runs on Python 3.10, so without tomllib.
 
     scripts/affected.py --base <rev>        # files changed between <rev> and HEAD
     scripts/affected.py --all               # everything (the weekly run, the build:all label)
@@ -30,10 +33,22 @@ IGNORED = [
     re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
-    re.compile(r"^scripts/(test_)?lint\.py$"),
+    re.compile(r"^scripts/lint\.py$"),
+    # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
+    # and those for moves, websites and the release job. A script not listed affects everything.
+    re.compile(r"^scripts/test_[^/]+\.py$"),
+    re.compile(r"^scripts/(check_assets|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
+    re.compile(r"^scripts/move-plugin\.sh$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
 ]
+
+
+# One [[package]] of a Cargo.lock, as Cargo writes it.
+LOCK_PACKAGE = re.compile(
+    r'name = "(?P<name>[^"]+)"\nversion = "(?P<version>[^"]+)"'
+    r'(?:\nsource = "(?P<source>[^"]+)")?(?:\nchecksum = "(?P<checksum>[^"]+)")?'
+    r'(?:\ndependencies = \[\n(?P<dependencies>(?: "[^"]+",\n)*)\])?')
 
 
 def packages_from_metadata(metadata):
@@ -50,11 +65,127 @@ def packages_from_metadata(metadata):
     return packages
 
 
-def owners(packages, changed):
-    """Returns (everything, set of packages whose own directory a changed path is in)."""
+def parse_lock(text):
+    """A Cargo.lock as (its header, {(name, version, source): (checksum, [dependencies])}).
+
+    Raises ValueError on anything it doesn't know, such as a [[patch.unused]] section.
+    """
+    header, *blocks = text.replace("\r\n", "\n").split("[[package]]\n")
+    packages = {}
+    for block in blocks:
+        m = LOCK_PACKAGE.fullmatch(block.strip())
+        if not m:
+            raise ValueError(f"unknown Cargo.lock entry: {block.strip()[:80]!r}")
+        key = (m["name"], m["version"], m["source"])
+        if key in packages:
+            raise ValueError(f"{m['name']} {m['version']} is in Cargo.lock twice")
+        packages[key] = (m["checksum"], re.findall(r'"([^"]+)"', m["dependencies"] or ""))
+    return header, packages
+
+
+def dependency_sets(lock, names):
+    """{workspace package: everything it depends on in `lock`, itself included}, for those of `names` in it."""
+    by_name = {}
+    for key in lock:
+        by_name.setdefault(key[0], []).append(key)
+
+    def resolve(dependency):
+        # "name", "name version" or "name version (source)": as much as it takes to be unique. So
+        # the text changes when an unrelated package brings a second version; the package doesn't.
+        name, version, source = (dependency.split(" ", 2) + [None, None])[:3]
+        found = [k for k in by_name.get(name, []) if version in (None, k[1])
+                 and (source is None or source == f"({k[2]})")]
+        if len(found) != 1:
+            raise ValueError(f"{dependency!r} matches {len(found)} packages in Cargo.lock")
+        return found[0]
+
+    edges = {key: frozenset(map(resolve, dependencies)) for key, (_, dependencies) in lock.items()}
+    sets = {}
+    for name in names:
+        own = [k for k in by_name.get(name, []) if k[2] is None]
+        if not own:
+            continue
+        seen, waiting = set(own), list(own)
+        while waiting:
+            new = edges[waiting.pop()] - seen
+            seen |= new
+            waiting += new
+        sets[name] = {(key, lock[key][0], edges[key]) for key in seen}
+    return sets
+
+
+def lock_changes(packages, before, after):
+    """The packages whose dependencies differ between two Cargo.locks. Raises ValueError if it can't tell."""
+    (old_header, old), (new_header, new) = parse_lock(before), parse_lock(after)
+    if old_header != new_header:
+        raise ValueError("Cargo.lock's header changed")
+    old_sets, new_sets = dependency_sets(old, packages), dependency_sets(new, packages)
+    if missing := set(packages) - set(new_sets):
+        raise ValueError(f"not in Cargo.lock: {', '.join(sorted(missing))}")
+    return {name for name in packages if old_sets.get(name) != new_sets[name]}
+
+
+def parse_bundler(text):
+    """bundler.toml as {crate name: its settings}. Raises ValueError on anything but [crate] sections."""
+    entries, current = {}, None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if m := re.fullmatch(r"\[([\w-]+)\]", line):
+            current = m[1]
+            if current in entries:
+                raise ValueError(f"[{current}] is in bundler.toml twice")
+            entries[current] = []
+        elif current is not None and re.fullmatch(r'\w+ = "[^"]*"', line):
+            entries[current].append(line)
+        else:
+            raise ValueError(f"unknown line in bundler.toml: {line!r}")
+    return entries
+
+
+def bundler_changes(packages, before, after):
+    """The packages whose bundler.toml entries differ. Raises ValueError if it can't tell."""
+    old, new = parse_bundler(before), parse_bundler(after)
+    names = {name for name in old.keys() | new.keys() if old.get(name) != new.get(name)}
+    if unknown := names - set(packages):
+        raise ValueError(f"no such package: {', '.join(sorted(unknown))}")
+    return names
+
+
+# The files outside every package that are compared entry by entry.
+COMPARED = {"Cargo.lock": lock_changes, "bundler.toml": bundler_changes}
+
+
+def versions_since(base):
+    """A function giving a file's text at `base` and at HEAD, for affected(). It raises ValueError if either is missing."""
+    def versions(path):
+        texts = []
+        for revision in (base, "HEAD"):
+            shown = subprocess.run(["git", "show", f"{revision}:{path}"], capture_output=True, encoding="utf-8")
+            if shown.returncode:
+                raise ValueError(f"no {path} at {revision}")
+            texts.append(shown.stdout)
+        return texts
+    return versions
+
+
+def owners(packages, changed, versions=None):
+    """Returns (everything, set of packages a changed path belongs to or changes the entries of)."""
     direct = set()
     for path in changed:
         if any(p.search(path) for p in IGNORED):
+            continue
+        if path in COMPARED and versions:
+            try:
+                names = COMPARED[path](packages, *versions(path))
+            except ValueError as error:
+                print(f"{path} affects everything: {error}", file=sys.stderr)
+                return True, set(packages)
+            # xtask builds every bundle, so a change to what it depends on affects them all.
+            if any(not packages[n][0].startswith(("plugins/", "crates/")) for n in names):
+                return True, set(packages)
+            direct |= names
             continue
         owner = None
         for name, (directory, _) in packages.items():
@@ -84,9 +215,13 @@ def dependents(packages, names):
     return result
 
 
-def affected(packages, changed):
-    """Returns (everything, set of affected package names) for a list of changed paths."""
-    everything, direct = owners(packages, changed)
+def affected(packages, changed, versions=None):
+    """Returns (everything, set of affected package names) for a list of changed paths.
+
+    `versions` gives a path's text before and after (versions_since); without it, a change to
+    Cargo.lock or bundler.toml affects everything.
+    """
+    everything, direct = owners(packages, changed, versions)
     return everything, set(packages) if everything else dependents(packages, direct)
 
 
@@ -115,7 +250,7 @@ def main(argv=None):
     else:
         changed = subprocess.run(["git", "diff", "--name-only", args.base, "HEAD"],
                                  check=True, capture_output=True, text=True).stdout.split()
-        everything, names = affected(packages, changed)
+        everything, names = affected(packages, changed, versions_since(args.base))
 
     plugins, crates = split(packages, names)
     tested = plugins + crates

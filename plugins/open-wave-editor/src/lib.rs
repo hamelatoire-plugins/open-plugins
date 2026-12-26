@@ -155,6 +155,8 @@ impl Plugin for OpenWaveEditor {
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         context.set_latency_samples(0);
+        // On macOS the first lock of a `Mutex` allocates it: do that here, not in `process`.
+        drop(self.shared.lock());
         self.engine = Some(Engine::new(buffer_config.sample_rate));
         self.shared.sample_rate.store(buffer_config.sample_rate, std::sync::atomic::Ordering::Relaxed);
         true
