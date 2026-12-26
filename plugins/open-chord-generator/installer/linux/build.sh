@@ -79,7 +79,7 @@ arch_depends="'alsa-lib' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxcursor' 'libx11
 
 homepage=https://github.com/hamelatoire-plugins/open-chord-generator
 summary='A MIDI chord generator: the lowest key held becomes a chord (VST3 and CLAP)'
-description='Up to 64 steps across eight pattern slots, synced to the host transport, with a lane each for pitch, velocity, gate, chance, ratchets and ties, scales, swing and a seeded random direction.'
+description='The lowest key held becomes the root of a chord, with a choice of eight chord qualities, inversion, octave and MIDI channel, and MIDI thru for the keys played.'
 
 build_deb() {
     command -v dpkg-deb >/dev/null || { echo "dpkg-deb not found: the .deb is built on Debian or Ubuntu." >&2; return 1; }

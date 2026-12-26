@@ -3,7 +3,7 @@
 # without the CLAP being installed. Run through build.sh, which passes the CLAP's path, the
 # bundle name and the version.
 cmake_minimum_required(VERSION 3.21)
-project(open-step-sequencer-au LANGUAGES C CXX OBJC OBJCXX)
+project(open-midi-humanizer-au LANGUAGES C CXX OBJC OBJCXX)
 
 set(PLUGIN_CLAP "" CACHE FILEPATH "The universal .clap bundle to wrap")
 set(PLUGIN_NAME "" CACHE STRING "The bundle name, as bundler.toml gives it")
@@ -26,11 +26,11 @@ FetchContent_Declare(clap-wrapper
 )
 FetchContent_MakeAvailable(clap-wrapper)
 
-add_library(step_sequencer_auv2 MODULE)
+add_library(midi_humanizer_auv2 MODULE)
 target_add_auv2_wrapper(
-    TARGET step_sequencer_auv2
+    TARGET midi_humanizer_auv2
     OUTPUT_NAME "${PLUGIN_NAME}"
-    BUNDLE_IDENTIFIER "com.hamelatoire.step-sequencer"
+    BUNDLE_IDENTIFIER "com.hamelatoire.open-midi-humanizer"
     BUNDLE_VERSION "${PLUGIN_VERSION}"
 
     # A MIDI processor, so Logic lists it under MIDI FX on a software instrument track. The

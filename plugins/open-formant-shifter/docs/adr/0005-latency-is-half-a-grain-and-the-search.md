@@ -15,6 +15,6 @@ Half a grain is enough for shifts up to an octave up. Higher than that, the end 
 
 ## Consequences
 
-- Changing Grain size changes the latency. Hosts handle that, but some briefly pause or click when it happens, so Grain size isn't something to automate during playback.
+- Changing Grain size changes the latency. CLAP lets a plugin report that only from `activate`, so there `process` asks for a restart instead (`latency_changed`, `a_latency_change_while_processing_restarts_a_clap_host`). Hosts handle that, but some briefly pause or click when it happens, so Grain size isn't something to automate during playback.
 - Above an octave up, a grain's timing lands early, by up to a whole grain at +24 semitones.
 - The standalone can't report latency, so its output is late by the latency.
