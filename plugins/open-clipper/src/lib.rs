@@ -129,11 +129,8 @@ impl Plugin for ClipperPlugin {
                 shape,
                 mix: self.params.mix.smoothed.next(),
             };
-            let channels = samples.len().min(MAX_CHANNELS);
-            for ch in 0..channels {
-                if let Some(s) = samples.get_mut(ch) {
-                    *s = self.clippers[ch].process(*s, &settings);
-                }
+            for (s, clipper) in samples.iter_mut().zip(&mut self.clippers) {
+                *s = clipper.process(*s, &settings);
             }
         }
         ProcessStatus::Normal
