@@ -158,7 +158,7 @@ fn parse_octaves(text: &str) -> Option<f32> {
     }
     let text = text.strip_suffix("oct").unwrap_or(text).trim();
     let denominator: f32 = text.strip_prefix("1/")?.trim().parse().ok()?;
-    (denominator >= 1.0).then(|| 1.0 / denominator)
+    (denominator >= 1.0).then_some(1.0 / denominator)
 }
 
 /// A 0.5 step as nice-plug writes it, with one decimal, but never "-0.0": a value just below
