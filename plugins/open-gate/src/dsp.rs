@@ -152,6 +152,10 @@ pub fn db_of_gain(gain: f32) -> f32 {
 /// The width of the mains notches.
 const NOTCH_Q: f32 = 8.0;
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// A second-order filter (RBJ cookbook), in transposed direct form II.
 #[derive(Debug, Clone, Copy, Default)]
 struct Biquad {
@@ -189,6 +193,10 @@ impl Biquad {
         let y = self.b[0] * x + self.z[0];
         self.z[0] = self.b[1] * x - self.a[0] * y + self.z[1];
         self.z[1] = self.b[2] * x - self.a[1] * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z.iter().all(|z| z.abs() < SILENCE) {
+            self.reset();
+        }
         y
     }
 

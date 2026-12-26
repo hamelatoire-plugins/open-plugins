@@ -191,9 +191,9 @@ fn format_hz(off: f32) -> Arc<dyn Fn(f32) -> String + Send + Sync> {
 }
 
 fn format_ms(ms: f32) -> String {
-    if ms < 10.0 {
+    if ms < 9.995 {
         format!("{ms:.2} ms")
-    } else if ms < 100.0 {
+    } else if ms < 99.95 {
         format!("{ms:.1} ms")
     } else {
         format!("{ms:.0} ms")
@@ -489,12 +489,14 @@ impl Plugin for GatePlugin {
         for i in 0..samples.first().map_or(0, |c| c.len()) {
             let mut audio = [0.0; MAX_CHANNELS];
             for (c, sample) in audio.iter_mut().enumerate().take(channels) {
-                *sample = samples[c][i];
+                // Non-finite input is silence.
+                *sample = if samples[c][i].is_finite() { samples[c][i] } else { 0.0 };
             }
             let mut key = audio;
             if let Some(sc) = sidechain {
                 for (c, sample) in key.iter_mut().enumerate().take(channels) {
-                    *sample = sc[c.min(sc.len() - 1)][i];
+                    let x = sc[c.min(sc.len() - 1)][i];
+                    *sample = if x.is_finite() { x } else { 0.0 };
                 }
             }
             let f = gate.process(&mut audio[..channels], &key[..channels]);
