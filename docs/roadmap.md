@@ -42,7 +42,7 @@ Move each group, then make its shared crate (ADR 0005).
 - [ ] open-bitcrusher (moved) → `crates/crusher`
 - [ ] open-nam-player (moved) → `crates/nam`, and its convolver into `crates/convolution`
 - [ ] open-cabinet-simulator's `cabinet.rs` → `crates/cabinet`
-- [ ] open-bass-pedalboard, last, then point its copied files at the crates
+- [ ] open-bass-pedalboard (moved): point its copied files at the crates
 - [ ] `dsp.rs` (open-amp-drive, open-octaver, open-cabinet-simulator, open-bass-pedalboard) → one crate, with a listening check
 
 ## 5. After the move

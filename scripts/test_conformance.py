@@ -18,6 +18,7 @@ open-auto-gain
 open-auto-pitch
 open-band-splitter
 open-bass-overdrive
+open-bass-pedalboard
 open-bass-synth
 open-bitcrusher
 open-cabinet-simulator
