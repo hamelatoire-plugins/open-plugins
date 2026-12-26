@@ -14,7 +14,7 @@ Done: the repository, its labels and ruleset; the workspace; `build.yml` with ea
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
-Done: open-amp-drive, open-octaver, open-correlation-meter and open-tape-stop (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
+Done: open-amp-drive, open-octaver, open-correlation-meter and open-tape-stop (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah.
 
 - [ ] open-convolution-reverb is still a skeleton made from open-ir-loader: its `site/`, `AGENTS.md`, ADRs, screenshot and editor title describe Open IR Loader. Rewrite them before it gets a release home, which would publish that site.
 - [ ] open-formant-shifter is still a skeleton made from open-pitch-shifter: its `AGENTS.md`, editor title and most of its ADRs describe Open Pitch Shifter, and it has no `au/`, `installer/` or `site/` yet. Give it its own before its first release.
@@ -29,11 +29,10 @@ Done: open-auto-filter, open-de-esser, open-delay, open-gate, open-key-detector,
 
 Move each group, then make its shared crate (ADR 0005).
 
-Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor).
+Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter).
 
 - [ ] Modulation: open-chorus, open-vibrato, open-flanger, open-phaser (all moved) → `crates/lfo` (two versions to merge)
 - [ ] Pitch and MIDI: open-pitch-shifter, open-pitch-to-midi, open-auto-pitch, open-formant-shifter (all moved) → `crates/notes` (two versions to merge)
-- [ ] open-ring-modulator with open-frequency-shifter (both moved) → `crates/hilbert`
 - [ ] IR: open-ir-loader, open-convolution-reverb (both moved) → `crates/convolution`
 - [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
 

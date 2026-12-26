@@ -1,5 +1,6 @@
-//! The Hilbert transformer the frequency shifter is built on (ADR 0003): two chains of
-//! second-order all-pass sections whose outputs stay 90° apart over most of the audio band.
+//! The Hilbert transformer that Open Ring Modulator and Open Frequency Shifter shift with (Open
+//! Ring Modulator's ADR 0003): two chains of second-order all-pass sections whose outputs stay
+//! 90° apart over most of the audio band. Nothing here allocates.
 //!
 //! The design is the well-known IIR phase-difference network (published by Olli Niemitalo):
 //! each section is `H(z) = (c - z^-2) / (1 - c·z^-2)`, four per chain, and the first chain is
@@ -41,6 +42,7 @@ impl Section {
     }
 }
 
+/// The transformer for one channel. The coefficients don't depend on the sample rate.
 #[derive(Clone, Copy, Debug)]
 pub struct Hilbert {
     i: [Section; 4],
@@ -71,6 +73,7 @@ impl Hilbert {
         (delayed, q)
     }
 
+    /// Clears the filter states, as if only silence had gone in.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -80,6 +83,10 @@ impl Hilbert {
 mod tests {
     use super::*;
     use std::f64::consts::TAU;
+
+    /// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it.
+    #[global_allocator]
+    static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;
 
     /// The two outputs' phase difference for a sine at `hz`, in degrees, after it settles.
     fn phase_difference(hz: f64, sample_rate: f64) -> (f64, f64, f64) {
@@ -129,5 +136,16 @@ mod tests {
             h.process(0.0);
         }
         assert_eq!(h.process(0.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn processing_never_allocates() {
+        let mut h = Hilbert::default();
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            for k in 0..256 {
+                std::hint::black_box(h.process((k as f32 * 0.1).sin()));
+            }
+            h.reset();
+        });
     }
 }

@@ -15,7 +15,7 @@ heard as E1. This ADR decides how the shifter stays usable on bass and what it l
 - **A split at a crossover, the lows pass dry.** A fourth-order Linkwitz-Riley pair (two second-order Butterworth sections each for the low-pass and the high-pass, `src/shifter.rs`) splits the input. The lows are summed back unshifted; only the highs are shifted. The two bands of a Linkwitz-Riley pair sum to an all-pass, not to the input, so the output at mix 1 is the lows plus the shifted highs, and mix 0 is the input bit for bit. The default crossover is 150 Hz, the range 60 to 400 Hz. Below 60 Hz the lows always stay dry, so the note's fundamental and its low partials never move.
 - **The highs go through the Hilbert shifter of Open Ring Modulator (ADR 0003 there), unchanged.** The
   IIR all-pass network is 90° apart from about 40 Hz up, and the crossover keeps the shifted band above
-  the range where it drifts. `src/hilbert.rs` is a copy of that file. A fix goes to both.
+  the range where it drifts. Both plugins use `crates/hilbert`.
 - **Shift range: ±500 Hz coarse, ±10 Hz fine.** Bass partials sit between 40 Hz and a few kHz. A shift
   of more than a few hundred Hz moves the highs well out of the band that the note's character lives in,
   so the range is kept to what a bass player uses, and the fine control trims detuning.

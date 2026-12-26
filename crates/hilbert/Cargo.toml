@@ -1,0 +1,11 @@
+[package]
+name = "hilbert"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "An IIR all-pass Hilbert transformer: two outputs 90° apart, for frequency shifting without latency"
+
+[dev-dependencies]
+nice-assert-no-alloc = { workspace = true }
