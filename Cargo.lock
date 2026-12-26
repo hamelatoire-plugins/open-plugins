@@ -662,6 +662,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "convolution_reverb"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "hound",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "realfft",
+ "rfd",
+]
+
+[[package]]
 name = "copypasta"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1826,6 +1839,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "looper"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
 name = "loudness"
 version = "0.1.0"
 dependencies = [
@@ -2527,6 +2548,14 @@ checksum = "8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95"
 dependencies = [
  "is-wsl",
  "libc",
+]
+
+[[package]]
+name = "open_ab_comparator"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
 ]
 
 [[package]]
@@ -3543,6 +3572,22 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tap_tempo_clock"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
+name = "tape-stop"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
 ]
 
 [[package]]

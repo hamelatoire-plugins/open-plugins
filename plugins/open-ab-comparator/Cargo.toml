@@ -1,0 +1,18 @@
+[package]
+name = "open_ab_comparator"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A level-matched A/B comparator plugin (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs"] }
+
+[dev-dependencies]
+nice-assert-no-alloc = { workspace = true }
+
