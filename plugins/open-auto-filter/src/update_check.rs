@@ -180,11 +180,7 @@ pub fn run_check(path: &Path, now: u64, fetch: impl FnOnce() -> Option<Notice>) 
 /// The real fetch: `latest.json` from the release, then the REST API if that file is missing.
 /// Every error is `None`. Only called from the background thread.
 pub fn fetch_notice() -> Option<Notice> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .user_agent(user_agent(CURRENT))
-        .build()
-        .into();
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).user_agent(user_agent(CURRENT)).build().into();
     match get_text(&agent, LATEST_ASSET) {
         Ok(text) => parse_latest(&text, REPO_PREFIX),
         Err(ureq::Error::StatusCode(404)) => get_text(&agent, LATEST_API).ok().and_then(|t| parse_release_api(&t, REPO_PREFIX)),

@@ -4,18 +4,17 @@ use crate::filter::{self, MAX_STAGES};
 use crate::lfo::{shape_value, Shape};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
-use user_presets::{Factory, PresetMenu};
 use crate::{AutoFilterParams, ModeParam, OpenAutoFilter, ShapeParam, Shared, SlopeParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use user_presets::{Factory, PresetMenu};
 
 const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
 const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
@@ -52,11 +51,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<AutoFilterParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<AutoFilterParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -143,37 +138,35 @@ impl NiceEguiApp for AutoFilterEditor {
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    // The simple view has one row of knobs and a line under it, so the graphs get the rest.
-                    let bottom_height = if advanced { 172.0 } else { 150.0 };
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
-                    let lfo_rect = Rect::from_min_max(
-                        Pos2::new(meters_rect.left() - gap - 250.0, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let graph_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                // The simple view has one row of knobs and a line under it, so the graphs get the rest.
+                let bottom_height = if advanced { 172.0 } else { 150.0 };
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let lfo_rect = Rect::from_min_max(
+                    Pos2::new(meters_rect.left() - gap - 250.0, top.top()),
+                    Pos2::new(meters_rect.left() - gap, top.bottom()),
+                );
+                let graph_rect = Rect::from_min_max(top.min, Pos2::new(lfo_rect.left() - gap, top.bottom()));
 
-                    response_graph(ui, setter, graph_rect, params, shared);
-                    lfo_view(ui, lfo_rect, params, shared);
-                    level_meters(ui, meters_rect, meters, shared);
-                    if advanced {
-                        controls(ui, setter, bottom, params, shared);
-                    } else {
-                        simple_controls(ui, setter, bottom, params);
-                    }
-                });
+                response_graph(ui, setter, graph_rect, params, shared);
+                lfo_view(ui, lfo_rect, params, shared);
+                level_meters(ui, meters_rect, meters, shared);
+                if advanced {
+                    controls(ui, setter, bottom, params, shared);
+                } else {
+                    simple_controls(ui, setter, bottom, params);
+                }
             });
+        });
     }
 }
 
@@ -320,7 +313,8 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     }
     for db in [-36.0, -24.0, -12.0, 0.0, 12.0, 24.0] {
         let y = y_of(db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
+        painter
+            .line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT }));
         painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(10.0), DIM);
     }
 
@@ -364,12 +358,19 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, ACCENT.gamma_multiply(0.4)));
 
     // The handle: the knob's cutoff across, the resonance up.
-    let handle = Pos2::new(x_of_freq(plot, base), plot.top() + (1.0 - params.resonance.value()) * plot.height() * 0.5 + plot.height() * 0.1);
+    let handle =
+        Pos2::new(x_of_freq(plot, base), plot.top() + (1.0 - params.resonance.value()) * plot.height() * 0.5 + plot.height() * 0.1);
     let id = ui.scope_id().with("handle");
-    let response = ui
-        .interact(Rect::from_center_size(handle, Vec2::splat(22.0)), id, Sense::click_and_drag())
-        .on_hover_text("Drag sideways to set the cutoff, up or down for the resonance. Double-click to reset both. With focus, the arrow keys move it.");
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("Filter handle: cutoff {}, resonance {}", params.cutoff, params.resonance)));
+    let response = ui.interact(Rect::from_center_size(handle, Vec2::splat(22.0)), id, Sense::click_and_drag()).on_hover_text(
+        "Drag sideways to set the cutoff, up or down for the resonance. Double-click to reset both. With focus, the arrow keys move it.",
+    );
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Slider,
+            true,
+            format!("Filter handle: cutoff {}, resonance {}", params.cutoff, params.resonance),
+        )
+    });
     // With focus, left and right move the cutoff and up and down the resonance (ADR 0020).
     if response.has_focus() {
         keep_arrows(ui, response.id);
@@ -382,7 +383,10 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         for (param, steps) in [(&params.cutoff, across), (&params.resonance, up)] {
             if steps != 0.0 {
                 setter.begin_set_parameter(param);
-                setter.set_parameter_normalized(param, (param.unmodulated_normalized_value() + steps * crate::accessibility::KEY_STEP).clamp(0.0, 1.0));
+                setter.set_parameter_normalized(
+                    param,
+                    (param.unmodulated_normalized_value() + steps * crate::accessibility::KEY_STEP).clamp(0.0, 1.0),
+                );
                 setter.end_set_parameter(param);
             }
         }
@@ -480,7 +484,10 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &AutoFilterParams, shared: &S
 
     // The envelope follower's amount.
     let env = shared.envelope.load(Ordering::Relaxed).clamp(0.0, 1.0);
-    let bar = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - env_height + 8.0), Pos2::new(rect.right() - 12.0, rect.bottom() - 14.0));
+    let bar = Rect::from_min_max(
+        Pos2::new(rect.left() + 12.0, rect.bottom() - env_height + 8.0),
+        Pos2::new(rect.right() - 12.0, rect.bottom() - 14.0),
+    );
     painter.text(Pos2::new(bar.left(), bar.top() - 4.0), Align2::LEFT_BOTTOM, "ENVELOPE", FontId::proportional(11.0), LABEL);
     let amount = params.env_amount.value();
     painter.text(
@@ -509,7 +516,13 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
             painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 { HOT } else if db > -6.0 { Color32::from_rgb(230, 200, 80) } else { LEVEL };
+            let color = if db > 0.0 {
+                HOT
+            } else if db > -6.0 {
+                Color32::from_rgb(230, 200, 80)
+            } else {
+                LEVEL
+            };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
@@ -549,10 +562,31 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoFi
 
     rate_knob(ui, setter, params, knob_area(lfo_rect, 0));
     knob(ui, setter, &params.lfo_depth, "DEPTH", DEPTH_HOVER, true, 0.0, knob_area(lfo_rect, 1));
-    knob(ui, setter, &params.lfo_phase, "PHASE", "Where in its cycle the LFO starts, and where it sits on the beat when synced", true, 0.0, knob_area(lfo_rect, 2));
-    knob(ui, setter, &params.lfo_stereo, "STEREO", "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions", shared.channels.load(Ordering::Relaxed) > 1, 0.0, knob_area(lfo_rect, 3));
+    knob(
+        ui,
+        setter,
+        &params.lfo_phase,
+        "PHASE",
+        "Where in its cycle the LFO starts, and where it sits on the beat when synced",
+        true,
+        0.0,
+        knob_area(lfo_rect, 2),
+    );
+    knob(
+        ui,
+        setter,
+        &params.lfo_stereo,
+        "STEREO",
+        "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions",
+        shared.channels.load(Ordering::Relaxed) > 1,
+        0.0,
+        knob_area(lfo_rect, 3),
+    );
     {
-        let area = Rect::from_min_max(Pos2::new(lfo_rect.left() + cell * 4.0, lfo_rect.top() + 26.0), Pos2::new(lfo_rect.right() - 8.0, lfo_rect.top() + 110.0));
+        let area = Rect::from_min_max(
+            Pos2::new(lfo_rect.left() + cell * 4.0, lfo_rect.top() + 26.0),
+            Pos2::new(lfo_rect.right() - 8.0, lfo_rect.top() + 110.0),
+        );
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
         let w = area.width() - 4.0;
@@ -584,13 +618,27 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoFi
         .enumerate()
         {
             let r = Rect::from_min_size(Pos2::new(row.left() + i as f32 * (w + 4.0), row.top()), Vec2::new(w, 26.0));
-            if child.put(r, egui::Button::selectable(current == s, text).wrap_mode(egui::TextWrapMode::Extend)).on_hover_text(hover).clicked() && current != s {
+            if child
+                .put(r, egui::Button::selectable(current == s, text).wrap_mode(egui::TextWrapMode::Extend))
+                .on_hover_text(hover)
+                .clicked()
+                && current != s
+            {
                 set(setter, &params.lfo_shape, s);
             }
         }
     }
 
-    knob(ui, setter, &params.env_amount, "AMOUNT", "How far the envelope moves the cutoff at full level, in octaves. Negative closes the filter as the level rises", true, 0.5, knob_area(env_rect, 0));
+    knob(
+        ui,
+        setter,
+        &params.env_amount,
+        "AMOUNT",
+        "How far the envelope moves the cutoff at full level, in octaves. Negative closes the filter as the level rises",
+        true,
+        0.5,
+        knob_area(env_rect, 0),
+    );
     knob(ui, setter, &params.env_attack, "ATTACK", "How fast the envelope follows a rise in level", true, 0.0, knob_area(env_rect, 1));
     knob(ui, setter, &params.env_release, "RELEASE", "How fast the envelope falls back", true, 0.0, knob_area(env_rect, 2));
     {
@@ -667,7 +715,16 @@ const DEPTH_HOVER: &str = "How far the LFO moves the cutoff each way, in octaves
 /// The LFO's rate: a note length when synced, Hz otherwise.
 fn rate_knob(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, area: Rect) {
     if params.lfo_sync.value() {
-        knob(ui, setter, &params.lfo_division, "RATE", "The LFO's cycle as a note length at the host's tempo. A bar is four beats", true, 0.0, area);
+        knob(
+            ui,
+            setter,
+            &params.lfo_division,
+            "RATE",
+            "The LFO's cycle as a note length at the host's tempo. A bar is four beats",
+            true,
+            0.0,
+            area,
+        );
     } else {
         knob(ui, setter, &params.lfo_rate, "RATE", "The LFO's speed in cycles per second", true, 0.0, area);
     }
@@ -742,9 +799,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
     let radius = size / 2.0 - 3.0;
     let (start, sweep) = (0.75 * PI, 1.5 * PI);
     let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius)
-            .collect()
+        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
     };
     let value = param.unmodulated_normalized_value();
     let accent = if !enabled {
@@ -815,7 +870,8 @@ mod tests {
 
     #[test]
     fn every_text_colour_reads_at_4_5_to_1_on_every_panel() {
-        for (name, colour) in [("DIM", DIM), ("LABEL", LABEL), ("TEXT", TEXT), ("ACCENT", ACCENT), ("RIGHT", RIGHT), ("ENVELOPE", ENVELOPE)] {
+        for (name, colour) in [("DIM", DIM), ("LABEL", LABEL), ("TEXT", TEXT), ("ACCENT", ACCENT), ("RIGHT", RIGHT), ("ENVELOPE", ENVELOPE)]
+        {
             for bg in PANELS {
                 let ratio = contrast(rgb(colour), rgb(bg));
                 assert!(ratio >= 4.5, "{name} on {bg:?} is {ratio:.2}");

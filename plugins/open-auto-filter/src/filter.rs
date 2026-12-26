@@ -93,10 +93,7 @@ impl Coefs {
         let (num_re, num_im) = (m0 + m2 - m0 * s * s, (m0 * k + m1) * s);
         let (den_re, den_im) = (1.0 - s * s, k * s);
         let den = den_re * den_re + den_im * den_im;
-        (
-            (num_re * den_re + num_im * den_im) / den,
-            (num_im * den_re - num_re * den_im) / den,
-        )
+        ((num_re * den_re + num_im * den_im) / den, (num_im * den_re - num_re * den_im) / den)
     }
 }
 
