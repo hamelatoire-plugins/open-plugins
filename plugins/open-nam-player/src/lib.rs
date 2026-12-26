@@ -3,10 +3,8 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-pub mod convolver;
 mod editor;
 pub mod engine;
-pub mod ir;
 pub mod loader;
 pub mod nam;
 pub mod resample;

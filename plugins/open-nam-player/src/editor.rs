@@ -1,4 +1,4 @@
-use crate::ir::response_frequency;
+use convolution::ir::response_frequency;
 use crate::loader::{CabStatus, Loader, ModelStatus};
 use crate::tone::{Coefficients, GATE_OFF_DB};
 use crate::tuner::{nearest_note, note_name};

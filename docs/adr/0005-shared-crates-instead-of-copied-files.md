@@ -13,7 +13,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `presets` | `user_presets.rs` | 25 plugins, from Open Lo-fi |
 | `pitch-detect` | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard |
 | `nam` | `nam/`, `resample.rs`, `engine.rs` | Open NAM Player, Open Bass Pedalboard |
-| `convolution` | `convolver.rs`, `ir.rs`, `filters.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
+| `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `cabinet` | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
@@ -22,7 +22,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes`, … | the smaller pairs | two plugins each |
 
-More copies differ only a little (two `notes.rs` versions, `dsp.rs` in four plugins). Those are merged one at a time, with a listening check, not in the move. The two `lfo.rs` versions differed only in a comment, so `crates/lfo` needed no listening check. Open Auto Filter and Open Tremolo keep their own, different `lfo.rs`.
+More copies differ only a little (two `notes.rs` versions, `dsp.rs` in four plugins). Those are merged one at a time, with a listening check, not in the move. The two `lfo.rs` versions differed only in a comment, so `crates/lfo` needed no listening check. Open Auto Filter and Open Tremolo keep their own, different `lfo.rs`. The copies of `convolver.rs` and `ir.rs` differed only in comments and a test's file name. `filters.rs` stays in Open IR Loader and Open Convolution Reverb, where the two differ.
 
 ## Rules for a shared crate
 

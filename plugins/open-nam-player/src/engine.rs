@@ -1,7 +1,7 @@
 //! What the audio thread runs for a loaded model and a loaded cabinet IR, and the lock-free
 //! handover from the loader to the audio thread and back (ADR 0006).
 
-use crate::convolver::{Convolver, Kernel};
+use convolution::convolver::{Convolver, Kernel};
 use crate::nam::Model;
 use crate::resample::RateBridge;
 use std::ptr;

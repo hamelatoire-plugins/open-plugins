@@ -1,11 +1,12 @@
-//! Reading, resampling and shaping impulse responses, off the audio thread (ADR 0006, ADR 0008).
+//! Reading, resampling and shaping impulse responses, off the audio thread (Open IR Loader ADR 0004).
 
 use realfft::RealFftPlanner;
 use std::f64::consts::PI;
 use std::path::Path;
 
-/// The longest response the plugin convolves, after Start and Length.
+/// The longest response [`shape`] keeps, after Start and Length.
 pub const MAX_LENGTH_MS: f32 = 2000.0;
+/// The shortest Length can make it.
 pub const MIN_LENGTH_MS: f32 = 10.0;
 /// How much of the start Start can skip.
 pub const MAX_START_MS: f32 = 200.0;
@@ -15,19 +16,24 @@ const END_FADE_MS: f32 = 10.0;
 /// An impulse response: one or two channels at a sample rate.
 #[derive(Clone, Debug)]
 pub struct Ir {
+    /// The samples of each channel, all the same length.
     pub channels: Vec<Vec<f32>>,
+    /// In Hz.
     pub sample_rate: f32,
 }
 
 impl Ir {
+    /// The length in samples.
     pub fn len(&self) -> usize {
         self.channels.first().map_or(0, Vec::len)
     }
 
+    /// Whether there are no samples.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
+    /// The length in seconds.
     pub fn seconds(&self) -> f32 {
         self.len() as f32 / self.sample_rate
     }
@@ -132,10 +138,7 @@ pub fn shape(ir: &Ir, start_ms: f32, length_ms: f32, normalize: bool) -> Vec<Vec
         }
     }
     if normalize {
-        let energy = out
-            .iter()
-            .map(|c| c.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>())
-            .fold(0.0, f64::max);
+        let energy = out.iter().map(|c| c.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>()).fold(0.0, f64::max);
         if energy > 1e-12 {
             let gain = (1.0 / energy.sqrt()) as f32;
             for v in out.iter_mut().flatten() {
@@ -161,8 +164,9 @@ pub fn peaks(channels: &[Vec<f32>], points: usize) -> Vec<f32> {
         .collect()
 }
 
-/// The lowest and highest frequencies the response display covers.
+/// The lowest frequency the response display covers, in Hz.
 pub const RESPONSE_LOW_HZ: f32 = 20.0;
+/// The highest frequency the response display covers, in Hz.
 pub const RESPONSE_HIGH_HZ: f32 = 20_000.0;
 
 /// The frequency at point `i` of `points`, spaced evenly in octaves.
@@ -268,7 +272,7 @@ mod tests {
 
     #[test]
     fn reads_what_it_wrote() {
-        let path = std::env::temp_dir().join(format!("open-nam-player-test-{}.wav", std::process::id()));
+        let path = std::env::temp_dir().join(format!("convolution-test-{}.wav", std::process::id()));
         let spec = hound::WavSpec { channels: 2, sample_rate: 44_100, bits_per_sample: 24, sample_format: hound::SampleFormat::Int };
         let mut writer = hound::WavWriter::create(&path, spec).unwrap();
         for i in 0..1000 {

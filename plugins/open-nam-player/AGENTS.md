@@ -5,7 +5,7 @@ A player for Neural Amp Modeler (.nam) captures with a cabinet IR loader (VST3 a
 ## Commands
 
 ```sh
-cargo test --lib                                      # networks, resampling, tone, gate, convolution, loading and allocation tests
+cargo test --lib                                      # networks, resampling, tone, gate, loading and allocation tests
 NAM_TEST_MODEL=model.nam cargo test --release --test real_model -- --ignored --nocapture   # a real capture: CPU, sizes, NAM Core match
 cargo xtask bundle nam_player --release               # target/bundled/NAMPlayer.vst3 and .clap
 cargo run --release --bin nam-player-standalone -- --input-device ""
@@ -19,7 +19,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/resample.rs`: the rate bridge to the model's own rate, and its latency (ADR 0004).
 - `src/tone.rs`: the tone stack, the DC high-pass and the noise gate (ADR 0005).
 - `src/engine.rs`: `ModelEngine`, `CabEngine` and the `Mailbox` that hands them to the audio thread and back (ADR 0006). `src/loader.rs`: reads, caches and builds them and fills the editor's statuses.
-- `src/convolver.rs` and `src/ir.rs`: the cabinet's zero-latency convolution and WAV reading, copied from Open IR Loader (ADR 0008).
+- `crates/convolution`, at the root and shared with Open IR Loader: the cabinet's zero-latency convolution and WAV reading (ADR 0008).
 - `src/lib.rs`: parameters, the saved file paths (ADR 0007), the engine swaps and crossfades, latency reporting and `process`. `src/editor.rs`: the window, the file dialogs and the tuner strip.
 - `installer/`: the Windows wizard (`windows/`, ADR 0011), the macOS package (`macos/`, ADR 0013) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 - `src/tuner/`: the tuner's pitch detector (`pitch.rs`), analyzer (`analyzer.rs`) and note names (`mod.rs`), copied from Open Guitar Tuner (ADR 0014). `listen_to_tuner` in `src/lib.rs` feeds it the raw input before the model, and only while the editor shows it.

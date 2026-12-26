@@ -19,7 +19,7 @@ use crate::{BassPedalboardParams, CabEnclosureParam, DiLowCutParam, CabMicParam,
 use crate::amp::{cab_high_cut_hz, cab_low_cut_hz};
 use crate::cabinet;
 use crate::accessibility::key_step;
-use crate::ir::response_frequency;
+use convolution::ir::response_frequency;
 use crate::loading::{Loader, RESPONSE_POINTS};
 use crate::quantize::{quantize, QuantizeMode};
 use crate::effects::{fuzz_curve, fuzz_gain, tremolo_gain, wah_hz, wah_q_at, FREEZE_SECONDS, WAH_RANGES};

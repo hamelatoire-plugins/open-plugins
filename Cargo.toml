@@ -23,6 +23,7 @@ log = { version = "0.4", features = ["std"] }
 # Checks the family rules in each plugin's tests (ADR 0014). Only ever a dev-dependency.
 conformance = { path = "crates/conformance" }
 # Shared DSP (ADR 0005).
+convolution = { path = "crates/convolution" }
 crossover = { path = "crates/crossover" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }

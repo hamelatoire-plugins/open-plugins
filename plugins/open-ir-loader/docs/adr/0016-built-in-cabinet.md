@@ -9,7 +9,7 @@ Ported from Open Bass Pedalboard's ADR 0040, voiced for guitar and bass rather t
 ## What was already here
 
 - **Mix**, **Output** (the level after everything else), **Low cut** and **High cut** act on the convolved sound, as ADR 0021 asks.
-- A mono response plays both channels, and a stereo one plays each channel with its own side (ADR 0003 and `src/engine.rs`). The pedalboard's `convolver.rs` and `ir.rs` are the same code as here, so a fix to either applies to both.
+- A mono response plays both channels, and a stereo one plays each channel with its own side (ADR 0003 and `crates/convolution`). The pedalboard uses the same crate, so a fix applies to both.
 
 ## What was built
 

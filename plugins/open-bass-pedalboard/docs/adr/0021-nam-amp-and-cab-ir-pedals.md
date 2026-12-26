@@ -10,7 +10,8 @@ Two more effects for the slots: **NAM Amp** plays a Neural Amp Modeler capture (
 
 Both come from Open NAM Player, which already runs NAM networks in Rust and convolves cabinets with zero latency:
 
-- `src/nam/`, `src/resample.rs`, `src/convolver.rs`, `src/ir.rs` and `src/engine.rs` are copied unchanged (its ADRs 0003, 0004, 0006 and 0008; the convolver and IR reading come from Open IR Loader through it). A fix to them goes to Open NAM Player too. The network code follows NeuralAmpModelerCore, so the README keeps NAM Core's MIT notice.
+- The convolver and IR reading are `crates/convolution`, shared with it and Open IR Loader (its ADR 0008).
+- `src/nam/`, `src/resample.rs` and `src/engine.rs` are copied unchanged (its ADRs 0003, 0004 and 0006). A fix to them goes to Open NAM Player too. The network code follows NeuralAmpModelerCore, so the README keeps NAM Core's MIT notice.
 - `src/loading.rs` is its loader, adapted: files are read, parsed, resampled and prewarmed on nice-plug's background thread (or the host's thread in `activate()`), and each finished engine is handed to the audio thread through a lock-free `Mailbox`. A new engine crossfades with the old one for 30 ms; the old one goes back to be freed, so the audio thread never allocates or frees (`nam_and_cab_never_allocate_even_while_swapping_engines`).
 - The file paths are saved with the session in the `nam-path` and `ir-path` persisted fields. A file that fails to load keeps the current one playing and shows why on the pedal.
 

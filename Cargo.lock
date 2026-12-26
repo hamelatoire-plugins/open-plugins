@@ -380,6 +380,7 @@ dependencies = [
 name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "dirs 7.0.0",
  "egui",
  "hound",
@@ -779,15 +780,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "convolution"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "nice-assert-no-alloc",
+ "realfft",
+]
+
+[[package]]
 name = "convolution_reverb"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "egui",
- "hound",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
  "rfd",
 ]
 
@@ -1948,13 +1957,12 @@ dependencies = [
 name = "ir_loader"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "dirs 6.0.0",
  "egui",
- "hound",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "realfft",
  "rfd",
  "serde",
  "serde_json",
@@ -2461,6 +2469,7 @@ dependencies = [
 name = "nam_player"
 version = "0.1.0"
 dependencies = [
+ "convolution",
  "egui",
  "hound",
  "nice-assert-no-alloc",

@@ -29,17 +29,16 @@ Done: open-auto-filter, open-de-esser, open-delay, open-gate, open-key-detector,
 
 Move each group, then make its shared crate (ADR 0005).
 
-Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser).
+Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/convolution` (open-ir-loader, open-convolution-reverb, open-nam-player, open-bass-pedalboard).
 
 - [ ] Pitch and MIDI: open-pitch-shifter, open-pitch-to-midi, open-auto-pitch, open-formant-shifter (all moved) → `crates/notes` (two versions to merge)
-- [ ] IR: open-ir-loader, open-convolution-reverb (both moved) → `crates/convolution`
 - [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
 
 ## 4. The pedalboard and what it copies from
 
 - [ ] open-guitar-tuner (moved) → `crates/pitch-detect`
 - [ ] open-bitcrusher (moved) → `crates/crusher`
-- [ ] open-nam-player (moved) → `crates/nam`, and its convolver into `crates/convolution`
+- [ ] open-nam-player (moved) → `crates/nam`
 - [ ] open-cabinet-simulator's `cabinet.rs` → `crates/cabinet`
 - [ ] open-bass-pedalboard (moved): point its copied files at the crates
 - [ ] `dsp.rs` (open-amp-drive, open-octaver, open-cabinet-simulator, open-bass-pedalboard) → one crate, with a listening check

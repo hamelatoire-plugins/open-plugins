@@ -1,14 +1,15 @@
 //! The convolution engine for one loaded response, and the lock-free handover from the loader to
-//! the audio thread (ADR 0004).
+//! the audio thread (Open IR Loader ADR 0004).
 
 use crate::convolver::{Convolver, Kernel};
 use std::ptr;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
+/// The most channels an [`Engine`] convolves.
 pub const MAX_CHANNELS: usize = 2;
 
 /// The partition size for a sample rate: 128 samples at 44.1 and 48 kHz, doubled for each
-/// doubling of the rate, so the tail's cost per second stays about the same (ADR 0003).
+/// doubling of the rate, so the tail's cost per second stays about the same (Open IR Loader ADR 0003).
 pub fn block_for(sample_rate: f32) -> usize {
     128 * ((sample_rate / 48_000.0).ceil().max(1.0) as usize).next_power_of_two()
 }
@@ -54,10 +55,12 @@ impl Engine {
         self.tail
     }
 
+    /// Whether no response is loaded, so the input passes through.
     pub fn is_empty(&self) -> bool {
         self.kernels.is_empty()
     }
 
+    /// Clears the state, as if the input had always been silent.
     pub fn reset(&mut self) {
         for c in &mut self.convolvers {
             c.reset();
@@ -80,21 +83,21 @@ impl Engine {
 /// [`take`](Self::take)s it and later [`retire`](Self::retire)s the one it replaced, which the
 /// loader or the editor frees with [`collect`](Self::collect), so the audio thread never frees
 /// memory either.
-pub struct Mailbox {
-    incoming: AtomicPtr<Engine>,
-    retired: AtomicPtr<Engine>,
+pub struct Mailbox<T> {
+    incoming: AtomicPtr<T>,
+    retired: AtomicPtr<T>,
 }
 
-impl Default for Mailbox {
+impl<T> Default for Mailbox<T> {
     fn default() -> Self {
         Self { incoming: AtomicPtr::new(ptr::null_mut()), retired: AtomicPtr::new(ptr::null_mut()) }
     }
 }
 
-impl Mailbox {
+impl<T> Mailbox<T> {
     /// Offers a new engine, replacing one the audio thread hasn't taken yet. Not for the audio
     /// thread, since it may free that one.
-    pub fn post(&self, engine: Box<Engine>) {
+    pub fn post(&self, engine: Box<T>) {
         let old = self.incoming.swap(Box::into_raw(engine), Ordering::AcqRel);
         if !old.is_null() {
             // SAFETY: only `post` and `take` swap pointers out of `incoming`, and each pointer
@@ -105,7 +108,7 @@ impl Mailbox {
     }
 
     /// The newest posted engine, if there's one. Real-time safe.
-    pub fn take(&self) -> Option<Box<Engine>> {
+    pub fn take(&self) -> Option<Box<T>> {
         let engine = self.incoming.swap(ptr::null_mut(), Ordering::AcqRel);
         // SAFETY: as in `post`.
         (!engine.is_null()).then(|| unsafe { Box::from_raw(engine) })
@@ -113,7 +116,7 @@ impl Mailbox {
 
     /// Hands back an engine the audio thread is done with. Real-time safe. Gives it back if the
     /// last one hasn't been collected yet, so the caller can try again later.
-    pub fn retire(&self, engine: Box<Engine>) -> Result<(), Box<Engine>> {
+    pub fn retire(&self, engine: Box<T>) -> Result<(), Box<T>> {
         let raw = Box::into_raw(engine);
         match self.retired.compare_exchange(ptr::null_mut(), raw, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => Ok(()),
@@ -132,12 +135,17 @@ impl Mailbox {
     }
 }
 
-impl Drop for Mailbox {
+impl<T> Drop for Mailbox<T> {
     fn drop(&mut self) {
         drop(self.take());
         self.collect();
     }
 }
+
+// SAFETY: the mailbox only moves owned boxes between threads.
+unsafe impl<T: Send> Send for Mailbox<T> {}
+// SAFETY: as above.
+unsafe impl<T: Send> Sync for Mailbox<T> {}
 
 #[cfg(test)]
 mod tests {
@@ -171,7 +179,7 @@ mod tests {
 
     #[test]
     fn mailbox_hands_over_the_newest_engine_and_takes_back_the_old() {
-        let mailbox = Mailbox::default();
+        let mailbox = Mailbox::<Engine>::default();
         assert!(mailbox.take().is_none());
         mailbox.post(Box::new(Engine::new(&[vec![1.0]], 1, 128)));
         mailbox.post(Box::new(Engine::new(&[vec![0.5]], 1, 128)));
@@ -184,6 +192,23 @@ mod tests {
         assert!(second.is_err(), "the slot is full until it's collected");
         mailbox.collect();
         assert!(mailbox.retire(second.unwrap_err()).is_ok());
+    }
+
+    #[test]
+    fn taking_running_and_retiring_an_engine_never_allocates() {
+        let mailbox = Mailbox::<Engine>::default();
+        mailbox.post(Box::new(Engine::new(&[vec![0.1; 1000], vec![0.2; 1000]], 2, 128)));
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            if let Some(mut engine) = mailbox.take() {
+                for i in 0..2_000 {
+                    let x = (i as f32 * 0.05).sin();
+                    std::hint::black_box((engine.process(0, x), engine.process(1, x)));
+                }
+                engine.reset();
+                assert!(mailbox.retire(engine).is_ok());
+            }
+        });
+        mailbox.collect();
     }
 
     /// How much of one core a two-second stereo response takes at 48 kHz. Run with
@@ -205,4 +230,3 @@ mod tests {
         println!("{:.1}% of a core ({sum})", used * 100.0);
     }
 }
-

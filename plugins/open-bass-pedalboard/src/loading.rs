@@ -4,7 +4,7 @@
 //! and hands each engine over lock-free through a `Mailbox`.
 
 use crate::engine::{block_for, CabEngine, Mailbox, ModelEngine};
-use crate::ir::{self, Ir};
+use convolution::ir::{self, Ir};
 use crate::nam::{Metadata, NamFile};
 use nice_plug::prelude::AtomicF32;
 use serde_json::Value;

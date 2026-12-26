@@ -1,4 +1,4 @@
-//! Zero-latency partitioned convolution (ADR 0008).
+//! Zero-latency partitioned convolution (Open IR Loader ADR 0003).
 //!
 //! The impulse response is split at `block` samples. The head, `h[..block]`, is convolved
 //! directly, one sample at a time. The tail, `h[block..]`, is cut into partitions of `block`
@@ -70,10 +70,12 @@ impl Kernel {
         self.len
     }
 
+    /// Whether there's no response: the output is silence.
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 
+    /// The partition size, in samples.
     pub fn block(&self) -> usize {
         self.block
     }
@@ -101,6 +103,7 @@ pub struct Convolver {
 }
 
 impl Convolver {
+    /// Empty state for one channel of `kernel`. Allocates, so call it off the audio thread.
     pub fn new(kernel: &Kernel) -> Self {
         let block = kernel.block;
         let zeros = |n: usize| vec![0.0f32; n].into_boxed_slice();
@@ -190,7 +193,7 @@ mod tests {
     use super::*;
 
     /// A repeatable noise source, so failures can be reproduced.
-    pub fn noise(len: usize, seed: u32) -> Vec<f32> {
+    fn noise(len: usize, seed: u32) -> Vec<f32> {
         let mut state = seed.wrapping_mul(747_796_405).wrapping_add(2_891_336_453) | 1;
         (0..len)
             .map(|_| {
@@ -203,9 +206,7 @@ mod tests {
     }
 
     fn direct(x: &[f32], h: &[f32]) -> Vec<f32> {
-        (0..x.len())
-            .map(|n| (0..h.len().min(n + 1)).map(|j| h[j] as f64 * x[n - j] as f64).sum::<f64>() as f32)
-            .collect()
+        (0..x.len()).map(|n| (0..h.len().min(n + 1)).map(|j| h[j] as f64 * x[n - j] as f64).sum::<f64>() as f32).collect()
     }
 
     fn convolve(x: &[f32], h: &[f32], block: usize) -> Vec<f32> {
@@ -218,9 +219,8 @@ mod tests {
     fn matches_direct_convolution() {
         // Shorter than a block, exactly one block, a few partitions and a ragged last one.
         for (ir_len, block) in [(5, 64), (64, 64), (65, 64), (1000, 64), (3001, 128), (777, 32)] {
-            let h: Vec<f32> = noise(ir_len, ir_len as u32).iter().enumerate()
-                .map(|(i, v)| v * (-(i as f32) / ir_len as f32 * 4.0).exp())
-                .collect();
+            let h: Vec<f32> =
+                noise(ir_len, ir_len as u32).iter().enumerate().map(|(i, v)| v * (-(i as f32) / ir_len as f32 * 4.0).exp()).collect();
             let x = noise(5000, 7);
             let expected = direct(&x, &h);
             let got = convolve(&x, &h, block);
@@ -255,6 +255,19 @@ mod tests {
             let expected = if n >= 700 { 0.5 * x[n - 700] } else { 0.0 };
             assert!((got[n] - expected).abs() < 1e-5, "sample {n}: {} against {expected}", got[n]);
         }
+    }
+
+    #[test]
+    fn processing_never_allocates() {
+        let kernel = Kernel::new(&noise(900, 5), 64);
+        let mut conv = Convolver::new(&kernel);
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            // Enough blocks to run the tail's FFTs many times.
+            for i in 0..5_000 {
+                std::hint::black_box(conv.process(&kernel, (i as f32 * 0.05).sin()));
+            }
+            conv.reset();
+        });
     }
 
     #[test]
