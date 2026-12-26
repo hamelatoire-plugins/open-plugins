@@ -3143,6 +3143,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "open_test_tone"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "nice-plug",
+]
+
+[[package]]
 name = "open_utility"
 version = "0.1.0"
 dependencies = [
