@@ -1,0 +1,17 @@
+[package]
+# Not `presets`: that's the factory presets' module in most plugins.
+name = "user_presets"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "User presets: saves, loads and deletes a plugin's settings as JSON files, and draws the preset menu."
+
+[dependencies]
+nice-plug = { workspace = true }
+egui = { workspace = true }
+# MIT or Apache-2.0.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"

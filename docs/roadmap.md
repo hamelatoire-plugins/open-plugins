@@ -29,11 +29,10 @@ Done: open-auto-filter, open-de-esser, open-delay, open-gate, open-key-detector,
 
 Move each group, then make its shared crate (ADR 0005).
 
-Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/notes` (open-auto-pitch, open-pitch-to-midi, open-pitch-shifter, open-step-sequencer).
+Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channel-strip), `crates/crossover` (open-band-splitter, open-multiband-compressor), `crates/hilbert` (open-ring-modulator, open-frequency-shifter), `crates/lfo` (open-chorus, open-vibrato, open-flanger, open-phaser), `crates/notes` (open-auto-pitch, open-pitch-to-midi, open-pitch-shifter, open-step-sequencer), `crates/presets` (26 plugins, every one with user presets but open-pad-sampler).
 
 - [ ] Pitch and MIDI: point open-formant-shifter (moved) at `crates/notes`; its `notes.rs` is a copy of it
 - [ ] IR: open-ir-loader, open-convolution-reverb (both moved) → `crates/convolution`
-- [ ] `crates/presets` from `user_presets.rs`, once most of its 25 users are here
 
 ## 4. The pedalboard and what it copies from
 

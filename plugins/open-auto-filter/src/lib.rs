@@ -11,7 +11,6 @@ pub mod envelope;
 pub mod filter;
 pub mod lfo;
 pub mod update_check;
-pub mod user_presets;
 #[cfg(test)]
 mod host_tests;
 

@@ -10,7 +10,6 @@ mod editor;
 pub mod presets;
 pub mod spectrum;
 pub mod update_check;
-pub mod user_presets;
 
 use deesser::{DeEsser, FilterMode, ProcessMode, Settings, FLOOR_DB};
 use spectrum::SpectrumAnalyzer;

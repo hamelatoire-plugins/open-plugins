@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lib.rs`: parameters, the plugin, and the hand-over to the editor.
 - `src/editor.rs`: knobs, the spectrum with the band and the live cut, the reduction history and the meters.
 - `src/presets.rs`: the factory presets and the menu's logic (ADR 0011), tested in `src/tests.rs`. A new parameter goes back to its default when a preset is applied; give it a value in the presets that need one, or add it to `KEPT` if presets should leave it alone.
-- `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0014).
+- `crates/presets`: user presets, shared by the family (ADR 0014).
 - `src/update_check.rs`: the opt-in update notice (ADR 0016). `src/accessibility.rs`: keyboard steps and contrast maths (ADR 0019). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0017).
 - `src/spectrum.rs` and `src/display.rs`: taken from Open Spectrum Analyzer.
 - `installer/`: the Windows installer (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).

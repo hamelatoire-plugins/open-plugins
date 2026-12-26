@@ -12,7 +12,6 @@ mod editor;
 mod host_tests;
 pub mod presets;
 pub mod update_check;
-pub mod user_presets;
 
 use chorus::{
     BlockSettings, Character, Chorus, Mode, SampleSettings, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DELAY_MS, MAX_DEPTH_MS,

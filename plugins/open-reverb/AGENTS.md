@@ -19,7 +19,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/plate.rs`: the plate tank (ADR 0010).
 - `src/line.rs`: the delay line with Hermite interpolation, the allpass, and the wet filters. `src/sync.rs`: the note lengths and the tempo fallback (ADR 0006).
 - `src/presets.rs`: the factory presets (ADR 0016). Choices are stored by index, so reordering the modes means updating its constants.
-- `src/user_presets.rs`: user presets, the shared copy (root `AGENTS.md`) (ADR 0018). Its `user-preset` persisted field is the name of the last one loaded or saved.
+- `crates/presets`: user presets, shared by the family (ADR 0018). Its `user-preset` persisted field is the name of the last one loaded or saved.
 - `src/lib.rs`: parameters, the host tempo, what the editor reads and which hidden controls the simple view names (`hidden_changes`). `src/editor.rs`: the window, its simple and advanced views (ADR 0017) and the decay display.
 - `installer/`: the Windows wizard (`windows/`, ADR 0014), the macOS package (`macos/`, ADR 0017) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0019).
 
