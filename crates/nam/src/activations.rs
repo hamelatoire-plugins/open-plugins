@@ -3,21 +3,41 @@
 use super::layers::BLOCK;
 use serde_json::Value;
 
+/// An activation function, by the name the file gives it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Activation {
     /// What a layer without gating has as its unused secondary activation.
     Identity,
+    /// Played with [`fast_tanh`], as NAM's plugin does.
     Tanh,
+    /// NAM Core's [`fast_tanh`].
     Fasttanh,
+    /// Clamps to -1 to 1.
     Hardtanh,
+    /// Zero below zero.
     ReLU,
+    /// A slope of this below zero.
     LeakyReLU(f32),
     /// One negative slope per channel, repeating if there are fewer slopes than channels.
     PReLU(Vec<f32>),
+    /// [`sigmoid`].
     Sigmoid,
+    /// `x` times its sigmoid.
     SiLU,
+    /// A piecewise approximation of SiLU.
     Hardswish,
-    LeakyHardtanh { min: f32, max: f32, min_slope: f32, max_slope: f32 },
+    /// Clamps to `min` to `max`, with a slope left outside them.
+    LeakyHardtanh {
+        /// The lower corner.
+        min: f32,
+        /// The upper corner.
+        max: f32,
+        /// The slope below `min`.
+        min_slope: f32,
+        /// The slope above `max`.
+        max_slope: f32,
+    },
+    /// `x / (1 + |x|)`.
     Softsign,
 }
 
@@ -31,9 +51,7 @@ impl Activation {
             Value::Object(o) => (o.get("type").and_then(Value::as_str).ok_or("an activation has no type")?, Some(o)),
             _ => return Err("an activation is neither a name nor an object".to_owned()),
         };
-        let number = |key: &str, default: f32| {
-            object.and_then(|o| o.get(key)).and_then(Value::as_f64).map_or(default, |v| v as f32)
-        };
+        let number = |key: &str, default: f32| object.and_then(|o| o.get(key)).and_then(Value::as_f64).map_or(default, |v| v as f32);
         Ok(match name {
             "Tanh" => Self::Tanh,
             "Fasttanh" => Self::Fasttanh,
@@ -129,6 +147,7 @@ fn leaky_relu(x: f32, slope: f32) -> f32 {
     }
 }
 
+/// The logistic function, `1 / (1 + e^-x)`.
 #[inline]
 pub fn sigmoid(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
@@ -157,10 +176,7 @@ mod tests {
     #[test]
     fn reads_names_and_objects() {
         assert_eq!(Activation::from_json(&json!("Tanh")).unwrap(), Activation::Tanh);
-        assert_eq!(
-            Activation::from_json(&json!({"type": "LeakyReLU", "negative_slope": 0.2})).unwrap(),
-            Activation::LeakyReLU(0.2)
-        );
+        assert_eq!(Activation::from_json(&json!({"type": "LeakyReLU", "negative_slope": 0.2})).unwrap(), Activation::LeakyReLU(0.2));
         assert_eq!(Activation::from_json(&json!(null)).unwrap(), Activation::Identity);
         assert!(Activation::from_json(&json!("Mish")).is_err());
     }

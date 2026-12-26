@@ -1,11 +1,11 @@
 //! Checks against real .nam files, which aren't in the repository. Run with
-//! `NAM_TEST_MODEL=path/to/model.nam cargo test --release --test real_model -- --ignored --nocapture`.
+//! `NAM_TEST_MODEL=path/to/model.nam cargo test -p nam --release --test real_model -- --ignored --nocapture`.
 //! With `NAM_TEST_REFERENCE=path/to/output.wav`, the output is also compared with that render
 //! of `NAM_TEST_INPUT` (a mono WAV) by NAM Core's `render` tool. The player uses NAM Core's fast
 //! tanh, as NAM's plugin does, and `render` doesn't: for a model with Tanh activations, add
 //! `nam::activations::Activation::enable_fast_tanh();` at the start of `render`'s `main` first.
 
-use nam_player::nam::{Model, NamFile};
+use nam::{Model, NamFile};
 use serde_json::Value;
 use std::time::Instant;
 
@@ -127,7 +127,7 @@ fn real_model_cpu_in_a_session_at_another_rate() {
     };
     let file = NamFile::parse(&std::fs::read_to_string(&path).expect("read the model")).expect("load the model");
     for host in [44_100.0, 48_000.0, 96_000.0] {
-        let mut engine = nam_player::engine::ModelEngine::new(file.model.clone(), file.sample_rate, host, None);
+        let mut engine = nam::engine::ModelEngine::new(file.model.clone(), file.sample_rate, host, None);
         let input = test_signal(host, 3.0);
         let mut output = vec![0.0; input.len()];
         let start = Instant::now();

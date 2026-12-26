@@ -384,6 +384,7 @@ dependencies = [
  "dirs 7.0.0",
  "egui",
  "hound",
+ "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -2466,12 +2467,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "nam"
+version = "0.1.0"
+dependencies = [
+ "convolution",
+ "hound",
+ "nice-assert-no-alloc",
+ "serde_json",
+]
+
+[[package]]
 name = "nam_player"
 version = "0.1.0"
 dependencies = [
  "convolution",
  "egui",
- "hound",
+ "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",

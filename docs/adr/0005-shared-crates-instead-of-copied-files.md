@@ -12,7 +12,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 |---|---|---|
 | `presets` | `user_presets.rs` | 25 plugins, from Open Lo-fi |
 | `pitch-detect` | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard |
-| `nam` | `nam/`, `resample.rs`, `engine.rs` | Open NAM Player, Open Bass Pedalboard |
+| `nam` (built) | `nam/`, `resample.rs`, and the engines in `engine.rs` | Open NAM Player, Open Bass Pedalboard |
 | `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |

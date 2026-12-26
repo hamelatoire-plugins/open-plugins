@@ -35,9 +35,9 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 
 ## How it works
 
-`src/nam/` reads the .nam file's JSON and builds the network it describes, following
+[`crates/nam`](../../crates/nam/src/lib.rs) reads the .nam file's JSON and builds the network it describes, following
 [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore) layer by layer so
-the same file sounds the same, and runs it in blocks of 64 samples with no added latency. `src/resample.rs` bridges the
+the same file sounds the same, and runs it in blocks of 64 samples with no added latency. Its `resample.rs` bridges the
 session's rate to the model's. `src/loader.rs` reads, builds and prewarms models and IRs on a
 background thread and hands them to the audio thread without locks, crossfading from the
 previous one, so the audio thread never allocates, frees or waits. `src/tuner/` is the tuner: a
@@ -172,7 +172,7 @@ of engines between threads, and that processing never allocates.
 To check a real capture (not in the repository), point `NAM_TEST_MODEL` at it:
 
 ```sh
-NAM_TEST_MODEL=path/to/model.nam cargo test --release --test real_model -- --ignored --nocapture
+NAM_TEST_MODEL=path/to/model.nam cargo test -p nam --release --test real_model -- --ignored --nocapture
 ```
 
 It reports the CPU use, checks that a reset replays the output exactly and that a slimmable
@@ -201,7 +201,7 @@ then opens a pull request for whatever is out of date.
 
 ## Credits
 
-Neural Amp Modeler and the .nam format are by Steven Atkinson. The network code in `src/nam/`
+Neural Amp Modeler and the .nam format are by Steven Atkinson. The network code in `crates/nam`
 follows [NeuralAmpModelerCore](https://github.com/sdatkinson/NeuralAmpModelerCore), which is
 MIT-licensed:
 

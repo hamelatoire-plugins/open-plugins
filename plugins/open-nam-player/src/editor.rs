@@ -652,7 +652,7 @@ fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nam::Metadata;
+    use nam::Metadata;
 
     #[test]
     fn describes_the_files() {

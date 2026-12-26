@@ -1,8 +1,18 @@
-//! Reading .nam files and running the networks in them (ADR 0003).
+//! Reading .nam files and running the networks in them, for Open NAM Player and Open Bass
+//! Pedalboard. ADR numbers in this crate are Open NAM Player's.
+//!
+//! [`NamFile`] reads a file into a [`Model`] (its ADR 0003). [`engine`] has what the audio thread
+//! runs: the model behind a bridge to its own sample rate ([`resample`], its ADR 0004), and the
+//! cabinet after it. Building allocates; running doesn't.
+//!
+//! The networks follow NeuralAmpModelerCore (MIT, © Steven Atkinson), whose notice is in both
+//! plugins' READMEs.
 
 pub mod activations;
+pub mod engine;
 pub mod layers;
 pub mod lstm;
+pub mod resample;
 pub mod wavenet;
 
 use lstm::{Linear, Lstm};
@@ -16,8 +26,11 @@ const LATEST: (u64, u64) = (0, 7);
 /// A network ready to run, one sample at a time.
 #[derive(Clone)]
 pub enum Model {
+    /// Nearly every capture.
     WaveNet(Box<WaveNet>),
+    /// A recurrent network.
     Lstm(Box<Lstm>),
+    /// A plain FIR filter.
     Linear(Box<Linear>),
 }
 
@@ -39,6 +52,7 @@ impl Model {
         io[0]
     }
 
+    /// How many samples of silence bring the network to rest.
     pub fn prewarm_samples(&self) -> usize {
         match self {
             Self::WaveNet(m) => m.prewarm_samples(),
@@ -72,16 +86,23 @@ impl Model {
 /// What the file says about the capture.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Metadata {
+    /// What the capture is called.
     pub name: Option<String>,
+    /// Who made it.
     pub modeled_by: Option<String>,
+    /// The gear's maker.
     pub gear_make: Option<String>,
+    /// The gear's model.
     pub gear_model: Option<String>,
+    /// What the gear is: an amp, a pedal and so on.
     pub gear_type: Option<String>,
+    /// How it was set: clean, crunch and so on.
     pub tone_type: Option<String>,
     /// How loud the model plays a standard test signal, in dB.
     pub loudness: Option<f32>,
     /// The level in dBu that a full-scale input to the model stands for, if it was calibrated.
     pub input_level_dbu: Option<f32>,
+    /// The level in dBu that a full-scale output stands for, if it was calibrated.
     pub output_level_dbu: Option<f32>,
 }
 
@@ -107,12 +128,15 @@ impl Metadata {
 /// A loaded .nam file.
 #[derive(Clone)]
 pub struct NamFile {
+    /// The network, not yet prewarmed.
     pub model: Model,
+    /// What the file says about the capture.
     pub metadata: Metadata,
     /// The rate the model was trained at, if the file says.
     pub sample_rate: Option<f32>,
     /// "WaveNet", "LSTM" or "Linear".
     pub architecture: String,
+    /// The file format's version.
     pub version: String,
     /// How many sizes a slimmable file offers; the largest is the one played.
     pub sizes: usize,
@@ -125,11 +149,13 @@ fn parse_version(v: &str) -> Option<(u64, u64, u64)> {
 }
 
 impl NamFile {
+    /// Reads the text of a .nam file. The error says what the player can't read.
     pub fn parse(text: &str) -> Result<Self, String> {
         let json: Value = serde_json::from_str(text).map_err(|e| format!("not a .nam file ({e})"))?;
         Self::from_json(&json)
     }
 
+    /// Reads a .nam file already parsed as JSON.
     pub fn from_json(json: &Value) -> Result<Self, String> {
         let version = json.get("version").and_then(Value::as_str).ok_or("the file has no version")?;
         let parsed = parse_version(version).ok_or_else(|| format!("the version {version} isn't valid"))?;
@@ -143,7 +169,8 @@ impl NamFile {
 
         if architecture == "SlimmableContainer" {
             // Each submodel is a whole .nam model, sorted from smallest to largest.
-            let submodels = config.get("submodels").and_then(Value::as_array).filter(|s| !s.is_empty()).ok_or("the container has no models")?;
+            let submodels =
+                config.get("submodels").and_then(Value::as_array).filter(|s| !s.is_empty()).ok_or("the container has no models")?;
             let largest = submodels.last().and_then(|s| s.get("model")).ok_or("the container's model is missing")?;
             let mut inner = Self::from_json(largest)?;
             if inner.metadata == Metadata::default() || metadata.name.is_some() {
@@ -171,6 +198,11 @@ impl NamFile {
         Ok(Self { model, metadata, sample_rate, architecture: architecture.to_owned(), version: version.to_owned(), sizes: 1 })
     }
 }
+
+/// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it.
+#[cfg(test)]
+#[global_allocator]
+static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;
 
 #[cfg(test)]
 mod tests {
@@ -200,8 +232,10 @@ mod tests {
 
     #[test]
     fn container_plays_its_largest_model() {
-        let small = json!({"version": "0.7.0", "architecture": "Linear", "config": {"receptive_field": 1, "bias": false}, "weights": [0.1]});
-        let large = json!({"version": "0.7.0", "architecture": "Linear", "config": {"receptive_field": 1, "bias": false}, "weights": [0.9]});
+        let small =
+            json!({"version": "0.7.0", "architecture": "Linear", "config": {"receptive_field": 1, "bias": false}, "weights": [0.1]});
+        let large =
+            json!({"version": "0.7.0", "architecture": "Linear", "config": {"receptive_field": 1, "bias": false}, "weights": [0.9]});
         let file = json!({
             "version": "0.7.0", "architecture": "SlimmableContainer", "sample_rate": 48000, "weights": [],
             "config": {"submodels": [{"max_value": 0.5, "model": small}, {"max_value": 1, "model": large}]},

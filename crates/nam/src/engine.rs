@@ -1,22 +1,14 @@
-//! What the audio thread runs for a loaded model and a loaded cabinet IR, and the lock-free
-//! handover from the loader to the audio thread and back (ADR 0006).
+//! What the audio thread runs for a loaded model and a loaded cabinet IR (ADR 0006). The lock-free
+//! handover from the loader to the audio thread and back is `convolution`'s [`Mailbox`].
 
-use convolution::convolver::{Convolver, Kernel};
-use crate::nam::Model;
 use crate::resample::RateBridge;
-use std::ptr;
-use std::sync::atomic::{AtomicPtr, Ordering};
-
-pub const MAX_CHANNELS: usize = 2;
+use crate::Model;
+use convolution::convolver::{Convolver, Kernel};
+/// The partition size, the channel count and the handover, the same as for any impulse response.
+pub use convolution::engine::{block_for, Mailbox, MAX_CHANNELS};
 
 /// The loudness Normalize brings every model to, in dB, as NAM's own plugin does.
 pub const TARGET_LOUDNESS_DB: f32 = -18.0;
-
-/// The partition size of the IR's convolution for a sample rate: 128 samples at 44.1 and 48 kHz,
-/// doubled for each doubling of the rate.
-pub fn block_for(sample_rate: f32) -> usize {
-    128 * ((sample_rate / 48_000.0).ceil().max(1.0) as usize).next_power_of_two()
-}
 
 /// A model ready to play: the network, the state it starts from, and the bridge to its own rate.
 pub struct ModelEngine {
@@ -46,6 +38,7 @@ impl ModelEngine {
         Self { rest: Some(model.clone()), model: Some(model), bridge, normalize_gain }
     }
 
+    /// Whether no model is loaded, so the input passes through.
     pub fn is_empty(&self) -> bool {
         self.model.is_none()
     }
@@ -55,6 +48,7 @@ impl ModelEngine {
         self.bridge.as_ref().map_or(0, RateBridge::latency)
     }
 
+    /// Goes back to the prewarmed state.
     pub fn reset(&mut self) {
         if let (Some(m), Some(r)) = (&mut self.model, &self.rest) {
             m.copy_state(r);
@@ -94,6 +88,7 @@ pub struct CabEngine {
 }
 
 impl CabEngine {
+    /// No response: the input passes through.
     pub fn empty() -> Self {
         Self { kernels: Vec::new(), convolvers: Vec::new() }
     }
@@ -114,6 +109,7 @@ impl CabEngine {
         Self { kernels, convolvers }
     }
 
+    /// Whether no response is loaded, so the input passes through.
     pub fn is_empty(&self) -> bool {
         self.kernels.is_empty()
     }
@@ -123,10 +119,12 @@ impl CabEngine {
         self.kernels.len() > 1
     }
 
+    /// How long the output rings after the input stops, in samples.
     pub fn tail(&self) -> usize {
         self.kernels.iter().map(Kernel::len).max().unwrap_or(0)
     }
 
+    /// Clears the state, as if the input had always been silent.
     pub fn reset(&mut self) {
         for c in &mut self.convolvers {
             c.reset();
@@ -144,78 +142,10 @@ impl CabEngine {
     }
 }
 
-/// Hands engines from the loader to the audio thread and back without locks or allocation on
-/// the audio thread. The loader [`post`](Self::post)s a new engine. The audio thread
-/// [`take`](Self::take)s it and later [`retire`](Self::retire)s the one it replaced, which the
-/// loader or the editor frees with [`collect`](Self::collect), so the audio thread never frees
-/// memory either.
-pub struct Mailbox<T> {
-    incoming: AtomicPtr<T>,
-    retired: AtomicPtr<T>,
-}
-
-impl<T> Default for Mailbox<T> {
-    fn default() -> Self {
-        Self { incoming: AtomicPtr::new(ptr::null_mut()), retired: AtomicPtr::new(ptr::null_mut()) }
-    }
-}
-
-impl<T> Mailbox<T> {
-    /// Offers a new engine, replacing one the audio thread hasn't taken yet. Not for the audio
-    /// thread, since it may free that one.
-    pub fn post(&self, engine: Box<T>) {
-        let old = self.incoming.swap(Box::into_raw(engine), Ordering::AcqRel);
-        if !old.is_null() {
-            // SAFETY: only `post` and `take` swap pointers out of `incoming`, and each pointer
-            // came from `Box::into_raw`, so whoever swaps it out owns it.
-            drop(unsafe { Box::from_raw(old) });
-        }
-        self.collect();
-    }
-
-    /// The newest posted engine, if there's one. Real-time safe.
-    pub fn take(&self) -> Option<Box<T>> {
-        let engine = self.incoming.swap(ptr::null_mut(), Ordering::AcqRel);
-        // SAFETY: as in `post`.
-        (!engine.is_null()).then(|| unsafe { Box::from_raw(engine) })
-    }
-
-    /// Hands back an engine the audio thread is done with. Real-time safe. Gives it back if the
-    /// last one hasn't been collected yet, so the caller can try again later.
-    pub fn retire(&self, engine: Box<T>) -> Result<(), Box<T>> {
-        let raw = Box::into_raw(engine);
-        match self.retired.compare_exchange(ptr::null_mut(), raw, Ordering::AcqRel, Ordering::Acquire) {
-            Ok(_) => Ok(()),
-            // SAFETY: the exchange failed, so `raw` is still only ours.
-            Err(_) => Err(unsafe { Box::from_raw(raw) }),
-        }
-    }
-
-    /// Frees a retired engine. Not for the audio thread.
-    pub fn collect(&self) {
-        let old = self.retired.swap(ptr::null_mut(), Ordering::AcqRel);
-        if !old.is_null() {
-            // SAFETY: only `collect` swaps pointers out of `retired`.
-            drop(unsafe { Box::from_raw(old) });
-        }
-    }
-}
-
-impl<T> Drop for Mailbox<T> {
-    fn drop(&mut self) {
-        drop(self.take());
-        self.collect();
-    }
-}
-
-// SAFETY: the mailbox only moves owned boxes between threads.
-unsafe impl<T: Send> Send for Mailbox<T> {}
-unsafe impl<T: Send> Sync for Mailbox<T> {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nam::NamFile;
+    use crate::NamFile;
     use serde_json::json;
 
     fn gain_model(gain: f32, rate: u32) -> NamFile {
@@ -267,19 +197,48 @@ mod tests {
         assert_eq!(mono.process(0, 1.0), 0.75);
     }
 
+    /// Everything the audio thread does with the engines: a model of each architecture that keeps
+    /// state, through the rate bridge and not, in odd block sizes, and a reset.
     #[test]
-    fn mailbox_hands_over_the_newest_engine_and_takes_back_the_old() {
-        let mailbox = Mailbox::<CabEngine>::default();
-        assert!(mailbox.take().is_none());
-        mailbox.post(Box::new(CabEngine::new(&[vec![1.0]], 1, 128)));
-        mailbox.post(Box::new(CabEngine::new(&[vec![0.5]], 1, 128)));
-        let mut newest = mailbox.take().unwrap();
-        assert_eq!(newest.process(0, 1.0), 0.5);
-        assert!(mailbox.take().is_none());
-        assert!(mailbox.retire(newest).is_ok());
-        let second = mailbox.retire(Box::new(CabEngine::empty()));
-        assert!(second.is_err(), "the slot is full until it's collected");
-        mailbox.collect();
-        assert!(mailbox.retire(second.unwrap_err()).is_ok());
+    fn processing_never_allocates() {
+        let wavenet = json!({
+            "version": "0.5.0", "architecture": "WaveNet", "sample_rate": 48000,
+            "config": {
+                "layers": [{
+                    "input_size": 1, "condition_size": 1, "channels": 2, "head_size": 1,
+                    "kernel_size": 3, "dilations": [1, 2, 4], "activation": "Tanh", "gated": true, "head_bias": false
+                }],
+                "head_scale": 0.1
+            },
+            "weights": vec![0.1f32; 2 + 3 * (4 * 2 * 3 + 4 + 4 + 2 * 2 + 2) + 2 + 1]
+        });
+        let lstm = json!({
+            "version": "0.5.0", "architecture": "LSTM", "sample_rate": 48000,
+            "config": {"num_layers": 1, "input_size": 1, "hidden_size": 2}, "weights": vec![0.1f32; 4 * 2 * 3 + 4 * 2 + 2 * 2 + 2 + 1]
+        });
+        let linear = json!({
+            "version": "0.5.0", "architecture": "Linear", "sample_rate": 48000,
+            "config": {"receptive_field": 3, "bias": true}, "weights": [1.0, 0.5, 0.25, 0.1]
+        });
+        let mut cab = CabEngine::new(&[vec![0.01; 1000], vec![0.02; 1000]], 2, block_for(48_000.0));
+        for json in [wavenet, lstm, linear] {
+            let f = NamFile::from_json(&json).expect("a small model");
+            for host in [44_100.0, 48_000.0] {
+                let mut model = ModelEngine::new(f.model.clone(), f.sample_rate, host, None);
+                let mut sum = 0.0;
+                nice_assert_no_alloc::assert_no_alloc(|| {
+                    for len in [1, 64, 100, 7].into_iter().cycle().take(200) {
+                        let (xs, mut ys) = ([0.2; 100], [0.0; 100]);
+                        model.process_block(&xs[..len], &mut ys[..len]);
+                        for y in &ys[..len] {
+                            sum += cab.process(0, *y) + cab.process(1, *y);
+                        }
+                    }
+                    model.reset();
+                    cab.reset();
+                });
+                assert!(sum.is_finite() && sum != 0.0, "{} at {host} Hz: {sum}", f.architecture);
+            }
+        }
     }
 }

@@ -8,15 +8,15 @@ pub struct Weights<'a> {
 }
 
 impl<'a> Weights<'a> {
+    /// Starts at the first weight.
     pub fn new(data: &'a [f32]) -> Self {
         Self { data, pos: 0 }
     }
 
+    /// The next weight.
     #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Result<f32, String> {
-        let v = *self.data.get(self.pos).ok_or_else(|| {
-            format!("the file has {} weights, fewer than its layers need", self.data.len())
-        })?;
+        let v = *self.data.get(self.pos).ok_or_else(|| format!("the file has {} weights, fewer than its layers need", self.data.len()))?;
         self.pos += 1;
         Ok(v)
     }
@@ -60,13 +60,7 @@ fn mac(acc: &mut [f32; LANES], w: f32, x: &[f32]) {
 /// so each output's weights are contiguous in the order they're applied. NAM writes each
 /// group's (out/groups × in/groups) block row by row, with `taps` values per entry, one for each
 /// kernel tap (1 for a 1x1 convolution).
-fn read_grouped(
-    weights: &mut Weights,
-    inputs: usize,
-    outputs: usize,
-    groups: usize,
-    taps: usize,
-) -> Result<Vec<f32>, String> {
+fn read_grouped(weights: &mut Weights, inputs: usize, outputs: usize, groups: usize, taps: usize) -> Result<Vec<f32>, String> {
     if groups == 0 || !inputs.is_multiple_of(groups) || !outputs.is_multiple_of(groups) {
         return Err(format!("{inputs} inputs and {outputs} outputs can't be split into {groups} groups"));
     }
@@ -88,13 +82,16 @@ fn read_grouped(
 /// A 1x1 convolution: a matrix and an optional bias.
 #[derive(Clone)]
 pub struct Dense {
+    /// Channels in.
     pub inputs: usize,
+    /// Channels out.
     pub outputs: usize,
     w: Vec<f32>,
     bias: Vec<f32>,
 }
 
 impl Dense {
+    /// Reads the matrix's weights, and its bias if it has one.
     pub fn read(weights: &mut Weights, inputs: usize, outputs: usize, bias: bool, groups: usize) -> Result<Self, String> {
         let w = read_grouped(weights, inputs, outputs, groups, 1)?;
         let bias = if bias { (0..outputs).map(|_| weights.next()).collect::<Result<_, _>>()? } else { vec![0.0; outputs] };
@@ -122,7 +119,9 @@ impl Dense {
 /// from `dilation * (K - 1 - k)` frames ago, as in NAM Core.
 #[derive(Clone)]
 pub struct Conv1D {
+    /// Channels in.
     pub inputs: usize,
+    /// Channels out.
     pub outputs: usize,
     kernel: usize,
     dilation: usize,
@@ -139,6 +138,7 @@ pub struct Conv1D {
 }
 
 impl Conv1D {
+    /// Reads the kernel's weights, and its bias if it has one.
     pub fn read(
         weights: &mut Weights,
         inputs: usize,
@@ -214,6 +214,7 @@ pub struct Film {
 }
 
 impl Film {
+    /// Reads the weights that make the scale, and the shift if there is one.
     pub fn read(weights: &mut Weights, condition: usize, channels: usize, shift: bool, groups: usize) -> Result<Self, String> {
         let outputs = if shift { 2 * channels } else { channels };
         Ok(Self { dense: Dense::read(weights, condition, outputs, true, groups)?, shift, scratch: vec![0.0; outputs * BLOCK] })

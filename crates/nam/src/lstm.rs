@@ -51,6 +51,7 @@ impl Cell {
     }
 }
 
+/// A stack of LSTM cells and a linear head.
 #[derive(Clone)]
 pub struct Lstm {
     cells: Vec<Cell>,
@@ -60,6 +61,7 @@ pub struct Lstm {
 }
 
 impl Lstm {
+    /// Builds it from the file's config and weights.
     pub fn new(config: &Value, weights: &[f32], sample_rate: f32) -> Result<Self, String> {
         let get = |k: &str| config.get(k).and_then(Value::as_u64).map(|n| n as usize).ok_or(format!("the LSTM has no {k}"));
         let (layers, input, hidden) = (get("num_layers")?, get("input_size")?, get("hidden_size")?);
@@ -77,10 +79,12 @@ impl Lstm {
         Ok(Self { cells, head, bias, prewarm: ((0.5 * sample_rate) as usize).max(1) })
     }
 
+    /// How many samples of silence bring it to rest.
     pub fn prewarm_samples(&self) -> usize {
         self.prewarm
     }
 
+    /// One sample.
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
         self.cells[0].process(&[x]);
@@ -92,6 +96,7 @@ impl Lstm {
         self.bias + last.iter().zip(&self.head).map(|(h, w)| h * w).sum::<f32>()
     }
 
+    /// Goes back to `from`'s state without allocating. Both must be copies of the same network.
     pub fn copy_state(&mut self, from: &Self) {
         for (a, b) in self.cells.iter_mut().zip(&from.cells) {
             a.xh.copy_from_slice(&b.xh);
@@ -111,6 +116,7 @@ pub struct Linear {
 }
 
 impl Linear {
+    /// Builds it from the file's config and weights.
     pub fn new(config: &Value, weights: &[f32]) -> Result<Self, String> {
         let n = config.get("receptive_field").and_then(Value::as_u64).ok_or("the Linear model has no receptive_field")? as usize;
         let bias = config.get("bias").and_then(Value::as_bool).unwrap_or(false);
@@ -118,19 +124,15 @@ impl Linear {
             return Err(format!("the Linear model has {} weights for a receptive field of {n}", weights.len()));
         }
         let size = n.next_power_of_two();
-        Ok(Self {
-            h: weights[..n].to_vec(),
-            bias: if bias { weights[n] } else { 0.0 },
-            history: vec![0.0; size],
-            mask: size - 1,
-            pos: 0,
-        })
+        Ok(Self { h: weights[..n].to_vec(), bias: if bias { weights[n] } else { 0.0 }, history: vec![0.0; size], mask: size - 1, pos: 0 })
     }
 
+    /// How many samples of silence bring it to rest.
     pub fn prewarm_samples(&self) -> usize {
         self.h.len()
     }
 
+    /// One sample.
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
         self.pos = (self.pos + 1) & self.mask;
@@ -142,6 +144,7 @@ impl Linear {
         y
     }
 
+    /// Goes back to `from`'s state without allocating. Both must be copies of the same filter.
     pub fn copy_state(&mut self, from: &Self) {
         self.history.copy_from_slice(&from.history);
         self.pos = from.pos;

@@ -35,6 +35,7 @@ pub struct Resampler {
 }
 
 impl Resampler {
+    /// Computes the kernel. Allocates.
     pub fn new(from: u32, to: u32) -> Self {
         let cutoff = PASSBAND * (to as f64 / from as f64).min(1.0);
         let half = ZERO_CROSSINGS / cutoff;
@@ -94,6 +95,7 @@ impl Resampler {
         self.half
     }
 
+    /// Clears the history, as if the input had always been silent.
     pub fn reset(&mut self) {
         self.history.fill(0.0);
         self.pos = 0;
@@ -153,7 +155,11 @@ impl Resampler {
 }
 
 fn gcd(a: i64, b: i64) -> i64 {
-    if b == 0 { a } else { gcd(b, a % b) }
+    if b == 0 {
+        a
+    } else {
+        gcd(b, a % b)
+    }
 }
 
 /// A dot product in eight running sums, which the compiler vectorises.
@@ -183,15 +189,18 @@ pub struct Fifo {
 }
 
 impl Fifo {
+    /// A queue that holds up to `capacity` samples.
     pub fn new(capacity: usize) -> Self {
         Self { data: vec![0.0; capacity.max(1)], read: 0, len: 0 }
     }
 
+    /// Empties the queue.
     pub fn clear(&mut self) {
         self.read = 0;
         self.len = 0;
     }
 
+    /// Adds a sample, unless the queue is full.
     #[inline]
     pub fn push(&mut self, v: f32) {
         let n = self.data.len();
@@ -201,6 +210,7 @@ impl Fifo {
         }
     }
 
+    /// Takes the oldest sample, or silence if there is none.
     #[inline]
     pub fn pop(&mut self) -> f32 {
         if self.len == 0 {
@@ -230,9 +240,10 @@ pub struct RateBridge {
 
 /// The most samples at either rate [`RateBridge::process_block`] handles in one go: a block of
 /// the networks.
-pub const MAX_CHUNK: usize = crate::nam::layers::BLOCK;
+pub const MAX_CHUNK: usize = crate::layers::BLOCK;
 
 impl RateBridge {
+    /// A bridge from a session at `outer` Hz to a process at `inner` Hz. Allocates.
     pub fn new(outer: u32, inner: u32) -> Self {
         let up = Resampler::new(outer, inner);
         let down = Resampler::new(inner, outer);
@@ -249,10 +260,12 @@ impl RateBridge {
         bridge
     }
 
+    /// The delay it adds, in samples at the session's rate.
     pub fn latency(&self) -> usize {
         self.latency
     }
 
+    /// Clears both directions and refills the delay with silence.
     pub fn reset(&mut self) {
         self.up.reset();
         self.down.reset();
@@ -288,6 +301,7 @@ impl RateBridge {
         }
     }
 
+    /// One sample at the session's rate, with `inner` run on each sample at the inner rate.
     #[inline]
     pub fn process(&mut self, x: f32, mut inner: impl FnMut(f32) -> f32) -> f32 {
         let Self { up, down, queue, .. } = self;
@@ -322,7 +336,9 @@ mod tests {
     #[test]
     fn round_trip_returns_the_signal_delayed_by_the_latency() {
         // The last pair has too many phases to precompute, so it interpolates the kernel.
-        for (outer, inner) in [(44_100u32, 48_000u32), (96_000, 48_000), (48_000, 44_100), (192_000, 44_100), (22_050, 48_000), (44_100, 47_999)] {
+        for (outer, inner) in
+            [(44_100u32, 48_000u32), (96_000, 48_000), (48_000, 44_100), (192_000, 44_100), (22_050, 48_000), (44_100, 47_999)]
+        {
             let x = sine(1000.0, outer as f32, outer as usize / 2);
             let mut bridge = RateBridge::new(outer, inner);
             let y: Vec<f32> = x.iter().map(|&v| bridge.process(v, |s| s)).collect();

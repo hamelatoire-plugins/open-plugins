@@ -18,21 +18,20 @@ path = "src/main.rs"
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 nice-plug-egui = { workspace = true }
 convolution = { workspace = true }
+nam = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 
-# Reads .nam model files, which are JSON (MIT/Apache-2.0).
-serde_json = "1"
-# The FFTs of the cabinet IR's partitioned convolution (MIT/Apache-2.0).
+# The tuner's pitch detection (MIT/Apache-2.0).
 realfft = "3"
-# Reads the cabinet IR WAV files (Apache-2.0).
-hound = "3"
 # The file dialog that picks a model or an IR (MIT). On Linux it uses the XDG desktop portal.
 # Its Wayland feature only parents dialogs to Wayland windows, and plugin windows are X11, so
 # it's off: it would need libwayland-dev to build.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 
 [dev-dependencies]
+# Builds small models for the tests (MIT/Apache-2.0).
+serde_json = "1"
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 

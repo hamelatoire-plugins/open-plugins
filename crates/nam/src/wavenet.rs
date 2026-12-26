@@ -70,7 +70,12 @@ fn uints(v: &Value) -> Option<Vec<usize>> {
 }
 
 /// A setting that's either one value for every layer or an array with one per layer.
-fn per_layer<T: Clone>(v: Option<&Value>, n: usize, what: &str, parse: impl Fn(&Value) -> Result<T, String>) -> Result<Option<Vec<T>>, String> {
+fn per_layer<T: Clone>(
+    v: Option<&Value>,
+    n: usize,
+    what: &str,
+    parse: impl Fn(&Value) -> Result<T, String>,
+) -> Result<Option<Vec<T>>, String> {
     match v {
         None => Ok(None),
         Some(Value::Array(items)) => {
@@ -109,8 +114,8 @@ impl ArrayConfig {
             (None, Some(k)) => vec![k.as_u64().ok_or("kernel_size isn't a number")? as usize; n],
             _ => return Err("the layer array needs one of kernel_size and kernel_sizes".to_owned()),
         };
-        let activations = per_layer(v.get("activation"), n, "activation", Activation::from_json)?
-            .ok_or("the layer array has no activation")?;
+        let activations =
+            per_layer(v.get("activation"), n, "activation", Activation::from_json)?.ok_or("the layer array has no activation")?;
 
         let (gating, secondary) = if let Some(modes) = per_layer(v.get("gating_mode"), n, "gating_mode", gating_from)? {
             let given = per_layer(v.get("secondary_activation"), n, "secondary_activation", Activation::from_json)?;
@@ -137,12 +142,7 @@ impl ArrayConfig {
                 uint_or(h, "head_dilation", 1),
                 h.get("bias").and_then(Value::as_bool).ok_or("the head has no bias setting")?,
             ),
-            None => (
-                uint(v, "head_size")?,
-                1,
-                1,
-                v.get("head_bias").and_then(Value::as_bool).ok_or("the layer array has no head_bias")?,
-            ),
+            None => (uint(v, "head_size")?, 1, 1, v.get("head_bias").and_then(Value::as_bool).ok_or("the layer array has no head_bias")?),
         };
 
         let layer1x1 = match v.get("layer1x1") {
@@ -433,6 +433,7 @@ struct PostHead {
     buffers: Vec<Vec<f32>>,
 }
 
+/// A WaveNet: stacks of dilated convolutions whose skip outputs make the sound.
 #[derive(Clone)]
 pub struct WaveNet {
     arrays: Vec<LayerArray>,
@@ -444,6 +445,7 @@ pub struct WaveNet {
 }
 
 impl WaveNet {
+    /// Builds it from the file's config and weights.
     pub fn new(config: &Value, weights: &[f32]) -> Result<Self, String> {
         if config.get("condition_dsp").is_some_and(|c| !c.is_null()) {
             return Err("models with a condition DSP aren't supported yet".to_owned());

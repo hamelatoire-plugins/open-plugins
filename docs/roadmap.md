@@ -36,9 +36,10 @@ Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channe
 
 ## 4. The pedalboard and what it copies from
 
+Done: `crates/nam` (open-nam-player, open-bass-pedalboard).
+
 - [ ] open-guitar-tuner (moved) → `crates/pitch-detect`
 - [ ] open-bitcrusher (moved) → `crates/crusher`
-- [ ] open-nam-player (moved) → `crates/nam`
 - [ ] open-cabinet-simulator's `cabinet.rs` → `crates/cabinet`
 - [ ] open-bass-pedalboard (moved): point its copied files at the crates
 - [ ] `dsp.rs` (open-amp-drive, open-octaver, open-cabinet-simulator, open-bass-pedalboard) → one crate, with a listening check

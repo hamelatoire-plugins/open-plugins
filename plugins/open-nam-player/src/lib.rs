@@ -4,14 +4,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 mod editor;
-pub mod engine;
 pub mod loader;
-pub mod nam;
-pub mod resample;
 pub mod tone;
 pub mod tuner;
 
-use engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
+use nam::engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
 use loader::Loader;
 use tone::{Biquad, Coefficients, Gate, GATE_MAX_DB, GATE_OFF_DB, TONE_RANGE_DB};
 use tuner::Analyzer;
@@ -518,8 +515,8 @@ nice_export_vst3!(NamPlayer);
 
 #[cfg(test)]
 mod tests {
-    use super::engine::{block_for, CabEngine, Mailbox, ModelEngine};
-    use super::nam::NamFile;
+    use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
+    use nam::NamFile;
     use super::tone::{Biquad, Coefficients, Gate};
     use serde_json::json;
 

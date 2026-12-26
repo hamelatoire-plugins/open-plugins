@@ -3,9 +3,9 @@
 //! ADR 0006): it runs on nice-plug's background thread, or on the host's thread in `activate()`,
 //! and hands each engine over lock-free through a `Mailbox`.
 
-use crate::engine::{block_for, CabEngine, Mailbox, ModelEngine};
+use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
 use convolution::ir::{self, Ir};
-use crate::nam::{Metadata, NamFile};
+use nam::{Metadata, NamFile};
 use nice_plug::prelude::AtomicF32;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
