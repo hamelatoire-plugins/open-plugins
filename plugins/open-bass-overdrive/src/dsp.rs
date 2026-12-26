@@ -390,7 +390,9 @@ mod tests {
 
     #[test]
     fn magnitude_matches_the_measured_gain() {
-        for c in [Coeffs::low_shelf(48_000.0, 100.0, 9.0), Coeffs::peaking(48_000.0, 500.0, 0.8, -6.0), Coeffs::lowpass(48_000.0, 800.0, 2.0)] {
+        for c in
+            [Coeffs::low_shelf(48_000.0, 100.0, 9.0), Coeffs::peaking(48_000.0, 500.0, 0.8, -6.0), Coeffs::lowpass(48_000.0, 800.0, 2.0)]
+        {
             for f in [40.0, 500.0, 2_000.0] {
                 let measured = 20.0 * gain_at(c, 48_000.0, f).log10();
                 assert!((c.magnitude_db(48_000.0, f) - measured).abs() < 0.3, "{c:?} at {f}: {measured}");
