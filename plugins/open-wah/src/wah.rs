@@ -85,7 +85,11 @@ impl Svf2 {
 /// Flushes denormals to zero, and non-finite values too, so a bad state cannot linger.
 #[inline]
 fn flush(x: f32) -> f32 {
-    if x.is_finite() && x.abs() > 1e-20 { x } else { 0.0 }
+    if x.is_finite() && x.abs() > 1e-20 {
+        x
+    } else {
+        0.0
+    }
 }
 
 pub struct Wah {

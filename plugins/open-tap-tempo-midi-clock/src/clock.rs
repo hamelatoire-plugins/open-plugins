@@ -11,12 +11,7 @@ pub fn pulse_seconds(bpm: f64) -> f64 {
 /// at which the next pulse is due, measured from the block's start (it may be negative, meaning
 /// it is already past); `period` is the pulse length in samples. Calls `emit` once per pulse.
 /// Returns the sample of the next pulse after the block.
-pub fn pulses_in_block(
-    block_len: usize,
-    mut next_pulse: f64,
-    period: f64,
-    mut emit: impl FnMut(usize),
-) -> f64 {
+pub fn pulses_in_block(block_len: usize, mut next_pulse: f64, period: f64, mut emit: impl FnMut(usize)) -> f64 {
     while next_pulse < block_len as f64 {
         if next_pulse >= 0.0 {
             emit(next_pulse as usize);

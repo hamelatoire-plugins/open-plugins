@@ -88,24 +88,13 @@ impl Default for ScopeParams {
             persistence: FloatParam::new(
                 "Persistence",
                 150.0,
-                FloatRange::Skewed {
-                    min: 10.0,
-                    max: 3000.0,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: 10.0, max: 3000.0, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_step_size(1.0)
             .with_unit(" ms"),
-            zoom: FloatParam::new(
-                "Zoom",
-                0.0,
-                FloatRange::Linear {
-                    min: 0.0,
-                    max: scope::MAX_ZOOM_DB,
-                },
-            )
-            .with_step_size(0.5)
-            .with_unit(" dB"),
+            zoom: FloatParam::new("Zoom", 0.0, FloatRange::Linear { min: 0.0, max: scope::MAX_ZOOM_DB })
+                .with_step_size(0.5)
+                .with_unit(" dB"),
             auto_zoom: BoolParam::new("Auto Zoom", true),
             view: EnumParam::new("View", View::Scope),
         }
@@ -188,12 +177,7 @@ impl Plugin for ScopePlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Measuring only matters while someone can see the result. The monitor mode and the
         // gain always apply.
         let measure = self.editor_state.is_open();
@@ -201,8 +185,7 @@ impl Plugin for ScopePlugin {
 
         for mut samples in buffer.iter_samples() {
             let gain = self.params.output.smoothed.next();
-            let (Some(l), Some(r)) = (samples.get_mut(0).copied(), samples.get_mut(1).copied())
-            else {
+            let (Some(l), Some(r)) = (samples.get_mut(0).copied(), samples.get_mut(1).copied()) else {
                 continue;
             };
             // Non-finite input is silence.
@@ -230,21 +213,15 @@ impl Plugin for ScopePlugin {
 
 impl ClapPlugin for ScopePlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.stereo-scope";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A stereo scope with correlation, width and balance meters");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A stereo scope with correlation, width and balance meters");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Analyzer,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for ScopePlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireStrSc";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
 }
 
 nice_export_clap!(ScopePlugin);

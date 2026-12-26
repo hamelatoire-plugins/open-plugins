@@ -26,11 +26,7 @@ pub fn load_wav(path: &Path) -> Result<Sample, String> {
         (hound::SampleFormat::Float, _) => reader.samples::<f32>().collect::<Result<_, _>>().map_err(|e| e.to_string())?,
         (hound::SampleFormat::Int, bits) if (1..=32).contains(&bits) => {
             let scale = 1.0 / (1u64 << (bits - 1)) as f32;
-            reader
-                .samples::<i32>()
-                .map(|s| s.map(|v| v as f32 * scale))
-                .collect::<Result<_, _>>()
-                .map_err(|e| e.to_string())?
+            reader.samples::<i32>().map(|s| s.map(|v| v as f32 * scale)).collect::<Result<_, _>>().map_err(|e| e.to_string())?
         }
         (_, bits) => return Err(format!("{bits}-bit samples aren't supported")),
     };
@@ -53,7 +49,8 @@ pub fn save_wav(path: &Path, sample: &Sample, range: std::ops::Range<usize>, for
         Format::Pcm24 => (24, hound::SampleFormat::Int),
         Format::Float32 => (32, hound::SampleFormat::Float),
     };
-    let spec = hound::WavSpec { channels: sample.channels.len() as u16, sample_rate: sample.rate, bits_per_sample: bits, sample_format: fmt };
+    let spec =
+        hound::WavSpec { channels: sample.channels.len() as u16, sample_rate: sample.rate, bits_per_sample: bits, sample_format: fmt };
     let mut writer = hound::WavWriter::create(path, spec).map_err(|e| e.to_string())?;
     for i in range {
         for c in &sample.channels {

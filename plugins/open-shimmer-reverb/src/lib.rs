@@ -43,13 +43,9 @@ impl Default for ShimmerParams {
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
-            decay: FloatParam::new(
-                "Decay",
-                3.0,
-                FloatRange::Skewed { min: 0.2, max: 20.0, factor: FloatRange::skew_factor(-1.0) },
-            )
-            .with_unit(" s")
-            .with_value_to_string(formatters::v2s_f32_rounded(2)),
+            decay: FloatParam::new("Decay", 3.0, FloatRange::Skewed { min: 0.2, max: 20.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_unit(" s")
+                .with_value_to_string(formatters::v2s_f32_rounded(2)),
             low_cut: FloatParam::new(
                 "Low cut",
                 200.0,
@@ -129,12 +125,7 @@ impl Plugin for OpenShimmerReverb {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -155,12 +146,7 @@ impl ClapPlugin for OpenShimmerReverb {
         Some("A stereo shimmer reverb: each repeat of the tail is pitched up an octave, with the lows kept out of the loop");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Reverb,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenShimmerReverb {

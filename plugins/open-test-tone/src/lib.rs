@@ -57,45 +57,27 @@ impl Default for TestToneParams {
             frequency: FloatParam::new(
                 "Frequency",
                 55.0,
-                FloatRange::Skewed {
-                    min: MIN_HZ,
-                    max: MAX_HZ,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: MIN_HZ, max: MAX_HZ, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_unit(" Hz")
             .with_step_size(0.1),
             sweep_seconds: FloatParam::new(
                 "Sweep Time",
                 10.0,
-                FloatRange::Skewed {
-                    min: SWEEP_MIN_S,
-                    max: SWEEP_MAX_S,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: SWEEP_MIN_S, max: SWEEP_MAX_S, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_unit(" s")
             .with_step_size(0.1),
-            level: FloatParam::new(
-                "Level",
-                -18.0,
-                FloatRange::Linear {
-                    min: LEVEL_MIN_DB,
-                    max: LEVEL_MAX_DB,
-                },
-            )
-            .with_unit(" dB")
-            .with_step_size(0.1),
+            level: FloatParam::new("Level", -18.0, FloatRange::Linear { min: LEVEL_MIN_DB, max: LEVEL_MAX_DB })
+                .with_unit(" dB")
+                .with_step_size(0.1),
         }
     }
 }
 
 impl Default for TestToneGenerator {
     fn default() -> Self {
-        Self {
-            params: Arc::new(TestToneParams::default()),
-            generator: None,
-        }
+        Self { params: Arc::new(TestToneParams::default()), generator: None }
     }
 }
 
@@ -144,12 +126,7 @@ impl Plugin for TestToneGenerator {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Non-finite input is silence.
         for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
             if !sample.is_finite() {
@@ -185,16 +162,10 @@ impl Plugin for TestToneGenerator {
 
 impl ClapPlugin for TestToneGenerator {
     const CLAP_ID: &'static str = "com.hamelatoire.test-tone";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Sine, sweep, white and pink noise test sources");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Sine, sweep, white and pink noise test sources");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-        ClapFeature::Utility,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono, ClapFeature::Utility];
 }
 
 impl Vst3Plugin for TestToneGenerator {

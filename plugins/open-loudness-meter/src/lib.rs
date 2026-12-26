@@ -21,16 +21,8 @@ pub struct History {
 
 impl History {
     fn new() -> Self {
-        let ring = || {
-            (0..HISTORY_LEN)
-                .map(|_| AtomicF32::new(f32::NEG_INFINITY))
-                .collect()
-        };
-        Self {
-            momentary: ring(),
-            short_term: ring(),
-            written: AtomicUsize::new(0),
-        }
+        let ring = || (0..HISTORY_LEN).map(|_| AtomicF32::new(f32::NEG_INFINITY)).collect();
+        Self { momentary: ring(), short_term: ring(), written: AtomicUsize::new(0) }
     }
 }
 
@@ -87,9 +79,7 @@ impl Shared {
         store(&self.integrated, meter.integrated);
         store(&self.momentary_max, meter.momentary_max);
         store(&self.short_term_max, meter.short_term_max);
-        let (low, high) = meter
-            .range
-            .unwrap_or((f64::NEG_INFINITY, f64::NEG_INFINITY));
+        let (low, high) = meter.range.unwrap_or((f64::NEG_INFINITY, f64::NEG_INFINITY));
         store(&self.range_low, low);
         store(&self.range_high, high);
     }
@@ -206,31 +196,17 @@ pub const GAIN_RANGE_DB: f32 = 24.0;
 impl Default for LoudnessParams {
     fn default() -> Self {
         Self {
-            target: FloatParam::new(
-                "Target",
-                -14.0,
-                FloatRange::Linear {
-                    min: -36.0,
-                    max: 0.0,
-                },
-            )
-            .with_step_size(0.5)
-            .with_unit(" LUFS")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            target: FloatParam::new("Target", -14.0, FloatRange::Linear { min: -36.0, max: 0.0 })
+                .with_step_size(0.5)
+                .with_unit(" LUFS")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             scale: EnumParam::new("Scale", Scale::Ebu9).non_automatable(),
             units: EnumParam::new("Units", Units::Relative).non_automatable(),
-            gain: FloatParam::new(
-                "Output gain",
-                0.0,
-                FloatRange::Linear {
-                    min: -GAIN_RANGE_DB,
-                    max: GAIN_RANGE_DB,
-                },
-            )
-            .with_step_size(0.01)
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_unit(" dB")
-            .with_value_to_string(formatters::v2s_f32_rounded(2)),
+            gain: FloatParam::new("Output gain", 0.0, FloatRange::Linear { min: -GAIN_RANGE_DB, max: GAIN_RANGE_DB })
+                .with_step_size(0.01)
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(2)),
             reset_on_play: BoolParam::new("Reset on play", true).non_automatable(),
         }
     }
@@ -286,10 +262,7 @@ impl Plugin for LoudnessMeter {
         buffer_config: &BufferConfig,
         _context: &mut impl ActivateContext<Self>,
     ) -> bool {
-        let channels = audio_io_layout
-            .main_input_channels
-            .map_or(2, |c| c.get() as usize)
-            .min(2);
+        let channels = audio_io_layout.main_input_channels.map_or(2, |c| c.get() as usize).min(2);
         self.meter = Some(Meter::new(buffer_config.sample_rate, channels));
         self.shared.channels.store(channels, Ordering::Relaxed);
         self.shared.clear();
@@ -303,12 +276,7 @@ impl Plugin for LoudnessMeter {
         self.shared.clear();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(meter) = self.meter.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -341,26 +309,16 @@ impl Plugin for LoudnessMeter {
 
 impl ClapPlugin for LoudnessMeter {
     const CLAP_ID: &'static str = "com.hamelatoire.loudness";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("An EBU R128 loudness meter with true peak and loudness range");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("An EBU R128 loudness meter with true peak and loudness range");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Analyzer,
-        ClapFeature::Utility,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Utility, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for LoudnessMeter {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireLoudn";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
-        Vst3SubCategory::Fx,
-        Vst3SubCategory::Analyzer,
-        Vst3SubCategory::Tools,
-    ];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(LoudnessMeter);
