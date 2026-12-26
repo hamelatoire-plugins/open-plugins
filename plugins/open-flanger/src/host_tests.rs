@@ -5,7 +5,7 @@
 //! settings and the transport at the block's first sample, then one call per sample frame.
 
 use crate::flanger::{BlockSettings, Flanger, Mode, SampleSettings, Sweep};
-use crate::lfo::{Division, Rate, Shape, Transport};
+use lfo::{Division, Rate, Shape, Transport};
 
 const SR: f32 = 48_000.0;
 const BLOCKS: [usize; 9] = [1, 7, 64, 100, 441, 480, 512, 1024, 4096];

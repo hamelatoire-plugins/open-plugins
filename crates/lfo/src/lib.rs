@@ -1,11 +1,13 @@
-//! The LFO: its shape, its rate in Hz or locked to the host's tempo, and the phase it runs at
-//! (ADR 0005). Adapted from Open Chorus.
+//! The LFO of Open Chorus, Open Vibrato, Open Flanger and Open Phaser: its shape, its rate in Hz or
+//! locked to the host's tempo, and the phase it runs at. It began in Open Auto Filter, which keeps
+//! its own version.
 //!
 //! The phase goes from 0 to 1 over one cycle. Each shape is -1 to 1, starting at its middle
-//! and rising.
+//! and rising. Nothing here allocates.
 
 use std::f64::consts::TAU;
 
+/// The curve the LFO follows over one cycle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     Sine,
@@ -82,13 +84,15 @@ impl Division {
     }
 }
 
-/// The tempo to use when the host doesn't give one.
+/// The tempo to use when the host doesn't give one, in beats per minute.
 pub const DEFAULT_TEMPO: f64 = 120.0;
 
 /// How fast the LFO runs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Rate {
+    /// Free-running, in cycles per second.
     Hz(f32),
+    /// One cycle per note length, at the host's tempo.
     Sync(Division),
 }
 
@@ -96,11 +100,14 @@ pub enum Rate {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Transport {
     pub playing: bool,
+    /// In beats per minute.
     pub tempo: Option<f64>,
+    /// The song position in beats (quarter notes).
     pub pos_beats: Option<f64>,
 }
 
 impl Transport {
+    /// The host's tempo in beats per minute, or `DEFAULT_TEMPO` if it is missing or unusable.
     pub fn tempo(&self) -> f64 {
         self.tempo.filter(|t| t.is_finite() && *t > 0.0).unwrap_or(DEFAULT_TEMPO)
     }
@@ -152,10 +159,12 @@ impl Lfo {
         phase
     }
 
+    /// The phase of the next sample, 0 to 1.
     pub fn phase(&self) -> f64 {
         self.phase
     }
 
+    /// Goes back to phase 0, as if the transport had never started.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -164,6 +173,11 @@ impl Lfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use nice_assert_no_alloc::{assert_no_alloc, AllocDisabler};
+
+    /// Aborts the test when code inside `assert_no_alloc` allocates.
+    #[global_allocator]
+    static ALLOCATOR: AllocDisabler = AllocDisabler;
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9
@@ -264,6 +278,24 @@ mod tests {
             lfo.begin_block(Rate::Hz(1.0), &playing, retrigger, 48_000.0);
             assert!(lfo.phase() > 0.0);
         }
+    }
+
+    #[test]
+    fn processing_never_allocates() {
+        let playing = Transport { playing: true, tempo: Some(97.0), pos_beats: Some(3.25) };
+        let mut lfo = Lfo::default();
+        assert_no_alloc(|| {
+            for rate in [Rate::Hz(0.7), Rate::Sync(Division::EighthTriplet)] {
+                for transport in [Transport::default(), playing] {
+                    lfo.begin_block(rate, &transport, true, 48_000.0);
+                    for _ in 0..512 {
+                        let phase = lfo.advance();
+                        std::hint::black_box(shape_value(Shape::Sine, phase) + shape_value(Shape::Triangle, phase));
+                    }
+                }
+            }
+            lfo.reset();
+        });
     }
 
     #[test]

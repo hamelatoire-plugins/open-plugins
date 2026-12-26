@@ -6,7 +6,7 @@
 
 use crate::analogue::BucketBrigade;
 use crate::delay::{flush, DelayLine, HighPass, OnePoleLowPass};
-use crate::lfo::{shape_value, Lfo, Rate, Shape, Transport};
+use lfo::{shape_value, Lfo, Rate, Shape, Transport};
 
 pub const MAX_CHANNELS: usize = 2;
 pub const MAX_VOICES: usize = 4;
@@ -416,7 +416,7 @@ impl Chorus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lfo::Division;
+    use lfo::Division;
 
     const SR: f32 = 48_000.0;
 

@@ -7,7 +7,7 @@
 //! ones, so the output must not depend on where the blocks fall.
 
 use crate::chorus::{BlockSettings, Character, Chorus, Mode, SampleSettings, MAX_CHANNELS};
-use crate::lfo::{Division, Rate, Transport};
+use lfo::{Division, Rate, Transport};
 
 const SR: f32 = 48_000.0;
 const TEMPO: f64 = 120.0;

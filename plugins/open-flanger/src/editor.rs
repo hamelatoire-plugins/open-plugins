@@ -1,6 +1,6 @@
 use crate::accessibility::key_step;
 use crate::flanger::{magnitude, reference_delay_ms, MAX_CHANNELS};
-use crate::lfo::shape_value;
+use lfo::shape_value;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::update_check::{self, Notice, Updates};
 use crate::user_presets::{Factory, PresetMenu};

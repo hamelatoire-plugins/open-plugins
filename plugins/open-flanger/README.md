@@ -65,7 +65,7 @@ samples, so the notches glide without zipper noise. In Through-zero mode a secon
 reference tap reads the middle of the sweep and the wet signal is the average of the two, so
 the swept tap passes it without the dry signal ever being delayed. The wet signal goes back
 into the line through a one-pole high-cut and a soft clip, then is mixed with the dry signal.
-[`src/delay.rs`](src/delay.rs) and [`src/lfo.rs`](src/lfo.rs) are the building blocks, each
+[`src/delay.rs`](src/delay.rs) and [`crates/lfo`](../../crates/lfo/src/lib.rs) are the building blocks, each
 with its own tests; [`src/flanger.rs`](src/flanger.rs) wires them together, and its `magnitude`
 draws the response view. Nothing is allocated on the audio thread.
 
