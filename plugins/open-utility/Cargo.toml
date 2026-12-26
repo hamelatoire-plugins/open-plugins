@@ -22,3 +22,5 @@ egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
 
+[dev-dependencies]
+conformance = { workspace = true }
