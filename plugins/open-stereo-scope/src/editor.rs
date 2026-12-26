@@ -238,14 +238,14 @@ impl NiceEguiApp for ScopeEditor {
 
         ui.ctx().request_repaint();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
-        state.update_scope(&shared, &params, dt);
-        state.update_meters(&shared, dt);
+        state.update_scope(shared, params, dt);
+        state.update_meters(shared, dt);
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, setter, &params, state);
+                top_bar(ui, setter, params, state);
                 ui.add_space(6.0);
-                knobs(ui, setter, &params);
+                knobs(ui, setter, params);
                 ui.add_space(8.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -255,7 +255,7 @@ impl NiceEguiApp for ScopeEditor {
                 let bars_height = 92.0;
                 let scope_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.bottom() - bars_height - 8.0));
                 let bars_rect = Rect::from_min_max(Pos2::new(left.left(), scope_rect.bottom() + 8.0), left.max);
-                scope_panel(ui, scope_rect, &params, state);
+                scope_panel(ui, scope_rect, params, state);
                 bars(ui, bars_rect, state);
                 meters(ui, meters_rect, state);
             });
