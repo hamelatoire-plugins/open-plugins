@@ -15,7 +15,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `nam` | `nam/`, `resample.rs`, `engine.rs` | Open NAM Player, Open Bass Pedalboard |
 | `convolution` | `convolver.rs`, `ir.rs`, `filters.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard |
-| `dynamics` | `dynamics/detector.rs`, `dynamics/gain_computer.rs` | Open Compressor, Open Multiband Compressor, Open Channel Strip |
+| `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `cabinet` | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `lfo`, `hilbert`, `crossover`, `notes`, … | the smaller pairs | two plugins each |
 

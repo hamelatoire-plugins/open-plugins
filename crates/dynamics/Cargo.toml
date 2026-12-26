@@ -1,0 +1,11 @@
+[package]
+name = "dynamics"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "The compressors' level detector, stereo link and gain computer (ADR 0005)."
+
+[dev-dependencies]
+nice-assert-no-alloc = { workspace = true }

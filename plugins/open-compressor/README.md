@@ -49,7 +49,8 @@ external one) passes the optional high-pass filter, the detector measures its le
 RMS over 10 ms), the stereo link blends the channels' levels, the gain computer's soft-knee
 curve turns the level into a gain reduction, and the attack and release smooth that gain
 reduction before it's applied to the audio, delayed by the lookahead. Each of those steps is
-its own module in [`src/dynamics/`](src/dynamics) with its own tests;
+its own module in [`src/dynamics/`](src/dynamics) or the family's shared
+`crates/dynamics`, with its own tests;
 [`src/compressor.rs`](src/compressor.rs) wires them together. Everything is allocated before
 playback starts, so the audio thread never allocates.
 

@@ -17,7 +17,7 @@ pub mod strip;
 pub mod update_check;
 pub mod user_presets;
 
-use dynamics::{gain_to_db, FLOOR_DB};
+use crate::dynamics::{gain_to_db, FLOOR_DB};
 use gate::GateSettings;
 use colour::Character;
 use strip::{Band, CompressorSettings, Order, Settings, Strip, BANDS, MAX_CHANNELS};

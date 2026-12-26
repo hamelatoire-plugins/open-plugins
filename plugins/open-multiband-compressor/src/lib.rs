@@ -13,9 +13,9 @@ pub mod spectrum;
 pub mod user_presets;
 
 use crossover::{BANDS, MAX_FREQ, MIN_FREQ, SPLITS};
-use dynamics::detector::Detection;
-use dynamics::gain_computer::GainComputer;
-use dynamics::{gain_to_db, FLOOR_DB};
+use crate::dynamics::detector::Detection;
+use crate::dynamics::gain_computer::GainComputer;
+use crate::dynamics::{gain_to_db, FLOOR_DB};
 use multiband::{BandSettings, MultibandCompressor, Settings, MAX_CHANNELS};
 use spectrum::SpectrumAnalyzer;
 

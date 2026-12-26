@@ -6,7 +6,7 @@ status: accepted (built)
 
 The compressor measures the sidechain, not its own output (feed-forward), and works in decibels from the detector on: sidechain → high-pass filter → level detector (dB) → stereo link → gain computer → attack and release → gain applied to the (delayed) audio. The attack and release smooth the gain reduction itself, after the gain computer, rather than the level before it (the "smooth, decoupled" design in Giannoulis, Massberg and Reiss, "Digital Dynamic Range Compressor Design", JAES 2012). The gain computer is their soft-knee curve, so the transfer curve the editor draws is exactly the one applied.
 
-Each block is its own module in `src/dynamics/` with its own tests: `detector.rs`, `gain_computer.rs`, `envelope.rs`, `filter.rs` and `delay.rs`. `src/compressor.rs` only wires them together. The family's limiter, gate and de-esser follow the same ideas, so the blocks are written to be copied into them as they are.
+Each block is its own module with its own tests: `detector.rs` and `gain_computer.rs` in `crates/dynamics`, which the family's compressors share (root ADR 0005), and `envelope.rs`, `filter.rs` and `delay.rs` in `src/dynamics/`. `src/compressor.rs` only wires them together. The family's limiter, gate and de-esser follow the same ideas, so the blocks are written to be used on their own.
 
 ## Considered Options
 

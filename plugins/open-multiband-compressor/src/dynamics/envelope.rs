@@ -4,14 +4,7 @@
 //! "smooth, decoupled" design in ADR 0003). A time constant `τ` here means a step reaches
 //! `1 - 1/e`, about 63 %, of the way to its target after `τ`.
 
-/// The one-pole coefficient for a time constant, at a sample rate. Zero for no smoothing.
-pub fn coefficient(time_ms: f32, sample_rate: f32) -> f32 {
-    if time_ms <= 0.0 {
-        0.0
-    } else {
-        (-1.0 / (time_ms * 0.001 * sample_rate)).exp()
-    }
-}
+use ::dynamics::coefficient;
 
 /// Auto release's fast stage, which recovers from short peaks.
 pub const AUTO_FAST_RELEASE_MS: f32 = 50.0;
