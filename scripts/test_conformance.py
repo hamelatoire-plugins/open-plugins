@@ -10,7 +10,6 @@ CONFORMS = re.compile(r"^#\[cfg\(test\)\]\nconformance::conforms!\(\w+", re.M)
 # The plugins that don't run it yet. Take one off in the pull request that adds its test. Only a
 # plugin's move adds one, because a move changes no code (ADR 0006).
 NOT_YET = """
-open-bass-pedalboard
 open-formant-shifter
 """.split()
 

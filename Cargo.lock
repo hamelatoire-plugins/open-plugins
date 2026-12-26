@@ -388,6 +388,7 @@ name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
  "cabinet",
+ "conformance",
  "convolution",
  "crusher",
  "dirs 7.0.0",
