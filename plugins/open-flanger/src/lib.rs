@@ -9,7 +9,6 @@ mod editor;
 pub mod flanger;
 #[cfg(test)]
 mod host_tests;
-pub mod lfo;
 pub mod presets;
 pub mod update_check;
 pub mod user_presets;

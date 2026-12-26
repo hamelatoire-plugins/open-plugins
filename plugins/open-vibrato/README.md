@@ -53,7 +53,7 @@ sweep the LFO moves up and down, using 4-point Hermite interpolation between sam
 delay glides without zipper noise. A shrinking delay plays the signal faster and a growing one
 slower, which is the pitch change. The sweep is `(2^(cents/1200) - 1) / (k * rate)` (with `k`
 of π for the sine and 2 for the triangle), capped at 40 ms. [`src/delay.rs`](src/delay.rs) and
-[`src/lfo.rs`](src/lfo.rs) are the building blocks, each with its own tests;
+[`crates/lfo`](../../crates/lfo/src/lib.rs) are the building blocks, each with its own tests;
 [`src/vibrato.rs`](src/vibrato.rs) wires them together. Nothing is allocated on the audio thread.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in

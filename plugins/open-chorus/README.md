@@ -63,7 +63,7 @@ moves up from the Delay knob by up to the Depth, using 4-point Hermite interpola
 samples, so the delay can glide smoothly without zipper noise. The voices are summed (scaled so
 adding voices doesn't make it much louder), part of their average is fed back into the delay
 line through a one-pole high-cut, and the sum goes through the low cut and width before the
-mix. [`src/delay.rs`](src/delay.rs) and [`src/lfo.rs`](src/lfo.rs) are the building blocks,
+mix. [`src/delay.rs`](src/delay.rs) and [`crates/lfo`](../../crates/lfo/src/lib.rs) are the building blocks,
 each with its own tests; [`src/chorus.rs`](src/chorus.rs) wires them together. Nothing is
 allocated on the audio thread.
 

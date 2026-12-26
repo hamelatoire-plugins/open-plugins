@@ -26,6 +26,7 @@ conformance = { path = "crates/conformance" }
 crossover = { path = "crates/crossover" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
+lfo = { path = "crates/lfo" }
 
 [profile.release]
 lto = "thin"
