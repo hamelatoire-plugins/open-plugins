@@ -581,6 +581,9 @@ nice_export_clap!(EqPlugin);
 nice_export_vst3!(EqPlugin);
 
 #[cfg(test)]
+conformance::conforms!(EqPlugin);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

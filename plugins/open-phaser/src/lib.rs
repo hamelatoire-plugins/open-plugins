@@ -485,6 +485,9 @@ nice_export_clap!(OpenPhaser);
 nice_export_vst3!(OpenPhaser);
 
 #[cfg(test)]
+conformance::conforms!(OpenPhaser);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

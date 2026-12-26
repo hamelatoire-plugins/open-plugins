@@ -559,6 +559,9 @@ nice_export_clap!(GatePlugin);
 nice_export_vst3!(GatePlugin);
 
 #[cfg(test)]
+conformance::conforms!(GatePlugin);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -656,26 +659,6 @@ mod tests {
         }
         set_plain(&params.threshold, -33.3);
         assert!(presets::current(&params).is_none());
-    }
-
-    /// clap-validator's `param-conversions`: every parameter reads back what it shows.
-    #[test]
-    fn every_parameter_reads_back_its_own_text() {
-        let params = GateParams::default();
-        for (id, ptr, _) in params.param_map() {
-            for step in 0..=200 {
-                let normalized = step as f32 / 200.0;
-                // SAFETY: the parameters outlive the call.
-                let (text, back) = unsafe {
-                    let text = ptr.normalized_value_to_string(normalized, true);
-                    (text.clone(), ptr.string_to_normalized_value(&text))
-                };
-                let back = back.unwrap_or_else(|| panic!("{id}: can't read back {text:?}"));
-                // Shown values are rounded, so compare what they show.
-                let again = unsafe { ptr.normalized_value_to_string(back, true) };
-                assert_eq!(again, text, "{id}");
-            }
-        }
     }
 
     #[test]

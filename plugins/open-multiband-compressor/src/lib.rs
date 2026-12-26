@@ -538,6 +538,9 @@ nice_export_clap!(OpenMultibandCompressor);
 nice_export_vst3!(OpenMultibandCompressor);
 
 #[cfg(test)]
+conformance::conforms!(OpenMultibandCompressor);
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
