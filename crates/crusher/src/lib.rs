@@ -293,6 +293,7 @@ impl Crusher {
     }
 
     /// Processes one frame of up to two channels in place, and returns what the display shows.
+    /// Non-finite input is silence.
     pub fn process(&mut self, settings: &Settings, frame: &mut [f32]) -> Tap {
         self.follow_bits(settings);
         let take = self.clock(settings);
@@ -316,7 +317,7 @@ impl Crusher {
         let count = frame.len().min(2);
         let mut tap = Tap::default();
         for (sample, channel) in frame.iter_mut().zip(self.channels.iter_mut()) {
-            let dry = *sample;
+            let dry = if sample.is_finite() { *sample } else { 0.0 };
             let driven = dry as f64 * drive;
             let steeper = channel.steep.process(&self.steep_filter, driven);
             let filtered = channel.pre.process(&self.filter, lerp(driven, steeper, steep));
@@ -355,9 +356,9 @@ pub struct PeakMeter {
 }
 
 impl PeakMeter {
-    /// Counts one frame.
+    /// Counts one frame. Non-finite samples count as silence.
     pub fn push(&mut self, frame: &[f32]) {
-        for (peak, sample) in self.peaks.iter_mut().zip(frame) {
+        for (peak, sample) in self.peaks.iter_mut().zip(frame).filter(|(_, sample)| sample.is_finite()) {
             *peak = peak.max(sample.abs());
         }
     }
@@ -408,6 +409,20 @@ mod tests {
         }
         runs.remove(0);
         runs
+    }
+
+    #[test]
+    fn non_finite_input_is_silence_and_the_sound_comes_back() {
+        let settings =
+            Settings { pre_filter: true, steep_filter: true, post_filter: true, dc_blocker: true, mix: 0.5, ..Settings::default() };
+        let input = |broken: f32| (0..4_800).map(move |i| if i == 100 { broken } else { (i as f32 * 0.05).sin() });
+        let silent = run(&mut crusher(48_000.0, &settings), &settings, input(0.0));
+        for broken in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(run(&mut crusher(48_000.0, &settings), &settings, input(broken)), silent);
+            let mut meter = PeakMeter::default();
+            meter.push(&[broken, 0.5]);
+            assert_eq!(meter.take(), [0.0, 0.5]);
+        }
     }
 
     #[test]

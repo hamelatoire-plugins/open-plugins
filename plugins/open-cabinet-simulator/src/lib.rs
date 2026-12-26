@@ -237,11 +237,11 @@ impl Plugin for CabinetPlugin {
             let mix = self.params.mix.smoothed.next();
             let gain = util::db_to_gain(self.params.level.smoothed.next());
             for (i, sample) in samples.iter_mut().enumerate().take(2) {
-                if !on {
-                    continue;
-                }
+                // Non-finite input is silence, on or off.
                 if !sample.is_finite() {
                     *sample = 0.0;
+                }
+                if !on {
                     continue;
                 }
                 let dry = *sample;
@@ -274,3 +274,6 @@ impl Vst3Plugin for CabinetPlugin {
 
 nice_export_clap!(CabinetPlugin);
 nice_export_vst3!(CabinetPlugin);
+
+#[cfg(test)]
+conformance::conforms!(CabinetPlugin);

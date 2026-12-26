@@ -388,6 +388,7 @@ name = "bass-pedalboard"
 version = "0.1.0"
 dependencies = [
  "cabinet",
+ "conformance",
  "convolution",
  "crusher",
  "dirs 7.0.0",
@@ -821,6 +822,7 @@ dependencies = [
 name = "convolution_reverb"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "convolution",
  "egui",
  "nice-assert-no-alloc",
@@ -2006,6 +2008,7 @@ dependencies = [
 name = "ir_loader"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "convolution",
  "dirs 6.0.0",
  "egui",
@@ -2527,6 +2530,7 @@ dependencies = [
 name = "nam_player"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "convolution",
  "egui",
  "nam",
@@ -3166,6 +3170,7 @@ dependencies = [
 name = "octaver"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
  "pedal-blocks",
@@ -3206,6 +3211,7 @@ dependencies = [
 name = "open_amp_drive"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "egui",
  "nice-plug",
  "nice-plug-egui",
@@ -3244,6 +3250,7 @@ dependencies = [
 name = "open_bitcrusher"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "crusher",
  "dirs 6.0.0",
  "egui",
@@ -3260,6 +3267,7 @@ name = "open_cabinet_simulator"
 version = "0.1.0"
 dependencies = [
  "cabinet",
+ "conformance",
  "nice-plug",
  "pedal-blocks",
 ]
@@ -4713,6 +4721,7 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 name = "tuner"
 version = "0.1.0"
 dependencies = [
+ "conformance",
  "dirs 7.0.0",
  "egui",
  "nice-plug",

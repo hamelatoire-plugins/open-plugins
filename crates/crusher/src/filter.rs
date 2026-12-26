@@ -4,6 +4,10 @@
 
 use std::f64::consts::PI;
 
+/// A filter whose state is under this (-400 dB) is cleared, so it decays to exact silence. The
+/// state is `f64`, but its output becomes an `f32`, where a longer tail would be subnormal.
+const SILENCE: f64 = 1e-20;
+
 /// A two-pole low pass, as a topology-preserving-transform state variable filter (Simper). Its
 /// cutoff can move every sample without zipper noise or instability, which the anti-alias
 /// filter needs since it follows the rate knob.
@@ -37,6 +41,10 @@ impl Svf {
         let v2 = self.ic2 + c.a2 * self.ic1 + c.a3 * v3;
         self.ic1 = 2.0 * v1 - self.ic1;
         self.ic2 = 2.0 * v2 - self.ic2;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.ic1.abs() < SILENCE && self.ic2.abs() < SILENCE {
+            *self = Self::default();
+        }
         v2
     }
 }
@@ -141,7 +149,7 @@ impl DcBlocker {
     pub fn process(&mut self, pole: f64, x: f64) -> f64 {
         let y = x - self.x1 + pole * self.y1;
         self.x1 = x;
-        self.y1 = y;
+        self.y1 = if y.abs() < SILENCE { 0.0 } else { y };
         y
     }
 
@@ -202,6 +210,20 @@ mod tests {
         // 48 dB per octave: one octave up is about -48 dB, twice what the four-pole gives.
         assert!(steep_gain_at(1000.0, 2000.0) < 0.005);
         assert!(gain_at(1000.0, 2000.0) > 0.05);
+    }
+
+    #[test]
+    fn the_filters_decay_to_silence_and_not_to_subnormals() {
+        let (c, steep_c) = (LowPassCoefficients::new(100.0, RATE), SteepLowPassCoefficients::new(100.0, RATE));
+        let (mut low, mut steep, mut dc) = (LowPass::default(), SteepLowPass::default(), DcBlocker::default());
+        let pole = DcBlocker::pole(RATE);
+        let mut last = [1.0; 3];
+        for i in 0..240_000 {
+            let x = if i == 0 { 1.0 } else { 0.0 };
+            last = [low.process(&c, x), steep.process(&steep_c, x), dc.process(pole, x)].map(|y| y as f32);
+            assert!(last.iter().all(|y| !y.is_subnormal()), "{last:?} at {i}");
+        }
+        assert_eq!(last, [0.0; 3]);
     }
 
     #[test]

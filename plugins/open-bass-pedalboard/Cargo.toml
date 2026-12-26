@@ -41,6 +41,7 @@ dirs = "7"
 ureq = "3"
 
 [dev-dependencies]
+conformance = { workspace = true }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 # The listening render (examples/listen.rs, ADR 0067) checks each DI file's SHA-256 against the

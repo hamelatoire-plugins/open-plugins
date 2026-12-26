@@ -29,3 +29,6 @@ dirs = "6"
 # The opt-in update check (ADR 0017): one GET of a small file on GitHub, only if the user turns
 # it on. MIT OR Apache-2.0, with rustls.
 ureq = "3"
+
+[dev-dependencies]
+conformance = { workspace = true }
