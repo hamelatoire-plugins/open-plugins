@@ -150,7 +150,14 @@ impl Plugin for TestToneGenerator {
         _aux: &mut AuxiliaryBuffers,
         _context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
-        // Off is a bit-exact bypass: the buffer is not touched at all.
+        // Non-finite input is silence.
+        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
+            if !sample.is_finite() {
+                *sample = 0.0;
+            }
+        }
+
+        // Off is a bit-exact bypass: nothing else touches the buffer.
         if !self.params.on.value() {
             return ProcessStatus::Normal;
         }
