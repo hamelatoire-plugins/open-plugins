@@ -1,6 +1,5 @@
 use crate::accessibility::{arrow_steps, hold_arrow_keys};
 use crate::notes::{self, Tuning};
-use crate::update_check::{self, Notice, Updates};
 use crate::{Shared, TunerParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -9,6 +8,7 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// Within this many cents a string counts as in tune (green). The fit's readout is good to a tenth
 /// of a cent (ADR 0019), so the in-tune band is that tight.
@@ -21,7 +21,6 @@ const HOLD_SECONDS: f64 = 1.5;
 const STROBE_PX_PER_CENT: f32 = 6.0;
 /// The row under the strings, for the update menu (ADR 0015).
 const FOOTER_HEIGHT: f32 = 24.0;
-const UPDATE_MENU_WIDTH: f32 = 170.0;
 /// The A4 range the reference control allows, in Hz.
 const REFERENCE_RANGE: std::ops::RangeInclusive<f32> = 415.0..=466.0;
 
@@ -39,7 +38,6 @@ const RED: Color32 = Color32::from_rgb(240, 96, 86);
 const DIM: Color32 = Color32::from_rgb(115, 127, 143);
 /// Text on the segment, where LABEL falls short of 4.5:1 (ADR 0017).
 const IDLE: Color32 = Color32::from_rgb(170, 180, 194);
-const WARM: Color32 = Color32::from_rgb(255, 196, 70);
 
 /// What the display remembers between frames.
 #[derive(Default)]
@@ -61,6 +59,8 @@ fn cents_color(cents: f32) -> Color32 {
     }
 }
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-guitar-tuner", name: "OpenGuitarTuner", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(540.0, 390.0);
 
 pub type Editor = EguiEditor<TunerEditor>;
@@ -83,7 +83,7 @@ pub fn create(
             shared,
             gui: None,
             view: View::default(),
-            updates: Updates::new(),
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -482,42 +482,8 @@ fn footer(ui: &mut egui::Ui, updates: &mut Updates) {
     ui.allocate_ui_with_layout(
         Vec2::new(ui.available_width(), FOOTER_HEIGHT),
         egui::Layout::right_to_left(egui::Align::Center),
-        |ui| update_menu(ui, updates),
+        |ui| updates.menu(ui),
     );
-}
-
-/// The update menu (ADR 0015): the notice when a newer release is out, and the opt-in setting.
-/// The text says exactly what is sent. Nothing is downloaded or installed.
-fn update_menu(ui: &mut egui::Ui, updates: &mut Updates) {
-    let notice: Option<Notice> = updates.visible();
-    // A new release lights the menu's text, so the notice doesn't look like the idle menu.
-    let label = match &notice {
-        Some(_) => RichText::new("New version").color(WARM).strong(),
-        None => RichText::new("Updates").color(LABEL),
-    };
-    egui::ComboBox::from_id_salt("update-menu")
-        .width(UPDATE_MENU_WIDTH)
-        .selected_text(label)
-        .show_ui(ui, |ui| {
-            if let Some(n) = &notice {
-                ui.label(format!("{} is out.", n.tag));
-                if ui.button("Open release page").clicked() {
-                    update_check::open_release_page(&n.url);
-                }
-                if ui.button("Skip this version").clicked() {
-                    updates.skip(&n.tag);
-                }
-                if ui.button("Dismiss").clicked() {
-                    updates.dismiss();
-                }
-                ui.separator();
-            }
-            let mut on = updates.state.enabled;
-            if ui.checkbox(&mut on, "Check for updates").changed() {
-                updates.set_enabled(on);
-            }
-            ui.label(RichText::new("Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.").small());
-        });
 }
 
 fn level_meter(painter: &egui::Painter, rect: Rect, level_db: f32) {

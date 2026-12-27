@@ -3,7 +3,8 @@ use crate::eq::BANDS;
 use crate::filter::{design, response_db_at_w, warp};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ};
-use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, UiBuilder, Vec2};
+use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, UiBuilder, Vec2, WidgetInfo};
+use look::{choice, panel, set, title, turn_with_keys, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -12,16 +13,10 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use user_presets::{Factory, PresetMenu};
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
-const GRID: Color32 = Color32::from_rgb(38, 46, 57);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
 const CURVE: Color32 = Color32::from_rgb(255, 214, 120);
 const PRE: Color32 = Color32::from_rgb(110, 120, 135);
-/// The simple view's warning about hidden settings.
-const WARNING: Color32 = Color32::from_rgb(240, 130, 70);
 
 /// One colour per band.
 const BAND_COLORS: [Color32; BANDS] = [
@@ -61,13 +56,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<EqParams>, shared:
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        EqEditor {
-            presets: PresetMenu::new(EqPlugin::NAME, EqPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
-            params,
-            shared,
-            gui: None,
-            state: State::default(),
-        },
+        EqEditor::new(params, shared),
     )
 }
 
@@ -129,11 +118,7 @@ impl NiceEguiApp for EqEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         self.presets.refresh();
         Ok(())
@@ -145,6 +130,23 @@ impl NiceEguiApp for EqEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl EqEditor {
+    fn new(params: Arc<EqParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            presets: PresetMenu::new(EqPlugin::NAME, EqPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: None,
+            state: State::default(),
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -178,12 +180,6 @@ impl NiceEguiApp for EqEditor {
     }
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
 fn combo<E: Enum + PartialEq + Copy + 'static>(
     ui: &mut egui::Ui,
     setter: &ParamSetter,
@@ -208,7 +204,7 @@ fn combo<E: Enum + PartialEq + Copy + 'static>(
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &EqParams, state: &mut State, presets: &mut PresetMenu) {
     let advanced = params.advanced_view.load(Ordering::Relaxed);
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN PARAMETRIC EQ").size(17.0).strong().color(Color32::from_gray(225)));
+        title(ui, &THEME, "OPEN PARAMETRIC EQ");
         ui.add_space(12.0);
         for (text, value, hover) in [
             (
@@ -218,12 +214,12 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &E
             ),
             ("ADVANCED", true, "Every control: also each band's slope and stereo placement, and the analyzer and graph range"),
         ] {
-            if ui.add_sized([74.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
+            if choice(ui, advanced == value, text, hover, 74.0).clicked() {
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
         ui.add_space(12.0);
-        ui.label(RichText::new("Preset").color(LABEL));
+        ui.label(RichText::new("Preset").color(THEME.label));
         let selected = current(params);
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected_index = selected.and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
@@ -233,11 +229,11 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &E
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let (meter, _) = ui.allocate_exact_size(Vec2::new(70.0, 22.0), Sense::hover());
             let text = if state.output_db <= -79.9 { "-inf".to_owned() } else { format!("{:.1}", state.output_db) };
-            let color = if state.output_db > -0.1 { Color32::from_rgb(255, 90, 80) } else { LABEL };
-            ui.painter().rect_filled(meter, 4.0, PANEL);
+            let color = if state.output_db > -0.1 { THEME.clip } else { THEME.label };
+            ui.painter().rect_filled(meter, 4.0, THEME.panel);
             ui.painter().text(meter.center(), Align2::CENTER_CENTER, text, FontId::monospace(13.0), color);
             let (field, _) = ui.allocate_exact_size(Vec2::new(150.0, 24.0), Sense::hover());
-            drag_field(ui, setter, &params.output, "Output", field, ACCENT);
+            drag_field(ui, setter, &params.output, "Output", "Output", field, THEME.accent);
         });
     });
     // The display settings only change what's drawn, so they wait in the advanced view, on a
@@ -245,10 +241,10 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &E
     if advanced {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Analyzer").color(LABEL));
+            ui.label(RichText::new("Analyzer").color(THEME.label));
             combo(ui, setter, &params.analyzer, "analyzer", 95.0);
             ui.add_space(12.0);
-            ui.label(RichText::new("Range").color(LABEL));
+            ui.label(RichText::new("Range").color(THEME.label));
             combo(ui, setter, &params.range, "range", 70.0);
         });
     }
@@ -265,15 +261,16 @@ fn hidden_warning(ui: &mut egui::Ui, plot: Rect, params: &EqParams) {
     let mut child = ui.new_child(UiBuilder::new().max_rect(area));
     let ui = &mut child;
     let text = format!("Also set in Advanced: {}", hidden.join(", "));
-    let label = egui::Label::new(RichText::new(text).size(11.0).color(WARNING)).truncate().sense(Sense::click());
+    let label = egui::Label::new(RichText::new(text).size(11.0).color(THEME.negative)).truncate().sense(Sense::click());
     if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
         params.advanced_view.store(true, Ordering::Relaxed);
     }
 }
 
 /// A value you drag up or right to raise (hold Shift for fine steps) and double-click to
-/// reset.
-fn drag_field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, rect: Rect, color: Color32) {
+/// reset. Tab reaches it, and then the keys turn it as they do a knob. `spoken` is its name for a
+/// screen reader.
+fn drag_field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, spoken: &str, rect: Rect, color: Color32) {
     let id = egui::Id::unique(("field", param.name()));
     let response = ui.interact(rect, id, Sense::click_and_drag());
     if response.double_clicked() {
@@ -296,21 +293,27 @@ fn drag_field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label
         setter.end_set_parameter(param);
     }
 
+    turn_with_keys(ui, setter, param, &response);
+    response.widget_info(|| WidgetInfo::labeled(Role::Slider, true, format!("{spoken}: {param}")));
+
     let painter = ui.painter();
     let hovered = response.hovered() || response.dragged();
     painter.rect_filled(rect, 4.0, if hovered { Color32::from_gray(48) } else { Color32::from_gray(36) });
+    if response.has_focus() {
+        painter.rect_stroke(rect, 4.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
+    }
     let fill = Rect::from_min_max(
         Pos2::new(rect.left(), rect.bottom() - 2.0),
         Pos2::new(rect.left() + rect.width() * param.unmodulated_normalized_value(), rect.bottom()),
     );
     painter.rect_filled(fill, 1.0, color.gamma_multiply(0.8));
-    painter.text(Pos2::new(rect.left() + 6.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), LABEL);
+    painter.text(Pos2::new(rect.left() + 6.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), THEME.label);
     painter.text(
         Pos2::new(rect.right() - 6.0, rect.center().y),
         Align2::RIGHT_CENTER,
         param.to_string(),
         FontId::proportional(13.0),
-        Color32::from_gray(225),
+        THEME.text,
     );
 }
 
@@ -359,11 +362,11 @@ fn grid(painter: &egui::Painter, rect: Rect, plot: Rect, range: f32) {
             let major = m == 1;
             painter.line_segment(
                 [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
-                Stroke::new(1.0_f32, if major { GRID.gamma_multiply(1.6) } else { GRID }),
+                Stroke::new(1.0_f32, if major { THEME.grid.gamma_multiply(1.6) } else { THEME.grid }),
             );
             if matches!(m, 1 | 2 | 5) {
                 let text = if freq >= 1000.0 { format!("{}k", freq / 1000.0) } else { format!("{freq}") };
-                painter.text(Pos2::new(x, rect.bottom() - 4.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), LABEL);
+                painter.text(Pos2::new(x, rect.bottom() - 4.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), THEME.label);
             }
         }
     }
@@ -375,9 +378,9 @@ fn grid(painter: &egui::Painter, rect: Rect, plot: Rect, range: f32) {
     let mut db = -(range as i32);
     while db <= range as i32 {
         let y = y_of(plot, db as f32, range);
-        let stroke = if db == 0 { Stroke::new(1.0_f32, GRID.gamma_multiply(2.0)) } else { Stroke::new(1.0_f32, GRID) };
+        let stroke = if db == 0 { Stroke::new(1.0_f32, THEME.grid.gamma_multiply(2.0)) } else { Stroke::new(1.0_f32, THEME.grid) };
         painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], stroke);
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+}"), FontId::proportional(12.0), LABEL);
+        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+}"), FontId::proportional(12.0), THEME.label);
         db += step;
     }
     // The analyzer's own scale, on the right.
@@ -387,7 +390,7 @@ fn grid(painter: &egui::Painter, rect: Rect, plot: Rect, range: f32) {
             Align2::LEFT_CENTER,
             format!("{db}"),
             FontId::proportional(11.0),
-            LABEL.gamma_multiply(0.7),
+            THEME.label.gamma_multiply(0.7),
         );
     }
 }
@@ -528,8 +531,8 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
     }
 
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
-    painter.rect_filled(plot, 0.0, GRAPH);
+    panel(&painter, rect, THEME.panel);
+    painter.rect_filled(plot, 0.0, THEME.graph);
     grid(&painter, rect, plot, range);
     let painter = ui.painter_at(plot);
 
@@ -548,8 +551,8 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
         }
         state.smoother.curve(&state.post, state.bin_hz, &state.freqs, SPECTRUM_SMOOTHING, SPECTRUM_SLOPE, &mut state.post_curve);
         let points: Vec<Pos2> = state.post_curve.iter().enumerate().map(|(i, &db)| Pos2::new(x_at(i), spectrum_y(plot, db))).collect();
-        fill_under(&painter, &points, plot.bottom(), ACCENT.gamma_multiply(0.22));
-        painter.add(Shape::line(points, Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.7))));
+        fill_under(&painter, &points, plot.bottom(), THEME.accent.gamma_multiply(0.22));
+        painter.add(Shape::line(points, Stroke::new(1.0_f32, THEME.accent.gamma_multiply(0.7))));
     }
 
     // The highlighted band's own curve, filled to 0 dB.
@@ -583,7 +586,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
         if on {
             painter.circle_filled(pos, radius, color.gamma_multiply(if hot { 1.0 } else { 0.85 }));
         } else {
-            painter.circle_filled(pos, radius, GRAPH);
+            painter.circle_filled(pos, radius, THEME.graph);
             painter.circle_stroke(pos, radius, Stroke::new(1.5_f32, color.gamma_multiply(0.5)));
         }
         if hot {
@@ -635,7 +638,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
             Align2::RIGHT_TOP,
             format!("{hz}  {}", display::note_name(freq)),
             FontId::monospace(12.0),
-            LABEL,
+            THEME.label,
         );
     }
 }
@@ -644,7 +647,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
 /// frequency, gain and Q. The advanced view puts the placement beside the number and gives
 /// the type and slope a row each.
 fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams, state: &mut State, advanced: bool) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
     let cell = rect.width() / BANDS as f32;
     for (i, band) in params.bands.iter().enumerate() {
         let column = Rect::from_min_size(
@@ -670,6 +673,7 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
             set(setter, &band.enabled, !on);
             state.selected = Some(i);
         }
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, on, format!("Band {}", i + 1)));
         let painter = ui.painter();
         painter.rect_filled(toggle, 4.0, if on { color } else { Color32::from_gray(40) });
         painter.text(
@@ -680,6 +684,10 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
             if on { Color32::from_gray(15) } else { color },
         );
 
+        if response.has_focus() {
+            painter.rect_stroke(toggle, 4.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Outside);
+        }
+
         let combo_width = column.width() - 34.0;
         let beside = Rect::from_min_size(head.min + Vec2::new(34.0, 0.0), Vec2::new(combo_width, row));
         let tint = if on { color } else { Color32::from_gray(90) };
@@ -687,7 +695,7 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
             ui.scope_builder(UiBuilder::new().max_rect(beside), |ui| {
                 combo(ui, setter, &band.kind, ("type", i), combo_width - 8.0);
             });
-            values(ui, setter, band, tint, [at(1), at(2), at(3)]);
+            values(ui, setter, i + 1, band, tint, [at(1), at(2), at(3)]);
             continue;
         }
 
@@ -710,17 +718,44 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
                 });
             }
         });
-        values(ui, setter, band, tint, [at(3), at(4), at(5)]);
+        values(ui, setter, i + 1, band, tint, [at(3), at(4), at(5)]);
     }
 }
 
 /// A band's frequency, gain (blank for types without one) and Q.
-fn values(ui: &mut egui::Ui, setter: &ParamSetter, band: &BandParams, tint: Color32, rows: [Rect; 3]) {
-    drag_field(ui, setter, &band.freq, "Freq", rows[0], tint);
+fn values(ui: &mut egui::Ui, setter: &ParamSetter, number: usize, band: &BandParams, tint: Color32, rows: [Rect; 3]) {
+    drag_field(ui, setter, &band.freq, "Freq", &format!("Freq {number}"), rows[0], tint);
     if band.kind.value().filter().has_gain() {
-        drag_field(ui, setter, &band.gain, "Gain", rows[1], tint);
+        drag_field(ui, setter, &band.gain, "Gain", &format!("Gain {number}"), rows[1], tint);
     } else {
         ui.painter().rect_filled(rows[1], 4.0, Color32::from_gray(30));
     }
-    drag_field(ui, setter, &band.q, "Q", rows[2], tint);
+    drag_field(ui, setter, &band.q, "Q", &format!("Q {number}"), rows[2], tint);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, advanced, picture) in
+            [(MIN_SIZE, false, "parametric-eq-simple"), (MIN_SIZE, true, "parametric-eq-smallest"), (WINDOW_SIZE, true, "parametric-eq")]
+        {
+            let plugin = crate::EqPlugin::default();
+            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+            let mut editor = EqEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["Band 1", "Freq 1: ", "Gain 2: ", "Q 8: ", "Output: "] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
+    }
 }

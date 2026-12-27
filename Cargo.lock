@@ -261,14 +261,11 @@ name = "auto_filter"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -286,16 +283,13 @@ name = "auto_pitch"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "notes",
  "realfft",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -405,7 +399,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -619,15 +613,12 @@ name = "channel_strip"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -648,15 +639,12 @@ name = "chorus"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -779,15 +767,12 @@ name = "compressor"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "dynamics",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -825,6 +810,7 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -1106,14 +1092,11 @@ name = "de_esser"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -1122,14 +1105,11 @@ name = "delay"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -1560,15 +1540,12 @@ name = "flanger"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "lfo",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -1637,6 +1614,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -1699,13 +1677,10 @@ name = "gate"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -2012,15 +1987,12 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "convolution",
- "dirs 6.0.0",
  "egui",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "rfd",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
 ]
 
 [[package]]
@@ -2200,6 +2172,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
@@ -2296,6 +2269,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -2379,6 +2353,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -2478,6 +2453,7 @@ dependencies = [
  "crossover",
  "dynamics",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3264,13 +3240,10 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "crusher",
- "dirs 6.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3362,6 +3335,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
@@ -3444,6 +3418,7 @@ dependencies = [
  "conformance",
  "egui",
  "lfo",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3490,6 +3465,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3504,6 +3480,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3813,6 +3790,7 @@ dependencies = [
  "conformance",
  "egui",
  "hilbert",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3837,6 +3815,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -4210,6 +4189,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "realfft",
@@ -4249,6 +4229,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",
@@ -4260,6 +4241,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -4686,6 +4668,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",
@@ -4735,15 +4718,12 @@ name = "tuner"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "dirs 7.0.0",
  "egui",
  "nice-plug",
  "nice-plug-egui",
  "pitch-detect",
  "realfft",
- "serde",
- "serde_json",
- "ureq",
+ "update_notice",
 ]
 
 [[package]]
@@ -4807,6 +4787,17 @@ name = "untrusted"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1"
+
+[[package]]
+name = "update_notice"
+version = "0.1.0"
+dependencies = [
+ "dirs 7.0.0",
+ "egui",
+ "serde",
+ "serde_json",
+ "ureq",
+]
 
 [[package]]
 name = "ureq"

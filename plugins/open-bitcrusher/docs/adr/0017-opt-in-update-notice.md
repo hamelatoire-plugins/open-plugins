@@ -4,6 +4,8 @@ status: accepted
 
 # An opt-in update notice in the header
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017).
+
 Ported from Open Bass Pedalboard's ADR 0051, which researched the design; this ADR records what Open Bitcrusher took from it.
 
 Nothing told a user that a newer release was out. The editor's header now has an **Updates** menu, beside the preset menu:
@@ -14,7 +16,7 @@ Nothing told a user that a newer release was out. The editor's header now has an
 - **What it shows:** **New version** when a newer, unskipped release exists, with **Open release page**, **Skip this version** and **Dismiss** (this window only). It never downloads or installs anything, and it only opens URLs under `https://github.com/hamelatoire-plugins/open-bitcrusher/`.
 - **Where the choice lives:** `update.json` in the per-user data folder (`dirs::data_dir()/open-bitcrusher`), shared by every instance. Not a parameter and not in the session: a privacy choice shouldn't show in automation lanes or change with each project.
 
-The code is `src/update_check.rs`, a copy of the pedalboard's with this repository's URLs, so a fix to one goes to the other. It adds `ureq` 3 (MIT OR Apache-2.0, rustls), GPL-compatible.
+The code is `crates/update-notice`. It adds `ureq` 3 (MIT OR Apache-2.0, rustls), GPL-compatible.
 
 ## Consequences
 

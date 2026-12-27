@@ -4,6 +4,8 @@ status: accepted
 
 # Tell the player a newer version is out: an opt-in check of a release file
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017).
+
 The plugin ships through GitHub releases (ADR 0008), and nothing tells a player that a newer one exists. This ADR adopts the design from Open Bass Pedalboard (its ADR 0051), which the other Open plugins share, for the tuner.
 
 ## Decision

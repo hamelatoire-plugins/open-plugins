@@ -1,7 +1,7 @@
 //! The family's knob.
 
-use crate::{keep_arrows, key_step, set, Theme};
-use egui::{Align2, Color32, FontId, Key, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
+use crate::{set, turn_with_keys, Theme};
+use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
 use nice_plug::prelude::*;
 use std::f32::consts::PI;
 
@@ -21,12 +21,14 @@ pub struct Knob<'a, P: Param> {
     origin: f32,
     active: bool,
     beside: bool,
+    color: Option<Color32>,
+    value: Option<&'a str>,
 }
 
 impl<'a, P: Param> Knob<'a, P> {
-    /// `name` is also what the knob is told apart by, so it's used once in each `Ui`.
+    /// `name` is what's shown and what a screen reader says.
     pub fn new(param: &'a P, name: &'a str) -> Self {
-        Self { param, name, hover: "", origin: 0.0, active: true, beside: false }
+        Self { param, name, hover: "", origin: 0.0, active: true, beside: false, color: None, value: None }
     }
 
     /// What the parameter does, shown over the knob.
@@ -38,6 +40,18 @@ impl<'a, P: Param> Knob<'a, P> {
     /// Where the lit part of the ring starts, such as 0 dB. Without it, that's the bottom.
     pub fn origin(mut self, value: P::Plain) -> Self {
         self.origin = self.param.preview_normalized(value);
+        self
+    }
+
+    /// Another colour for the lit part than the theme's accent, such as a band's own.
+    pub fn color(mut self, color: Color32) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// Shows this in place of the parameter's value, such as "auto".
+    pub fn value(mut self, text: &'a str) -> Self {
+        self.value = Some(text);
         self
     }
 
@@ -60,17 +74,21 @@ impl<'a, P: Param> Knob<'a, P> {
         } else {
             Rect::from_center_size(Pos2::new(area.center().x, area.top() + KNOB_SIZE / 2.0), Vec2::splat(KNOB_SIZE))
         };
-        let mut response = ui.interact(rect, ui.scope_id().with(self.name), Sense::click_and_drag());
+        // Told apart by the parameter, since two bands' knobs often share a name.
+        let id = ui.scope_id().with(std::ptr::from_ref(self.param) as usize);
+        let mut response = ui.interact(rect, id, Sense::click_and_drag());
         if !self.hover.is_empty() {
             response = response.on_hover_text(self.hover);
         }
         self.turn_with_the_mouse(ui, setter, &response);
-        if response.has_focus() {
-            self.turn_with_the_keyboard(ui, setter, &response);
-        }
-        response.widget_info(|| WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.name, self.param)));
+        turn_with_keys(ui, setter, self.param, &response);
+        response.widget_info(|| WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.name, self.value_text())));
         self.paint(ui, theme, area, rect, &response);
         response
+    }
+
+    fn value_text(&self) -> String {
+        self.value.map_or_else(|| self.param.to_string(), str::to_owned)
     }
 
     fn turn_with_the_mouse(&self, ui: &Ui, setter: &ParamSetter, response: &Response) {
@@ -96,28 +114,6 @@ impl<'a, P: Param> Knob<'a, P> {
         }
     }
 
-    fn turn_with_the_keyboard(&self, ui: &Ui, setter: &ParamSetter, response: &Response) {
-        let param = self.param;
-        keep_arrows(ui, response.id);
-        if ui.input(|i| i.key_pressed(Key::Delete) || i.key_pressed(Key::Backspace)) {
-            set(setter, param, param.default_plain_value());
-            return;
-        }
-        let step = key_step(ui);
-        if step == 0.0 {
-            return;
-        }
-        let from = param.unmodulated_normalized_value();
-        let mut to = (from + step).clamp(0.0, 1.0);
-        if param.preview_plain(to) == param.unmodulated_plain_value() {
-            // The parameter's own steps are wider, so take one of those.
-            to = if step > 0.0 { param.next_normalized_step(from, false) } else { param.previous_normalized_step(from, false) };
-        }
-        setter.begin_set_parameter(param);
-        setter.set_parameter_normalized(param, to);
-        setter.end_set_parameter(param);
-    }
-
     fn paint(&self, ui: &Ui, theme: &Theme, area: Rect, rect: Rect, response: &Response) {
         let painter = ui.painter();
         let center = rect.center();
@@ -130,7 +126,7 @@ impl<'a, P: Param> Knob<'a, P> {
         let lit = match self.active {
             false => theme.off,
             true if value < self.origin => theme.negative,
-            true => theme.accent,
+            true => self.color.unwrap_or(theme.accent),
         };
         painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0, theme.grid)));
         painter.add(Shape::line(arc(self.origin.min(value), self.origin.max(value)), Stroke::new(4.0, lit)));
@@ -155,7 +151,18 @@ impl<'a, P: Param> Knob<'a, P> {
         };
         let (name_color, value_color) = if self.active { (theme.text, theme.label) } else { (theme.dim, theme.dim) };
         painter.text(name_at, name_align, self.name, FontId::proportional(size), name_color);
-        painter.text(value_at, value_align, self.param.to_string(), FontId::proportional(size), value_color);
+        painter.text(value_at, value_align, self.value_text(), FontId::proportional(size), value_color);
+    }
+}
+
+impl Knob<'_, FloatParam> {
+    /// Lights the ring from zero if the range has zero inside it, as a gain in dB does, or else
+    /// from the bottom.
+    pub fn from_zero(mut self) -> Self {
+        let zero = self.param.preview_normalized(0.0);
+        let inside = zero > 0.0 && zero < 1.0 && self.param.preview_plain(zero) == 0.0;
+        self.origin = if inside { zero } else { 0.0 };
+        self
     }
 }
 
@@ -164,7 +171,7 @@ mod tests {
     use super::*;
     use crate::headless::{Gesture, Headless};
     use crate::BLUE;
-    use egui::{Event, Modifiers, PointerButton};
+    use egui::{Event, Key, Modifiers, PointerButton};
 
     #[derive(Enum, PartialEq, Clone, Copy, Debug)]
     enum Shape {
@@ -266,5 +273,31 @@ mod tests {
             window.frame(events, |ui| draw(ui, &gui, &param));
         }
         assert_eq!(param.value(), 0.5);
+    }
+
+    #[test]
+    fn knobs_with_one_name_turn_apart() {
+        let bands = [mix(), mix()];
+        let mut window = Headless::new(160.0, 84.0);
+        let gui = window.gui();
+        let mut draw = |ui: &mut Ui| {
+            for (i, param) in bands.iter().enumerate() {
+                let area = Rect::from_min_size(Pos2::new(80.0 * i as f32, 0.0), Vec2::new(80.0, 84.0));
+                Knob::new(param, "MIX").show(ui, &gui.param_setter(), &Theme::new(BLUE), area);
+            }
+        };
+        window.frame(vec![], &mut draw);
+        window.press(Key::Tab, Modifiers::NONE, &mut draw);
+        window.press(Key::Tab, Modifiers::NONE, &mut draw);
+        window.press(Key::ArrowUp, Modifiers::NONE, &mut draw);
+        assert_eq!(bands.each_ref().map(|p| p.value()), [0.5, 0.51]);
+    }
+
+    #[test]
+    fn a_ring_starts_at_zero_only_when_the_range_has_zero_inside() {
+        let gain = FloatParam::new("Gain", 0.0, FloatRange::Linear { min: -12.0, max: 12.0 });
+        let time = FloatParam::new("Time", 5.0, FloatRange::Linear { min: 1.0, max: 9.0 });
+        assert_eq!(Knob::new(&gain, "GAIN").from_zero().origin, 0.5);
+        assert_eq!(Knob::new(&time, "TIME").from_zero().origin, 0.0);
     }
 }

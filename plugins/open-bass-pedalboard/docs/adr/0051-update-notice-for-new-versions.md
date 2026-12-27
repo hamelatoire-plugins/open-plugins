@@ -4,6 +4,8 @@ status: accepted
 
 # Telling the user a newer version is out: an opt-in check, a release asset, and a link
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017). What follows still describes it.
+
 Open Bass Pedalboard ships through GitHub releases (`v*` tags, ADR 0006), and nothing tells a user that a newer version exists. This research asks how the plugin could say so: where the latest version should come from, when and how the plugin checks, what the request reveals and what the user agrees to, what the header shows, and which HTTP crate and version comparison the code would use. Its answer: **an opt-in, once-a-day check of a small `latest.json` attached to each release, fetched by `ureq` on a background thread, shown as a header link that opens the release page.** Nothing in the plugin is changed by this ADR. The prototype in `src/update_check_research.rs` (test-only) was built into `src/update_check.rs` and removed; see "What was built". The same design should serve the whole `open-*` family, since they share the release workflow pattern.
 
 ## Method

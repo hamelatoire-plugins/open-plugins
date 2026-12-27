@@ -2,25 +2,18 @@ use crate::presets::{current, KEPT, PRESETS};
 use crate::shifter::{ratio_of, MAX_SEMITONES};
 use crate::{PitchShifter, PitchShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
+use look::{choice, panel, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use user_presets::{Factory, PresetMenu};
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
-const GRID: Color32 = Color32::from_rgb(44, 53, 66);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(220);
-const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
-const DOWN: Color32 = Color32::from_rgb(240, 130, 70);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
 const WAVE: Color32 = Color32::from_rgb(120, 132, 148);
-const DIM: Color32 = Color32::from_gray(80);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 520.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 480.0);
@@ -36,12 +29,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<PitchShifterParams
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        PitchShifterEditor {
-            presets: PresetMenu::new(PitchShifter::NAME, PitchShifter::CLAP_ID, &KEPT, params.user_preset.clone()),
-            params,
-            shared,
-            gui: None,
-        },
+        PitchShifterEditor::new(params, shared),
     )
 }
 
@@ -61,11 +49,7 @@ impl NiceEguiApp for PitchShifterEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         self.presets.refresh();
         Ok(())
@@ -76,6 +60,22 @@ impl NiceEguiApp for PitchShifterEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl PitchShifterEditor {
+    fn new(params: Arc<PitchShifterParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            presets: PresetMenu::new(PitchShifter::NAME, PitchShifter::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: None,
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -108,17 +108,11 @@ impl NiceEguiApp for PitchShifterEditor {
     }
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PitchShifterParams, shared: &Shared, presets: &mut PresetMenu) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN PITCH SHIFTER").size(17.0).strong().color(Color32::from_gray(225)));
+        title(ui, &THEME, "OPEN PITCH SHIFTER");
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(LABEL));
+        ui.label(RichText::new("PRESET").color(THEME.label));
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
@@ -126,7 +120,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PitchShifterParams, sha
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
-            ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(LABEL))
+            ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
                 .on_hover_text("Your host delays the other tracks to match. Smaller grains have less latency.");
         });
     });
@@ -134,9 +128,9 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PitchShifterParams, sha
 
 fn shift_color(shift: f32) -> Color32 {
     if shift < -0.005 {
-        DOWN
+        THEME.negative
     } else {
-        ACCENT
+        THEME.accent
     }
 }
 
@@ -173,20 +167,20 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &P
     }
 
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let shift = shared.shift.load(Ordering::Relaxed);
     let color = shift_color(shift);
-    painter.text(rect.left_top() + Vec2::new(14.0, 12.0), Align2::LEFT_TOP, "SHIFT", FontId::proportional(13.0), LABEL);
+    painter.text(rect.left_top() + Vec2::new(14.0, 12.0), Align2::LEFT_TOP, "SHIFT", FontId::proportional(13.0), THEME.label);
 
     // The bar: centre is no shift, the ends are two octaves.
     let bar = Rect::from_min_max(Pos2::new(rect.left() + 14.0, rect.top() + 38.0), Pos2::new(rect.right() - 14.0, rect.top() + 42.0));
-    painter.rect_filled(bar, 2.0, GRAPH);
+    painter.rect_filled(bar, 2.0, THEME.graph);
     let x_of = |st: f32| bar.center().x + st / MAX_SEMITONES * bar.width() / 2.0;
     let x = x_of(shift);
     painter.rect_filled(Rect::from_x_y_ranges(x.min(bar.center().x)..=x.max(bar.center().x), bar.y_range()), 2.0, color);
     for st in [-24.0, -12.0, 0.0, 12.0, 24.0] {
         let x = x_of(st);
-        painter.line_segment([Pos2::new(x, bar.bottom() + 2.0), Pos2::new(x, bar.bottom() + 6.0)], Stroke::new(1.0, GRID));
+        painter.line_segment([Pos2::new(x, bar.bottom() + 2.0), Pos2::new(x, bar.bottom() + 6.0)], Stroke::new(1.0, THEME.grid));
     }
 
     let digits = if shift.abs() < 0.005 { "±0.00".to_owned() } else { format!("{shift:+.2}") };
@@ -198,7 +192,13 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &P
         FontId::proportional(62.0),
         if hovered { color.gamma_multiply(1.2) } else { color },
     );
-    painter.text(Pos2::new(rect.center().x, rect.top() + 146.0), Align2::CENTER_CENTER, "semitones", FontId::proportional(14.0), LABEL);
+    painter.text(
+        Pos2::new(rect.center().x, rect.top() + 146.0),
+        Align2::CENTER_CENTER,
+        "semitones",
+        FontId::proportional(14.0),
+        THEME.label,
+    );
 
     let ratio = ratio_of(shift);
     let interval = interval_name(shift);
@@ -207,7 +207,7 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &P
         Align2::CENTER_CENTER,
         format!("×{ratio:.3}   {interval}"),
         FontId::proportional(14.0),
-        TEXT,
+        THEME.text,
     );
 
     let note = shared.midi_note.load(Ordering::Relaxed);
@@ -223,7 +223,7 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &P
         Align2::CENTER_CENTER,
         caption,
         FontId::proportional(13.0),
-        if note != NO_NOTE { ACCENT } else { DIM },
+        if note != NO_NOTE { THEME.accent } else { THEME.dim },
     );
 }
 
@@ -261,7 +261,7 @@ fn interval_name(shift: f32) -> String {
 /// The last few seconds of the input's waveform, with the shift drawn over it.
 fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, GRAPH);
+    panel(&painter, rect, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(40.0, 12.0), rect.max - Vec2::new(12.0, 12.0));
     let head = shared.graph_head.load(Ordering::Relaxed);
     let point = |ring: &[AtomicF32], i: usize| ring[(head + i) % GRAPH_LENGTH].load(Ordering::Relaxed);
@@ -275,7 +275,7 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
             Stroke::new(1.0, if st == 0.0 { Color32::from_rgb(40, 48, 60) } else { Color32::from_rgb(26, 32, 41) }),
         );
         let label = if st == 0.0 { "0".to_owned() } else { format!("{st:+.0}") };
-        painter.text(Pos2::new(plot.left() - 8.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(11.0), DIM);
+        painter.text(Pos2::new(plot.left() - 8.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(11.0), THEME.dim);
     }
 
     // The waveform as a mirrored peak envelope, on a decibel scale so quiet parts still show.
@@ -309,16 +309,16 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
         last_color = Some(color);
     }
     if line.len() > 1 {
-        painter.add(Shape::line(line, Stroke::new(2.5, last_color.unwrap_or(ACCENT))));
+        painter.add(Shape::line(line, Stroke::new(2.5, last_color.unwrap_or(THEME.accent))));
     }
     let now = shared.shift.load(Ordering::Relaxed);
     painter.circle_filled(Pos2::new(plot.right(), y_of(now)), 4.5, shift_color(now));
 
-    painter.text(rect.right_top() + Vec2::new(-12.0, 10.0), Align2::RIGHT_TOP, "last 5 seconds", FontId::proportional(12.0), DIM);
+    painter.text(rect.right_top() + Vec2::new(-12.0, 10.0), Align2::RIGHT_TOP, "last 5 seconds", FontId::proportional(12.0), THEME.dim);
 }
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
     let jitter_off = params.correlate.value();
     let knobs: [(&FloatParam, &str, &str, bool); 5] = [
         (&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way", true),
@@ -340,13 +340,13 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShif
     let cell = rect.width() / knobs.len() as f32;
     for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
         let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        knob(ui, setter, param, label, hover, enabled, area);
+        Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area);
     }
 }
 
 /// Correlate and MIDI control as on/off switches, and the MIDI root note.
 fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
     let ui = &mut child;
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
@@ -361,14 +361,14 @@ fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchSh
     switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs");
     ui.horizontal(|ui| {
         let enabled = params.midi.value();
-        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new("Root").color(if enabled { TEXT } else { DIM })));
+        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new("Root").color(if enabled { THEME.text } else { THEME.dim })));
         let root = params.root.value();
         if ui.add_sized([28.0, 24.0], egui::Button::new("−")).on_hover_text("A semitone lower").clicked() && root > 0 {
             set(setter, &params.root, root - 1);
         }
         ui.add_sized(
             [56.0, 24.0],
-            egui::Label::new(RichText::new(notes::note_name(root)).size(15.0).color(if enabled { ACCENT } else { DIM })),
+            egui::Label::new(RichText::new(notes::note_name(root)).size(15.0).color(if enabled { THEME.accent } else { THEME.dim })),
         )
         .on_hover_text("The MIDI note that shifts by nothing");
         if ui.add_sized([28.0, 24.0], egui::Button::new("+")).on_hover_text("A semitone higher").clicked() && root < 127 {
@@ -379,92 +379,38 @@ fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchSh
 
 fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str) {
     ui.horizontal(|ui| {
-        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(TEXT))).on_hover_text(hover);
+        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(THEME.text))).on_hover_text(hover);
         let on = param.value();
         for (text, value) in [("ON", true), ("OFF", false)] {
-            if ui.add_sized([60.0, 24.0], egui::Button::selectable(on == value, text)).on_hover_text(hover).clicked() && on != value {
+            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
                 set(setter, param, value);
             }
         }
     });
 }
 
-/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it.
-fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, hover: &str, enabled: bool, area: Rect) {
-    let size = 44.0;
-    let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + size / 2.0), Vec2::splat(size));
-    let id = ui.scope_id().with(label);
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
-
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    let painter = ui.painter();
-    let centre = knob_rect.center();
-    let radius = size / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * PI, 1.5 * PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    // Knobs whose range spans zero, like Pitch, fill from zero.
-    let zero = param.preview_normalized(0.0).clamp(0.0, 1.0);
-    let origin = if param.preview_plain(zero) == 0.0 { zero } else { 0.0 };
-    let accent = if !enabled {
-        DIM
-    } else if value < origin {
-        DOWN
-    } else {
-        ACCENT
-    };
-    painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0, GRID)));
-    painter.add(Shape::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0, accent)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(centre, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [centre + Vec2::angled(angle) * (radius - 14.0), centre + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0, if enabled { Color32::WHITE } else { DIM }),
-    );
-
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 6.0),
-        Align2::CENTER_TOP,
-        label,
-        FontId::proportional(13.0),
-        if enabled { Color32::from_gray(225) } else { DIM },
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 23.0),
-        Align2::CENTER_TOP,
-        param.to_string(),
-        FontId::proportional(12.0),
-        if enabled { LABEL } else { DIM },
-    );
-}
-
 #[cfg(test)]
 mod tests {
-    use super::interval_name;
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "pitch-shifter-smallest"), (WINDOW_SIZE, "pitch-shifter")] {
+            let plugin = crate::PitchShifter::default();
+            let mut editor = PitchShifterEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["PITCH: ", "FINE: ", "GRAIN SIZE: ", "JITTER: ", "MIX: "] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
+    }
 
     #[test]
     fn names_intervals() {
