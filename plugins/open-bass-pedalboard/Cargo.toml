@@ -39,9 +39,13 @@ serde_json = "1"
 dirs = "7"
 # The opt-in update notice, shared with the other plugins.
 update_notice = { workspace = true }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 # The listening render (examples/listen.rs, ADR 0067) checks each DI file's SHA-256 against the

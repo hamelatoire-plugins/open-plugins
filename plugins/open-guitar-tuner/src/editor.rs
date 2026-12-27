@@ -1,7 +1,8 @@
-use crate::accessibility::{arrow_steps, hold_arrow_keys};
+use crate::accessibility::arrow_steps;
 use crate::notes::{self, Tuning};
 use crate::{Shared, TunerParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use look::{keep_arrows, panel, set, title, toggle, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -24,19 +25,12 @@ const FOOTER_HEIGHT: f32 = 24.0;
 /// The A4 range the reference control allows, in Hz.
 const REFERENCE_RANGE: std::ops::RangeInclusive<f32> = 415.0..=466.0;
 
-// The palette the other Open plugins use.
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
 const SEGMENT: Color32 = Color32::from_rgb(36, 44, 55);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(225);
-const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
-const GREEN: Color32 = Color32::from_rgb(92, 204, 120);
-const AMBER: Color32 = Color32::from_rgb(255, 196, 70);
-const RED: Color32 = Color32::from_rgb(240, 96, 86);
 /// Scale ticks and idle stripes: a non-text mark, 3:1 or more on the segment (ADR 0017).
-const DIM: Color32 = Color32::from_rgb(115, 127, 143);
-/// Text on the segment, where LABEL falls short of 4.5:1 (ADR 0017).
+const MARK: Color32 = Color32::from_rgb(115, 127, 143);
+/// Text on the segment, where THEME.label falls short of 4.5:1 (ADR 0017).
 const IDLE: Color32 = Color32::from_rgb(170, 180, 194);
 
 /// What the display remembers between frames.
@@ -53,9 +47,9 @@ struct View {
 
 fn cents_color(cents: f32) -> Color32 {
     match cents.abs() {
-        c if c <= IN_TUNE_CENTS => GREEN,
-        c if c <= CLOSE_CENTS => AMBER,
-        _ => RED,
+        c if c <= IN_TUNE_CENTS => THEME.level,
+        c if c <= CLOSE_CENTS => THEME.warn,
+        _ => THEME.clip,
     }
 }
 
@@ -78,13 +72,7 @@ pub fn create(
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::non_resizable()),
-        TunerEditor {
-            params,
-            shared,
-            gui: None,
-            view: View::default(),
-            updates: Updates::new(PRODUCT),
-        },
+        TunerEditor::new(params, shared),
     )
 }
 
@@ -105,11 +93,7 @@ impl NiceEguiApp for TunerEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         // Only does anything if the player has turned the update check on (ADR 0015).
         self.updates.start();
@@ -121,6 +105,23 @@ impl NiceEguiApp for TunerEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl TunerEditor {
+    fn new(params: Arc<TunerParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            params,
+            shared,
+            gui: None,
+            view: View::default(),
+            updates: Updates::new(PRODUCT),
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -164,7 +165,7 @@ impl NiceEguiApp for TunerEditor {
         }
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::default().fill(BACKGROUND).inner_margin(10.0))
+            .frame(egui::Frame::default().fill(THEME.background).inner_margin(10.0))
             .show(ui, |ui| {
                 top_bar(ui, setter, params, tuning, a4);
                 ui.add_space(8.0);
@@ -172,7 +173,7 @@ impl NiceEguiApp for TunerEditor {
                 let fade = if live { 1.0 } else { 0.45 };
                 let level_db = shared.level_db.load(Ordering::Relaxed);
                 let cents = showing.map(|_| view.cents);
-                panel(ui, 210.0, |ui| {
+                card(ui, 210.0, |ui| {
                     note_display(ui, view, showing, precise, fade, level_db);
                     ui.add_space(10.0);
                     needle(ui, cents, fade);
@@ -181,8 +182,8 @@ impl NiceEguiApp for TunerEditor {
                 });
                 ui.add_space(8.0);
                 let height = ui.available_height() - FOOTER_HEIGHT - 8.0;
-                panel(ui, height, |ui| {
-                    ui.label(RichText::new("STRINGS").size(13.0).color(LABEL));
+                card(ui, height, |ui| {
+                    ui.label(RichText::new("STRINGS").size(13.0).color(THEME.label));
                     ui.add_space(4.0);
                     strings_row(ui, tuning, showing);
                 });
@@ -193,32 +194,19 @@ impl NiceEguiApp for TunerEditor {
 }
 
 /// A rounded card, like the panels of the other Open plugins.
-fn panel(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui)) {
+fn card(ui: &mut egui::Ui, height: f32, add: impl FnOnce(&mut egui::Ui)) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), height), Sense::hover());
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(16.0, 12.0))));
     add(&mut child);
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
 fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &TunerParams, tuning: Tuning, a4: f32) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN GUITAR TUNER").size(17.0).strong().color(TEXT));
+        title(ui, &THEME, "OPEN GUITAR TUNER");
         ui.add_space(12.0);
 
-        let mute = params.mute.value();
-        if ui
-            .selectable_label(mute, "Mute output")
-            .on_hover_text("Silences the output, so you can tune quietly")
-            .clicked()
-        {
-            set(setter, &params.mute, !mute);
-        }
+        toggle(ui, setter, &THEME, &params.mute, "Mute output", "Silences the output, so you can tune quietly", THEME.clip);
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let mut reference = a4;
@@ -231,8 +219,8 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &TunerParams, tuning
             );
             drag.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("Reference A4, {a4:.0} Hz")));
             // Arrow keys step the reference while it has focus, and keep the focus there (ADR 0017).
-            hold_arrow_keys(ui, &drag);
             if drag.has_focus() {
+                keep_arrows(ui, drag.id);
                 let steps = arrow_steps(ui);
                 if steps != 0.0 {
                     let next = (a4 + steps).clamp(*REFERENCE_RANGE.start(), *REFERENCE_RANGE.end()).round();
@@ -256,7 +244,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &TunerParams, tuning
             if drag.drag_stopped() {
                 setter.end_set_parameter(&params.reference);
             }
-            ui.label(RichText::new("A4").color(LABEL));
+            ui.label(RichText::new("A4").color(THEME.label));
             ui.add_space(8.0);
 
             egui::ComboBox::from_id_salt("tuning")
@@ -279,8 +267,8 @@ fn note_display(ui: &mut egui::Ui, view: &View, showing: Option<i32>, precise: O
     let painter = ui.painter_at(rect);
     let center = rect.center();
 
-    painter.text(rect.left_top(), Align2::LEFT_TOP, "NOTE", FontId::proportional(13.0), LABEL);
-    painter.text(rect.right_top(), Align2::RIGHT_TOP, "INPUT", FontId::proportional(13.0), LABEL);
+    painter.text(rect.left_top(), Align2::LEFT_TOP, "NOTE", FontId::proportional(13.0), THEME.label);
+    painter.text(rect.right_top(), Align2::RIGHT_TOP, "INPUT", FontId::proportional(13.0), THEME.label);
     level_meter(
         &painter,
         Rect::from_min_size(rect.right_top() + Vec2::new(-80.0, 20.0), Vec2::new(80.0, 4.0)),
@@ -293,7 +281,7 @@ fn note_display(ui: &mut egui::Ui, view: &View, showing: Option<i32>, precise: O
             Align2::CENTER_CENTER,
             "Play a string",
             FontId::proportional(22.0),
-            LABEL,
+            THEME.label,
         );
         return;
     };
@@ -302,7 +290,7 @@ fn note_display(ui: &mut egui::Ui, view: &View, showing: Option<i32>, precise: O
     let shown = precise.unwrap_or(view.cents);
     let color = cents_color(shown).gamma_multiply(fade);
     let note_color = if shown.abs() <= IN_TUNE_CENTS {
-        GREEN
+        THEME.level
     } else {
         Color32::WHITE
     }
@@ -317,7 +305,7 @@ fn note_display(ui: &mut egui::Ui, view: &View, showing: Option<i32>, precise: O
         Align2::LEFT_BOTTOM,
         notes::note_octave(target).to_string(),
         FontId::proportional(26.0),
-        AMBER.gamma_multiply(fade),
+        THEME.warn.gamma_multiply(fade),
     );
 
     let baseline = rect.center().y + 20.0;
@@ -336,21 +324,21 @@ fn note_display(ui: &mut egui::Ui, view: &View, showing: Option<i32>, precise: O
         Align2::LEFT_TOP,
         "cents",
         FontId::proportional(14.0),
-        LABEL,
+        THEME.label,
     );
     painter.text(
         Pos2::new(rect.right(), baseline),
         Align2::RIGHT_BOTTOM,
         format!("{:.2}", view.freq),
         FontId::proportional(24.0),
-        TEXT.gamma_multiply(fade),
+        THEME.text.gamma_multiply(fade),
     );
     painter.text(
         Pos2::new(rect.right(), baseline + 2.0),
         Align2::RIGHT_TOP,
         "Hz",
         FontId::proportional(14.0),
-        LABEL,
+        THEME.label,
     );
 }
 
@@ -370,7 +358,7 @@ fn needle(ui: &mut egui::Ui, cents: Option<f32>, fade: f32) {
             inner.y_range(),
         ),
         2.0,
-        GREEN.gamma_multiply(0.2),
+        THEME.level.gamma_multiply(0.2),
     );
 
     for c in (-50..=50).step_by(5) {
@@ -384,7 +372,7 @@ fn needle(ui: &mut egui::Ui, cents: Option<f32>, fade: f32) {
             ],
             Stroke::new(
                 if c == 0 { 2.0_f32 } else { 1.0 },
-                if major { LABEL } else { DIM },
+                if major { THEME.label } else { MARK },
             ),
         );
         if major {
@@ -424,11 +412,11 @@ fn strobe(ui: &mut egui::Ui, offset: f32, cents: Option<f32>, live: bool) {
 
     let Some(cents) = cents else { return };
     let color = if !live {
-        DIM
+        MARK
     } else if cents.abs() <= IN_TUNE_CENTS {
-        GREEN
+        THEME.level
     } else {
-        ACCENT
+        THEME.accent
     };
     let period = 28.0;
     let width = period / 2.0;
@@ -452,7 +440,7 @@ fn strings_row(ui: &mut egui::Ui, tuning: Tuning, target: Option<i32>) {
             Align2::CENTER_CENTER,
             "Chromatic: reads the nearest note",
             FontId::proportional(14.0),
-            LABEL,
+            THEME.label,
         );
         return;
     }
@@ -465,7 +453,7 @@ fn strings_row(ui: &mut egui::Ui, tuning: Tuning, target: Option<i32>) {
     for &string in strings {
         let cell = Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(width, rect.height()));
         let active = target == Some(string);
-        painter.rect_filled(cell, 4.0, if active { ACCENT } else { SEGMENT });
+        painter.rect_filled(cell, 4.0, if active { THEME.lit(THEME.accent) } else { SEGMENT });
         painter.text(
             cell.center(),
             Align2::CENTER_CENTER,
@@ -489,7 +477,7 @@ fn footer(ui: &mut egui::Ui, updates: &mut Updates) {
 fn level_meter(painter: &egui::Painter, rect: Rect, level_db: f32) {
     painter.rect_filled(rect, 2.0, SEGMENT);
     let amount = ((level_db + 60.0) / 60.0).clamp(0.0, 1.0);
-    let color = if level_db > -3.0 { RED } else { ACCENT };
+    let color = if level_db > -3.0 { THEME.clip } else { THEME.accent };
     painter.rect_filled(
         Rect::from_min_size(rect.min, Vec2::new(rect.width() * amount, rect.height())),
         2.0,
@@ -497,12 +485,14 @@ fn level_meter(painter: &egui::Painter, rect: Rect, level_db: f32) {
     );
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use look::headless::Headless;
     use crate::accessibility::contrast;
 
-    const PANELS: [Color32; 3] = [BACKGROUND, PANEL, SEGMENT];
+    const PANELS: [Color32; 3] = [THEME.background, THEME.panel, SEGMENT];
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
@@ -511,8 +501,8 @@ mod tests {
     #[test]
     fn text_meets_aa_on_every_panel() {
         // Labels and readouts are text: 4.5:1 on each panel they sit on.
-        for text in [TEXT, IDLE, LABEL] {
-            for panel in [BACKGROUND, PANEL] {
+        for text in [THEME.text, IDLE, THEME.label] {
+            for panel in [THEME.background, THEME.panel] {
                 assert!(contrast(rgb(text), rgb(panel)) >= 4.5, "{text:?} on {panel:?}");
             }
         }
@@ -523,16 +513,34 @@ mod tests {
 
     #[test]
     fn marks_meet_3_to_1_on_the_segment() {
-        assert!(contrast(rgb(DIM), rgb(SEGMENT)) >= 3.0);
-        assert!(contrast(rgb(ACCENT), rgb(PANEL)) >= 3.0);
+        assert!(contrast(rgb(MARK), rgb(SEGMENT)) >= 3.0);
+        assert!(contrast(rgb(THEME.accent), rgb(THEME.panel)) >= 3.0);
     }
 
     #[test]
     fn the_colour_bands_are_ordered() {
-        assert_eq!(cents_color(0.0), GREEN);
-        assert_eq!(cents_color(IN_TUNE_CENTS), GREEN);
-        assert_eq!(cents_color(CLOSE_CENTS), AMBER);
-        assert_eq!(cents_color(CLOSE_CENTS + 0.1), RED);
+        assert_eq!(cents_color(0.0), THEME.level);
+        assert_eq!(cents_color(IN_TUNE_CENTS), THEME.level);
+        assert_eq!(cents_color(CLOSE_CENTS), THEME.warn);
+        assert_eq!(cents_color(CLOSE_CENTS + 0.1), THEME.clip);
         assert!(IN_TUNE_CENTS < CLOSE_CENTS);
+    }
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(WINDOW_SIZE, "guitar-tuner")] {
+            let plugin = crate::Tuner::default();
+            let mut editor = TunerEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["Mute output", "Reference A4"] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
 }

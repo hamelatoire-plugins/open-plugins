@@ -108,7 +108,7 @@ For the non-text marks (off LED gray 45, off badge gray 60), raise the off LED t
 
 - **Contrast.** `DIM` is grey 141 (was 90), the smallest neutral grey that passes 4.5:1 on all four panels. The off status light and the off badge are grey 116, at 3:1 or more against their panel (the smallest grey that does it on the body). Dimmed screens (`mix(colour, DIM, 0.75)`) get the lighter grey too.
 - **Focus.** Knobs, sliders and footswitches draw a focus ring when they have keyboard focus (`focus_ring`, slider cap outline).
-- **Arrow keys.** A focused knob or slider steps by 1% on an arrow key, 10% on Page Up or Down, and a tenth as far with Shift (`accessibility::key_step`). Space and Enter already click a focused footswitch.
+- **Arrow keys.** A focused knob or slider steps by 1% on an arrow key, 10% on Page Up or Down, and a tenth as far with Shift (`look::turn_with_keys`). Space and Enter already click a focused footswitch.
 - **Labels.** Each knob, slider and footswitch gives egui a `WidgetInfo` with its name and state (`"<pedal> footswitch, on"`). The names come from the pedal and parameter data, so a new pedal gets one without a new label table. As the ADR says, nothing reaches the OS yet: the labels wait for the AccessKit bridge.
 - **Tests.** The prototype's contrast and colour-vision tests moved to `src/accessibility.rs` (arithmetic) and the editor's tests (real palette constants). The prototype is deleted.
 

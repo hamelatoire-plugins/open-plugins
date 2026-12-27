@@ -40,7 +40,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 
 ## Which stay different
 
-- **Open Bass Pedalboard** keeps its board, its pedals and their colours, and takes the text greys and the keyboard code.
+- **Open Bass Pedalboard** keeps its board, its pedals and their colours, and takes the bright text grey and the keyboard code. Its two dimmer greys stay lighter than the family's, which fall below 4.5:1 on its pedals and their buttons.
 - **Open Wave Editor** keeps its small type and dense rows, **Open Guitar Tuner** its large note display, and **Open Step Sequencer** and **Open Pad Sampler** their grids. All four take the colours, switches and title.
 - **The tinted five** take the shared backgrounds and keep their accents. Their tints had no recorded reason, and they are the most visible change here.
 

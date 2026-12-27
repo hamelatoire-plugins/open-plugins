@@ -1,8 +1,7 @@
-//! Keyboard control and the contrast arithmetic for the editor (ADR 0017).
+//! The reference control's keys and the contrast arithmetic for the editor (ADR 0017).
 //!
-//! The editor draws its own controls, so the keyboard handling and the checks on the colours
-//! live here, away from the painting. The palette itself stays in `editor.rs`; its tests sit
-//! beside it so they read the real constants.
+//! The checks on the colours live here, away from the painting. Their tests sit in `editor.rs`,
+//! beside the colours, so they read the real constants.
 
 use egui::{Key, Ui};
 
@@ -25,21 +24,6 @@ pub fn arrow_steps(ui: &Ui) -> f32 {
         }
         steps
     })
-}
-
-/// Keeps the arrow keys with a focused control. egui otherwise moves focus to a neighbour on an
-/// arrow press, so the control would lose focus on the very key that changes it. Call while the
-/// response has focus, before the control reads the keys. The filter is set first; the explicit
-/// `move_focus(None)` on a press covers the frame where the filter isn't yet in place.
-pub fn hold_arrow_keys(ui: &Ui, response: &egui::Response) {
-    if !response.has_focus() {
-        return;
-    }
-    let filter = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };
-    ui.memory_mut(|m| m.set_focus_lock_filter(response.id, filter));
-    if arrow_steps(ui) != 0.0 {
-        ui.memory_mut(|m| m.move_focus(egui::FocusDirection::None));
-    }
 }
 
 #[cfg(test)]

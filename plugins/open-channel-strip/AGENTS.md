@@ -19,8 +19,9 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - The sections, each with its own tests: `src/filter.rs` (state-variable filters, ADR 0004), `src/gate.rs` (ADR 0005), `src/dynamics/` (the family's compressor blocks, ADR 0006: the detector and gain computer are from `crates/dynamics`, and `envelope.rs` stays the same as Open Compressor's), and `src/stereo.rs` (ADR 0008).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0016). A new preset is an entry in `PRESETS`.
 - `crates/presets`: save, load and delete user presets as JSON files (ADR 0017).
-- `crates/update-notice`, at the root: the opt-in update notice (ADR 0019, and ADR 0017 at the root). `src/accessibility.rs`: keyboard steps and contrast (ADR 0022). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0020).
+- `crates/update-notice`, at the root: the opt-in update notice (ADR 0019, and ADR 0017 at the root). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0020).
 - `src/lib.rs`: parameters and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0014). A new control goes in one view or the other; an advanced-only one also goes in `StripParams::hidden_changes`.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows wizard (`windows/`, ADR 0012), the macOS package (`macos/`, ADR 0015) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0018).
 
 ## Rules the code depends on

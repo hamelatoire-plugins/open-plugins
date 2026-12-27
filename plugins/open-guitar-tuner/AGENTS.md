@@ -17,6 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `crates/pitch-detect`, at the root and shared with Open Bass Pedalboard and Open NAM Player: the pitch detector, the tracker that steadies it and the `Analyzer` that runs them (ADR 0004).
 - `src/stretch_fit.rs` and `src/measure.rs`: the cents readout beside it (ADR 0019).
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 
 ## Rules the code depends on
 

@@ -16,11 +16,11 @@ use crate::pedals::{
 };
 use crate::{BassPedalboardParams, CabEnclosureParam, DiLowCutParam, CabMicParam, CabTypeParam, DelayDivisionParam, DelayModeParam, MainsParam, OpenBassPedalboard, RatioParam, Shared, SynthVoice, Task, WahRange, FLOOR_DB};
 use crate::amp::{cab_high_cut_hz, cab_low_cut_hz};
-use crate::accessibility::key_step;
 use convolution::ir::response_frequency;
 use crate::loading::{Loader, RESPONSE_POINTS};
 use crusher::quantize::{quantize, QuantizeMode};
 use crate::effects::{fuzz_curve, fuzz_gain, tremolo_gain, wah_hz, wah_q_at, FREEZE_SECONDS, WAH_RANGES};
+use look::{mix, set, turn_with_keys, Theme, BLUE};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as Path, Stroke, StrokeKind, Vec2};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
@@ -40,8 +40,9 @@ const BOARD: Color32 = Color32::from_rgb(24, 25, 29);
 const BODY: Color32 = Color32::from_rgb(36, 38, 44);
 const SCREEN: Color32 = Color32::from_rgb(11, 12, 15);
 const GRID: Color32 = Color32::from_rgb(46, 50, 58);
+/// Lighter than the family's label, which falls below 4.5:1 on the pedals' buttons.
 const LABEL: Color32 = Color32::from_rgb(150, 156, 168);
-const TEXT: Color32 = Color32::from_gray(232);
+const TEXT: Color32 = Theme::new(BLUE).text;
 /// The dimmest text (ADR 0068): 4.5:1 or better on every panel. It was grey 90, which failed.
 const DIM: Color32 = Color32::from_gray(141);
 /// The off status light and badge: 3:1 or better against the body (WCAG 1.4.11).
@@ -113,22 +114,12 @@ pub fn create(
     loader: Arc<Loader>,
     executor: AsyncExecutor<OpenBassPedalboard>,
 ) -> Option<Editor> {
-    let files = Files { loader, executor, dialog_open: Arc::new(AtomicBool::new(false)), picked: Arc::new(Mutex::new(None)) };
+    let files = Files::new(loader, executor);
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        PedalboardEditor {
-            presets: BoardPresets::new(params.user_preset.clone()),
-            updates: Updates::new(PRODUCT),
-            params,
-            shared,
-            gui: None,
-            meters: Meters::default(),
-            files,
-            scenes: SceneBar::default(),
-            midi: MidiPanel::default(),
-        },
+        PedalboardEditor::new(params, shared, files),
     )
 }
 
@@ -159,6 +150,10 @@ struct Files {
 }
 
 impl Files {
+    fn new(loader: Arc<Loader>, executor: AsyncExecutor<OpenBassPedalboard>) -> Self {
+        Self { loader, executor, dialog_open: Arc::new(AtomicBool::new(false)), picked: Arc::new(Mutex::new(None)) }
+    }
+
     fn path(&self, kind: FileKind) -> String {
         match kind {
             FileKind::Model => self.loader.model_path(),
@@ -456,6 +451,27 @@ impl NiceEguiApp for PedalboardEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl PedalboardEditor {
+    fn new(params: Arc<BassPedalboardParams>, shared: Arc<Shared>, files: Files) -> Self {
+        Self {
+            presets: BoardPresets::new(params.user_preset.clone()),
+            updates: Updates::new(PRODUCT),
+            params,
+            shared,
+            gui: None,
+            meters: Meters::default(),
+            files,
+            scenes: SceneBar::default(),
+            midi: MidiPanel::default(),
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -515,18 +531,6 @@ impl NiceEguiApp for PedalboardEditor {
             midi_window(ui.ctx(), midi, params, shared, setter);
         }
     }
-}
-
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
-/// Blends `a` towards `b` by `t`, ignoring alpha.
-fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
-    let lerp = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    Color32::from_rgb(lerp(a.r(), b.r()), lerp(a.g(), b.g()), lerp(a.b(), b.b()))
 }
 
 /// The title and version, then, at the right, a light per pedal and how many are on. The lights
@@ -2399,15 +2403,7 @@ fn slider(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, hover: &s
     let id = ui.scope_id().with(param.name());
     let response = ui.interact(column, id, Sense::click_and_drag()).on_hover_text(format!("{hover}: {param}"));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{hover}: {param}")));
-    if response.has_focus() {
-        let step = key_step(ui);
-        if step != 0.0 {
-            // Up raises the value, which is the same way the drag goes.
-            setter.begin_set_parameter(param);
-            setter.set_parameter_normalized(param, (param.unmodulated_normalized_value() + step).clamp(0.0, 1.0));
-            setter.end_set_parameter(param);
-        }
-    }
+    turn_with_keys(ui, setter, param, &response);
     if response.double_clicked() {
         set(setter, param, param.default_plain_value());
     } else if response.drag_started() {
@@ -3169,14 +3165,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
         setter.end_set_parameter(param);
     }
     // With focus, the arrow keys and Page Up and Down turn the knob (ADR 0068).
-    if response.has_focus() {
-        let step = key_step(ui);
-        if step != 0.0 {
-            setter.begin_set_parameter(param);
-            setter.set_parameter_normalized(param, (param.unmodulated_normalized_value() + step).clamp(0.0, 1.0));
-            setter.end_set_parameter(param);
-        }
-    }
+    turn_with_keys(ui, setter, param, &response);
 
     let painter = ui.painter();
     let centre = knob_rect.center();
@@ -3210,6 +3199,7 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
 mod tests {
     //! The palette's contrast (ADR 0068), checked on the real constants.
     use super::*;
+    use look::headless::Headless;
     use crate::accessibility::{contrast, delta_e, linear, simulate, smallest_grey_for};
 
     fn rgb(c: Color32) -> [u8; 3] {
@@ -3273,5 +3263,28 @@ mod tests {
         let normal = delta_e(linear(rgb(FUZZ)), linear(rgb(NAM)));
         let deutan = delta_e(simulate(rgb(FUZZ), "deutan"), simulate(rgb(NAM), "deutan"));
         assert!(normal > 6.0 && deutan < 2.0, "normal {normal:.1}, deutan {deutan:.1}");
+    }
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "bass-pedalboard-smallest"), (WINDOW_SIZE, "bass-pedalboard")] {
+            let plugin = OpenBassPedalboard::default();
+            let files = Files::new(plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+            let mut editor = PedalboardEditor::new(plugin.params.clone(), plugin.shared.clone(), files);
+            let mut window = Headless::new(size.width, size.height);
+            window.ctx().set_visuals(egui::Visuals { panel_fill: BACKGROUND, ..egui::Visuals::dark() });
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            // Every pedal shows at both sizes, and going through them all takes a while.
+            if size == WINDOW_SIZE {
+                continue;
+            }
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["MIDI", "COMPRESSOR footswitch", "Gain into the compressor", "4:1", "40 Hz: "] {
+                assert!(names.iter().any(|name| name.contains(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
 }

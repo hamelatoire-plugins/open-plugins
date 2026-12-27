@@ -1,36 +1,7 @@
-//! Keyboard control and the contrast arithmetic for the editor (ADR 0020).
+//! The contrast arithmetic for the editor (ADR 0020).
 //!
-//! The editor draws its own controls, so the keyboard handling and the checks on the colours
-//! live here, away from the painting. The palette itself stays in `editor.rs`; its tests sit
-//! beside it so they read the real constants. Copied from Open Bass Pedalboard (ADR 0068 there).
-
-use egui::{Key, Ui};
-
-/// The change in a control's normalized value for one arrow press.
-pub const KEY_STEP: f32 = 0.01;
-
-/// The change a focused knob or slider takes from the keyboard this frame, as a normalized
-/// delta. Arrow keys step it, Page Up and Page Down step it ten times as far, and Shift steps
-/// a tenth as far (the same fine steps the mouse gets from Shift). Callers check focus first.
-pub fn key_step(ui: &Ui) -> f32 {
-    ui.input(|i| {
-        let mut steps = 0.0;
-        if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::ArrowRight) {
-            steps += 1.0;
-        }
-        if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::ArrowLeft) {
-            steps -= 1.0;
-        }
-        if i.key_pressed(Key::PageUp) {
-            steps += 10.0;
-        }
-        if i.key_pressed(Key::PageDown) {
-            steps -= 10.0;
-        }
-        let fine = if i.modifiers.shift { 0.1 } else { 1.0 };
-        steps * KEY_STEP * fine
-    })
-}
+//! The checks on the colours live here, away from the painting. Their tests sit in `editor.rs`,
+//! beside the colours, so they read the real constants.
 
 /// WCAG 2.x relative luminance of an sRGB colour.
 pub fn luminance(c: [u8; 3]) -> f64 {
