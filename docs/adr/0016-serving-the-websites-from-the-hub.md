@@ -116,43 +116,28 @@ It has the smallest site, four files and 37 KB, and the live files match the one
    ```
 
 2. **Publish the hub's folder.** Add `open-pitch-to-midi` to `HUB_SITES` and merge. Its address still serves the release home's site. Compare the files in the run's artifact with `before.txt`.
-3. **Stop the old workflow,** so it can't deploy again:
-
-   ```sh
-   gh workflow disable pages.yml -R hamelatoire-plugins/open-pitch-to-midi
-   ```
-
-4. **Turn its Pages off.** In the repository's Pages settings, choose "Deploy from a branch", then `None`, and save.
-5. **After.** Run the first command again into `after.txt` every minute until it equals `before.txt`, and note any gap. Then check:
+3. **Turn its Pages off.** In the repository's Pages settings, change the branch from `gh-pages` to `None`, and save. Its old workflow can't deploy again: the `github-pages` environment allows only `gh-pages`.
+4. **After.** Run the first command again into `after.txt` every minute until it equals `before.txt`, and note any gap. Then check:
    - `/open-pitch-to-midi`, with no slash at the end, still redirects;
    - the download button gets the release's files;
    - the hub's card still opens the site;
    - a visible change to the site, merged here, appears. Only this shows that the hub is serving it.
-6. **Leave it a week** before moving another.
+5. **Leave it a week** before moving another.
 
-**To undo it:** set the release home's Pages source back to "GitHub Actions", then
-
-```sh
-gh workflow enable pages.yml -R hamelatoire-plugins/open-pitch-to-midi
-```
-
-```sh
-gh workflow run pages.yml -R hamelatoire-plugins/open-pitch-to-midi
-```
-
-The project's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). That workflow waits for the self-hosted runner, so check that it's running before step 4. Take the plugin off `HUB_SITES` afterwards.
+**To undo it:** in the release home's Pages settings, set the branch back to `gh-pages`, `/ (root)`. Its files are still there. The release home's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It needs no self-hosted runner. Then take the plugin off `HUB_SITES`, so `pages.yml` publishes its site to `gh-pages` again.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
-## Questions for the owner
+## What the owner settled
 
-Only you can answer or do these:
+On 27 December 2026, for the trial:
 
-1. **Is one point of failure acceptable?** The checks cover bad content, not the hub's settings or a suspended account.
-2. **How long may an address be down while it switches?** Step 1 saw no gap going to the hub, and 26 seconds of 404 when a project's Pages was first turned on.
-3. **Does the release App cover the hub?** If it's installed on chosen repositories, the hub has to be added. That lets it write to the hub's branches other than `main`.
-4. **Skip ADR 0007's Pages settings for the other release homes?** Only Open Lofi deploys from `gh-pages` so far; the other 35 still use their own workflows. Going straight to the hub means changing each one's settings once and not twice. The recommendation is yes, if the trial can come before their next site change.
-5. **Who turns Pages off in 36 repositories?** It needs admin or maintainer rights, which the App doesn't have and shouldn't get. By hand, or by a script you run as yourself.
+- **One point of failure is acceptable.** The checks cover bad content. A problem with the hub's settings or the account would still take every site down.
+- **An address may be down for up to a minute** while it switches.
+- **The release App covers the hub.** That lets it write to the hub's branches other than `main`.
+- **Pages is turned off in each release home with the owner's own login,** one approved batch at a time. The App doesn't have the rights for it and shouldn't get them.
+
+The other release homes were switched to `gh-pages` (ADR 0007) before the trial, so all 37 sites are published from here already.
 
 ## Considered Options
 
