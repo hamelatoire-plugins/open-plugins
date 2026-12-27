@@ -1,18 +1,17 @@
 use crate::modes::{Dither, QuantizeMode, RateMode};
 use crate::presets::{current, KEPT, PRESETS};
-use crusher::quantize::quantize;
-use user_presets::{Factory, PresetMenu};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
+use crusher::quantize::quantize;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{choice, panel, section, set, title, toggle, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
+use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root). Bits is turned down from
 /// its neutral value to crush more, so a knob below its neutral keeps the accent.
@@ -120,16 +119,11 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<BitcrusherParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<BitcrusherParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
         BitcrusherEditor::new(params, shared),
     )
 }
@@ -173,12 +167,7 @@ impl NiceEguiApp for BitcrusherEditor {
 impl BitcrusherEditor {
     fn new(params: Arc<BitcrusherParams>, shared: Arc<Shared>) -> Self {
         Self {
-            presets: PresetMenu::new(
-                crate::BitcrusherPlugin::NAME,
-                crate::BitcrusherPlugin::CLAP_ID,
-                &KEPT,
-                params.user_preset.clone(),
-            ),
+            presets: PresetMenu::new(crate::BitcrusherPlugin::NAME, crate::BitcrusherPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
             shared,
             gui: None,
@@ -203,82 +192,46 @@ impl BitcrusherEditor {
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         state.update(shared, dt);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, params, gui, presets, updates);
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, params, gui, presets, updates);
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    // The simple view has one row of knobs, so the waveform gets the rest.
-                    let advanced = params.advanced_view.load(Ordering::Relaxed);
-                    let controls_height = if advanced { 190.0 } else { 100.0 };
-                    let upper = Rect::from_min_max(
-                        full.min,
-                        Pos2::new(full.right(), full.bottom() - controls_height - 10.0),
-                    );
-                    let meter_rect = Rect::from_min_max(
-                        Pos2::new(upper.right() - METER_WIDTH, upper.top()),
-                        upper.max,
-                    );
-                    let scope_rect = Rect::from_min_max(
-                        upper.min,
-                        Pos2::new(meter_rect.left() - 10.0, upper.bottom()),
-                    );
-                    let controls = Rect::from_min_max(
-                        Pos2::new(full.left(), full.bottom() - controls_height),
-                        full.max,
-                    );
-                    scope(ui, scope_rect, params, state);
-                    view_controls(ui, scope_rect, state);
-                    meters(ui, meter_rect, state);
-                    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
-                    controls_panel(&mut child, setter, params, advanced);
-                });
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                // The simple view has one row of knobs, so the waveform gets the rest.
+                let advanced = params.advanced_view.load(Ordering::Relaxed);
+                let controls_height = if advanced { 190.0 } else { 100.0 };
+                let upper = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - controls_height - 10.0));
+                let meter_rect = Rect::from_min_max(Pos2::new(upper.right() - METER_WIDTH, upper.top()), upper.max);
+                let scope_rect = Rect::from_min_max(upper.min, Pos2::new(meter_rect.left() - 10.0, upper.bottom()));
+                let controls = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - controls_height), full.max);
+                scope(ui, scope_rect, params, state);
+                view_controls(ui, scope_rect, state);
+                meters(ui, meter_rect, state);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
+                controls_panel(&mut child, setter, params, advanced);
             });
+        });
     }
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    params: &BitcrusherParams,
-    gui: &GuiContext,
-    presets: &mut PresetMenu,
-    updates: &mut Updates,
-) {
+fn top_bar(ui: &mut egui::Ui, params: &BitcrusherParams, gui: &GuiContext, presets: &mut PresetMenu, updates: &mut Updates) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN BITCRUSHER");
         ui.add_space(8.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [
-            (
-                "SIMPLE",
-                false,
-                "The main controls only. The hidden ones keep working as set",
-            ),
-            (
-                "ADVANCED",
-                true,
-                "Every control: jitter, rate mode, quantizer, dither and the filters",
-            ),
+            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
+            ("ADVANCED", true, "Every control: jitter, rate mode, quantizer, dither and the filters"),
         ] {
-            if choice(ui, advanced == value, text, hover, 76.0)
-                .clicked()
-            {
+            if choice(ui, advanced == value, text, hover, 76.0).clicked() {
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
         ui.add_space(8.0);
         ui.label(RichText::new("PRESET").size(12.0).color(THEME.label));
-        let factory: Vec<Factory> = PRESETS
-            .iter()
-            .map(|p| Factory {
-                name: p.name,
-                description: p.description,
-            })
-            .collect();
+        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         let chosen = presets.ui(ui, params, gui, &factory, selected);
         if let Some(preset) = chosen.and_then(|i| PRESETS.get(i)) {
@@ -292,26 +245,20 @@ fn top_bar(
 /// The waveform's own controls, in its top right corner: the span, Sync and Freeze. They sit
 /// here because the header has no room for them beside the presets and the Updates menu.
 fn view_controls(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
-    let row = Rect::from_min_max(
-        Pos2::new(rect.left() + 220.0, rect.top() + 3.0),
-        Pos2::new(rect.right() - 8.0, rect.top() + 25.0),
-    );
+    let row = Rect::from_min_max(Pos2::new(rect.left() + 220.0, rect.top() + 3.0), Pos2::new(rect.right() - 8.0, rect.top() + 25.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row));
     let ui = &mut child;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if choice(ui, state.frozen, "Freeze", "Stops the waveform so you can look at it", 0.0).clicked()
-        {
+        if choice(ui, state.frozen, "Freeze", "Stops the waveform so you can look at it", 0.0).clicked() {
             state.frozen = !state.frozen;
         }
-        if choice(ui, state.sync, "Sync", "Starts the view on a rising zero crossing, so a steady tone stands still", 0.0).clicked()
-        {
+        if choice(ui, state.sync, "Sync", "Starts the view on a rising zero crossing, so a steady tone stands still", 0.0).clicked() {
             state.sync = !state.sync;
         }
         ui.add_space(8.0);
         for &(zoom, name) in ZOOMS.iter().rev() {
             let hover = format!("Shows the last {zoom} samples");
-            if choice(ui, state.zoom == zoom, name, &hover, 0.0).clicked()
-            {
+            if choice(ui, state.zoom == zoom, name, &hover, 0.0).clicked() {
                 state.zoom = zoom;
             }
         }
@@ -320,17 +267,11 @@ fn view_controls(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 }
 
 /// A row of choices for an enum parameter.
-fn choices<E: Enum + PartialEq + Copy + 'static>(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &EnumParam<E>,
-    options: &[(E, &str)],
-) {
+fn choices<E: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &ParamSetter, param: &EnumParam<E>, options: &[(E, &str)]) {
     let current = param.value();
     for &(option, hover) in options {
         let name = E::variants()[option.to_index()];
-        if choice(ui, current == option, name, hover, 0.0).clicked()
-        {
+        if choice(ui, current == option, name, hover, 0.0).clicked() {
             set(setter, param, option);
         }
     }
@@ -346,36 +287,18 @@ fn effective_bits(params: &BitcrusherParams) -> f32 {
     }
 }
 
-fn controls_panel(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    params: &BitcrusherParams,
-    advanced: bool,
-) {
+fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherParams, advanced: bool) {
     let rect = ui.max_rect();
     panel(ui.painter(), rect, THEME.panel);
 
-    let knob_row = Rect::from_min_size(
-        rect.min + Vec2::new(0.0, 10.0),
-        Vec2::new(rect.width(), 52.0),
-    );
+    let knob_row = Rect::from_min_size(rect.min + Vec2::new(0.0, 10.0), Vec2::new(rect.width(), 52.0));
     let hertz = params.rate_mode.value() == RateMode::Hertz;
     let snap_bits = !params.fractional.value();
     let bits_text = bits_to_string(effective_bits(params));
     let mut knobs: Vec<(&FloatParam, &str, f32, Option<String>, bool)> = vec![
         (&params.drive, "DRIVE", 0.0, None, false),
-        (
-            &params.bits,
-            "BITS",
-            crusher::quantize::MAX_BITS,
-            Some(bits_text),
-            snap_bits,
-        ),
-        if hertz {
-            (&params.rate, "RATE", crate::MAX_RATE_HZ, None, false)
-        } else {
-            (&params.downsample, "RATE", 1.0, None, false)
-        },
+        (&params.bits, "BITS", crusher::quantize::MAX_BITS, Some(bits_text), snap_bits),
+        if hertz { (&params.rate, "RATE", crate::MAX_RATE_HZ, None, false) } else { (&params.downsample, "RATE", 1.0, None, false) },
         (&params.mix, "MIX", 0.0, None, false),
         (&params.output, "OUTPUT", 0.0, None, false),
     ];
@@ -384,10 +307,7 @@ fn controls_panel(
     }
     let cell = knob_row.width() / knobs.len() as f32;
     for (i, (param, label, neutral, text, snap)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(knob_row.left() + cell * i as f32 + 10.0, knob_row.top()),
-            Vec2::new(cell - 14.0, 48.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(knob_row.left() + cell * i as f32 + 10.0, knob_row.top()), Vec2::new(cell - 14.0, 48.0));
         let shown = text.unwrap_or_else(|| param.to_string());
         Knob::new(param, label).beside().origin(neutral).value(&shown).whole_units(snap).show(ui, setter, &THEME, area);
     }
@@ -396,24 +316,16 @@ fn controls_panel(
         hidden_warning(
             ui,
             params,
-            Rect::from_min_max(
-                Pos2::new(rect.left() + 14.0, knob_row.bottom() + 6.0),
-                Pos2::new(rect.right() - 14.0, rect.bottom() - 4.0),
-            ),
+            Rect::from_min_max(Pos2::new(rect.left() + 14.0, knob_row.bottom() + 6.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 4.0)),
         );
         return;
     }
 
-    let below = Rect::from_min_max(
-        Pos2::new(rect.left() + 14.0, knob_row.bottom() + 16.0),
-        Pos2::new(rect.right() - 14.0, rect.bottom() - 10.0),
-    );
+    let below =
+        Rect::from_min_max(Pos2::new(rect.left() + 14.0, knob_row.bottom() + 16.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 10.0));
     let half = below.width() / 2.0;
     let left = Rect::from_min_size(below.min, Vec2::new(half - 10.0, below.height()));
-    let right = Rect::from_min_size(
-        below.min + Vec2::new(half, 0.0),
-        Vec2::new(half, below.height()),
-    );
+    let right = Rect::from_min_size(below.min + Vec2::new(half, 0.0), Vec2::new(half, below.height()));
 
     let mut ui_left = ui.new_child(egui::UiBuilder::new().max_rect(left));
     let ui = &mut ui_left;
@@ -430,7 +342,15 @@ fn controls_panel(
             ],
         );
         ui.separator();
-        toggle(ui, setter, &THEME, &params.fractional, "Fractional", "Lets the bit depth fall between whole bits, for smooth sweeps", THEME.accent);
+        toggle(
+            ui,
+            setter,
+            &THEME,
+            &params.fractional,
+            "Fractional",
+            "Lets the bit depth fall between whole bits, for smooth sweeps",
+            THEME.accent,
+        );
     });
     ui.add_space(4.0);
     section(ui, &THEME, "DITHER (no noise shaping)");
@@ -440,14 +360,8 @@ fn controls_panel(
             setter,
             &params.dither,
             &[
-                (
-                    Dither::Off,
-                    "No dither: the error follows the signal, the gritty sound",
-                ),
-                (
-                    Dither::Tpdf,
-                    "Triangular dither of one step: turns the distortion into steady hiss",
-                ),
+                (Dither::Off, "No dither: the error follows the signal, the gritty sound"),
+                (Dither::Tpdf, "Triangular dither of one step: turns the distortion into steady hiss"),
             ],
         );
     });
@@ -462,14 +376,8 @@ fn controls_panel(
             setter,
             &params.rate_mode,
             &[
-                (
-                    RateMode::Factor,
-                    "Holds each sample for a number of host samples",
-                ),
-                (
-                    RateMode::Hertz,
-                    "Holds samples at a rate in hertz, the same at any host rate",
-                ),
+                (RateMode::Factor, "Holds each sample for a number of host samples"),
+                (RateMode::Hertz, "Holds samples at a rate in hertz, the same at any host rate"),
             ],
         );
     });
@@ -492,16 +400,8 @@ fn hidden_warning(ui: &mut egui::Ui, params: &BitcrusherParams, rect: Rect) {
     }
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let text = format!("Also set in Advanced: {}", hidden.join(", "));
-    let label = egui::Label::new(RichText::new(text).size(11.0).color(THEME.accent))
-        .truncate()
-        .sense(Sense::click());
-    if child
-        .add(label)
-        .on_hover_text(
-            "These controls are hidden here but still shape the sound. Click to show them",
-        )
-        .clicked()
-    {
+    let label = egui::Label::new(RichText::new(text).size(11.0).color(THEME.accent)).truncate().sense(Sense::click());
+    if child.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
         params.advanced_view.store(true, Ordering::Relaxed);
     }
 }
@@ -516,13 +416,7 @@ fn scope(ui: &mut egui::Ui, rect: Rect, params: &BitcrusherParams, state: &State
 
     // Full scale and zero.
     for v in [-1.0, 0.0, 1.0] {
-        painter.line_segment(
-            [
-                Pos2::new(plot.left(), y_for(v)),
-                Pos2::new(plot.right(), y_for(v)),
-            ],
-            Stroke::new(1.0_f32, THEME.grid),
-        );
+        painter.line_segment([Pos2::new(plot.left(), y_for(v)), Pos2::new(plot.right(), y_for(v))], Stroke::new(1.0_f32, THEME.grid));
     }
     // The quantizer's levels.
     let bits = effective_bits(params) as f64;
@@ -544,53 +438,19 @@ fn scope(ui: &mut egui::Ui, rect: Rect, params: &BitcrusherParams, state: &State
         }
     }
 
-    draw_trace(
-        &painter,
-        plot,
-        &state.input,
-        INPUT.gamma_multiply(0.8),
-        1.2,
-        false,
-        &y_for,
-    );
+    draw_trace(&painter, plot, &state.input, INPUT.gamma_multiply(0.8), 1.2, false, &y_for);
     draw_trace(&painter, plot, &state.crushed, THEME.accent, 1.6, true, &y_for);
 
-    painter.text(
-        plot.left_top() + Vec2::new(4.0, 2.0),
-        Align2::LEFT_TOP,
-        "Input (after drive)",
-        FontId::proportional(12.0),
-        INPUT,
-    );
-    painter.text(
-        plot.left_top() + Vec2::new(130.0, 2.0),
-        Align2::LEFT_TOP,
-        "Crushed",
-        FontId::proportional(12.0),
-        THEME.accent,
-    );
+    painter.text(plot.left_top() + Vec2::new(4.0, 2.0), Align2::LEFT_TOP, "Input (after drive)", FontId::proportional(12.0), INPUT);
+    painter.text(plot.left_top() + Vec2::new(130.0, 2.0), Align2::LEFT_TOP, "Crushed", FontId::proportional(12.0), THEME.accent);
     if state.frozen {
-        painter.text(
-            plot.right_bottom() + Vec2::new(-4.0, -2.0),
-            Align2::RIGHT_BOTTOM,
-            "FROZEN",
-            FontId::proportional(12.0),
-            THEME.text,
-        );
+        painter.text(plot.right_bottom() + Vec2::new(-4.0, -2.0), Align2::RIGHT_BOTTOM, "FROZEN", FontId::proportional(12.0), THEME.text);
     }
 }
 
 /// Draws `samples` across `plot`: as steps or lines while there's room for every sample, as a
 /// min-max band per pixel when there isn't.
-fn draw_trace(
-    painter: &egui::Painter,
-    plot: Rect,
-    samples: &[f32],
-    color: Color32,
-    width: f32,
-    steps: bool,
-    y_for: &dyn Fn(f32) -> f32,
-) {
+fn draw_trace(painter: &egui::Painter, plot: Rect, samples: &[f32], color: Color32, width: f32, steps: bool, y_for: &dyn Fn(f32) -> f32) {
     if samples.len() < 2 {
         return;
     }
@@ -615,18 +475,11 @@ fn draw_trace(
             let from = (c as f32 * per) as usize;
             let to = (((c + 1) as f32 * per) as usize).clamp(from + 1, n);
             // Include the last sample of the column before, so the trace stays joined.
-            let (lo, hi) = samples[from..to]
-                .iter()
-                .fold((previous, previous), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+            let (lo, hi) = samples[from..to].iter().fold((previous, previous), |(lo, hi), &v| (lo.min(v), hi.max(v)));
             previous = samples[to - 1];
             let x = plot.left() + c as f32 + 0.5;
-            painter.line_segment(
-                [
-                    Pos2::new(x, y_for(hi) - width / 2.0),
-                    Pos2::new(x, y_for(lo) + width / 2.0),
-                ],
-                Stroke::new(1.0_f32, color),
-            );
+            painter
+                .line_segment([Pos2::new(x, y_for(hi) - width / 2.0), Pos2::new(x, y_for(lo) + width / 2.0)], Stroke::new(1.0_f32, color));
         }
     }
 }
@@ -642,18 +495,8 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 
     let scale_x = inner.left() + 20.0;
     for db in (0..=60).step_by(12) {
-        let text = if db == 0 {
-            "0".to_owned()
-        } else {
-            format!("-{db}")
-        };
-        painter.text(
-            Pos2::new(scale_x, y_for(-(db as f32))),
-            Align2::RIGHT_CENTER,
-            text,
-            FontId::proportional(11.0),
-            THEME.label,
-        );
+        let text = if db == 0 { "0".to_owned() } else { format!("-{db}") };
+        painter.text(Pos2::new(scale_x, y_for(-(db as f32))), Align2::RIGHT_CENTER, text, FontId::proportional(11.0), THEME.label);
     }
 
     let gap = 4.0;
@@ -675,11 +518,7 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
             painter.rect_filled(bar, 2.0, THEME.graph);
             let db = state.meters_db[i];
             let color = if db > -0.1 { THEME.clip } else { THEME.level };
-            painter.rect_filled(
-                Rect::from_min_max(Pos2::new(bar.left(), y_for(db)), bar.max),
-                2.0,
-                color.gamma_multiply(0.9),
-            );
+            painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_for(db)), bar.max), 2.0, color.gamma_multiply(0.9));
             let max = state.max_db[i];
             if max.is_finite() {
                 let y = y_for(max.min(0.0));
@@ -688,10 +527,7 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
                     Stroke::new(1.5_f32, if max > -0.1 { THEME.clip } else { THEME.text }),
                 );
             }
-            let max_rect = Rect::from_center_size(
-                Pos2::new(bar.center().x, inner.bottom() - 8.0),
-                Vec2::new(bar_width + gap, 18.0),
-            );
+            let max_rect = Rect::from_center_size(Pos2::new(bar.center().x, inner.bottom() - 8.0), Vec2::new(bar_width + gap, 18.0));
             let response = ui.interact(max_rect, ui.scope_id().with(("max", i)), Sense::click());
             painter.text(
                 max_rect.center(),
@@ -707,10 +543,7 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
                 FontId::monospace(10.0),
                 if max > -0.1 { THEME.clip } else { THEME.text },
             );
-            if response
-                .on_hover_text("Highest level so far. Click to reset.")
-                .clicked()
-            {
+            if response.on_hover_text("Highest level so far. Click to reset.").clicked() {
                 state.max_db[i] = f32::NEG_INFINITY;
             }
             x += bar_width + gap;
@@ -726,12 +559,11 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use look::headless::Headless;
     use crate::accessibility::{contrast, delta_e, linear, simulate};
+    use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
@@ -772,10 +604,7 @@ mod tests {
     #[test]
     fn clip_is_not_told_by_colour_alone() {
         let normal = delta_e(linear(rgb(THEME.level)), linear(rgb(THEME.clip)));
-        let deutan = delta_e(
-            simulate(rgb(THEME.level), "deutan"),
-            simulate(rgb(THEME.clip), "deutan"),
-        );
+        let deutan = delta_e(simulate(rgb(THEME.level), "deutan"), simulate(rgb(THEME.clip), "deutan"));
         assert!(deutan < normal, "normal {normal:.1}, deutan {deutan:.1}");
         assert!(include_str!("editor.rs").contains(&["\"CL", "IP\""].concat()));
     }

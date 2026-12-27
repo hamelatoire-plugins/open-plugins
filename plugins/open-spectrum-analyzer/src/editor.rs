@@ -5,7 +5,7 @@ use egui::{
     self, Align2, Color32, ColorImage, FontId, Mesh, PointerButton, Pos2, Rect, RichText, Sense, Shape, Stroke, TextureHandle,
     TextureOptions, Vec2,
 };
-use look::{choice, panel, set, title, Knob, Theme, BLUE};
+use look::{at_right, choice, header, panel, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -310,7 +310,7 @@ fn update_meters(state: &mut State, shared: &Shared, dt: f32) {
 }
 
 fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, state: &mut State) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN SPECTRUM ANALYZER");
         ui.add_space(16.0);
 
@@ -363,7 +363,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, sta
             state.clear();
         }
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             let channel = params.channel.value();
             egui::ComboBox::from_id_salt("channel").selected_text(Channel::variants()[channel.to_index()]).width(110.0).show_ui(ui, |ui| {
                 for (i, name) in Channel::variants().iter().enumerate() {

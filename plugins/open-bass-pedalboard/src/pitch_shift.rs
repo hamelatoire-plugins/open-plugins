@@ -8,8 +8,8 @@
 //! The output lags the input by one period of the lowest note tracked (`latency`), so every grain
 //! is complete before it's needed. Everything is allocated in `new`; `process` allocates nothing.
 
-use pedal_blocks::{db_to_gain, Fade};
 use crate::pedals::{Frame, MAX_CHANNELS};
+use pedal_blocks::{db_to_gain, Fade};
 use pitch_detect::pitch::{PitchDetector, MIN_FREQ};
 use std::f32::consts::TAU;
 
@@ -174,7 +174,7 @@ impl PitchShifter {
             return;
         }
 
-        if (self.written as usize) % HOP == 0 {
+        if (self.written as usize).is_multiple_of(HOP) {
             self.track();
         }
         self.place_marks();

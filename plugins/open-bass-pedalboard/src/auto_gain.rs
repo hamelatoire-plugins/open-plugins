@@ -262,8 +262,7 @@ mod tests {
 
     #[test]
     fn switching_auto_gain_off_returns_to_a_bit_exact_bypass() {
-        let mut s = Settings::default();
-        s.auto_gain = true;
+        let mut s = Settings { auto_gain: true, ..Settings::default() };
         s.eq.on = true;
         s.eq.level_db = -6.0;
         let mut board = Board::new(SR);

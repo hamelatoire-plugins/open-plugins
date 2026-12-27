@@ -206,13 +206,7 @@ mod tests {
     }
 
     /// Clips a sine with `curve`, either straight or with the anti-aliasing, at `sr`.
-    fn clipped_sine(
-        curve: impl Fn(f32) -> f32,
-        anti: Option<fn(f32) -> f32>,
-        gain: f32,
-        hz: f32,
-        sr: f32,
-    ) -> Vec<f32> {
+    fn clipped_sine(curve: impl Fn(f32) -> f32, anti: Option<fn(f32) -> f32>, gain: f32, hz: f32, sr: f32) -> Vec<f32> {
         let mut a = Adaa::default();
         (0..sr as usize)
             .map(|i| {
@@ -245,13 +239,7 @@ mod tests {
         let gain = 60.0f32; // drive = 1
         let fold = 18_800.0;
         let naive = clipped_sine(crate::pedals::drive_curve, None, gain, 7_300.0, sr);
-        let adaa = clipped_sine(
-            crate::pedals::drive_curve,
-            Some(crate::pedals::drive_antiderivative),
-            gain,
-            7_300.0,
-            sr,
-        );
+        let adaa = clipped_sine(crate::pedals::drive_curve, Some(crate::pedals::drive_antiderivative), gain, 7_300.0, sr);
         let fund = bin_amp(&naive, sr as f64, 7_300.0);
         let alias_naive = bin_amp(&naive, sr as f64, fold) / fund;
         let alias_adaa = bin_amp(&adaa, sr as f64, fold) / fund;
@@ -267,13 +255,7 @@ mod tests {
         let gain = crate::effects::fuzz_gain(1.0);
         let fold = 18_800.0;
         let naive = clipped_sine(crate::effects::fuzz_curve, None, gain, 7_300.0, sr);
-        let adaa = clipped_sine(
-            crate::effects::fuzz_curve,
-            Some(crate::effects::fuzz_antiderivative),
-            gain,
-            7_300.0,
-            sr,
-        );
+        let adaa = clipped_sine(crate::effects::fuzz_curve, Some(crate::effects::fuzz_antiderivative), gain, 7_300.0, sr);
         let fund = bin_amp(&naive, sr as f64, 7_300.0);
         let alias_naive = bin_amp(&naive, sr as f64, fold) / fund;
         let alias_adaa = bin_amp(&adaa, sr as f64, fold) / fund;

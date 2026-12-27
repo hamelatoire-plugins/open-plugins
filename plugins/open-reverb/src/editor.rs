@@ -3,7 +3,7 @@ use crate::reverb::{balance_gains, high_decay_s, mix_gains, MAX_DECAY_S};
 use crate::space::{early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, GROUPS};
 use crate::{ms_to_string, seconds_to_string, OpenReverb, ReverbParams, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme};
+use look::{at_right, choice, header, panel, set, title, together, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -162,7 +162,7 @@ fn host_tempo(shared: &Shared) -> Option<f64> {
 }
 
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &ReverbParams, shared: &Shared, presets: &mut PresetMenu) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN REVERB");
         ui.add_space(20.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
@@ -175,12 +175,14 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &R
             }
         }
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
         ui.add_space(20.0);
         ui.label(RichText::new("MODE").color(THEME.label));
         let current = params.algorithm.value();
@@ -209,19 +211,23 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &R
                 }
             })
             .response
-            .on_hover_text("The reverb mode");
+            .on_hover_text(format!("The reverb mode. {}", current.description()));
         if ui.add_sized([24.0, 22.0], egui::Button::new(">")).on_hover_text("The next mode").clicked() {
             set(setter, &params.algorithm, step(1));
         }
         ui.add_space(10.0);
-        // Leave room for the tempo on the right: a long description is cut short, and shown
-        // in full on hover.
-        let room = (ui.available_width() - 180.0).max(0.0);
+        // The tempo takes the right: a long description is cut short, and the menu shows it in
+        // full on hover. In a narrow window both go to a row of their own.
+        let tempo_width = 180.0;
+        if ui.available_size_before_wrap().x < tempo_width + 80.0 {
+            ui.end_row();
+        }
+        let room = ui.available_size_before_wrap().x - tempo_width;
         ui.scope(|ui| {
             ui.set_max_width(room);
             ui.add(egui::Label::new(RichText::new(current.description()).color(THEME.label)).truncate());
         });
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = match host_tempo(shared) {
                 Some(tempo) => format!("{tempo:.1} BPM"),

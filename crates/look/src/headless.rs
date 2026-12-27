@@ -68,6 +68,8 @@ pub struct Headless {
     time: f64,
     textures: HashMap<TextureId, (usize, Vec<Color32>)>,
     drawn: Vec<egui::ClippedPrimitive>,
+    /// Each text of the last frame, and where its ink is.
+    texts: Vec<(String, Rect)>,
     focused: Option<String>,
 }
 
@@ -81,6 +83,7 @@ impl Headless {
             time: 0.0,
             textures: HashMap::new(),
             drawn: Vec::new(),
+            texts: Vec::new(),
             focused: None,
         }
     }
@@ -130,6 +133,10 @@ impl Headless {
         for shape in &output.shapes {
             assert_no_id_clash(&shape.shape);
         }
+        self.texts.clear();
+        for shape in &output.shapes {
+            collect_texts(&shape.shape, shape.clip_rect, &mut self.texts);
+        }
         self.drawn = self.ctx.tessellate(output.shapes, output.pixels_per_point);
     }
 
@@ -175,9 +182,30 @@ impl Headless {
         }
     }
 
+    /// The texts of the last frame that are drawn over each other or run off the window, in words.
+    pub fn crowded(&self) -> Vec<String> {
+        let window = Rect::from_min_size(Pos2::ZERO, self.size);
+        let mut found = Vec::new();
+        for (i, (text, ink)) in self.texts.iter().enumerate() {
+            if !window.contains_rect(*ink) {
+                found.push(format!("{text:?} runs off the window"));
+            }
+            for (other, other_ink) in &self.texts[i + 1..] {
+                // Neighbours may touch: letters are allowed a point of overlap.
+                let shared = ink.intersect(*other_ink);
+                if shared.width() > 1.0 && shared.height() > 1.0 {
+                    found.push(format!("{text:?} and {other:?} overlap"));
+                }
+            }
+        }
+        found
+    }
+
     /// Writes the last frame to `<name>.png` in the folder `LOOK_PICTURES` names, or does nothing
-    /// without that variable, so a plugin's test of its window can also take its screenshot.
+    /// without that variable, so a plugin's test of its window can also take its screenshot. Panics
+    /// if the frame is [`Self::crowded`], with or without the variable.
     pub fn picture(&self, name: &str) {
+        assert!(self.crowded().is_empty(), "{name}: {}", self.crowded().join(", "));
         if let Some(folder) = std::env::var_os("LOOK_PICTURES") {
             let path = std::path::Path::new(&folder).join(format!("{name}.png"));
             std::fs::write(&path, self.png()).unwrap_or_else(|e| panic!("couldn't write {}: {e}", path.display()));
@@ -210,6 +238,20 @@ fn assert_no_id_clash(shape: &Shape) {
     match shape {
         Shape::Vec(shapes) => shapes.iter().for_each(assert_no_id_clash),
         Shape::Text(text) => assert!(!text.galley.text().contains(" use of "), "two controls share an ID: {}", text.galley.text()),
+        _ => {}
+    }
+}
+
+/// Adds the texts in a shape that show inside `clip`.
+fn collect_texts(shape: &Shape, clip: Rect, texts: &mut Vec<(String, Rect)>) {
+    match shape {
+        Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect_texts(shape, clip, texts)),
+        Shape::Text(text) => {
+            let ink = text.galley.mesh_bounds.translate(text.pos.to_vec2());
+            if ink.is_positive() && clip.intersect(ink).is_positive() {
+                texts.push((text.galley.text().to_owned(), ink));
+            }
+        }
         _ => {}
     }
 }
@@ -288,6 +330,22 @@ fn draw(pixels: &mut [[f32; 3]], width: usize, height: usize, clip: Rect, mesh: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn texts_over_each_other_or_off_the_window_are_crowded() {
+        let crowded = |places: [f32; 2]| {
+            let mut window = Headless::new(200.0, 40.0);
+            window.frame(vec![], |ui| {
+                for (x, text) in places.into_iter().zip(["left", "right"]) {
+                    ui.painter().text(Pos2::new(x, 10.0), egui::Align2::LEFT_TOP, text, egui::FontId::proportional(14.0), Color32::WHITE);
+                }
+            });
+            window.crowded()
+        };
+        assert_eq!(crowded([10.0, 60.0]), Vec::<String>::new());
+        assert_eq!(crowded([10.0, 20.0]), ["\"left\" and \"right\" overlap"]);
+        assert_eq!(crowded([10.0, 190.0]), ["\"right\" runs off the window"]);
+    }
 
     #[test]
     #[should_panic(expected = "two controls share an ID")]

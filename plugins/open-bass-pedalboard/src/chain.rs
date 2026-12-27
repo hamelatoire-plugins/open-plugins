@@ -216,10 +216,7 @@ pub fn moved(layout: &Layout, from: usize, to: usize) -> Layout {
     let mut list: Vec<(Pedal, bool)> = layout.order.iter().copied().zip(layout.path_b).collect();
     let item = list.remove(from);
     list.insert(to.min(SLOTS - 1), item);
-    Layout {
-        order: std::array::from_fn(|i| list[i].0),
-        path_b: std::array::from_fn(|i| list[i].1),
-    }
+    Layout { order: std::array::from_fn(|i| list[i].0), path_b: std::array::from_fn(|i| list[i].1) }
 }
 
 /// `layout` with `pedal` in slot `slot`. If it's already in another slot, the two effects

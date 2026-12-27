@@ -2,7 +2,7 @@ use crate::dsp::RANGE_MIN_DB;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{Column, GateParams, Mains, Mode, Shared, COLUMNS_PER_SECOND, HISTORY_COLUMNS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, toggle, Knob, Theme, BLUE};
+use look::{at_right, choice, header, panel, set, title, together, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -204,7 +204,7 @@ const SWITCHES_WIDTH: f32 = 450.0;
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mut bool, presets: &mut PresetMenu, advanced: bool) -> bool {
     let setter = &gui.param_setter();
     let mut wrapped = false;
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN GATE");
         ui.add_space(16.0);
         for (text, value, hover) in [
@@ -216,28 +216,32 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mu
             }
         }
         ui.separator();
-        ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
-        ui.separator();
-        let mode = params.mode.value();
-        for option in [Mode::Gate, Mode::Expander] {
-            let name = Mode::variants()[option.to_index()];
-            if choice(ui, mode == option, name, "", 0.0).clicked() {
-                set(setter, &params.mode, option);
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
             }
-        }
+        });
+        ui.add_space(8.0);
+        together(ui, "mode", |ui| {
+            let mode = params.mode.value();
+            for option in [Mode::Gate, Mode::Expander] {
+                let name = Mode::variants()[option.to_index()];
+                if choice(ui, mode == option, name, "", 0.0).clicked() {
+                    set(setter, &params.mode, option);
+                }
+            }
+        });
         // The advanced view's switches stay on this row when there's room for them.
-        let inline = advanced && ui.available_width() >= SWITCHES_WIDTH + 80.0;
+        let inline = advanced && ui.available_size_before_wrap().x >= SWITCHES_WIDTH + 80.0;
         if inline {
             ui.separator();
             switches(ui, setter, params);
         }
         wrapped = advanced && !inline;
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             if choice(
                 ui,
                 *paused,

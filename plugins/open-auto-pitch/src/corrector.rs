@@ -78,14 +78,7 @@ impl Corrector {
     }
 
     /// Takes one sample per channel and writes the corrected and the dry (delayed) signals.
-    pub fn process(
-        &mut self,
-        input: &[f32],
-        settings: &Settings,
-        formant: f32,
-        wet: &mut [f32],
-        dry: &mut [f32],
-    ) {
+    pub fn process(&mut self, input: &[f32], settings: &Settings, formant: f32, wet: &mut [f32], dry: &mut [f32]) {
         let now = self.shifter.now() as usize;
         let mono = input.iter().sum::<f32>() / input.len().max(1) as f32;
         self.mono[now & self.mono_mask] = mono;
@@ -100,11 +93,7 @@ impl Corrector {
             }
             let reading = self.tracker.analyse(&self.frame[..size], self.hop, self.range, settings);
             // The analysis describes the middle of the frame.
-            self.shifter.push_segment(Segment {
-                time: now as f64 - size as f64 / 2.0,
-                period: reading.period,
-                ratio: reading.ratio,
-            });
+            self.shifter.push_segment(Segment { time: now as f64 - size as f64 / 2.0, period: reading.period, ratio: reading.ratio });
             self.reading = Some(reading);
         }
         self.countdown -= 1;

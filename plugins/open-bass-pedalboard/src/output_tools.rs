@@ -344,7 +344,7 @@ mod tests {
         // No delay: an impulse in the left comes out of both ears at sample 0.
         let mut impulse = vec![0.0; 16];
         impulse[0] = 1.0;
-        let (l, r) = run(on, &impulse, &vec![0.0; 16]);
+        let (l, r) = run(on, &impulse, &[0.0; 16]);
         assert!(l[0] != 0.0 && r[0] != 0.0);
     }
 

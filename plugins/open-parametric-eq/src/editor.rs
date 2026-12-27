@@ -4,7 +4,7 @@ use crate::filter::{design, response_db_at_w, warp};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, UiBuilder, Vec2, WidgetInfo};
-use look::{choice, panel, set, title, turn_with_keys, Theme, BLUE};
+use look::{at_right, choice, header, panel, set, title, together, turn_with_keys, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -203,7 +203,7 @@ fn combo<E: Enum + PartialEq + Copy + 'static>(
 
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &EqParams, state: &mut State, presets: &mut PresetMenu) {
     let advanced = params.advanced_view.load(Ordering::Relaxed);
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN PARAMETRIC EQ");
         ui.add_space(12.0);
         for (text, value, hover) in [
@@ -219,14 +219,16 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &E
             }
         }
         ui.add_space(12.0);
-        ui.label(RichText::new("Preset").color(THEME.label));
-        let selected = current(params);
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected_index = selected.and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected_index).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("Preset").color(THEME.label));
+            let selected = current(params);
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected_index = selected.and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected_index).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
+        at_right(ui, |ui| {
             let (meter, _) = ui.allocate_exact_size(Vec2::new(70.0, 22.0), Sense::hover());
             let text = if state.output_db <= -79.9 { "-inf".to_owned() } else { format!("{:.1}", state.output_db) };
             let color = if state.output_db > -0.1 { THEME.clip } else { THEME.label };

@@ -8,13 +8,13 @@
 //! colour stage has
 //! its own switch, and turning one on or off crossfades over [`FADE_MS`] so it doesn't click.
 
+use crate::colour::{Character, ColourStage};
 use crate::dynamics::detector::{Detection, LevelDetector};
 use crate::dynamics::envelope::Ballistics;
 use crate::dynamics::gain_computer::GainComputer;
 use crate::dynamics::{db_to_gain, FLOOR_DB};
 use crate::filter::{Filter, FilterSettings, Shape};
 use crate::gate::{Gate, GateSettings};
-use crate::colour::{Character, ColourStage};
 use crate::stereo;
 
 pub const MAX_CHANNELS: usize = 2;
@@ -55,7 +55,17 @@ pub struct CompressorSettings {
 
 impl Default for CompressorSettings {
     fn default() -> Self {
-        Self { threshold_db: -18.0, ratio: 4.0, attack_ms: 10.0, release_ms: 200.0, makeup_db: 0.0, auto_makeup: false, blend: 1.0, two_stage: false, rms: false }
+        Self {
+            threshold_db: -18.0,
+            ratio: 4.0,
+            attack_ms: 10.0,
+            release_ms: 200.0,
+            makeup_db: 0.0,
+            auto_makeup: false,
+            blend: 1.0,
+            two_stage: false,
+            rms: false,
+        }
     }
 }
 
@@ -502,7 +512,8 @@ mod tests {
 
     #[test]
     fn filters_section_cuts_lows_and_highs() {
-        let s = Settings { filters_on: true, high_pass_on: true, high_pass_hz: 200.0, low_pass_on: true, low_pass_hz: 2_000.0, ..all_off() };
+        let s =
+            Settings { filters_on: true, high_pass_on: true, high_pass_hz: 200.0, low_pass_on: true, low_pass_hz: 2_000.0, ..all_off() };
         assert!(peak_db(&s, 50.0, 1.0)[0] < -20.0);
         assert!(peak_db(&s, 8_000.0, 1.0)[0] < -20.0);
         assert!(peak_db(&s, 630.0, 1.0)[0].abs() < 0.5);
