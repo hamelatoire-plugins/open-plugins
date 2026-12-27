@@ -105,7 +105,7 @@ Done on 26 December 2026 with a repository made for it, `pages-trial`, and a fol
 
 ### Step 2: Open Pitch to MIDI
 
-It has the smallest site, four files and 37 KB, and on 27 December 2026 the live files matched the ones here. Like every plugin's site now, it's published from here to its release home's `gh-pages` branch, which Pages deploys (ADR 0007).
+It has the smallest site, four files and 37 KB, and the live files match the ones here today.
 
 1. **Before.** Save what is served, in an empty folder:
 
@@ -115,8 +115,8 @@ It has the smallest site, four files and 37 KB, and on 27 December 2026 the live
    done | tee before.txt
    ```
 
-2. **Publish the hub's folder.** Add `open-pitch-to-midi` to `HUB_SITES` and merge. From then on `pages.yml` here starts the hub's workflow for it and no longer pushes to its `gh-pages`. Its address still serves the release home's site. Compare the files in the hub run's artifact with `before.txt`.
-3. **Turn its Pages off.** In the release home's Pages settings, change the branch from `gh-pages` to `None` and save. Leave the `gh-pages` branch itself: the undo needs it.
+2. **Publish the hub's folder.** Add `open-pitch-to-midi` to `HUB_SITES` and merge. Its address still serves the release home's site. Compare the files in the run's artifact with `before.txt`.
+3. **Turn its Pages off.** In the repository's Pages settings, change the branch from `gh-pages` to `None`, and save. Its old workflow can't deploy again: the `github-pages` environment allows only `gh-pages`.
 4. **After.** Run the first command again into `after.txt` every minute until it equals `before.txt`, and note any gap. Then check:
    - `/open-pitch-to-midi`, with no slash at the end, still redirects;
    - the download button gets the release's files;
@@ -124,30 +124,26 @@ It has the smallest site, four files and 37 KB, and on 27 December 2026 the live
    - a visible change to the site, merged here, appears. Only this shows that the hub is serving it.
 5. **Leave it a week** before moving another.
 
-**To undo it:**
+**To undo it:** in the release home's Pages settings, set the branch back to `gh-pages`, `/ (root)`. Its files are still there. The release home's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It needs no self-hosted runner. Then take the plugin off `HUB_SITES`, so `pages.yml` publishes later changes to `gh-pages` again. That doesn't publish what changed while the hub served it, so do that by hand:
 
-1. In the release home's Pages settings, choose "Deploy from a branch", `gh-pages`, `/ (root)`, and save. The project's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It's the site as it was before the move.
-2. Take the plugin off `HUB_SITES` and merge.
-3. Publish what has changed since, because taking it off the list doesn't:
+```sh
+gh workflow run pages.yml -R hamelatoire-plugins/open-plugins -f plugin=open-pitch-to-midi
+```
 
-   ```sh
-   gh workflow run pages.yml -R hamelatoire-plugins/open-plugins -f plugin=open-pitch-to-midi
-   ```
-
-4. If it was the last one on the list, run the hub's Pages workflow by hand too, which removes its folder there.
-
-None of this needs the self-hosted runner.
+If it was the last one on the list, run the hub's Pages workflow by hand too, which removes its folder there.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
-## Questions for the owner
+## What the owner settled
 
-Only you can answer or do these:
+On 27 December 2026, for the trial:
 
-1. **Is one point of failure acceptable?** The checks cover bad content, not the hub's settings or a suspended account.
-2. **How long may an address be down while it switches?** Step 1 saw no gap going to the hub, and 26 seconds of 404 when a project's Pages was first turned on.
-3. **Does the release App cover the hub?** It's installed on chosen repositories only, so the hub has to be one of them. That lets it write to the hub's branches other than `main`.
-4. **Who turns Pages off in 37 repositories?** It needs admin or maintainer rights, which the App doesn't have and shouldn't get. By hand, or by a script you run as yourself.
+- **One point of failure is acceptable.** The checks cover bad content. A problem with the hub's settings or the account would still take every site down.
+- **An address may be down for up to a minute** while it switches.
+- **The release App covers the hub.** That lets it write to the hub's branches other than `main`.
+- **Pages is turned off in each release home with the owner's own login,** one approved batch at a time. The App doesn't have the rights for it and shouldn't get them.
+
+The other release homes were switched to `gh-pages` (ADR 0007) before the trial, so all 37 sites are published from here already.
 
 ## Considered Options
 

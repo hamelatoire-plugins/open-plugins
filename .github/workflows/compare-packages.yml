@@ -1,0 +1,253 @@
+name: Compare packages
+
+# Proves that switching a plugin to the shared packaging scripts changes none of its packages
+# (ADR 0015): builds its bundles once, packages them with the scripts from before and with this
+# branch's, and fails on a difference (scripts/compare_packages.py). Then it installs the plugin's
+# last public release and updates it with the new package. A pull request that gives a plugin a
+# packaging.toml runs it for that plugin, Windows included. By hand, it compares any plugins with
+# any older revision. It goes away with the last plugin's own scripts.
+
+on:
+  pull_request:
+    paths:
+      - 'plugins/*/packaging.toml'
+      - 'packaging/**'
+      - 'scripts/compare_packages.py'
+      - '.github/workflows/compare-packages.yml'
+  workflow_dispatch:
+    inputs:
+      crates:
+        description: The plugins' crates, such as "limiter gate"
+        required: true
+      base:
+        description: The revision with the old scripts
+        required: true
+        default: origin/main
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: compare-packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-22.04
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      crates: ${{ steps.plan.outputs.crates }}
+      releases: ${{ steps.plan.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # A pull request's checkout is the pull request merged into its base, so HEAD^1 is the base.
+      - id: plan
+        env:
+          BASE: ${{ inputs.base || 'HEAD^1' }}
+          CRATES: ${{ inputs.crates }}
+        run: |
+          base=$(git rev-parse --verify "$BASE^{commit}")
+          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+          python3 scripts/compare_packages.py plan --base "$base" --crates "$CRATES" | tee -a "$GITHUB_OUTPUT"
+
+      # What users have, to update from.
+      - name: Download the last public releases
+        if: steps.plan.outputs.crates != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ steps.plan.outputs.releases }}
+        run: |
+          for repo in $(jq -r '.[].repo' <<< "$RELEASES"); do
+            gh release download --repo "hamelatoire-plugins/$repo" --dir "published/$repo" \
+              --pattern '*-macos.pkg' --pattern '*-windows-setup.exe' --pattern '*.deb' --pattern '*.rpm' --pattern '*.pkg.tar.zst' \
+              || echo "::notice::$repo has no public release to update from"
+          done
+          mkdir -p published
+
+      - uses: actions/upload-artifact@v7
+        if: steps.plan.outputs.crates != ''
+        with:
+          name: published
+          path: published/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  build:
+    name: Compare ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.crates != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, runner: windows-latest }
+          - { name: linux, runner: ubuntu-22.04 }
+          - { name: linux-arm64, runner: ubuntu-22.04-arm }
+          - { name: macos-universal, runner: macos-26 }
+    runs-on: ${{ matrix.runner }}
+    env:
+      CRATES: ${{ needs.plan.outputs.crates }}
+      RELEASES: ${{ needs.plan.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          path: old
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev \
+            libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev \
+            libxcb-shape0-dev libxcb-xfixes0-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'x86_64-apple-darwin,aarch64-apple-darwin' || '' }}
+
+      # Both versions get the version after the last release, as a real update would.
+      - name: Set the versions
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" scripts/set_version.py --releases "$RELEASES"
+          "$py" old/scripts/set_version.py --releases "$RELEASES"
+
+      - name: Bundle VST3 and CLAP
+        run: |
+          args=()
+          for crate in $CRATES; do args+=(-p "$crate"); done
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            export MACOSX_DEPLOYMENT_TARGET=10.13
+            cargo xtask bundle-universal "${args[@]}" --release
+          else
+            cargo xtask bundle "${args[@]}" --release
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: bundles-${{ matrix.name }}
+          path: target/bundled/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        run: command -v iscc >/dev/null || choco install innosetup -y --no-progress
+
+      # macOS puts the Audio Units back beside the bundles, so each version gets its own copy.
+      - name: Package with the old and the new scripts
+        if: runner.os != 'Linux'
+        run: |
+          py=$(command -v python3 || command -v python)
+          platform=macos
+          if [[ "$RUNNER_OS" == Windows ]]; then platform=windows; fi
+          cp -R target/bundled "$RUNNER_TEMP/bundled-old"
+          cp -R target/bundled "$RUNNER_TEMP/bundled-new"
+          "$py" old/scripts/plugin_installers.py "$platform" --crates "$CRATES" --releases "$RELEASES" \
+            --bundled "$RUNNER_TEMP/bundled-old" --out "$RUNNER_TEMP/packages-old"
+          "$py" scripts/plugin_installers.py "$platform" --check --crates "$CRATES" --releases "$RELEASES" \
+            --bundled "$RUNNER_TEMP/bundled-new" --out "$RUNNER_TEMP/packages-new"
+
+      - name: Compare the packages
+        if: runner.os != 'Linux'
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" scripts/compare_packages.py compare "$RUNNER_TEMP/packages-old" "$RUNNER_TEMP/packages-new"
+
+      - name: Compare the Audio Units
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: python3 scripts/compare_packages.py bundled "$RUNNER_TEMP/bundled-old" "$RUNNER_TEMP/bundled-new"
+
+      - uses: actions/download-artifact@v8
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        with:
+          name: published
+          path: ${{ runner.temp }}/published
+
+      - name: Update the last public release
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" scripts/compare_packages.py update "$RUNNER_TEMP/published" "$RUNNER_TEMP/packages-new"
+
+      - name: Compare what the Windows installers leave
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: |
+          py=$(command -v python3 || command -v python)
+          "$py" scripts/compare_packages.py installed "$RUNNER_TEMP/packages-old" "$RUNNER_TEMP/packages-new"
+
+  # The containers and architectures of build.yml's linux-packages.
+  linux-packages:
+    name: Compare Linux package (${{ matrix.format }}, ${{ matrix.arch }})
+    needs: [plan, build]
+    # A difference on another platform doesn't stop this one.
+    if: ${{ !cancelled() && needs.plan.outputs.crates != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { format: deb, arch: x86_64, bundles: linux, container: 'ubuntu:22.04' }
+          - { format: rpm, arch: x86_64, bundles: linux, container: 'fedora:latest' }
+          - { format: arch, arch: x86_64, bundles: linux, container: 'archlinux:latest' }
+          - { format: deb, arch: aarch64, bundles: linux-arm64, container: 'ubuntu:22.04' }
+          - { format: rpm, arch: aarch64, bundles: linux-arm64, container: 'fedora:latest' }
+          - { format: arch, arch: aarch64, bundles: linux-arm64, container: 'archlinux:latest' }
+    runs-on: ${{ matrix.bundles == 'linux-arm64' && matrix.format != 'arch' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    container: ${{ matrix.container }}
+    env:
+      CRATES: ${{ needs.plan.outputs.crates }}
+      RELEASES: ${{ needs.plan.outputs.releases }}
+    steps:
+      # See build.yml for the Arch container's sandbox.
+      - name: Install the packaging tools
+        run: |
+          case ${{ matrix.format }} in
+            deb) apt-get update -q && apt-get install -y -q git python3 ;;
+            rpm) dnf install -y -q git rpm-build python3 ;;
+            arch)
+              sed -i 's/^#DisableSandboxSyscalls/DisableSandboxSyscalls/' /etc/pacman.conf
+              grep -q '^DisableSandboxSyscalls' /etc/pacman.conf || sed -i '/^\[options\]/a DisableSandboxSyscalls' /etc/pacman.conf
+              pacman -Sy --noconfirm base-devel git python ;;
+          esac
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.base }}
+          path: old
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: bundles-${{ matrix.bundles }}
+          path: ${{ runner.temp }}/bundled
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: published
+          path: ${{ runner.temp }}/published
+
+      - name: Package with the old and the new scripts, and compare
+        run: |
+          python3 scripts/set_version.py --releases "$RELEASES"
+          python3 old/scripts/set_version.py --releases "$RELEASES"
+          args=(linux --format ${{ matrix.format }} --arch ${{ matrix.arch }} --crates "$CRATES" --releases "$RELEASES" --bundled "$RUNNER_TEMP/bundled")
+          python3 old/scripts/plugin_installers.py "${args[@]}" --out "$RUNNER_TEMP/packages-old"
+          python3 scripts/plugin_installers.py "${args[@]}" --check --out "$RUNNER_TEMP/packages-new"
+          python3 scripts/compare_packages.py compare "$RUNNER_TEMP/packages-old" "$RUNNER_TEMP/packages-new"
+
+      - name: Update the last public release
+        if: ${{ !cancelled() && matrix.arch == 'x86_64' }}
+        run: python3 scripts/compare_packages.py update "$RUNNER_TEMP/published" "$RUNNER_TEMP/packages-new"

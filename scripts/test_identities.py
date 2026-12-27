@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -257,6 +258,52 @@ class Record(Case):
         code, out = self.run_main()
         self.assertEqual(code, 1)
         self.assertIn("Can't compare packaging/identities.json with origin/main", out)
+
+
+class SharedScripts(Case):
+    """A plugin whose identities are in a packaging.toml (ADR 0015)."""
+
+    TOML = ('title = "Open A"\nsummary = "A"\ndescription = "A"\nau_type = "aufx"\nau_subtype = "Aaaa"\nau_identifier = "com.h.a"\n'
+            'windows_app_id = "11111111-1111-1111-1111-111111111111"\nmacos_package = "com.h.open-a"\nlinux_package = "open-a"\n')
+
+    def switch(self, toml):
+        """Records a plugin with its own scripts, then moves it to the shared ones."""
+        packaged_plugin(self.root)
+        folder = self.root / "plugins/open-a"
+        cmake = folder / "au/CMakeLists.txt"
+        cmake.write_text(cmake.read_text().split("if (CMAKE_GENERATOR")[0])
+        self.assertEqual(self.run_main("--record")[0], 0)
+        self.merge_to_main()
+        for own in ("au", "installer/macos", "installer/windows", "installer/linux"):
+            shutil.rmtree(folder / own)
+        (folder / "packaging.toml").write_text(toml)
+
+    def test_switching_with_the_same_identities_passes(self):
+        self.switch(self.TOML)
+        self.assertEqual(self.run_main(), (0, "1 plugins, no shared identities. 1 are packaged, all as recorded.\n"))
+
+    def test_switching_with_a_changed_identity_fails(self):
+        for old, new, key in ('"Aaaa"', '"Aaab"', "au_code"), ('"aufx"', '"aumf"', "au_code"), ('"com.h.a"', '"com.h.b"', "au_identifier"), \
+                ('"11111111', '"33333333', "windows_app_id"), ('"com.h.open-a"', '"com.h.a"', "macos_package_vst3"), \
+                ('package = "open-a"', 'package = "a"', "linux_package"):
+            with self.subTest(new):
+                if not (self.root / "plugins/open-a").exists():
+                    self.switch(self.TOML)
+                (self.root / "plugins/open-a/packaging.toml").write_text(self.TOML.replace(old, new))
+                code, out = self.run_main()
+                self.assertEqual(code, 1)
+                self.assertIn(f"open-a: {key} changed from ", out)
+
+    def test_a_wrong_packaging_toml_fails(self):
+        self.switch(self.TOML + 'x = "y"\n')
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("open-a/packaging.toml: unknown key x", out)
+
+    def test_old_scripts_left_beside_a_packaging_toml_fail(self):
+        self.switch(self.TOML)
+        (self.root / "plugins/open-a/au").mkdir()
+        self.assertIn("open-a: au/ isn't used beside a packaging.toml: delete it", self.run_main()[1])
 
 
 class ThisRepository(unittest.TestCase):
