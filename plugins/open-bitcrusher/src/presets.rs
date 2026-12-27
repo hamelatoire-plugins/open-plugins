@@ -26,13 +26,7 @@ pub const PRESETS: [Preset; 12] = [
     Preset {
         name: "Vintage Sampler",
         description: "A 12-bit sampler at 26 kHz, filtered like the old hardware so it stays warm",
-        values: &[
-            ("bits", 12.0),
-            ("rate-mode", 1.0),
-            ("rate", 26_000.0),
-            ("pre-filter", 1.0),
-            ("post-filter", 1.0),
-        ],
+        values: &[("bits", 12.0), ("rate-mode", 1.0), ("rate", 26_000.0), ("pre-filter", 1.0), ("post-filter", 1.0)],
     },
     Preset {
         name: "Home Console",
@@ -41,43 +35,23 @@ pub const PRESETS: [Preset; 12] = [
     },
     Preset {
         name: "Telephone Line",
-        description:
-            "8 bits at 8 kHz, band-limited and pushed a little, like a voice down the line",
-        values: &[
-            ("drive", 3.0),
-            ("bits", 8.0),
-            ("rate-mode", 1.0),
-            ("rate", 8_000.0),
-            ("pre-filter", 1.0),
-            ("post-filter", 1.0),
-        ],
+        description: "8 bits at 8 kHz, band-limited and pushed a little, like a voice down the line",
+        values: &[("drive", 3.0), ("bits", 8.0), ("rate-mode", 1.0), ("rate", 8_000.0), ("pre-filter", 1.0), ("post-filter", 1.0)],
     },
     Preset {
         name: "Toy Keyboard",
         description: "6 bits at 11 kHz on an unsteady clock, like a cheap battery-powered keyboard",
-        values: &[
-            ("bits", 6.0),
-            ("rate-mode", 1.0),
-            ("rate", 11_000.0),
-            ("jitter", 0.15),
-        ],
+        values: &[("bits", 6.0), ("rate-mode", 1.0), ("rate", 11_000.0), ("jitter", 0.15)],
     },
     Preset {
         name: "Wobbly Clock",
-        description:
-            "10 bits, held six samples at a time on a clock that drifts all over the place",
+        description: "10 bits, held six samples at a time on a clock that drifts all over the place",
         values: &[("bits", 10.0), ("downsample", 6.0), ("jitter", 0.6)],
     },
     Preset {
         name: "Clean Decimate",
-        description:
-            "Full bit depth, an eighth of the rate, with both filters: duller, not dirtier",
-        values: &[
-            ("bits", 24.0),
-            ("downsample", 8.0),
-            ("pre-filter", 1.0),
-            ("post-filter", 1.0),
-        ],
+        description: "Full bit depth, an eighth of the rate, with both filters: duller, not dirtier",
+        values: &[("bits", 24.0), ("downsample", 8.0), ("pre-filter", 1.0), ("post-filter", 1.0)],
     },
     Preset {
         name: "Alias Shimmer",
@@ -92,33 +66,17 @@ pub const PRESETS: [Preset; 12] = [
     Preset {
         name: "Fractional Crunch",
         description: "4.5 bits between whole steps, driven and held three samples",
-        values: &[
-            ("drive", 6.0),
-            ("bits", 4.5),
-            ("fractional", 1.0),
-            ("downsample", 3.0),
-        ],
+        values: &[("drive", 6.0), ("bits", 4.5), ("fractional", 1.0), ("downsample", 3.0)],
     },
     Preset {
         name: "One-Bit Fuzz",
         description: "A single mid-rise bit at the full rate: everything becomes a square wave",
-        values: &[
-            ("drive", 6.0),
-            ("bits", 1.0),
-            ("quantize", 1.0),
-            ("downsample", 1.0),
-        ],
+        values: &[("drive", 6.0), ("bits", 1.0), ("quantize", 1.0), ("downsample", 1.0)],
     },
     Preset {
         name: "Total Wreck",
         description: "2 bits held 32 samples on a jittery clock, driven hard: barely recognisable",
-        values: &[
-            ("drive", 12.0),
-            ("bits", 2.0),
-            ("quantize", 1.0),
-            ("downsample", 32.0),
-            ("jitter", 0.3),
-        ],
+        values: &[("drive", 12.0), ("bits", 2.0), ("quantize", 1.0), ("downsample", 32.0), ("jitter", 0.3)],
     },
 ];
 
@@ -146,10 +104,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr)
-                .is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.
@@ -203,16 +161,9 @@ mod tests {
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!KEPT.contains(&id), "{}: {id} is kept", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
     }

@@ -132,16 +132,10 @@ impl Default for AutoPitchParams {
             range: EnumParam::new("Range", Range::Mid),
             key: EnumParam::new("Key", Key::C),
             scale: EnumParam::new("Scale", Scale::Chromatic),
-            custom: std::array::from_fn(|i| CustomNote {
-                on: BoolParam::new(format!("Custom {}", notes::note_letter(i as i32)), true),
-            }),
-            speed: FloatParam::new(
-                "Speed",
-                20.0,
-                FloatRange::Skewed { min: 0.0, max: 400.0, factor: FloatRange::skew_factor(-1.5) },
-            )
-            .with_step_size(0.1)
-            .with_unit(" ms"),
+            custom: std::array::from_fn(|i| CustomNote { on: BoolParam::new(format!("Custom {}", notes::note_letter(i as i32)), true) }),
+            speed: FloatParam::new("Speed", 20.0, FloatRange::Skewed { min: 0.0, max: 400.0, factor: FloatRange::skew_factor(-1.5) })
+                .with_step_size(0.1)
+                .with_unit(" ms"),
             amount: percent("Amount", 1.0),
             tolerance: FloatParam::new("Tolerance", 0.0, FloatRange::Linear { min: 0.0, max: 50.0 })
                 .with_step_size(1.0)
@@ -184,12 +178,7 @@ impl AutoPitchParams {
 
     /// The notes of the custom scale.
     pub fn custom_notes(&self) -> NoteSet {
-        NoteSet(
-            self.custom
-                .iter()
-                .enumerate()
-                .fold(0, |set, (i, note)| set | (note.on.value() as u16) << i),
-        )
+        NoteSet(self.custom.iter().enumerate().fold(0, |set, (i, note)| set | (note.on.value() as u16) << i))
     }
 
     /// The notes that are targets now.
@@ -223,9 +212,7 @@ impl Default for AutoPitch {
 
 impl AutoPitch {
     fn publish_latency(&self, corrector: &Corrector) {
-        self.shared
-            .latency_seconds
-            .store(corrector.latency() as f32 / self.sample_rate, Ordering::Relaxed);
+        self.shared.latency_seconds.store(corrector.latency() as f32 / self.sample_rate, Ordering::Relaxed);
     }
 }
 
@@ -288,12 +275,7 @@ impl Plugin for AutoPitch {
         self.shared.shift.store(0.0, Ordering::Relaxed);
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         self.process_channels(buffer.as_slice());
         ProcessStatus::Normal
     }
@@ -349,22 +331,16 @@ impl AutoPitch {
 
 impl ClapPlugin for AutoPitch {
     const CLAP_ID: &'static str = "com.hamelatoire.auto-pitch";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Corrects the pitch of a voice to the notes of a scale, from gentle to robotic");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Corrects the pitch of a voice to the notes of a scale, from gentle to robotic");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::PitchCorrection,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::PitchCorrection, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for AutoPitch {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireAPtch";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::PitchShift];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::PitchShift];
 }
 
 nice_export_clap!(AutoPitch);

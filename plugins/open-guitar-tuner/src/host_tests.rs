@@ -15,11 +15,7 @@ use std::sync::atomic::Ordering::Relaxed;
 const SR: f32 = 48_000.0;
 
 fn shared() -> Shared {
-    Shared {
-        freq: AtomicF32::new(0.0),
-        level_db: AtomicF32::new(-120.0),
-        fit_freq: AtomicF32::new(0.0),
-    }
+    Shared { freq: AtomicF32::new(0.0), level_db: AtomicF32::new(-120.0), fit_freq: AtomicF32::new(0.0) }
 }
 
 /// A plucked bass string: harmonics at 1/k with the fundamental at 0.4, the partials stretched
@@ -89,7 +85,7 @@ fn the_fit_waits_for_the_note_to_hold_its_window() {
 #[test]
 fn silence_clears_the_note_and_the_fit() {
     let mut x = pluck(55.0, 0.0, 1.5);
-    x.extend(std::iter::repeat(0.0).take((1.5 * SR) as usize));
+    x.extend(std::iter::repeat_n(0.0, (1.5 * SR) as usize));
     let readings = readings_in_blocks(&x, 512);
     let (freq, fit) = readings.last().copied().unwrap();
     assert_eq!((freq, fit), (0.0, 0.0));

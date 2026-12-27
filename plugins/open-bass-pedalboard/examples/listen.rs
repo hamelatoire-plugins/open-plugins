@@ -108,11 +108,7 @@ fn parse_args(mut raw: impl Iterator<Item = String>) -> Result<Args, String> {
 
 /// The effect with this name (lower case, as `Pedal` is written: comp, oct, drive, ...).
 fn pedal_named(name: &str) -> Result<Pedal, String> {
-    Pedal::ALL
-        .iter()
-        .copied()
-        .find(|p| format!("{p:?}").eq_ignore_ascii_case(name))
-        .ok_or_else(|| format!("no effect called {name}"))
+    Pedal::ALL.iter().copied().find(|p| format!("{p:?}").eq_ignore_ascii_case(name)).ok_or_else(|| format!("no effect called {name}"))
 }
 
 /// Switches on one effect with its defaults. Effects that need a file (NAM, Cab) or a path
@@ -168,11 +164,7 @@ fn read_wav(path: &Path) -> Result<(u32, usize, Vec<Frame>), String> {
         hound::SampleFormat::Float => reader.samples::<f32>().collect::<Result<_, _>>().map_err(|e| e.to_string())?,
         hound::SampleFormat::Int => {
             let scale = 1.0 / (1u64 << (spec.bits_per_sample - 1)) as f32;
-            reader
-                .samples::<i32>()
-                .map(|v| v.map(|x| x as f32 * scale))
-                .collect::<Result<_, _>>()
-                .map_err(|e| e.to_string())?
+            reader.samples::<i32>().map(|v| v.map(|x| x as f32 * scale)).collect::<Result<_, _>>().map_err(|e| e.to_string())?
         }
     };
     let frames = samples
@@ -207,7 +199,7 @@ fn render(input: &[Frame], channels: usize, sample_rate: f32, settings: &Setting
     let latency = board.latency();
 
     let mut frames = input.to_vec();
-    frames.extend(std::iter::repeat([0.0f32; MAX_CHANNELS]).take(latency));
+    frames.extend(std::iter::repeat_n([0.0f32; MAX_CHANNELS], latency));
     for block in frames.chunks_mut(HOST_BLOCK) {
         board.set_tempo(Some(bpm));
         board.set_block(settings);

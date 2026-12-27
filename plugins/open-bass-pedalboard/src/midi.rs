@@ -280,13 +280,7 @@ mod tests {
         let delay = Pedal::Delay;
         assert_eq!(
             got,
-            vec![
-                Some(Action::Toggle { pedal: delay, on: true }),
-                None,
-                None,
-                Some(Action::Toggle { pedal: delay, on: false }),
-                None,
-            ]
+            vec![Some(Action::Toggle { pedal: delay, on: true }), None, None, Some(Action::Toggle { pedal: delay, on: false }), None,]
         );
     }
 
