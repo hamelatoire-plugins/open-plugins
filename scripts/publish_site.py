@@ -31,7 +31,7 @@ BRANCH = "gh-pages"
 MANIFEST = ".published-files"
 # The plugins whose site the hub serves, from its own workflow (ADR 0016). Taking the last one off
 # the list starts nothing: run the hub's Pages workflow by hand.
-HUB_SITES = ()
+HUB_SITES = ("open-pitch-to-midi",)
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 SITE_PATH = re.compile(r"plugins/([^/]+)/(?:site|docs/screenshots)/")
 NAME = re.compile(r"open-[a-z0-9-]+")
