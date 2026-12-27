@@ -3,7 +3,6 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
-mod accessibility;
 pub mod colour;
 pub mod dynamics;
 mod editor;

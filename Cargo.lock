@@ -285,6 +285,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -389,6 +390,7 @@ dependencies = [
  "dirs 7.0.0",
  "egui",
  "hound",
+ "look",
  "nam",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -616,6 +618,7 @@ dependencies = [
  "conformance",
  "dynamics",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -4735,6 +4738,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "pitch-detect",

@@ -22,6 +22,8 @@ pub struct Knob<'a, P: Param> {
     origin: f32,
     active: bool,
     beside: bool,
+    compact: bool,
+    spoken: Option<&'a str>,
     color: Option<Color32>,
     value: Option<&'a str>,
     /// Rounds a normalized value, given the keyboard's step to it or 0 from the mouse.
@@ -29,9 +31,21 @@ pub struct Knob<'a, P: Param> {
 }
 
 impl<'a, P: Param> Knob<'a, P> {
-    /// `name` is what's shown and what a screen reader says.
+    /// `name` is what's shown, and what a screen reader says unless [`Self::spoken`] differs.
     pub fn new(param: &'a P, name: &'a str) -> Self {
-        Self { param, name, hover: "", origin: 0.0, active: true, beside: false, color: None, value: None, round: None }
+        Self {
+            param,
+            name,
+            hover: "",
+            origin: 0.0,
+            active: true,
+            beside: false,
+            compact: false,
+            spoken: None,
+            color: None,
+            value: None,
+            round: None,
+        }
     }
 
     /// What the parameter does, shown over the knob.
@@ -70,10 +84,26 @@ impl<'a, P: Param> Knob<'a, P> {
         self
     }
 
+    /// Shrinks the knob to fit a low `area`, down to 24 points, with smaller text under it.
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self
+    }
+
+    /// What a screen reader says in place of the shown name, where two sections have a knob of the
+    /// same name.
+    pub fn spoken(mut self, name: &'a str) -> Self {
+        self.spoken = Some(name);
+        self
+    }
+
     /// Draws the knob at the top of `area`, in the middle, or at its left with [`Self::beside`].
     pub fn show(self, ui: &mut Ui, setter: &ParamSetter, theme: &Theme, area: Rect) -> Response {
         let rect = if self.beside {
             Rect::from_min_size(area.min, Vec2::splat(area.height()))
+        } else if self.compact {
+            let size = (area.height() - 34.0).clamp(24.0, KNOB_SIZE).min(area.width() - 10.0);
+            Rect::from_center_size(Pos2::new(area.center().x, area.top() + 2.0 + size / 2.0), Vec2::splat(size))
         } else {
             Rect::from_center_size(Pos2::new(area.center().x, area.top() + KNOB_SIZE / 2.0), Vec2::splat(KNOB_SIZE))
         };
@@ -85,7 +115,9 @@ impl<'a, P: Param> Knob<'a, P> {
         }
         self.turn_with_the_mouse(ui, setter, &response);
         turn_with_rounded_keys(ui, setter, self.param, &response, self.round);
-        response.widget_info(|| WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.name, self.value_text())));
+        response.widget_info(|| {
+            WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.spoken.unwrap_or(self.name), self.value_text()))
+        });
         self.paint(ui, theme, area, rect, &response);
         response
     }
@@ -140,7 +172,7 @@ impl<'a, P: Param> Knob<'a, P> {
         }
         let pointer = Vec2::angled(start + sweep * value);
         painter.line_segment(
-            [center + pointer * (radius - 14.0), center + pointer * (radius - 7.0)],
+            [center + pointer * (radius - 14.0).max(2.0), center + pointer * (radius - 7.0)],
             Stroke::new(3.0, if self.active { Color32::WHITE } else { theme.dim }),
         );
 
@@ -150,7 +182,8 @@ impl<'a, P: Param> Knob<'a, P> {
             (Pos2::new(x, y - 2.0), Align2::LEFT_BOTTOM, Pos2::new(x, y + 2.0), Align2::LEFT_TOP, 13.0)
         } else {
             let (x, y) = (area.center().x, rect.bottom());
-            (Pos2::new(x, y + 5.0), Align2::CENTER_TOP, Pos2::new(x, y + 21.0), Align2::CENTER_TOP, 12.0)
+            let (name, value, size) = if self.compact { (3.0, 17.0, 11.0) } else { (5.0, 21.0, 12.0) };
+            (Pos2::new(x, y + name), Align2::CENTER_TOP, Pos2::new(x, y + value), Align2::CENTER_TOP, size)
         };
         let (name_color, value_color) = if self.active { (theme.text, theme.label) } else { (theme.dim, theme.dim) };
         painter.text(name_at, name_align, self.name, FontId::proportional(size), name_color);
@@ -219,6 +252,20 @@ mod tests {
         let param = mix();
         let (window, _) = focused(&param);
         assert_eq!(window.focused(), Some(format!("MIX: {param}").as_str()));
+    }
+
+    #[test]
+    fn a_spoken_name_replaces_the_shown_one() {
+        let param = mix();
+        let mut window = Headless::new(80.0, 60.0);
+        let gui = window.gui();
+        let area = Rect::from_min_size(Pos2::ZERO, Vec2::new(80.0, 60.0));
+        let mut draw = |ui: &mut Ui| {
+            Knob::new(&param, "MIX").spoken("Reverb mix").compact().show(ui, &gui.param_setter(), &Theme::new(BLUE), area);
+        };
+        window.frame(vec![], &mut draw);
+        window.press(Key::Tab, Modifiers::NONE, &mut draw);
+        assert_eq!(window.focused(), Some(format!("Reverb mix: {param}").as_str()));
     }
 
     #[test]
