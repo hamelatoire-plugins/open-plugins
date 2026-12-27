@@ -76,12 +76,7 @@ fn scene_from(v: &Value) -> Option<Snapshot> {
     if on.iter().any(|&p| !switched(p)) {
         return None;
     }
-    let order = v
-        .get("order")?
-        .as_array()?
-        .iter()
-        .map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok()))
-        .collect::<Option<Vec<u8>>>()?;
+    let order = v.get("order")?.as_array()?.iter().map(|n| n.as_u64().and_then(|n| u8::try_from(n).ok())).collect::<Option<Vec<u8>>>()?;
     Some(Snapshot { on, layout: chain::from_indices(&order)? })
 }
 

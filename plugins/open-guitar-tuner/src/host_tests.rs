@@ -15,11 +15,7 @@ use std::sync::atomic::Ordering::Relaxed;
 const SR: f32 = 48_000.0;
 
 fn shared() -> Shared {
-    Shared {
-        freq: AtomicF32::new(0.0),
-        level_db: AtomicF32::new(-120.0),
-        fit_freq: AtomicF32::new(0.0),
-    }
+    Shared { freq: AtomicF32::new(0.0), level_db: AtomicF32::new(-120.0), fit_freq: AtomicF32::new(0.0) }
 }
 
 /// A plucked bass string: harmonics at 1/k with the fundamental at 0.4, the partials stretched

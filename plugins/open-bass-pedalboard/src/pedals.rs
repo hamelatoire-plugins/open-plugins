@@ -1,22 +1,22 @@
 //! The pedals and the board that chains them. Order is fixed, as on a real board:
 //! compressor, octaver, overdrive, envelope filter, chorus, delay, EQ (ADR 0003).
 
-use crate::chain::{Layout, Order, Pedal};
-pub use crate::multiband::MultibandSettings;
-use crate::multiband::Multiband;
 pub use crate::amp::*;
 use crate::analogue::{ln_cosh, tape_saturate, BucketBrigade, TapeWobble, BBD_TONE_HZ};
-use crate::oversampling::{Aligned, Oversampler};
 use crate::auto_gain::{AutoGain, Heard};
-use crate::output_tools::{OutputToolSettings, OutputTools};
-use crate::loading::Engines;
-use std::sync::Arc;
-pub use crate::effects::*;
 use crate::bass_overdrive::{BassOverdrive, BassOverdriveSettings};
-use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Trail};
+use crate::chain::{Layout, Order, Pedal};
+pub use crate::effects::*;
+use crate::loading::Engines;
+use crate::multiband::Multiband;
+pub use crate::multiband::MultibandSettings;
+use crate::output_tools::{OutputToolSettings, OutputTools};
+use crate::oversampling::{Aligned, Oversampler};
 pub use crate::pitch_shift::PitchSettings;
 use crate::pitch_shift::PitchShifter;
+use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Trail};
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 pub const MAX_CHANNELS: usize = 2;
 
@@ -179,7 +179,19 @@ impl Default for Settings {
             output_tools: OutputToolSettings::default(),
             comp: CompSettings { on: false, input_db: 6.0, attack_ms: 5.0, release_ms: 200.0, ratio: 4.0, output_db: 6.0, blend: 1.0 },
             oct: OctSettings { on: false, sub: 0.7, dry: 1.0, up: 0.0, sub2: 0.0 },
-            drive: DriveSettings { on: false, drive: 0.4, blend: 0.35, tight: 1.0, level_db: 0.0, bass_db: 0.0, mid_db: 0.0, treble_db: 0.0, presence_db: 0.0, mid_high: false, bass_low: false },
+            drive: DriveSettings {
+                on: false,
+                drive: 0.4,
+                blend: 0.35,
+                tight: 1.0,
+                level_db: 0.0,
+                bass_db: 0.0,
+                mid_db: 0.0,
+                treble_db: 0.0,
+                presence_db: 0.0,
+                mid_high: false,
+                bass_low: false,
+            },
             filter: FilterSettings { on: false, sens: 0.5, res: 0.4, down: false, dry: 0.2, fx: 0.8, decay_ms: 120.0 },
             chorus: ChorusSettings { on: false, rate_hz: 0.8, depth: 0.5, mix: 0.4, low_filter: 0.3 },
             delay: DelaySettings {
@@ -203,9 +215,25 @@ impl Default for Settings {
             tuner: TunerSettings { on: false, mute: true, reference_hz: 440.0 },
             synth: SynthSettings { on: false, dry: 0.5, synth: 0.8, sens: 0.5, ctrl: 0.5, voice: 0 },
             fuzz: FuzzSettings { on: false, fuzz: 0.5, tone: 0.5, blend: 0.5, level_db: 0.0, bias: 1.0 },
-            gate: GateSettings { on: false, threshold_db: -55.0, release_ms: 80.0, range_db: GATE_SILENCE_DB, hold_ms: 0.0, mains: GateMains::Off },
+            gate: GateSettings {
+                on: false,
+                threshold_db: -55.0,
+                release_ms: 80.0,
+                range_db: GATE_SILENCE_DB,
+                hold_ms: 0.0,
+                mains: GateMains::Off,
+            },
             phaser: PhaserSettings { on: false, rate_hz: 0.5, depth: 0.6, feedback: 0.4, mix: 1.0 },
-            flanger: FlangerSettings { on: false, rate_hz: 0.25, depth: 0.6, feedback: 0.5, mix: 0.6, log_sweep: false, through_zero: false, regen_invert: false },
+            flanger: FlangerSettings {
+                on: false,
+                rate_hz: 0.25,
+                depth: 0.6,
+                feedback: 0.5,
+                mix: 0.6,
+                log_sweep: false,
+                through_zero: false,
+                regen_invert: false,
+            },
             tremolo: TremoloSettings {
                 on: false,
                 rate_hz: 4.0,
@@ -223,15 +251,33 @@ impl Default for Settings {
             pitch: PitchSettings::default(),
             overdrive: BassOverdriveSettings { on: false, drive: 0.5, tone: 0.6, lows: 1.0, level_db: 0.0, thin: false },
             multiband: MultibandSettings { on: false, amount_db: 6.0, balance: 0.0, blend: 1.0, output_db: 6.0 },
-            di: DiSettings { on: false, blend: 0.0, drive: 0.5, valve: false, low_cut_hz: 120.0, grunt_db: 0.0, mid_db: 0.0, mid_high: false, attack_db: 0.0, presence_db: 0.0, level_db: 0.0 },
+            di: DiSettings {
+                on: false,
+                blend: 0.0,
+                drive: 0.5,
+                valve: false,
+                low_cut_hz: 120.0,
+                grunt_db: 0.0,
+                mid_db: 0.0,
+                mid_high: false,
+                attack_db: 0.0,
+                presence_db: 0.0,
+                level_db: 0.0,
+            },
             split: SplitSettings { on: false, crossover: true, freq_hz: 120.0 },
             merge: MergeSettings { on: false, level_a_db: 0.0, level_b_db: 0.0, pan_a: 0.0, pan_b: 0.0, flip_b: false },
             nam: NamSettings { on: false, input_db: 0.0, output_db: 0.0, crossover_hz: NAM_DEFAULT_HZ, normalize: true },
             // A cabinet's low cut around 30 Hz and high cut around 5.7 kHz: a bass cab's range. With no IR
             // loaded, the built-in 4x10 ported cabinet (ADR 0040).
             cab: CabSettings {
-                on: false, mix: 1.0, level_db: 0.0, low_cut: 0.2, high_cut: 0.5,
-                cab_type: cabinet::DEFAULT_TYPE, enclosure: cabinet::DEFAULT_ENCLOSURE, mic: cabinet::DEFAULT_MIC,
+                on: false,
+                mix: 1.0,
+                level_db: 0.0,
+                low_cut: 0.2,
+                high_cut: 0.5,
+                cab_type: cabinet::DEFAULT_TYPE,
+                enclosure: cabinet::DEFAULT_ENCLOSURE,
+                mic: cabinet::DEFAULT_MIC,
             },
         }
     }
@@ -441,10 +487,18 @@ pub const DRIVE_CAB_HZ: f32 = 6_000.0;
 pub const DRIVE_TREBLE_HZ: f32 = 2_500.0;
 pub const DRIVE_PRESENCE_HZ: f32 = 5_000.0;
 pub fn drive_bass_hz(bass_low: bool) -> f32 {
-    if bass_low { 40.0 } else { 80.0 }
+    if bass_low {
+        40.0
+    } else {
+        80.0
+    }
 }
 pub fn drive_mid_hz(mid_high: bool) -> f32 {
-    if mid_high { 1_000.0 } else { 500.0 }
+    if mid_high {
+        1_000.0
+    } else {
+        500.0
+    }
 }
 
 /// The amp drive's four tone filters, in order: bass shelf, mid peak, treble shelf, presence.
@@ -1209,12 +1263,7 @@ struct Eq {
 
 impl Eq {
     fn new(sr: f32) -> Self {
-        Self {
-            fade: Fade::new(false, sr),
-            bands: [[Biquad::new(Coeffs::PASS); EQ_BANDS]; MAX_CHANNELS],
-            level: 1.0,
-            set_for: None,
-        }
+        Self { fade: Fade::new(false, sr), bands: [[Biquad::new(Coeffs::PASS); EQ_BANDS]; MAX_CHANNELS], level: 1.0, set_for: None }
     }
 
     fn set(&mut self, sr: f32, s: &EqSettings) {
@@ -2130,8 +2179,7 @@ mod tests {
         s.delay.on = true;
         s.eq.on = true;
         s.reverb.on = true;
-        let layout: Layout =
-            [Pedal::Eq, Pedal::Comp, Pedal::Drive, Pedal::Delay, Pedal::Reverb, Pedal::Chorus, Pedal::Oct].into();
+        let layout: Layout = [Pedal::Eq, Pedal::Comp, Pedal::Drive, Pedal::Delay, Pedal::Reverb, Pedal::Chorus, Pedal::Oct].into();
         let fresh = || {
             let mut b = Board::new(SR);
             b.set_block(&s);
@@ -2532,7 +2580,9 @@ mod tests {
             .map(|i| {
                 let t = i as f32 / SR;
                 let env = (-t / tau).exp();
-                hzs.iter().map(|&hz| 0.2 * env * ((TAU * hz * t).sin() + 0.5 * (TAU * 2.0 * hz * t).sin() + 0.3 * (TAU * 3.0 * hz * t).sin())).sum()
+                hzs.iter()
+                    .map(|&hz| 0.2 * env * ((TAU * hz * t).sin() + 0.5 * (TAU * 2.0 * hz * t).sin() + 0.3 * (TAU * 3.0 * hz * t).sin()))
+                    .sum()
             })
             .collect()
     }
@@ -2677,7 +2727,9 @@ mod tests {
         let at = |s: DriveSettings, band: usize, f: f32| drive_tone_stack(SR, &s)[band].magnitude_db(SR, f);
         // Bass at 80 Hz: most of a 12 dB boost well below it; the 40 Hz shift gives less at 100 Hz.
         assert!(at(DriveSettings { bass_db: 12.0, ..d }, 0, 25.0) > 10.0);
-        assert!(at(DriveSettings { bass_db: 12.0, bass_low: true, ..d }, 0, 100.0) < at(DriveSettings { bass_db: 12.0, ..d }, 0, 100.0) - 2.0);
+        assert!(
+            at(DriveSettings { bass_db: 12.0, bass_low: true, ..d }, 0, 100.0) < at(DriveSettings { bass_db: 12.0, ..d }, 0, 100.0) - 2.0
+        );
         // Mid at 500 Hz or 1 kHz.
         assert!((at(DriveSettings { mid_db: 9.0, ..d }, 1, 500.0) - 9.0).abs() < 0.2);
         assert!((at(DriveSettings { mid_db: 9.0, mid_high: true, ..d }, 1, 1_000.0) - 9.0).abs() < 0.2);
@@ -2899,7 +2951,10 @@ mod tests {
         let setups: [(&str, [Pedal; 7]); 3] = [
             ("the default seven", [Pedal::Comp, Pedal::Oct, Pedal::Drive, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq]),
             ("with the fuzz", [Pedal::Comp, Pedal::Fuzz, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq, Pedal::Oct]),
-            ("the modulation and space", [Pedal::Gate, Pedal::Phaser, Pedal::Flanger, Pedal::Tremolo, Pedal::Reverb, Pedal::Wah, Pedal::Fuzz]),
+            (
+                "the modulation and space",
+                [Pedal::Gate, Pedal::Phaser, Pedal::Flanger, Pedal::Tremolo, Pedal::Reverb, Pedal::Wah, Pedal::Fuzz],
+            ),
         ];
         for (name, order) in setups {
             let mut board = board_of(order, &s);
@@ -2980,8 +3035,7 @@ mod tests {
                 while done < total {
                     for (k, f) in frames.iter_mut().enumerate() {
                         let i = (start + done + k) as f32;
-                        let x = 0.3 * (std::f32::consts::TAU * 55.0 * i / sr).sin()
-                            + 0.1 * (std::f32::consts::TAU * 110.0 * i / sr).sin();
+                        let x = 0.3 * (std::f32::consts::TAU * 55.0 * i / sr).sin() + 0.1 * (std::f32::consts::TAU * 110.0 * i / sr).sin();
                         *f = [x, x];
                     }
                     for chunk in frames.chunks_mut(CHUNK) {
@@ -3057,7 +3111,7 @@ mod tests {
         const DELAY: usize = 127;
         const RUN: usize = 96_000;
         const WIN: usize = 48_000; // the last second, a whole number of cycles at each frequency
-        // Level of the steady sine at `f` in `y`, in dB relative to a unit sine.
+                                   // Level of the steady sine at `f` in `y`, in dB relative to a unit sine.
         let level_db = |y: &[f64], f: f64| {
             let (mut s, mut c) = (0.0, 0.0);
             for t in RUN - WIN..RUN {
@@ -3755,8 +3809,6 @@ mod builtin_tuner_tests {
         assert!((board.readout().tuner_hz - 41.2).abs() < 0.3);
     }
 }
-
-
 
 /// The delay's behaviour (ADR 0042): the old sound's levels, the low cut, the brigade, ducking,
 /// tempo sync and the modulation. Measured on the board with only the delay on.

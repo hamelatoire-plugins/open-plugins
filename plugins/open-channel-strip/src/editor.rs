@@ -1,22 +1,21 @@
+use crate::colour::Character;
 use crate::dynamics::FLOOR_DB;
 use crate::filter::Coefs;
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::strip::{Order, BANDS};
-use crate::colour::Character;
 use crate::{OpenChannelStrip, OrderParam, Shared, StripParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{choice, mix, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
+use user_presets::{Factory, PresetMenu};
 
 /// What the update notice needs to know about this plugin.
 const PRODUCT: Product = Product { repo: "open-channel-strip", name: "OpenChannelStrip", version: env!("CARGO_PKG_VERSION") };
@@ -169,31 +168,36 @@ impl StripEditor {
         let meters = &self.meters;
         let advanced = params.advanced_view.load(Ordering::Relaxed);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().fill(THEME.background).inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().fill(THEME.background).inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 8.0;
-                    let meters_rect = Rect::from_min_max(Pos2::new(full.right() - 210.0, full.top()), full.max);
-                    let left = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - gap, full.bottom()));
-                    let graph_height = (left.height() * 0.3).clamp(100.0, 170.0);
-                    let graph_rect = Rect::from_min_max(Pos2::new(left.left(), left.bottom() - graph_height), left.max);
-                    let sections = Rect::from_min_max(left.min, Pos2::new(left.right(), graph_rect.top() - gap));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 8.0;
+                let meters_rect = Rect::from_min_max(Pos2::new(full.right() - 210.0, full.top()), full.max);
+                let left = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - gap, full.bottom()));
+                let graph_height = (left.height() * 0.3).clamp(100.0, 170.0);
+                let graph_rect = Rect::from_min_max(Pos2::new(left.left(), left.bottom() - graph_height), left.max);
+                let sections = Rect::from_min_max(left.min, Pos2::new(left.right(), graph_rect.top() - gap));
 
-                    strip_sections(ui, setter, sections, params, advanced);
-                    response_graph(ui, setter, graph_rect, params, shared, advanced);
-                    meter_bridge(ui, meters_rect, meters, shared);
-                });
+                strip_sections(ui, setter, sections, params, advanced);
+                response_graph(ui, setter, graph_rect, params, shared, advanced);
+                meter_bridge(ui, meters_rect, meters, shared);
             });
+        });
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &StripParams, presets: &mut PresetMenu, updates: &mut Updates) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &StripParams,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN CHANNEL STRIP");
         ui.add_space(20.0);
@@ -304,7 +308,11 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                 vec![
                     Cell::Knob(&params.gate_threshold, "THRESHOLD", "Under this level the gate turns the sound down"),
                     Cell::Knob(&params.gate_range, "RANGE", "How far down it turns the sound at most"),
-                    Cell::Knob(&params.gate_ratio, "RATIO", "How hard it turns the sound down under the threshold: low is a gentle expander, ∞ a gate"),
+                    Cell::Knob(
+                        &params.gate_ratio,
+                        "RATIO",
+                        "How hard it turns the sound down under the threshold: low is a gentle expander, ∞ a gate",
+                    ),
                     Cell::Knob(&params.gate_attack, "ATTACK", "How fast it opens"),
                     Cell::Knob(&params.gate_hold, "HOLD", "How long it stays open after the sound drops"),
                     Cell::Knob(&params.gate_release, "RELEASE", "How fast it closes"),
@@ -353,7 +361,11 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                 vec![
                     Cell::Knob(&params.threshold, "THRESHOLD", "The level where compression starts. The colour sets the knee"),
                     Cell::Knob(&params.ratio, "RATIO", "How much the level over the threshold is turned down"),
-                    Cell::Knob(&params.blend, "BLEND", "How much of the compression you hear: below 100 % the uncompressed sound is mixed back in"),
+                    Cell::Knob(
+                        &params.blend,
+                        "BLEND",
+                        "How much of the compression you hear: below 100 % the uncompressed sound is mixed back in",
+                    ),
                     Cell::Knob(&params.attack, "ATTACK", "How fast the gain reduction starts"),
                     Cell::Knob(&params.release, "RELEASE", "How fast it lets go"),
                     Cell::Toggle(&params.two_stage, "2-STAGE", "Short peaks let go fast, and longer squeezes at the release time"),
@@ -379,10 +391,9 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                     Cell::Empty,
                 ],
             ),
-            Section::Output if !advanced => (
-                None,
-                vec![Cell::Knob(&params.output, "OUTPUT", "The level out of the strip"), Cell::Empty, Cell::Empty],
-            ),
+            Section::Output if !advanced => {
+                (None, vec![Cell::Knob(&params.output, "OUTPUT", "The level out of the strip"), Cell::Empty, Cell::Empty])
+            }
             Section::Output => (
                 None,
                 vec![
@@ -431,9 +442,7 @@ fn section_box(
         let response = ui
             .interact(Rect::from_center_size(centre, Vec2::splat(20.0)), ui.scope_id().with(bypass.name()), Sense::click())
             .on_hover_text(if on { "On. Click to bypass this section" } else { "Bypassed. Click to turn this section on" });
-        response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("{} section", section.title()))
-        });
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("{} section", section.title())));
         if response.clicked() {
             set(setter, bypass, !on);
         }
@@ -448,14 +457,18 @@ fn section_box(
     let cell_h = body.height() / layout.rows as f32;
     for (i, cell) in cells.iter().enumerate() {
         let (col, row) = (i % layout.columns, i / layout.columns);
-        let area = Rect::from_min_size(
-            Pos2::new(body.left() + cell_w * col as f32, body.top() + cell_h * row as f32),
-            Vec2::new(cell_w, cell_h),
-        );
+        let area =
+            Rect::from_min_size(Pos2::new(body.left() + cell_w * col as f32, body.top() + cell_h * row as f32), Vec2::new(cell_w, cell_h));
         match cell {
             Cell::Knob(param, label, hover) => {
                 let active = on && knob_active(params, param);
-                Knob::new(*param, label).spoken(param.name()).hover(hover).from_zero().active(active).compact().show(ui, setter, &THEME, area);
+                Knob::new(*param, label)
+                    .spoken(param.name())
+                    .hover(hover)
+                    .from_zero()
+                    .active(active)
+                    .compact()
+                    .show(ui, setter, &THEME, area);
             }
             Cell::Toggle(param, label, hover) => {
                 switch(ui, setter, param, label, hover, on, area);
@@ -477,9 +490,21 @@ fn section_box(
     if section == Section::Colour {
         let character = params.colour.value();
         let centre = Pos2::new(body.center().x, body.top() + cell_h * 1.25);
-        painter.text(centre, Align2::CENTER_CENTER, character.name().to_uppercase(), FontId::proportional(14.0), if on { colour } else { THEME.dim });
+        painter.text(
+            centre,
+            Align2::CENTER_CENTER,
+            character.name().to_uppercase(),
+            FontId::proportional(14.0),
+            if on { colour } else { THEME.dim },
+        );
         let active = on && params.colour_amount.value() > 0.0;
-        let note = if active { "active" } else if on { "turn it up" } else { "bypassed" };
+        let note = if active {
+            "active"
+        } else if on {
+            "turn it up"
+        } else {
+            "bypassed"
+        };
         painter.text(centre + Vec2::new(0.0, 18.0), Align2::CENTER_CENTER, note, FontId::proportional(10.5), THEME.label);
     }
 }
@@ -498,7 +523,13 @@ fn knob_active(params: &StripParams, param: &FloatParam) -> bool {
 }
 
 fn power_button(painter: &egui::Painter, centre: Pos2, on: bool, hovered: bool, colour: Color32) {
-    let ring = if on { colour } else if hovered { THEME.label } else { THEME.dim };
+    let ring = if on {
+        colour
+    } else if hovered {
+        THEME.label
+    } else {
+        THEME.dim
+    };
     if on {
         painter.circle_filled(centre, 9.0, colour.gamma_multiply(0.25));
     }
@@ -554,7 +585,10 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     }
     for db in [-12.0, -6.0, 0.0, 6.0, 12.0] {
         let y = y_of(db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], if db == 0.0 { Stroke::new(1.0, THEME.grid) } else { faint });
+        painter.line_segment(
+            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+            if db == 0.0 { Stroke::new(1.0, THEME.grid) } else { faint },
+        );
         painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), THEME.dim);
     }
 
@@ -672,7 +706,6 @@ fn meter_bridge(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     reduction_meter(1, "GATE", meters.gate, THEME.negative);
     reduction_meter(2, "GR", meters.compressor, THEME.negative);
 }
-
 
 #[cfg(test)]
 mod tests {

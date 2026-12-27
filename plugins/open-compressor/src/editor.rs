@@ -1,19 +1,18 @@
 use crate::compressor::auto_makeup_db;
 use crate::dynamics::FLOOR_DB;
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::{CompressorParams, DetectionParam, OpenCompressor, Shared, GRAPH_LENGTH};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{choice, panel, set, title, turn_with_keys, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
+use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -40,11 +39,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<CompressorParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<CompressorParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -140,45 +135,48 @@ impl CompressorEditor {
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, params, shared, &mut self.presets, &mut self.updates);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, params, shared, &mut self.presets, &mut self.updates);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    // The simple view has one row of knobs, so the graphs get the rest.
-                    let bottom_height = if advanced { 216.0 } else { 112.0 };
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                    let curve_rect = Rect::from_min_size(top.min, Vec2::splat(top.height()));
-                    let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 190.0, top.top()), top.max);
-                    let graph_rect = Rect::from_min_max(
-                        Pos2::new(curve_rect.right() + gap, top.top()),
-                        Pos2::new(meters_rect.left() - gap, top.bottom()),
-                    );
-                    let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 300.0, bottom.top()), bottom.max);
-                    let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                // The simple view has one row of knobs, so the graphs get the rest.
+                let bottom_height = if advanced { 216.0 } else { 112.0 };
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let curve_rect = Rect::from_min_size(top.min, Vec2::splat(top.height()));
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 190.0, top.top()), top.max);
+                let graph_rect =
+                    Rect::from_min_max(Pos2::new(curve_rect.right() + gap, top.top()), Pos2::new(meters_rect.left() - gap, top.bottom()));
+                let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 300.0, bottom.top()), bottom.max);
+                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
 
-                    transfer_curve(ui, setter, curve_rect, params, shared);
-                    history_graph(ui, graph_rect, shared);
-                    status(ui, graph_rect, params, shared);
-                    level_meters(ui, meters_rect, meters, shared);
-                    knobs(ui, setter, knobs_rect, params, advanced);
-                    if advanced {
-                        toggles(ui, setter, toggles_rect, params, shared);
-                    } else {
-                        simple_toggles(ui, setter, toggles_rect, params);
-                    }
-                });
+                transfer_curve(ui, setter, curve_rect, params, shared);
+                history_graph(ui, graph_rect, shared);
+                status(ui, graph_rect, params, shared);
+                level_meters(ui, meters_rect, meters, shared);
+                knobs(ui, setter, knobs_rect, params, advanced);
+                if advanced {
+                    toggles(ui, setter, toggles_rect, params, shared);
+                } else {
+                    simple_toggles(ui, setter, toggles_rect, params);
+                }
             });
+        });
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &CompressorParams, shared: &Shared, presets: &mut PresetMenu, updates: &mut Updates) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    params: &CompressorParams,
+    shared: &Shared,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN COMPRESSOR");
         ui.add_space(10.0);
@@ -228,7 +226,8 @@ fn status(ui: &mut egui::Ui, graph: Rect, params: &CompressorParams, shared: &Sh
         lines.push((text, color, "Route a track to this plugin's sidechain input in your host"));
     }
     for (i, (text, color, hover)) in lines.into_iter().enumerate() {
-        let line = Rect::from_min_size(graph.left_bottom() + Vec2::new(44.0, -34.0 - 18.0 * i as f32), Vec2::new(graph.width() - 56.0, 18.0));
+        let line =
+            Rect::from_min_size(graph.left_bottom() + Vec2::new(44.0, -34.0 - 18.0 * i as f32), Vec2::new(graph.width() - 56.0, 18.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(line));
         child.label(RichText::new(text).color(color).background_color(THEME.graph)).on_hover_text(hover);
     }
@@ -238,9 +237,8 @@ fn status(ui: &mut egui::Ui, graph: Rect, params: &CompressorParams, shared: &Sh
 /// dot on it. Drag up or down on it to move the threshold, double-click to reset it.
 fn transfer_curve(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams, shared: &Shared) {
     let id = ui.scope_id().with("curve");
-    let response = ui
-        .interact(rect, id, Sense::click_and_drag())
-        .on_hover_text("Drag up or down to move the threshold. Double-click to reset it.");
+    let response =
+        ui.interact(rect, id, Sense::click_and_drag()).on_hover_text("Drag up or down to move the threshold. Double-click to reset it.");
     let threshold = &params.threshold;
     if response.double_clicked() {
         set(setter, threshold, threshold.default_plain_value());
@@ -273,8 +271,20 @@ fn transfer_curve(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     for db in (-60..=0).step_by(12).map(|d| d as f32) {
         painter.line_segment([Pos2::new(x_of(db), plot.top()), Pos2::new(x_of(db), plot.bottom())], Stroke::new(1.0, THEME.faint));
         painter.line_segment([Pos2::new(plot.left(), y_of(db)), Pos2::new(plot.right(), y_of(db))], Stroke::new(1.0, THEME.faint));
-        painter.text(Pos2::new(plot.left() - 6.0, y_of(db)), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(10.0), THEME.dim);
-        painter.text(Pos2::new(x_of(db), plot.bottom() + 4.0), Align2::CENTER_TOP, format!("{db:.0}"), FontId::proportional(10.0), THEME.dim);
+        painter.text(
+            Pos2::new(plot.left() - 6.0, y_of(db)),
+            Align2::RIGHT_CENTER,
+            format!("{db:.0}"),
+            FontId::proportional(10.0),
+            THEME.dim,
+        );
+        painter.text(
+            Pos2::new(x_of(db), plot.bottom() + 4.0),
+            Align2::CENTER_TOP,
+            format!("{db:.0}"),
+            FontId::proportional(10.0),
+            THEME.dim,
+        );
     }
     // Unity, for comparison.
     painter.line_segment([Pos2::new(x_of(CURVE_MIN), y_of(CURVE_MIN)), Pos2::new(x_of(0.0), y_of(0.0))], Stroke::new(1.0, THEME.grid));
@@ -341,7 +351,8 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
         }
         let height = ((db - METER_MIN) / -METER_MIN).clamp(0.0, 1.0) * plot.height();
         let x = x_of(i);
-        painter.line_segment([Pos2::new(x, plot.bottom()), Pos2::new(x, plot.bottom() - height)], Stroke::new(1.5, WAVE.gamma_multiply(0.35)));
+        painter
+            .line_segment([Pos2::new(x, plot.bottom()), Pos2::new(x, plot.bottom() - height)], Stroke::new(1.5, WAVE.gamma_multiply(0.35)));
     }
 
     // The gain reduction, filled down from 0 dB.
@@ -379,10 +390,22 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
         }
         let y0 = y_of_level(0.0);
         painter.line_segment([Pos2::new(area.left() + 4.0, y0), Pos2::new(area.right() - 12.0, y0)], Stroke::new(1.0, THEME.label));
-        painter.text(Pos2::new(area.center().x - 6.0, rect.top() + 12.0), Align2::CENTER_TOP, title, FontId::proportional(12.0), THEME.label);
+        painter.text(
+            Pos2::new(area.center().x - 6.0, rect.top() + 12.0),
+            Align2::CENTER_TOP,
+            title,
+            FontId::proportional(12.0),
+            THEME.label,
+        );
         let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
         let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(Pos2::new(area.center().x - 6.0, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), THEME.text);
+        painter.text(
+            Pos2::new(area.center().x - 6.0, rect.bottom() - 10.0),
+            Align2::CENTER_BOTTOM,
+            text,
+            FontId::proportional(12.0),
+            THEME.text,
+        );
     };
     level_meter(0, "IN", &meters.input);
     level_meter(2, "OUT", &meters.output);
@@ -412,9 +435,15 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Compresso
         "Gain after compression, to bring the level back up".to_owned()
     };
     let threshold = (&params.threshold, "THRESHOLD", "The level where compression starts", true);
-    let ratio = (&params.ratio, "RATIO", "How much the level over the threshold is turned down. 4:1 lets 1 dB through for every 4 dB over; ∞:1 holds it at the threshold", true);
+    let ratio = (
+        &params.ratio,
+        "RATIO",
+        "How much the level over the threshold is turned down. 4:1 lets 1 dB through for every 4 dB over; ∞:1 holds it at the threshold",
+        true,
+    );
     let attack = (&params.attack, "ATTACK", "How fast the gain reduction starts. Slower attacks let the start of each hit through", true);
-    let release = (&params.release, "RELEASE", "How fast the gain reduction lets go. Auto release adapts it to the material", !auto_release);
+    let release =
+        (&params.release, "RELEASE", "How fast the gain reduction lets go. Auto release adapts it to the material", !auto_release);
     let makeup = (&params.makeup, "MAKEUP", makeup_hover.as_str(), !auto_makeup);
     let mix = (&params.mix, "MIX", "The compressed sound against the dry one, for parallel compression", true);
     let rows: Vec<Vec<(&FloatParam, &str, &str, bool)>> = if advanced {
@@ -464,7 +493,13 @@ fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Compres
         [("PEAK", detection == DetectionParam::Peak), ("RMS", detection == DetectionParam::Rms)],
         |i| set(setter, &params.detection, if i == 0 { DetectionParam::Peak } else { DetectionParam::Rms }),
     );
-    switch(ui, setter, &params.auto_release, "Auto release", "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob");
+    switch(
+        ui,
+        setter,
+        &params.auto_release,
+        "Auto release",
+        "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob",
+    );
     switch(ui, setter, &params.auto_makeup, "Auto makeup", "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob");
     let external = params.sidechain.value();
     let hover = if shared.sidechain_connected.load(Ordering::Relaxed) {
@@ -484,7 +519,13 @@ fn simple_toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let ui = &mut child;
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 7.0);
 
-    switch(ui, setter, &params.auto_release, "Auto release", "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob");
+    switch(
+        ui,
+        setter,
+        &params.auto_release,
+        "Auto release",
+        "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob",
+    );
     switch(ui, setter, &params.auto_makeup, "Auto makeup", "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob");
     let hidden = params.hidden_changes();
     if !hidden.is_empty() {
@@ -518,8 +559,8 @@ fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &st
 #[cfg(test)]
 mod tests {
     use super::*;
-    use look::headless::Headless;
     use crate::accessibility::{contrast, delta_e, simulate, smallest_grey_for};
+    use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
@@ -528,7 +569,9 @@ mod tests {
     #[test]
     fn text_colours_pass_aa_on_every_panel() {
         let panels = [THEME.background, THEME.panel, THEME.graph].map(rgb);
-        for (name, colour) in [("LABEL", THEME.label), ("TEXT", THEME.text), ("DIM", THEME.dim), ("ACCENT", THEME.accent), ("REDUCTION", THEME.negative)] {
+        for (name, colour) in
+            [("LABEL", THEME.label), ("TEXT", THEME.text), ("DIM", THEME.dim), ("ACCENT", THEME.accent), ("REDUCTION", THEME.negative)]
+        {
             for panel in panels {
                 let ratio = contrast(rgb(colour), panel);
                 assert!(ratio >= 4.5, "{name} on {panel:?}: {ratio:.2}");

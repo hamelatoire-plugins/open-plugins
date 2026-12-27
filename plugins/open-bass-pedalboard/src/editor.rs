@@ -1,32 +1,34 @@
 //! The window: the seven pedals as stompboxes on a board, wired by a cable from the input
 //! jack to the output jack in signal order, each with a live display of what it does.
 
-use crate::chain::{category_of, moved, paths_of, toggled, with, Layout, Order, Pedal as Kind, CATEGORIES, SLOTS};
-use pedal_blocks::Coeffs;
-use crate::layout::{resized, row_widths, MIN_PEDAL_WIDTH};
-use crate::pages;
-use crate::expression;
-use crate::midi::{self, Target};
-use crate::preset_menu::BoardPresets;
 use crate::ab::Slot;
-use crate::scenes::{Bank, Snapshot, SCENES};
-use crate::pedals::{
-    comp_gain_db, eq_band, eq_prewarp, filter_q, drive_tone_stack, FILTER_MAX_HZ, COMP_RMS_CAL_DB, COMP_THRESHOLD_DB, EQ_BANDS, EQ_BANDS_HZ, EQ_RANGE_DB,
-    FILTER_MIN_HZ, FILTER_CLEAN_LOW_HZ, FILTER_CLEAN_LOW_LEVEL,
-};
-use crate::{BassPedalboardParams, CabEnclosureParam, DiLowCutParam, CabMicParam, CabTypeParam, DelayDivisionParam, DelayModeParam, MainsParam, OpenBassPedalboard, RatioParam, Shared, SynthVoice, Task, WahRange, FLOOR_DB};
 use crate::amp::{cab_high_cut_hz, cab_low_cut_hz};
-use convolution::ir::response_frequency;
-use crate::loading::{Loader, RESPONSE_POINTS};
-use crusher::quantize::{quantize, QuantizeMode};
+use crate::chain::{category_of, moved, paths_of, toggled, with, Layout, Order, Pedal as Kind, CATEGORIES, SLOTS};
 use crate::effects::{fuzz_curve, fuzz_gain, tremolo_gain, wah_hz, wah_q_at, FREEZE_SECONDS, WAH_RANGES};
-use look::{mix, set, turn_with_keys, Theme, BLUE};
+use crate::expression;
+use crate::layout::{resized, row_widths, MIN_PEDAL_WIDTH};
+use crate::loading::{Loader, RESPONSE_POINTS};
+use crate::midi::{self, Target};
+use crate::pages;
+use crate::pedals::{
+    comp_gain_db, drive_tone_stack, eq_band, eq_prewarp, filter_q, COMP_RMS_CAL_DB, COMP_THRESHOLD_DB, EQ_BANDS, EQ_BANDS_HZ, EQ_RANGE_DB,
+    FILTER_CLEAN_LOW_HZ, FILTER_CLEAN_LOW_LEVEL, FILTER_MAX_HZ, FILTER_MIN_HZ,
+};
+use crate::preset_menu::BoardPresets;
+use crate::scenes::{Bank, Snapshot, SCENES};
+use crate::{
+    BassPedalboardParams, CabEnclosureParam, CabMicParam, CabTypeParam, DelayDivisionParam, DelayModeParam, DiLowCutParam, MainsParam,
+    OpenBassPedalboard, RatioParam, Shared, SynthVoice, Task, WahRange, FLOOR_DB,
+};
+use convolution::ir::response_frequency;
+use crusher::quantize::{quantize, QuantizeMode};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as Path, Stroke, StrokeKind, Vec2};
+use look::{mix, set, turn_with_keys, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp,
-    RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
+use pedal_blocks::Coeffs;
 use std::f32::consts::{PI, TAU};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -521,8 +523,10 @@ impl PedalboardEditor {
                 midi.open = !midi.open;
             }
             // The update menu (ADR 0051) comes after the MIDI button.
-            let update_rect = Rect::from_min_size(header.min + Vec2::new(UPDATE_MENU_X, 0.0), Vec2::new(UPDATE_MENU_WIDTH, header.height()));
-            let mut update_ui = ui.new_child(egui::UiBuilder::new().max_rect(update_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            let update_rect =
+                Rect::from_min_size(header.min + Vec2::new(UPDATE_MENU_X, 0.0), Vec2::new(UPDATE_MENU_WIDTH, header.height()));
+            let mut update_ui =
+                ui.new_child(egui::UiBuilder::new().max_rect(update_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
             updates.menu(&mut update_ui);
             let board = Rect::from_min_max(Pos2::new(full.left(), bar.bottom() + 4.0), full.max);
             pedalboard(ui, setter, board, params, shared, meters, files);
@@ -574,7 +578,8 @@ fn reset_button(ui: &mut egui::Ui, rect: Rect, p: &BassPedalboardParams) {
     if p.order.layout() == Layout::default() && p.widths.is_default() {
         return;
     }
-    let button = Rect::from_min_max(Pos2::new(rect.right() - 64.0, rect.center().y - 10.0), Pos2::new(rect.right(), rect.center().y + 10.0));
+    let button =
+        Rect::from_min_max(Pos2::new(rect.right() - 64.0, rect.center().y - 10.0), Pos2::new(rect.right(), rect.center().y + 10.0));
     let text = egui::RichText::new("RESET").size(10.0).color(TEXT);
     if ui
         .put(button, egui::Button::new(text).fill(Color32::from_gray(40)).stroke(Stroke::new(1.0, GRID)))
@@ -613,7 +618,8 @@ fn scene_bar(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &BassP
             Some(_) => format!("Recall scene {}. A dot means the board has changed since it was saved", n + 1),
             None => format!("Scene {} is empty: select it, then Save to store the board here", n + 1),
         };
-        let button = egui::Button::new(egui::RichText::new(label).size(11.0)).selected(bar.selected == Some(n)).min_size(Vec2::new(30.0, 20.0));
+        let button =
+            egui::Button::new(egui::RichText::new(label).size(11.0)).selected(bar.selected == Some(n)).min_size(Vec2::new(30.0, 20.0));
         if row.add(button).on_hover_text(hover).clicked() {
             // The host's scene number follows the button, and isn't recalled a second time.
             bar.seen = (n + 1) as i32;
@@ -643,7 +649,8 @@ fn scene_bar(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &BassP
         } else {
             format!("State {name} is empty: pressing it copies the board into it and keeps playing")
         };
-        let button = egui::Button::new(egui::RichText::new(name).size(11.0)).selected(compare.active() == slot).min_size(Vec2::new(26.0, 20.0));
+        let button =
+            egui::Button::new(egui::RichText::new(name).size(11.0)).selected(compare.active() == slot).min_size(Vec2::new(26.0, 20.0));
         if row.add(button).on_hover_text(hover).clicked() {
             if let Some(state) = compare.switch(slot, current.clone(), level) {
                 state.recall(params, setter);
@@ -652,7 +659,8 @@ fn scene_bar(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &BassP
     }
     let other = compare.active().other();
     let other_name = if other == Slot::A { "A" } else { "B" };
-    if row.add(egui::Button::new(format!("Copy to {other_name}")).min_size(Vec2::new(0.0, 20.0)))
+    if row
+        .add(egui::Button::new(format!("Copy to {other_name}")).min_size(Vec2::new(0.0, 20.0)))
         .on_hover_text(format!("Copy the board into state {other_name}, replacing it"))
         .clicked()
     {
@@ -691,7 +699,15 @@ fn on_page(r: &Rect) -> bool {
     r.min.x.is_finite() && r.min.y.is_finite() && r.max.x.is_finite() && r.max.y.is_finite()
 }
 
-fn pedalboard(ui: &mut egui::Ui, setter: &ParamSetter, area: Rect, p: &BassPedalboardParams, shared: &Shared, meters: &Meters, files: &Files) {
+fn pedalboard(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    area: Rect,
+    p: &BassPedalboardParams,
+    shared: &Shared,
+    meters: &Meters,
+    files: &Files,
+) {
     ui.painter().rect_filled(area, 12.0, BOARD);
     let inner = area.shrink(10.0);
     let side = 78.0;
@@ -755,14 +771,33 @@ fn pedalboard(ui: &mut egui::Ui, setter: &ParamSetter, area: Rect, p: &BassPedal
         (&p.small_speaker, "SMALL SPK", "Small speaker: adds harmonics that follow the note, so the bass reads on a phone or laptop speaker. Listen before using it with a full rig"),
         (&p.headphones, "PHONES", "Headphones: crossfeed, so a little of each channel reaches the other ear as it does from speakers, and a mono bass keeps its level"),
     ];
-    io_column(ui, setter, out_rect, "OUTPUT", &p.output, "The level out of the last pedal", &meters.output, shared, output_y, false, Some(&p.auto_gain), &tools);
+    io_column(
+        ui,
+        setter,
+        out_rect,
+        "OUTPUT",
+        &p.output,
+        "The level out of the last pedal",
+        &meters.output,
+        shared,
+        output_y,
+        false,
+        Some(&p.auto_gain),
+        &tools,
+    );
 
     if rows.is_empty() {
         // An empty path says so, and how to fill it.
         let name = if page == pages::Page::A { "PATH A" } else { "PATH B" };
         let painter = ui.painter();
         painter.rect_stroke(page_area, 12.0, Stroke::new(1.0, GRID), StrokeKind::Inside);
-        painter.text(page_area.center() - Vec2::new(0.0, 8.0), Align2::CENTER_CENTER, format!("{name}: EMPTY"), FontId::proportional(13.0), LABEL);
+        painter.text(
+            page_area.center() - Vec2::new(0.0, 8.0),
+            Align2::CENTER_CENTER,
+            format!("{name}: EMPTY"),
+            FontId::proportional(13.0),
+            LABEL,
+        );
         painter.text(
             page_area.center() + Vec2::new(0.0, 12.0),
             Align2::CENTER_CENTER,
@@ -828,7 +863,17 @@ fn page_cables(
         if split_merge == Some((a, Some(b))) {
             let turn_x = ra.right() + gap / 2.0;
             let back_x = rb.left() - gap / 2.0;
-            cable(ui, &[jack_out(ra), Pos2::new(turn_x, jack_y(ra)), Pos2::new(turn_x, bypass_y), Pos2::new(back_x, bypass_y), Pos2::new(back_x, jack_y(rb)), jack_in(rb)]);
+            cable(
+                ui,
+                &[
+                    jack_out(ra),
+                    Pos2::new(turn_x, jack_y(ra)),
+                    Pos2::new(turn_x, bypass_y),
+                    Pos2::new(back_x, bypass_y),
+                    Pos2::new(back_x, jack_y(rb)),
+                    jack_in(rb),
+                ],
+            );
             // On a layer above the pedals, so their shadows don't cover it; popups stay above it.
             let painter = ui.painter().clone().with_layer_id(egui::LayerId::new(egui::Order::Middle, ui.scope_id().with("path-label")));
             let centre = Pos2::new((turn_x + back_x) / 2.0, bypass_y);
@@ -841,7 +886,17 @@ fn page_cables(
         } else {
             let turn_x = ra.right() + gap / 2.0;
             let back_x = rb.left() - gap / 2.0;
-            cable(ui, &[jack_out(ra), Pos2::new(turn_x, jack_y(ra)), Pos2::new(turn_x, mid_y), Pos2::new(back_x, mid_y), Pos2::new(back_x, jack_y(rb)), jack_in(rb)]);
+            cable(
+                ui,
+                &[
+                    jack_out(ra),
+                    Pos2::new(turn_x, jack_y(ra)),
+                    Pos2::new(turn_x, mid_y),
+                    Pos2::new(back_x, mid_y),
+                    Pos2::new(back_x, jack_y(rb)),
+                    jack_in(rb),
+                ],
+            );
         }
     }
     let last = slots[last_slot];
@@ -850,7 +905,17 @@ fn page_cables(
         Some((split, None)) if last_slot == split => {
             let turn_x = last.right() + gap / 2.0;
             let out_x = output.x - gap / 2.0;
-            cable(ui, &[jack_out(last), Pos2::new(turn_x, jack_y(last)), Pos2::new(turn_x, bypass_y), Pos2::new(out_x, bypass_y), Pos2::new(out_x, output.y), output]);
+            cable(
+                ui,
+                &[
+                    jack_out(last),
+                    Pos2::new(turn_x, jack_y(last)),
+                    Pos2::new(turn_x, bypass_y),
+                    Pos2::new(out_x, bypass_y),
+                    Pos2::new(out_x, output.y),
+                    output,
+                ],
+            );
         }
         _ => cable(ui, &[jack_out(last), output]),
     }
@@ -873,7 +938,13 @@ fn overview(ui: &mut egui::Ui, setter: &ParamSetter, p: &BassPedalboardParams, l
         painter.rect_filled(tile, 8.0, if here { mix(BODY, color, 0.28) } else { Color32::from_gray(30) });
         painter.rect_stroke(tile, 8.0, Stroke::new(if here { 1.5 } else { 1.0 }, if here { color } else { GRID }), StrokeKind::Inside);
         let name = format!("{} {}", slot + 1, pedal_name(kind));
-        painter.text(tile.left_top() + Vec2::new(9.0, 9.0), Align2::LEFT_CENTER, name, FontId::proportional(9.5), if on { TEXT } else { LABEL });
+        painter.text(
+            tile.left_top() + Vec2::new(9.0, 9.0),
+            Align2::LEFT_CENTER,
+            name,
+            FontId::proportional(9.5),
+            if on { TEXT } else { LABEL },
+        );
         let place = match page {
             pages::Page::Main => "MAIN",
             pages::Page::A => "PATH A",
@@ -986,7 +1057,10 @@ fn resize_borders(ui: &mut egui::Ui, p: &BassPedalboardParams, order: &Order, sl
                 if y1 - y0 > 10.0 {
                     let mid = (y0 + y1) / 2.0;
                     let half = if active { (y1 - y0) / 2.0 } else { ((y1 - y0) / 2.0).min(18.0) };
-                    painter.line_segment([Pos2::new(x, mid - half), Pos2::new(x, mid + half)], Stroke::new(if active { 3.0 } else { 2.0 }, color));
+                    painter.line_segment(
+                        [Pos2::new(x, mid - half), Pos2::new(x, mid + half)],
+                        Stroke::new(if active { 3.0 } else { 2.0 }, color),
+                    );
                 }
             }
         }
@@ -1007,7 +1081,11 @@ fn reorder(ui: &mut egui::Ui, p: &BassPedalboardParams, layout: &Layout, slots: 
         // The name strip, short of the light.
         let strip = Rect::from_min_max(rect.min, Pos2::new(rect.right() - 30.0, rect.top() + 34.0));
         let hover = match category_of(order[slot]) {
-            Some(category) => format!("{}, {}. Click to choose another effect for this slot. Drag to move this pedal along the chain", pedal_name(order[slot]), category.to_lowercase()),
+            Some(category) => format!(
+                "{}, {}. Click to choose another effect for this slot. Drag to move this pedal along the chain",
+                pedal_name(order[slot]),
+                category.to_lowercase()
+            ),
             None => "Click to choose an effect for this slot".to_owned(),
         };
         let response = ui
@@ -1083,44 +1161,48 @@ fn effect_picker(ui: &mut egui::Ui, p: &BassPedalboardParams, layout: &Layout, s
     let focus_now = ui.data(|d| d.get_temp::<usize>(focused_once)) != Some(slot);
     let target = if order[slot] == Kind::Tuner { CATEGORIES[0].1[0] } else { order[slot] };
     let mut chosen = None;
-    let area = egui::Area::new(picker.with("area")).order(egui::Order::Foreground).fixed_pos(anchor).constrain_to(ui.ctx().content_rect().shrink(6.0)).show(ui.ctx(), |ui| {
-        egui::Frame::popup(ui.style()).fill(Color32::from_rgb(30, 32, 38)).stroke(Stroke::new(1.0, GRID)).show(ui, |ui| {
-            let heading = match order[slot] {
-                Kind::Tuner => format!("SLOT {}: CHOOSE AN EFFECT", slot + 1),
-                kind => format!("SLOT {}: {}", slot + 1, pedal_name(kind)),
-            };
-            ui.label(egui::RichText::new(heading).size(11.0).color(LABEL));
-            ui.add_space(2.0);
-            // By category, in two columns so the list fits the minimum window; the tuner is built
-            // into the input (ADR 0026), so it's in none.
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 12.0;
-                for column in picker_columns() {
-                    ui.vertical(|ui| {
-                        ui.spacing_mut().item_spacing.y = 1.0;
-                        for (i, &(category, kinds)) in column.iter().enumerate() {
-                            ui.add_space(if i > 0 { 6.0 } else { 2.0 });
-                            category_heading(ui, category);
-                            for &kind in kinds {
-                                let place = order.iter().position(|&k| k == kind);
-                                let response = picker_row(ui, kind, place, slot);
-                                if focus_now && kind == target {
-                                    if response.has_focus() {
-                                        ui.data_mut(|d| d.insert_temp(focused_once, slot));
-                                    } else {
-                                        response.request_focus();
+    let area = egui::Area::new(picker.with("area"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(anchor)
+        .constrain_to(ui.ctx().content_rect().shrink(6.0))
+        .show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).fill(Color32::from_rgb(30, 32, 38)).stroke(Stroke::new(1.0, GRID)).show(ui, |ui| {
+                let heading = match order[slot] {
+                    Kind::Tuner => format!("SLOT {}: CHOOSE AN EFFECT", slot + 1),
+                    kind => format!("SLOT {}: {}", slot + 1, pedal_name(kind)),
+                };
+                ui.label(egui::RichText::new(heading).size(11.0).color(LABEL));
+                ui.add_space(2.0);
+                // By category, in two columns so the list fits the minimum window; the tuner is built
+                // into the input (ADR 0026), so it's in none.
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 12.0;
+                    for column in picker_columns() {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 1.0;
+                            for (i, &(category, kinds)) in column.iter().enumerate() {
+                                ui.add_space(if i > 0 { 6.0 } else { 2.0 });
+                                category_heading(ui, category);
+                                for &kind in kinds {
+                                    let place = order.iter().position(|&k| k == kind);
+                                    let response = picker_row(ui, kind, place, slot);
+                                    if focus_now && kind == target {
+                                        if response.has_focus() {
+                                            ui.data_mut(|d| d.insert_temp(focused_once, slot));
+                                        } else {
+                                            response.request_focus();
+                                        }
+                                    }
+                                    if response.clicked() {
+                                        chosen = Some(kind);
                                     }
                                 }
-                                if response.clicked() {
-                                    chosen = Some(kind);
-                                }
                             }
-                        }
-                    });
-                }
+                        });
+                    }
+                });
             });
         });
-    });
     let clicked_outside = ui.input(|i| i.pointer.any_click())
         && ui.input(|i| i.pointer.interact_pos()).is_some_and(|pos| !area.response.rect.contains(pos) && !slots[slot].contains(pos));
     if let Some(kind) = chosen {
@@ -1181,7 +1263,10 @@ fn picker_row(ui: &mut egui::Ui, kind: Kind, place: Option<usize>, slot: usize) 
     } else if let Some(other) = place {
         // A chip with the slot it's in: picking it swaps the two.
         let label = painter.layout_no_wrap(format!("SLOT {}", other + 1), FontId::proportional(9.5), LABEL);
-        let chip = Rect::from_min_size(rect.right_center() - Vec2::new(label.size().x + 14.0, label.size().y / 2.0 + 2.0), label.size() + Vec2::new(8.0, 4.0));
+        let chip = Rect::from_min_size(
+            rect.right_center() - Vec2::new(label.size().x + 14.0, label.size().y / 2.0 + 2.0),
+            label.size() + Vec2::new(8.0, 4.0),
+        );
         painter.rect_stroke(chip, 3.0, Stroke::new(1.0, GRID), StrokeKind::Inside);
         painter.galley(chip.min + Vec2::new(4.0, 2.0), label, LABEL);
     }
@@ -1264,403 +1349,1001 @@ fn pedal_color(kind: Kind) -> Color32 {
 
 /// One pedal, in the slot `r`, numbered by its place in the chain.
 #[allow(clippy::too_many_arguments)]
-fn draw_pedal(ui: &mut egui::Ui, setter: &ParamSetter, kind: Kind, r: Rect, number: usize, p: &BassPedalboardParams, shared: &Shared, files: &Files) {
+fn draw_pedal(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    kind: Kind,
+    r: Rect,
+    number: usize,
+    p: &BassPedalboardParams,
+    shared: &Shared,
+    files: &Files,
+) {
     match kind {
         Kind::Comp => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "COMPRESSOR", color: COMP, on: &p.comp.on, hover: "Evens out loud and soft notes" });
-        knobs(ui, setter, r, COMP, &[
-            Knob::new(&p.comp.input, "INPUT", "Gain into the compressor. The threshold is fixed, so more input means more squeeze", p.comp.input.preview_normalized(0.0)),
-            Knob::new(&p.comp.attack, "ATTACK", "How fast it clamps down. Slower lets the start of each note through for more punch", 0.0).short("ATK"),
-            Knob::new(&p.comp.release, "RELEASE", "How fast it lets go after the note gets quieter", 0.0).short("REL"),
-            Knob::new(&p.comp.output, "OUTPUT", "The level out of the compressor. Raise it to make up what the compression takes off", p.comp.output.preview_normalized(0.0)).short("OUT"),
-            Knob::new(&p.comp.blend, "BLEND", "How much compressed sound is mixed with the note. 100% is full compression; less keeps the attack", p.comp.blend.preview_normalized(0.0)).short("BLND"),
-        ]);
-        comp_display(ui, display, p, shared);
-        let on = p.comp.on.value();
-        let ratio = p.comp.ratio.value();
-        if footer_switch(ui, display, &p.comp.ratio.to_string(), on, "Ratio: 4:1 is gentle, 20:1 is close to a limiter. Click for the next one") {
-            let next = RatioParam::from_index((ratio as usize + 1) % RatioParam::variants().len());
-            set(setter, &p.comp.ratio, next);
-        }
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal { number, name: "COMPRESSOR", color: COMP, on: &p.comp.on, hover: "Evens out loud and soft notes" },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                COMP,
+                &[
+                    Knob::new(
+                        &p.comp.input,
+                        "INPUT",
+                        "Gain into the compressor. The threshold is fixed, so more input means more squeeze",
+                        p.comp.input.preview_normalized(0.0),
+                    ),
+                    Knob::new(
+                        &p.comp.attack,
+                        "ATTACK",
+                        "How fast it clamps down. Slower lets the start of each note through for more punch",
+                        0.0,
+                    )
+                    .short("ATK"),
+                    Knob::new(&p.comp.release, "RELEASE", "How fast it lets go after the note gets quieter", 0.0).short("REL"),
+                    Knob::new(
+                        &p.comp.output,
+                        "OUTPUT",
+                        "The level out of the compressor. Raise it to make up what the compression takes off",
+                        p.comp.output.preview_normalized(0.0),
+                    )
+                    .short("OUT"),
+                    Knob::new(
+                        &p.comp.blend,
+                        "BLEND",
+                        "How much compressed sound is mixed with the note. 100% is full compression; less keeps the attack",
+                        p.comp.blend.preview_normalized(0.0),
+                    )
+                    .short("BLND"),
+                ],
+            );
+            comp_display(ui, display, p, shared);
+            let on = p.comp.on.value();
+            let ratio = p.comp.ratio.value();
+            if footer_switch(
+                ui,
+                display,
+                &p.comp.ratio.to_string(),
+                on,
+                "Ratio: 4:1 is gentle, 20:1 is close to a limiter. Click for the next one",
+            ) {
+                let next = RatioParam::from_index((ratio as usize + 1) % RatioParam::variants().len());
+                set(setter, &p.comp.ratio, next);
+            }
         }
         Kind::Oct => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "OCTAVER", color: OCT, on: &p.oct.on, hover: "Adds notes one octave up and one or two octaves down. Best on one note at a time" });
-        knobs(ui, setter, r, OCT, &[
-            Knob::new(&p.oct.dry, "DIRECT", "The level of the original note", 0.0).short("DIR"),
-            Knob::new(&p.oct.up, "+1 OCT", "The level of the note an octave above", 0.0).short("+1"),
-            Knob::new(&p.oct.sub, "-1 OCT", "The level of the note an octave below", 0.0).short("-1"),
-            Knob::new(&p.oct.sub2, "-2 OCT", "The level of the note two octaves below, for synth-like depth", 0.0).short("-2"),
-        ]);
-        octave_display(ui, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "OCTAVER",
+                    color: OCT,
+                    on: &p.oct.on,
+                    hover: "Adds notes one octave up and one or two octaves down. Best on one note at a time",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                OCT,
+                &[
+                    Knob::new(&p.oct.dry, "DIRECT", "The level of the original note", 0.0).short("DIR"),
+                    Knob::new(&p.oct.up, "+1 OCT", "The level of the note an octave above", 0.0).short("+1"),
+                    Knob::new(&p.oct.sub, "-1 OCT", "The level of the note an octave below", 0.0).short("-1"),
+                    Knob::new(&p.oct.sub2, "-2 OCT", "The level of the note two octaves below, for synth-like depth", 0.0).short("-2"),
+                ],
+            );
+            octave_display(ui, display, p);
         }
         Kind::Drive => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "AMP DRIVE", color: DRIVE, on: &p.drive.on, hover: "An amp-style drive and tone stack, from clean warmth to grit" });
-        knobs(ui, setter, r, DRIVE, &[
-            Knob::new(&p.drive.level, "LEVEL", "The level of the driven signal", p.drive.level.preview_normalized(0.0)),
-            Knob::new(&p.drive.blend, "BLEND", "Clean bass mixed in beside the drive, so the low end stays solid", 0.0).short("BLND"),
-            Knob::new(&p.drive.tight, "TIGHT", "Cuts the bass before the drive and restores it after, so low notes flub less", 0.0).short("TGHT"),
-            Knob::new(&p.drive.presence, "PRESENCE", "Upper-mid bite around 5 kHz, for growl and attack", p.drive.presence.preview_normalized(0.0)).short("PRES"),
-            Knob::new(&p.drive.drive, "DRIVE", "How hard the amp is pushed, from warm to gritty", 0.0).short("DRV"),
-        ]);
-        drive_tone_panel(ui, setter, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "AMP DRIVE",
+                    color: DRIVE,
+                    on: &p.drive.on,
+                    hover: "An amp-style drive and tone stack, from clean warmth to grit",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                DRIVE,
+                &[
+                    Knob::new(&p.drive.level, "LEVEL", "The level of the driven signal", p.drive.level.preview_normalized(0.0)),
+                    Knob::new(&p.drive.blend, "BLEND", "Clean bass mixed in beside the drive, so the low end stays solid", 0.0)
+                        .short("BLND"),
+                    Knob::new(&p.drive.tight, "TIGHT", "Cuts the bass before the drive and restores it after, so low notes flub less", 0.0)
+                        .short("TGHT"),
+                    Knob::new(
+                        &p.drive.presence,
+                        "PRESENCE",
+                        "Upper-mid bite around 5 kHz, for growl and attack",
+                        p.drive.presence.preview_normalized(0.0),
+                    )
+                    .short("PRES"),
+                    Knob::new(&p.drive.drive, "DRIVE", "How hard the amp is pushed, from warm to gritty", 0.0).short("DRV"),
+                ],
+            );
+            drive_tone_panel(ui, setter, display, p);
         }
         Kind::Filter => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "ENV FILTER", color: FILTER, on: &p.filter.on, hover: "A filter that opens and closes with how hard you play (auto-wah)" });
-        knobs(ui, setter, r, FILTER, &[
-            Knob::new(&p.filter.dry, "DRY", "The level of the unfiltered bass", 0.0),
-            Knob::new(&p.filter.fx, "FX", "The level of the filtered bass", 0.0),
-            Knob::new(&p.filter.decay, "DECAY", "How long the filter takes to close after each note", 0.0).short("DEC"),
-            Knob::new(&p.filter.res, "Q", "The peak at the cutoff: from smooth to quacky and vocal", 0.0),
-            Knob::new(&p.filter.sens, "SENS", "How much of your playing strength opens the filter, from a light touch to a hard pick", 0.0),
-        ]);
-        filter_display(ui, setter, display, p, shared);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "ENV FILTER",
+                    color: FILTER,
+                    on: &p.filter.on,
+                    hover: "A filter that opens and closes with how hard you play (auto-wah)",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                FILTER,
+                &[
+                    Knob::new(&p.filter.dry, "DRY", "The level of the unfiltered bass", 0.0),
+                    Knob::new(&p.filter.fx, "FX", "The level of the filtered bass", 0.0),
+                    Knob::new(&p.filter.decay, "DECAY", "How long the filter takes to close after each note", 0.0).short("DEC"),
+                    Knob::new(&p.filter.res, "Q", "The peak at the cutoff: from smooth to quacky and vocal", 0.0),
+                    Knob::new(
+                        &p.filter.sens,
+                        "SENS",
+                        "How much of your playing strength opens the filter, from a light touch to a hard pick",
+                        0.0,
+                    ),
+                ],
+            );
+            filter_display(ui, setter, display, p, shared);
         }
         Kind::Chorus => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "CHORUS", color: CHORUS, on: &p.chorus.on, hover: "Thickens the note. The lows stay out of the chorus, so the bass stays solid" });
-        knobs(ui, setter, r, CHORUS, &[
-            Knob::new(&p.chorus.mix, "E.LEVEL", "The level of the chorus beside the dry bass", 0.0).short("LEVEL"),
-            Knob::new(&p.chorus.low_filter, "LOW FILTER", "How much low end goes into the chorus. CUT keeps the lows dry and solid, FLAT chorus the whole note", 0.0).short("LOW"),
-            Knob::new(&p.chorus.rate, "RATE", "The speed of the sweep", 0.0),
-            Knob::new(&p.chorus.depth, "DEPTH", "How far the pitch wobbles", 0.0),
-        ]);
-        chorus_display(ui, display, p, shared);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "CHORUS",
+                    color: CHORUS,
+                    on: &p.chorus.on,
+                    hover: "Thickens the note. The lows stay out of the chorus, so the bass stays solid",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                CHORUS,
+                &[
+                    Knob::new(&p.chorus.mix, "E.LEVEL", "The level of the chorus beside the dry bass", 0.0).short("LEVEL"),
+                    Knob::new(
+                        &p.chorus.low_filter,
+                        "LOW FILTER",
+                        "How much low end goes into the chorus. CUT keeps the lows dry and solid, FLAT chorus the whole note",
+                        0.0,
+                    )
+                    .short("LOW"),
+                    Knob::new(&p.chorus.rate, "RATE", "The speed of the sweep", 0.0),
+                    Knob::new(&p.chorus.depth, "DEPTH", "How far the pitch wobbles", 0.0),
+                ],
+            );
+            chorus_display(ui, display, p, shared);
         }
         Kind::Delay => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "DELAY", color: DELAY, on: &p.delay.on, hover: "Echoes. Each repeat is a little darker. Click the echoes for the wobble, modulation, ducking and sync" });
-        // The echoes' screen flips the knob row between the time and the rest (ADR 0042).
-        let more = delay_more_toggle(ui, display);
-        if more {
-            knobs(ui, setter, r, DELAY, &[
-                Knob::new(&p.delay.wobble, "WOBBLE", "The tape wow and flutter on the repeats. 100 is the shipped depth, 0 none", 0.0).short("WOB"),
-                Knob::new(&p.delay.mod_depth, "MOD", "How far a slow sine wobbles the time of the repeats, from none to a warble", 0.0),
-                Knob::new(&p.delay.mod_rate, "MOD RATE", "The speed of the modulation", 0.0).short("RATE"),
-                Knob::new(&p.delay.duck_depth, "DUCK", "How far the repeats drop while you play, with Duck on", 0.0),
-            ]);
-        } else {
-            knobs(ui, setter, r, DELAY, &[
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "DELAY",
+                    color: DELAY,
+                    on: &p.delay.on,
+                    hover: "Echoes. Each repeat is a little darker. Click the echoes for the wobble, modulation, ducking and sync",
+                },
+            );
+            // The echoes' screen flips the knob row between the time and the rest (ADR 0042).
+            let more = delay_more_toggle(ui, display);
+            if more {
+                knobs(
+                    ui,
+                    setter,
+                    r,
+                    DELAY,
+                    &[
+                        Knob::new(
+                            &p.delay.wobble,
+                            "WOBBLE",
+                            "The tape wow and flutter on the repeats. 100 is the shipped depth, 0 none",
+                            0.0,
+                        )
+                        .short("WOB"),
+                        Knob::new(
+                            &p.delay.mod_depth,
+                            "MOD",
+                            "How far a slow sine wobbles the time of the repeats, from none to a warble",
+                            0.0,
+                        ),
+                        Knob::new(&p.delay.mod_rate, "MOD RATE", "The speed of the modulation", 0.0).short("RATE"),
+                        Knob::new(&p.delay.duck_depth, "DUCK", "How far the repeats drop while you play, with Duck on", 0.0),
+                    ],
+                );
+            } else {
+                knobs(ui, setter, r, DELAY, &[
                 Knob::new(&p.delay.time, "TIME", "The time between echoes. With Sync on it follows the host's tempo", 0.0),
                 Knob::new(&p.delay.feedback, "REPEATS", "How many times the echo repeats", 0.0),
                 Knob::new(&p.delay.mix, "MIX", "The level of the echoes", 0.0),
                 Knob::new(&p.delay.low_cut, "LOW CUT", "Cuts the low end out of the repeats only, so they don't mud the bass. FLAT keeps them all. The dry bass is never cut", 0.0).short("LOW"),
             ]);
-        }
-        delay_display(ui, display, p);
-        if more {
-            let division = p.delay.division.value();
-            let next_division = DelayDivisionParam::ALL[(division as usize + 1) % DelayDivisionParam::ALL.len()];
-            let release = p.delay.duck_release.value();
-            let releases = [0.1f32, 0.3, 0.6, 1.0, 2.0];
-            let next_release = releases.iter().copied().find(|&v| v > release + 0.001).unwrap_or(releases[0]);
-            let labels = [
-                (format!("SYNC {}", DelayDivisionParam::variants()[division as usize]), p.delay.sync.value(), "Click for the next note length. It applies when Sync is on"),
-                (format!("REL {:.1} s", release), true, "How long the repeats take to come back after the bass stops. Click for the next setting"),
-                (String::from("TRAILS"), p.delay.trails.value(), "The repeats ring out after the footswitch goes off, instead of stopping (ADR 0062). Click to switch"),
-            ];
-            let items: Vec<(&str, bool, &str)> = labels.iter().map(|(t, v, h)| (t.as_str(), *v, *h)).collect();
-            if let Some(i) = footer_row(ui, display, &items, p.delay.on.value()) {
-                match i {
-                    0 => set(setter, &p.delay.division, next_division),
-                    1 => set(setter, &p.delay.duck_release, next_release),
-                    _ => set(setter, &p.delay.trails, !p.delay.trails.value()),
-                }
             }
-        } else {
-            let bbd = p.delay.mode.value() == DelayModeParam::Bbd;
-            let duck = p.delay.duck.value();
-            let sync = p.delay.sync.value();
-            let items = [
+            delay_display(ui, display, p);
+            if more {
+                let division = p.delay.division.value();
+                let next_division = DelayDivisionParam::ALL[(division as usize + 1) % DelayDivisionParam::ALL.len()];
+                let release = p.delay.duck_release.value();
+                let releases = [0.1f32, 0.3, 0.6, 1.0, 2.0];
+                let next_release = releases.iter().copied().find(|&v| v > release + 0.001).unwrap_or(releases[0]);
+                let labels = [
+                    (
+                        format!("SYNC {}", DelayDivisionParam::variants()[division as usize]),
+                        p.delay.sync.value(),
+                        "Click for the next note length. It applies when Sync is on",
+                    ),
+                    (
+                        format!("REL {:.1} s", release),
+                        true,
+                        "How long the repeats take to come back after the bass stops. Click for the next setting",
+                    ),
+                    (
+                        String::from("TRAILS"),
+                        p.delay.trails.value(),
+                        "The repeats ring out after the footswitch goes off, instead of stopping (ADR 0062). Click to switch",
+                    ),
+                ];
+                let items: Vec<(&str, bool, &str)> = labels.iter().map(|(t, v, h)| (t.as_str(), *v, *h)).collect();
+                if let Some(i) = footer_row(ui, display, &items, p.delay.on.value()) {
+                    match i {
+                        0 => set(setter, &p.delay.division, next_division),
+                        1 => set(setter, &p.delay.duck_release, next_release),
+                        _ => set(setter, &p.delay.trails, !p.delay.trails.value()),
+                    }
+                }
+            } else {
+                let bbd = p.delay.mode.value() == DelayModeParam::Bbd;
+                let duck = p.delay.duck.value();
+                let sync = p.delay.sync.value();
+                let items = [
                 (if bbd { "BBD" } else { "DIG" }, bbd, "DIG is the digital line. BBD darkens the repeats the way a bucket-brigade chip does, more on long delays. Click to switch"),
                 ("DUCK", duck, "Turns the repeats down while you play, so they don't crowd the note. Click to switch"),
                 ("SYNC", sync, "Takes the time from the host's tempo, as the note length on the next page. Click to switch"),
             ];
-            if let Some(i) = footer_row(ui, display, &items, p.delay.on.value()) {
-                match i {
-                    0 => set(setter, &p.delay.mode, if bbd { DelayModeParam::Digital } else { DelayModeParam::Bbd }),
-                    1 => set(setter, &p.delay.duck, !duck),
-                    _ => set(setter, &p.delay.sync, !sync),
+                if let Some(i) = footer_row(ui, display, &items, p.delay.on.value()) {
+                    match i {
+                        0 => set(setter, &p.delay.mode, if bbd { DelayModeParam::Digital } else { DelayModeParam::Bbd }),
+                        1 => set(setter, &p.delay.duck, !duck),
+                        _ => set(setter, &p.delay.sync, !sync),
+                    }
                 }
             }
         }
-        }
         Kind::Eq => {
-        pedal(ui, setter, r, &Pedal { number, name: "GRAPHIC EQ", color: EQ, on: &p.eq.on, hover: "Seven bands for bass, 15 dB up or down each, and a level" });
-        eq_panel(ui, setter, r, p);
+            pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "GRAPHIC EQ",
+                    color: EQ,
+                    on: &p.eq.on,
+                    hover: "Seven bands for bass, 15 dB up or down each, and a level",
+                },
+            );
+            eq_panel(ui, setter, r, p);
         }
         Kind::Tuner => empty_slot(ui, r, number),
         Kind::Synth => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "SYNTH", color: SYNTH, on: &p.synth.on, hover: "A monophonic bass synth that follows the note you play" });
-        knobs(ui, setter, r, SYNTH, &[
-            Knob::new(&p.synth.dry, "DRY", "The level of your bass", 0.0),
-            Knob::new(&p.synth.synth, "SYNTH", "The level of the synth", 0.0).short("SYN"),
-            Knob::new(&p.synth.sens, "SENS", "How much playing strength opens the synth and its filter", 0.0),
-            Knob::new(&p.synth.ctrl, "CTRL", "The filter's cutoff. On Wobble it's the wobble speed, on Glide the slide time", 0.0),
-        ]);
-        synth_display(ui, setter, display, p, shared);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "SYNTH",
+                    color: SYNTH,
+                    on: &p.synth.on,
+                    hover: "A monophonic bass synth that follows the note you play",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                SYNTH,
+                &[
+                    Knob::new(&p.synth.dry, "DRY", "The level of your bass", 0.0),
+                    Knob::new(&p.synth.synth, "SYNTH", "The level of the synth", 0.0).short("SYN"),
+                    Knob::new(&p.synth.sens, "SENS", "How much playing strength opens the synth and its filter", 0.0),
+                    Knob::new(&p.synth.ctrl, "CTRL", "The filter's cutoff. On Wobble it's the wobble speed, on Glide the slide time", 0.0),
+                ],
+            );
+            synth_display(ui, setter, display, p, shared);
         }
         Kind::Fuzz => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "FUZZ", color: FUZZ, on: &p.fuzz.on, hover: "A bass fuzz, with clean low end kept under it" });
-        knobs(ui, setter, r, FUZZ, &[
-            Knob::new(&p.fuzz.fuzz, "FUZZ", "How hard it's pushed, from grit to a square-wave buzz", 0.0),
-            Knob::new(&p.fuzz.tone, "TONE", "Darker to brighter", 0.0),
-            Knob::new(&p.fuzz.blend, "LOWS", "Clean bass under the fuzz, below about 250 Hz, so the fundamental stays solid", 0.0),
-            Knob::new(&p.fuzz.bias, "BIAS", "How much a loud note sags the clipper, so a decaying note breaks up and sputters. 0 is the static fuzz", 0.0),
-            Knob::new(&p.fuzz.level, "LEVEL", "The level of the fuzz", p.fuzz.level.preview_normalized(0.0)),
-        ]);
-        fuzz_display(ui, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal { number, name: "FUZZ", color: FUZZ, on: &p.fuzz.on, hover: "A bass fuzz, with clean low end kept under it" },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                FUZZ,
+                &[
+                    Knob::new(&p.fuzz.fuzz, "FUZZ", "How hard it's pushed, from grit to a square-wave buzz", 0.0),
+                    Knob::new(&p.fuzz.tone, "TONE", "Darker to brighter", 0.0),
+                    Knob::new(&p.fuzz.blend, "LOWS", "Clean bass under the fuzz, below about 250 Hz, so the fundamental stays solid", 0.0),
+                    Knob::new(
+                        &p.fuzz.bias,
+                        "BIAS",
+                        "How much a loud note sags the clipper, so a decaying note breaks up and sputters. 0 is the static fuzz",
+                        0.0,
+                    ),
+                    Knob::new(&p.fuzz.level, "LEVEL", "The level of the fuzz", p.fuzz.level.preview_normalized(0.0)),
+                ],
+            );
+            fuzz_display(ui, display, p);
         }
         Kind::Overdrive => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "BASS OVERDRIVE", color: BASS_OD, on: &p.overdrive.on, hover: "A stompbox overdrive with the bass's low end kept dry under it" });
-        knobs(ui, setter, r, BASS_OD, &[
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "BASS OVERDRIVE",
+                    color: BASS_OD,
+                    on: &p.overdrive.on,
+                    hover: "A stompbox overdrive with the bass's low end kept dry under it",
+                },
+            );
+            knobs(ui, setter, r, BASS_OD, &[
             Knob::new(&p.overdrive.drive, "DRIVE", "How hard the highs are pushed into the clipper", 0.0),
             Knob::new(&p.overdrive.tone, "TONE", "Darker to brighter, after the clipper", 0.0),
             Knob::new(&p.overdrive.lows, "LOWS", "The dry bass under the drive, below about 150 Hz, so the fundamental stays solid. At 0 the drive takes the whole bass", 0.0),
             Knob::new(&p.overdrive.level, "LEVEL", "The level of the overdrive", p.overdrive.level.preview_normalized(0.0)),
         ]);
-        bass_od_display(ui, display, p);
-        let thin = p.overdrive.thin.value();
-        if footer_switch(ui, display, if thin { "THIN" } else { "FULL" }, p.overdrive.on.value(), "Thin drives the mids harder, as an op-amp's mid hump, for a tighter, more cutting top. Full is the flat drive. Click to switch") {
+            bass_od_display(ui, display, p);
+            let thin = p.overdrive.thin.value();
+            if footer_switch(ui, display, if thin { "THIN" } else { "FULL" }, p.overdrive.on.value(), "Thin drives the mids harder, as an op-amp's mid hump, for a tighter, more cutting top. Full is the flat drive. Click to switch") {
             set(setter, &p.overdrive.thin, !thin);
         }
         }
         Kind::Gate => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "NOISE GATE", color: GATE, on: &p.gate.on, hover: "Silences hum and noise between notes" });
-        knobs(ui, setter, r, GATE, &[
-            Knob::new(&p.gate.threshold, "THRESHOLD", "How loud a note has to be to open the gate. Set it just above the hum", 0.0).short("THRESH"),
-            Knob::new(&p.gate.release, "RELEASE", "How fast it closes after a note, so long notes can ring out", 0.0).short("REL"),
-            Knob::new(&p.gate.range, "RANGE", "How far a closed gate drops. All the way down is silence; less lets some of the note's tail and noise through", 0.0),
-            Knob::new(&p.gate.hold, "HOLD", "How long it stays open after the note falls under the threshold, so a decaying note doesn't chatter", 0.0),
-        ]);
-        gate_display(ui, display, p, shared);
-        let mains = p.gate.mains.value();
-        if footer_switch(ui, display, &format!("HUM {}", p.gate.mains.to_string()), p.gate.on.value(), "Filters the mains hum out of the detector only, so hum doesn't hold the gate open. Click for the next setting") {
-            let next = MainsParam::from_index((mains as usize + 1) % MainsParam::variants().len());
-            set(setter, &p.gate.mains, next);
-        }
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal { number, name: "NOISE GATE", color: GATE, on: &p.gate.on, hover: "Silences hum and noise between notes" },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                GATE,
+                &[
+                    Knob::new(&p.gate.threshold, "THRESHOLD", "How loud a note has to be to open the gate. Set it just above the hum", 0.0)
+                        .short("THRESH"),
+                    Knob::new(&p.gate.release, "RELEASE", "How fast it closes after a note, so long notes can ring out", 0.0).short("REL"),
+                    Knob::new(
+                        &p.gate.range,
+                        "RANGE",
+                        "How far a closed gate drops. All the way down is silence; less lets some of the note's tail and noise through",
+                        0.0,
+                    ),
+                    Knob::new(
+                        &p.gate.hold,
+                        "HOLD",
+                        "How long it stays open after the note falls under the threshold, so a decaying note doesn't chatter",
+                        0.0,
+                    ),
+                ],
+            );
+            gate_display(ui, display, p, shared);
+            let mains = p.gate.mains.value();
+            if footer_switch(
+                ui,
+                display,
+                &format!("HUM {}", p.gate.mains.to_string()),
+                p.gate.on.value(),
+                "Filters the mains hum out of the detector only, so hum doesn't hold the gate open. Click for the next setting",
+            ) {
+                let next = MainsParam::from_index((mains as usize + 1) % MainsParam::variants().len());
+                set(setter, &p.gate.mains, next);
+            }
         }
         Kind::Phaser => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "PHASER", color: PHASER, on: &p.phaser.on, hover: "A sweeping phaser over everything above the low end" });
-        knobs(ui, setter, r, PHASER, &[
-            Knob::new(&p.phaser.rate, "RATE", "The speed of the sweep", 0.0),
-            Knob::new(&p.phaser.depth, "DEPTH", "How wide the sweep is", 0.0),
-            Knob::new(&p.phaser.feedback, "RES", "Resonance: a sharper, more vocal sweep", 0.0),
-            Knob::new(&p.phaser.mix, "MIX", "How deep the notches are", 0.0),
-        ]);
-        sweep_display(ui, display, PHASER, p.phaser.on.value(), p.phaser.rate.value(), p.phaser.depth.value(), &p.phaser.rate.to_string(), "SWEEP · JFET");
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "PHASER",
+                    color: PHASER,
+                    on: &p.phaser.on,
+                    hover: "A sweeping phaser over everything above the low end",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                PHASER,
+                &[
+                    Knob::new(&p.phaser.rate, "RATE", "The speed of the sweep", 0.0),
+                    Knob::new(&p.phaser.depth, "DEPTH", "How wide the sweep is", 0.0),
+                    Knob::new(&p.phaser.feedback, "RES", "Resonance: a sharper, more vocal sweep", 0.0),
+                    Knob::new(&p.phaser.mix, "MIX", "How deep the notches are", 0.0),
+                ],
+            );
+            sweep_display(
+                ui,
+                display,
+                PHASER,
+                p.phaser.on.value(),
+                p.phaser.rate.value(),
+                p.phaser.depth.value(),
+                &p.phaser.rate.to_string(),
+                "SWEEP · JFET",
+            );
         }
         Kind::Flanger => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "FLANGER", color: FLANGER, on: &p.flanger.on, hover: "A jet-like flanger. The lows stay out of it" });
-        knobs(ui, setter, r, FLANGER, &[
-            Knob::new(&p.flanger.rate, "RATE", "The speed of the sweep", 0.0),
-            Knob::new(&p.flanger.depth, "DEPTH", "How wide the sweep is", 0.0),
-            Knob::new(&p.flanger.feedback, "REGEN", "Feedback: from subtle to metallic", 0.0),
-            Knob::new(&p.flanger.mix, "MIX", "The level of the flanged copy", 0.0),
-        ]);
-        sweep_display(ui, display, FLANGER, p.flanger.on.value(), p.flanger.rate.value(), p.flanger.depth.value(), &p.flanger.rate.to_string(), "SWEEP");
-        let (sweep, thru, invert) = (p.flanger.sweep.value(), p.flanger.through_zero.value(), p.flanger.regen_invert.value());
-        let switches = [
-            (if sweep { "LOG" } else { "LIN" }, "LIN sweeps the delay evenly; LOG moves through octaves at the same rate, like a tape or BBD", sweep, &p.flanger.sweep),
-            (if thru { "THRU 0" } else { "NO THRU" }, "THRU 0 sweeps the wet through zero for the classic whoosh. The lows are kept out", thru, &p.flanger.through_zero),
-            (if invert { "REGEN -" } else { "REGEN +" }, "REGEN - inverts the feedback for a hollow, comb-like sound", invert, &p.flanger.regen_invert),
-        ];
-        let labels: Vec<(&str, bool, &str)> = switches.iter().map(|(t, h, v, _)| (*t, *v, *h)).collect();
-        if let Some(i) = footer_row(ui, display, &labels, p.flanger.on.value()) {
-            set(setter, switches[i].3, !switches[i].2);
-        }
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal { number, name: "FLANGER", color: FLANGER, on: &p.flanger.on, hover: "A jet-like flanger. The lows stay out of it" },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                FLANGER,
+                &[
+                    Knob::new(&p.flanger.rate, "RATE", "The speed of the sweep", 0.0),
+                    Knob::new(&p.flanger.depth, "DEPTH", "How wide the sweep is", 0.0),
+                    Knob::new(&p.flanger.feedback, "REGEN", "Feedback: from subtle to metallic", 0.0),
+                    Knob::new(&p.flanger.mix, "MIX", "The level of the flanged copy", 0.0),
+                ],
+            );
+            sweep_display(
+                ui,
+                display,
+                FLANGER,
+                p.flanger.on.value(),
+                p.flanger.rate.value(),
+                p.flanger.depth.value(),
+                &p.flanger.rate.to_string(),
+                "SWEEP",
+            );
+            let (sweep, thru, invert) = (p.flanger.sweep.value(), p.flanger.through_zero.value(), p.flanger.regen_invert.value());
+            let switches = [
+                (
+                    if sweep { "LOG" } else { "LIN" },
+                    "LIN sweeps the delay evenly; LOG moves through octaves at the same rate, like a tape or BBD",
+                    sweep,
+                    &p.flanger.sweep,
+                ),
+                (
+                    if thru { "THRU 0" } else { "NO THRU" },
+                    "THRU 0 sweeps the wet through zero for the classic whoosh. The lows are kept out",
+                    thru,
+                    &p.flanger.through_zero,
+                ),
+                (
+                    if invert { "REGEN -" } else { "REGEN +" },
+                    "REGEN - inverts the feedback for a hollow, comb-like sound",
+                    invert,
+                    &p.flanger.regen_invert,
+                ),
+            ];
+            let labels: Vec<(&str, bool, &str)> = switches.iter().map(|(t, h, v, _)| (*t, *v, *h)).collect();
+            if let Some(i) = footer_row(ui, display, &labels, p.flanger.on.value()) {
+                set(setter, switches[i].3, !switches[i].2);
+            }
         }
         Kind::Tremolo => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "TREMOLO", color: TREMOLO, on: &p.tremolo.on, hover: "The volume pulses up and down" });
-        knobs(ui, setter, r, TREMOLO, &[
-            Knob::new(&p.tremolo.rate, "RATE", "The speed of the pulse", 0.0),
-            Knob::new(&p.tremolo.depth, "DEPTH", "How far the volume dips", 0.0),
-        ]);
-        tremolo_display(ui, display, p);
-        // Each footer button cycles its own choice (ADR 0044).
-        let (shape, lows, stereo, sync) = (p.tremolo.shape.value(), p.tremolo.lows.value(), p.tremolo.stereo.value(), p.tremolo.sync.value());
-        let shape_label = match shape {
-            crate::TremoloShapeParam::Sine => "SINE",
-            crate::TremoloShapeParam::Square => "SQUARE",
-            crate::TremoloShapeParam::Optical => "OPTICAL",
-        };
-        let lows_label = match lows {
-            crate::TremoloLowsParam::Pulse => "PULSE",
-            crate::TremoloLowsParam::Steady => "STEADY",
-            crate::TremoloLowsParam::Opposite => "OPPOSITE",
-        };
-        let stereo_label = match stereo {
-            crate::TremoloStereoParam::Same => "SAME",
-            crate::TremoloStereoParam::Opposite => "OPPOSITE",
-        };
-        let sync_label = match sync {
-            crate::TremoloSyncParam::Free => "FREE",
-            crate::TremoloSyncParam::Bar => "1/1",
-            crate::TremoloSyncParam::Half => "1/2",
-            crate::TremoloSyncParam::Quarter => "1/4",
-            crate::TremoloSyncParam::DottedQuarter => "1/4.",
-            crate::TremoloSyncParam::Eighth => "1/8",
-            crate::TremoloSyncParam::TripletEighth => "1/8T",
-            crate::TremoloSyncParam::Sixteenth => "1/16",
-        };
-        let switches = [
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal { number, name: "TREMOLO", color: TREMOLO, on: &p.tremolo.on, hover: "The volume pulses up and down" },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                TREMOLO,
+                &[
+                    Knob::new(&p.tremolo.rate, "RATE", "The speed of the pulse", 0.0),
+                    Knob::new(&p.tremolo.depth, "DEPTH", "How far the volume dips", 0.0),
+                ],
+            );
+            tremolo_display(ui, display, p);
+            // Each footer button cycles its own choice (ADR 0044).
+            let (shape, lows, stereo, sync) =
+                (p.tremolo.shape.value(), p.tremolo.lows.value(), p.tremolo.stereo.value(), p.tremolo.sync.value());
+            let shape_label = match shape {
+                crate::TremoloShapeParam::Sine => "SINE",
+                crate::TremoloShapeParam::Square => "SQUARE",
+                crate::TremoloShapeParam::Optical => "OPTICAL",
+            };
+            let lows_label = match lows {
+                crate::TremoloLowsParam::Pulse => "PULSE",
+                crate::TremoloLowsParam::Steady => "STEADY",
+                crate::TremoloLowsParam::Opposite => "OPPOSITE",
+            };
+            let stereo_label = match stereo {
+                crate::TremoloStereoParam::Same => "SAME",
+                crate::TremoloStereoParam::Opposite => "OPPOSITE",
+            };
+            let sync_label = match sync {
+                crate::TremoloSyncParam::Free => "FREE",
+                crate::TremoloSyncParam::Bar => "1/1",
+                crate::TremoloSyncParam::Half => "1/2",
+                crate::TremoloSyncParam::Quarter => "1/4",
+                crate::TremoloSyncParam::DottedQuarter => "1/4.",
+                crate::TremoloSyncParam::Eighth => "1/8",
+                crate::TremoloSyncParam::TripletEighth => "1/8T",
+                crate::TremoloSyncParam::Sixteenth => "1/16",
+            };
+            let switches = [
             (shape_label, "The LFO shape: SINE pulses smoothly, SQUARE chops, OPTICAL is an LED and an LDR, a quick dip and a slow swell. Click to change"),
             (lows_label, "Which bands pulse: PULSE moves the whole sound, STEADY keeps the bass below 250 Hz level and pulses the top, OPPOSITE moves the bass against the top. Click to change"),
             (stereo_label, "SAME pulses both channels together. OPPOSITE pulses them out of step, an auto-pan that keeps the mono sum steady. Click to change"),
             (sync_label, "FREE runs at the RATE knob. The others run one pulse per division of the host's tempo. Click to change"),
         ];
-        let items: Vec<(&str, bool, &str)> = switches.iter().map(|(t, h)| (*t, true, *h)).collect();
-        if let Some(i) = footer_row(ui, display, &items, p.tremolo.on.value()) {
-            match i {
-                0 => set(setter, &p.tremolo.shape, match shape {
-                    crate::TremoloShapeParam::Sine => crate::TremoloShapeParam::Square,
-                    crate::TremoloShapeParam::Square => crate::TremoloShapeParam::Optical,
-                    crate::TremoloShapeParam::Optical => crate::TremoloShapeParam::Sine,
-                }),
-                1 => set(setter, &p.tremolo.lows, match lows {
-                    crate::TremoloLowsParam::Pulse => crate::TremoloLowsParam::Steady,
-                    crate::TremoloLowsParam::Steady => crate::TremoloLowsParam::Opposite,
-                    crate::TremoloLowsParam::Opposite => crate::TremoloLowsParam::Pulse,
-                }),
-                2 => set(setter, &p.tremolo.stereo, match stereo {
-                    crate::TremoloStereoParam::Same => crate::TremoloStereoParam::Opposite,
-                    crate::TremoloStereoParam::Opposite => crate::TremoloStereoParam::Same,
-                }),
-                _ => {
-                    use crate::TremoloSyncParam as S;
-                    const ORDER: [S; 8] = [S::Free, S::Bar, S::Half, S::Quarter, S::DottedQuarter, S::Eighth, S::TripletEighth, S::Sixteenth];
-                    let at = ORDER.iter().position(|&v| v == sync).unwrap_or(0);
-                    set(setter, &p.tremolo.sync, ORDER[(at + 1) % ORDER.len()]);
+            let items: Vec<(&str, bool, &str)> = switches.iter().map(|(t, h)| (*t, true, *h)).collect();
+            if let Some(i) = footer_row(ui, display, &items, p.tremolo.on.value()) {
+                match i {
+                    0 => set(
+                        setter,
+                        &p.tremolo.shape,
+                        match shape {
+                            crate::TremoloShapeParam::Sine => crate::TremoloShapeParam::Square,
+                            crate::TremoloShapeParam::Square => crate::TremoloShapeParam::Optical,
+                            crate::TremoloShapeParam::Optical => crate::TremoloShapeParam::Sine,
+                        },
+                    ),
+                    1 => set(
+                        setter,
+                        &p.tremolo.lows,
+                        match lows {
+                            crate::TremoloLowsParam::Pulse => crate::TremoloLowsParam::Steady,
+                            crate::TremoloLowsParam::Steady => crate::TremoloLowsParam::Opposite,
+                            crate::TremoloLowsParam::Opposite => crate::TremoloLowsParam::Pulse,
+                        },
+                    ),
+                    2 => set(
+                        setter,
+                        &p.tremolo.stereo,
+                        match stereo {
+                            crate::TremoloStereoParam::Same => crate::TremoloStereoParam::Opposite,
+                            crate::TremoloStereoParam::Opposite => crate::TremoloStereoParam::Same,
+                        },
+                    ),
+                    _ => {
+                        use crate::TremoloSyncParam as S;
+                        const ORDER: [S; 8] =
+                            [S::Free, S::Bar, S::Half, S::Quarter, S::DottedQuarter, S::Eighth, S::TripletEighth, S::Sixteenth];
+                        let at = ORDER.iter().position(|&v| v == sync).unwrap_or(0);
+                        set(setter, &p.tremolo.sync, ORDER[(at + 1) % ORDER.len()]);
+                    }
                 }
             }
         }
-        }
         Kind::Reverb => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "REVERB", color: REVERB, on: &p.reverb.on, hover: "A room around the bass, with the lows kept out of it" });
-        knobs(ui, setter, r, REVERB, &[
-            Knob::new(&p.reverb.decay, "DECAY", "How long the tail lasts", 0.0),
-            Knob::new(&p.reverb.tone, "TONE", "Darker to brighter", 0.0),
-            Knob::new(&p.reverb.low_cut, "LOW CUT", "How much low end is kept out of the reverb, so it doesn't muddy the bass", 0.0).short("LOW"),
-            Knob::new(&p.reverb.mix, "MIX", "The level of the reverb", 0.0),
-            Knob::new(&p.reverb.duck, "DUCK", "How far the reverb dips while you play, so it sits under the bass. 0 is off", 0.0).short("DUCK"),
-        ]);
-        reverb_display(ui, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "REVERB",
+                    color: REVERB,
+                    on: &p.reverb.on,
+                    hover: "A room around the bass, with the lows kept out of it",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                REVERB,
+                &[
+                    Knob::new(&p.reverb.decay, "DECAY", "How long the tail lasts", 0.0),
+                    Knob::new(&p.reverb.tone, "TONE", "Darker to brighter", 0.0),
+                    Knob::new(
+                        &p.reverb.low_cut,
+                        "LOW CUT",
+                        "How much low end is kept out of the reverb, so it doesn't muddy the bass",
+                        0.0,
+                    )
+                    .short("LOW"),
+                    Knob::new(&p.reverb.mix, "MIX", "The level of the reverb", 0.0),
+                    Knob::new(&p.reverb.duck, "DUCK", "How far the reverb dips while you play, so it sits under the bass. 0 is off", 0.0)
+                        .short("DUCK"),
+                ],
+            );
+            reverb_display(ui, display, p);
         }
         Kind::Wah => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "WAH", color: WAH, on: &p.wah.on, hover: "A wah voiced for bass. Automate Position from the host to rock it" });
-        knobs(ui, setter, r, WAH, &[
-            Knob::new(&p.wah.position, "POSITION", "Heel down (dark) to toe down (bright). Automate it, or drag across the screen", 0.0).short("POS"),
-            Knob::new(&p.wah.q, "Q", "How sharp the peak is at the heel", 0.0),
-            Knob::new(&p.wah.q_follow, "FOLLOW", "How far the peak thins out as the pedal goes toe down (Q follow)", 0.0).short("FOL"),
-            Knob::new(&p.wah.lows, "LOWS", "How much of the low end is kept under the wah, so a low E still sounds", 0.0).short("LOW"),
-            Knob::new(&p.wah.mix, "MIX", "Wah against the clean bass", 0.0),
-        ]);
-        wah_display(ui, setter, display, p);
-        let guitar = p.wah.range.value() == WahRange::Guitar;
-        if footer_switch(ui, display, if guitar { "GUITAR" } else { "BASS" }, p.wah.on.value(), "BASS sweeps 180 Hz to 1.6 kHz; GUITAR sweeps 350 Hz to 2.2 kHz. Click to switch") {
-            set(setter, &p.wah.range, if guitar { WahRange::Bass } else { WahRange::Guitar });
-        }
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "WAH",
+                    color: WAH,
+                    on: &p.wah.on,
+                    hover: "A wah voiced for bass. Automate Position from the host to rock it",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                WAH,
+                &[
+                    Knob::new(
+                        &p.wah.position,
+                        "POSITION",
+                        "Heel down (dark) to toe down (bright). Automate it, or drag across the screen",
+                        0.0,
+                    )
+                    .short("POS"),
+                    Knob::new(&p.wah.q, "Q", "How sharp the peak is at the heel", 0.0),
+                    Knob::new(&p.wah.q_follow, "FOLLOW", "How far the peak thins out as the pedal goes toe down (Q follow)", 0.0)
+                        .short("FOL"),
+                    Knob::new(&p.wah.lows, "LOWS", "How much of the low end is kept under the wah, so a low E still sounds", 0.0)
+                        .short("LOW"),
+                    Knob::new(&p.wah.mix, "MIX", "Wah against the clean bass", 0.0),
+                ],
+            );
+            wah_display(ui, setter, display, p);
+            let guitar = p.wah.range.value() == WahRange::Guitar;
+            if footer_switch(
+                ui,
+                display,
+                if guitar { "GUITAR" } else { "BASS" },
+                p.wah.on.value(),
+                "BASS sweeps 180 Hz to 1.6 kHz; GUITAR sweeps 350 Hz to 2.2 kHz. Click to switch",
+            ) {
+                set(setter, &p.wah.range, if guitar { WahRange::Bass } else { WahRange::Guitar });
+            }
         }
         Kind::Freeze => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "FREEZE", color: FREEZE, on: &p.freeze.on, hover: "Holds the note you just played for as long as it's on" });
-        knobs(ui, setter, r, FREEZE, &[
-            Knob::new(&p.freeze.level, "LEVEL", "The level of the held note", 0.0),
-            Knob::new(&p.freeze.dry, "DRY", "The level of what you play over it", 0.0),
-            Knob::new(&p.freeze.octave, "OCTAVE", "The level of the held note an octave down, or up with UP", 0.0),
-            Knob::new(&p.freeze.swell, "SWELL", "How long the held note takes to fade in", 0.0),
-        ]);
-        freeze_display(ui, display, p, shared);
-        let up = p.freeze.octave_up.value();
-        if footer_switch(ui, display, if up { "UP" } else { "DOWN" }, up, "Sets the octave layer an octave up (2x) or down (0.5x). Click to switch") {
-            set(setter, &p.freeze.octave_up, !up);
-        }
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "FREEZE",
+                    color: FREEZE,
+                    on: &p.freeze.on,
+                    hover: "Holds the note you just played for as long as it's on",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                FREEZE,
+                &[
+                    Knob::new(&p.freeze.level, "LEVEL", "The level of the held note", 0.0),
+                    Knob::new(&p.freeze.dry, "DRY", "The level of what you play over it", 0.0),
+                    Knob::new(&p.freeze.octave, "OCTAVE", "The level of the held note an octave down, or up with UP", 0.0),
+                    Knob::new(&p.freeze.swell, "SWELL", "How long the held note takes to fade in", 0.0),
+                ],
+            );
+            freeze_display(ui, display, p, shared);
+            let up = p.freeze.octave_up.value();
+            if footer_switch(
+                ui,
+                display,
+                if up { "UP" } else { "DOWN" },
+                up,
+                "Sets the octave layer an octave up (2x) or down (0.5x). Click to switch",
+            ) {
+                set(setter, &p.freeze.octave_up, !up);
+            }
         }
         Kind::Split => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "SPLIT", color: SPLIT, on: &p.split.on, hover: "Sends the bass down two paths, A and B, until the MERGE. Put effects on either path with its A/B switch" });
-        knobs(ui, setter, r, SPLIT, &[
-            Knob::new(&p.split.freq, "CROSSOVER", "Where the lows (path A) meet the highs (path B). Only in X-OVER", 0.0).short("XO"),
-        ]);
-        let crossover = p.split.crossover.value();
-        if footer_switch(ui, display, if crossover { "X-OVER" } else { "BOTH" }, p.split.on.value(), "X-OVER: lows to path A, highs to path B, so clean lows and effects on the highs. BOTH: each path gets the whole bass. Click to switch") {
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "SPLIT",
+                    color: SPLIT,
+                    on: &p.split.on,
+                    hover: "Sends the bass down two paths, A and B, until the MERGE. Put effects on either path with its A/B switch",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                SPLIT,
+                &[Knob::new(&p.split.freq, "CROSSOVER", "Where the lows (path A) meet the highs (path B). Only in X-OVER", 0.0)
+                    .short("XO")],
+            );
+            let crossover = p.split.crossover.value();
+            if footer_switch(ui, display, if crossover { "X-OVER" } else { "BOTH" }, p.split.on.value(), "X-OVER: lows to path A, highs to path B, so clean lows and effects on the highs. BOTH: each path gets the whole bass. Click to switch") {
             set(setter, &p.split.crossover, !crossover);
         }
         }
         Kind::Nam => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "NAM AMP", color: NAM, on: &p.nam.on, hover: "Plays a Neural Amp Modeler capture of a bass amp or preamp" });
-        knobs(ui, setter, r, NAM, &[
-            Knob::new(&p.nam.input, "INPUT", "The level into the capture: more drives it harder", p.nam.input.preview_normalized(0.0)),
-            Knob::new(&p.nam.output, "OUTPUT", "The level out of the capture", p.nam.output.preview_normalized(0.0)).short("OUT"),
-            Knob::new(&p.nam.crossover, "XOVER", "Where the clean bass stops: the lows below it skip the capture, like a DI beside the amp", p.nam.crossover.preview_normalized(0.0)).short("XO"),
-        ]);
-        nam_display(ui, display, p, files);
-        let normalize = p.nam.normalize.value();
-        if footer_switch(ui, display, if normalize { "NORM" } else { "RAW" }, p.nam.on.value(), "NORM brings every capture to the same loudness, from its file. RAW plays it as captured. Click to switch") {
-            set(setter, &p.nam.normalize, !normalize);
-        }
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "NAM AMP",
+                    color: NAM,
+                    on: &p.nam.on,
+                    hover: "Plays a Neural Amp Modeler capture of a bass amp or preamp",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                NAM,
+                &[
+                    Knob::new(
+                        &p.nam.input,
+                        "INPUT",
+                        "The level into the capture: more drives it harder",
+                        p.nam.input.preview_normalized(0.0),
+                    ),
+                    Knob::new(&p.nam.output, "OUTPUT", "The level out of the capture", p.nam.output.preview_normalized(0.0)).short("OUT"),
+                    Knob::new(
+                        &p.nam.crossover,
+                        "XOVER",
+                        "Where the clean bass stops: the lows below it skip the capture, like a DI beside the amp",
+                        p.nam.crossover.preview_normalized(0.0),
+                    )
+                    .short("XO"),
+                ],
+            );
+            nam_display(ui, display, p, files);
+            let normalize = p.nam.normalize.value();
+            if footer_switch(
+                ui,
+                display,
+                if normalize { "NORM" } else { "RAW" },
+                p.nam.on.value(),
+                "NORM brings every capture to the same loudness, from its file. RAW plays it as captured. Click to switch",
+            ) {
+                set(setter, &p.nam.normalize, !normalize);
+            }
         }
         Kind::Crush => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "BITCRUSHER", color: CRUSH, on: &p.bitcrusher.on, hover: "Crushes the bass to fewer bits and a lower rate: grit and aliasing, with clean lows kept under it" });
-        knobs(ui, setter, r, CRUSH, &[
-            Knob::new(&p.bitcrusher.bits, "BITS", "Bit depth: fewer bits give a coarser, grittier sound", 0.0),
-            Knob::new(&p.bitcrusher.rate, "RATE", "How often the sound is held: lower is harsher and more aliased", 0.0),
-            Knob::new(&p.bitcrusher.lows, "LOWS", "Clean bass under the crush, below about 200 Hz, so the fundamental stays solid", 0.0),
-            Knob::new(&p.bitcrusher.mix, "MIX", "The crushed bass against the dry bass", 0.0),
-            Knob::new(&p.bitcrusher.level, "LEVEL", "The level of the crushed bass", p.bitcrusher.level.preview_normalized(0.0)),
-        ]);
-        crush_display(ui, display, p);
-        let alias = p.bitcrusher.alias.value();
-        if footer_switch(ui, display, if alias { "AA 8TH" } else { "AA 4TH" }, p.bitcrusher.on.value(), "The anti-alias before the held samples. 8TH cuts the alias harder, about 40 dB more, and darkens the top above about 2.7 kHz. 4TH is the crusher's own. Click to switch") {
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "BITCRUSHER",
+                    color: CRUSH,
+                    on: &p.bitcrusher.on,
+                    hover: "Crushes the bass to fewer bits and a lower rate: grit and aliasing, with clean lows kept under it",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                CRUSH,
+                &[
+                    Knob::new(&p.bitcrusher.bits, "BITS", "Bit depth: fewer bits give a coarser, grittier sound", 0.0),
+                    Knob::new(&p.bitcrusher.rate, "RATE", "How often the sound is held: lower is harsher and more aliased", 0.0),
+                    Knob::new(
+                        &p.bitcrusher.lows,
+                        "LOWS",
+                        "Clean bass under the crush, below about 200 Hz, so the fundamental stays solid",
+                        0.0,
+                    ),
+                    Knob::new(&p.bitcrusher.mix, "MIX", "The crushed bass against the dry bass", 0.0),
+                    Knob::new(&p.bitcrusher.level, "LEVEL", "The level of the crushed bass", p.bitcrusher.level.preview_normalized(0.0)),
+                ],
+            );
+            crush_display(ui, display, p);
+            let alias = p.bitcrusher.alias.value();
+            if footer_switch(ui, display, if alias { "AA 8TH" } else { "AA 4TH" }, p.bitcrusher.on.value(), "The anti-alias before the held samples. 8TH cuts the alias harder, about 40 dB more, and darkens the top above about 2.7 kHz. 4TH is the crusher's own. Click to switch") {
             set(setter, &p.bitcrusher.alias, !alias);
         }
         }
         Kind::Pitch => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "PITCH SHIFTER", color: PITCH, on: &p.pitch.on, hover: "Shifts the bass up or down by up to an octave, following the note: +12 an octave up, +7 a fifth, -2 drop tuning" });
-        knobs(ui, setter, r, PITCH, &[
-            Knob::new(&p.pitch.semitones, "SHIFT", "The shift in semitones: +12 an octave up, +7 a fifth, -2 drop tuning", p.pitch.semitones.preview_normalized(0.0)),
-            Knob::new(&p.pitch.mix, "MIX", "The shifted bass against the dry bass", p.pitch.mix.preview_normalized(0.0)),
-            Knob::new(&p.pitch.level, "LEVEL", "The level of the shifted bass", p.pitch.level.preview_normalized(0.0)),
-        ]);
-        pitch_display(ui, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "PITCH SHIFTER",
+                    color: PITCH,
+                    on: &p.pitch.on,
+                    hover:
+                        "Shifts the bass up or down by up to an octave, following the note: +12 an octave up, +7 a fifth, -2 drop tuning",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                PITCH,
+                &[
+                    Knob::new(
+                        &p.pitch.semitones,
+                        "SHIFT",
+                        "The shift in semitones: +12 an octave up, +7 a fifth, -2 drop tuning",
+                        p.pitch.semitones.preview_normalized(0.0),
+                    ),
+                    Knob::new(&p.pitch.mix, "MIX", "The shifted bass against the dry bass", p.pitch.mix.preview_normalized(0.0)),
+                    Knob::new(&p.pitch.level, "LEVEL", "The level of the shifted bass", p.pitch.level.preview_normalized(0.0)),
+                ],
+            );
+            pitch_display(ui, display, p);
         }
         Kind::Multiband => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "MULTIBAND", color: MULTIBAND, on: &p.multiband.on, hover: "Splits the bass at 150 Hz and compresses the lows and the top on their own detectors, so a slap doesn't pump the lows" });
-        knobs(ui, setter, r, MULTIBAND, &[
-            Knob::new(&p.multiband.amount, "COMP", "How far over the threshold the bass goes. At 0 the pedal is a bypass", p.multiband.amount.preview_normalized(6.0)),
-            Knob::new(&p.multiband.balance, "BALANCE", "Lows against highs: right squashes the top harder, left the lows", p.multiband.balance.preview_normalized(0.0)).short("BAL"),
-            Knob::new(&p.multiband.blend, "BLEND", "How much compressed sound is mixed with the note. 100% is full compression", p.multiband.blend.preview_normalized(1.0)).short("BLND"),
-            Knob::new(&p.multiband.output, "OUTPUT", "The level out of the pedal, to make up what the compression takes off", p.multiband.output.preview_normalized(6.0)).short("OUT"),
-        ]);
-        multiband_display(ui, display, p, shared);
+            let display = pedal(ui, setter, r, &Pedal { number, name: "MULTIBAND", color: MULTIBAND, on: &p.multiband.on, hover: "Splits the bass at 150 Hz and compresses the lows and the top on their own detectors, so a slap doesn't pump the lows" });
+            knobs(
+                ui,
+                setter,
+                r,
+                MULTIBAND,
+                &[
+                    Knob::new(
+                        &p.multiband.amount,
+                        "COMP",
+                        "How far over the threshold the bass goes. At 0 the pedal is a bypass",
+                        p.multiband.amount.preview_normalized(6.0),
+                    ),
+                    Knob::new(
+                        &p.multiband.balance,
+                        "BALANCE",
+                        "Lows against highs: right squashes the top harder, left the lows",
+                        p.multiband.balance.preview_normalized(0.0),
+                    )
+                    .short("BAL"),
+                    Knob::new(
+                        &p.multiband.blend,
+                        "BLEND",
+                        "How much compressed sound is mixed with the note. 100% is full compression",
+                        p.multiband.blend.preview_normalized(1.0),
+                    )
+                    .short("BLND"),
+                    Knob::new(
+                        &p.multiband.output,
+                        "OUTPUT",
+                        "The level out of the pedal, to make up what the compression takes off",
+                        p.multiband.output.preview_normalized(6.0),
+                    )
+                    .short("OUT"),
+                ],
+            );
+            multiband_display(ui, display, p, shared);
         }
         Kind::Di => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "DI PREAMP", color: DI, on: &p.di.on, hover: "A bass DI preamp: a clipper in Valve or Tight voicing, with a clean blend that keeps the bass untouched" });
-        // Level, blend and drive along the top, as on the Amp Drive; the four tone bands sit in
-        // the display, over their curve, so no knob gets less than a readable width.
-        knobs(ui, setter, r, DI, &[
-            Knob::new(&p.di.level, "LEVEL", "The output level of the preamp", p.di.level.preview_normalized(0.0)),
-            Knob::new(&p.di.blend, "BLEND", "The clean bass mixed back in, so the fundamental stays solid", 0.0).short("BLND"),
-            Knob::new(&p.di.drive, "DRIVE", "How hard the preamp is pushed into its clipper", 0.0).short("DRV"),
-        ]);
-        di_panel(ui, setter, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "DI PREAMP",
+                    color: DI,
+                    on: &p.di.on,
+                    hover: "A bass DI preamp: a clipper in Valve or Tight voicing, with a clean blend that keeps the bass untouched",
+                },
+            );
+            // Level, blend and drive along the top, as on the Amp Drive; the four tone bands sit in
+            // the display, over their curve, so no knob gets less than a readable width.
+            knobs(
+                ui,
+                setter,
+                r,
+                DI,
+                &[
+                    Knob::new(&p.di.level, "LEVEL", "The output level of the preamp", p.di.level.preview_normalized(0.0)),
+                    Knob::new(&p.di.blend, "BLEND", "The clean bass mixed back in, so the fundamental stays solid", 0.0).short("BLND"),
+                    Knob::new(&p.di.drive, "DRIVE", "How hard the preamp is pushed into its clipper", 0.0).short("DRV"),
+                ],
+            );
+            di_panel(ui, setter, display, p);
         }
         Kind::Cab => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "CAB IR", color: CAB, on: &p.cab.on, hover: "Plays a speaker cabinet from an impulse response (.wav)" });
-        knobs(ui, setter, r, CAB, &[
-            Knob::new(&p.cab.mix, "MIX", "The cabinet against the direct bass: blend in a DI for the low end", 0.0),
-            Knob::new(&p.cab.low_cut, "LOW CUT", "Takes out rumble below this", 0.0).short("LOW"),
-            Knob::new(&p.cab.high_cut, "HIGH CUT", "Takes out fizz above this", 0.0).short("HIGH"),
-            Knob::new(&p.cab.level, "LEVEL", "The level of the cabinet", p.cab.level.preview_normalized(0.0)),
-        ]);
-        cab_display(ui, display, p, files);
-        cab_selectors(ui, setter, display, p);
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "CAB IR",
+                    color: CAB,
+                    on: &p.cab.on,
+                    hover: "Plays a speaker cabinet from an impulse response (.wav)",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                CAB,
+                &[
+                    Knob::new(&p.cab.mix, "MIX", "The cabinet against the direct bass: blend in a DI for the low end", 0.0),
+                    Knob::new(&p.cab.low_cut, "LOW CUT", "Takes out rumble below this", 0.0).short("LOW"),
+                    Knob::new(&p.cab.high_cut, "HIGH CUT", "Takes out fizz above this", 0.0).short("HIGH"),
+                    Knob::new(&p.cab.level, "LEVEL", "The level of the cabinet", p.cab.level.preview_normalized(0.0)),
+                ],
+            );
+            cab_display(ui, display, p, files);
+            cab_selectors(ui, setter, display, p);
         }
         Kind::Merge => {
-        let display = pedal(ui, setter, r, &Pedal { number, name: "MERGE", color: MERGE, on: &p.merge.on, hover: "Joins the two paths back into one: a level and a pan for each, and a phase flip for B" });
-        knobs(ui, setter, r, MERGE, &[
-            Knob::new(&p.merge.level_a, "LEVEL A", "The level of path A", 0.0).short("A"),
-            Knob::new(&p.merge.level_b, "LEVEL B", "The level of path B", 0.0).short("B"),
-            Knob::new(&p.merge.pan_a, "PAN A", "Where path A sits: left, centre or right", 0.5).short("PAN A"),
-            Knob::new(&p.merge.pan_b, "PAN B", "Where path B sits: left, centre or right", 0.5).short("PAN B"),
-        ]);
-        let flip = p.merge.flip_b.value();
-        if footer_switch(ui, display, if flip { "FLIP" } else { "NORM" }, p.merge.on.value(), "FLIP inverts path B's phase. With the crossover on, it makes a notch at the crossover (about 120 Hz, nearly silent there) and thins the bass around it. Click to switch") {
+            let display = pedal(
+                ui,
+                setter,
+                r,
+                &Pedal {
+                    number,
+                    name: "MERGE",
+                    color: MERGE,
+                    on: &p.merge.on,
+                    hover: "Joins the two paths back into one: a level and a pan for each, and a phase flip for B",
+                },
+            );
+            knobs(
+                ui,
+                setter,
+                r,
+                MERGE,
+                &[
+                    Knob::new(&p.merge.level_a, "LEVEL A", "The level of path A", 0.0).short("A"),
+                    Knob::new(&p.merge.level_b, "LEVEL B", "The level of path B", 0.0).short("B"),
+                    Knob::new(&p.merge.pan_a, "PAN A", "Where path A sits: left, centre or right", 0.5).short("PAN A"),
+                    Knob::new(&p.merge.pan_b, "PAN B", "Where path B sits: left, centre or right", 0.5).short("PAN B"),
+                ],
+            );
+            let flip = p.merge.flip_b.value();
+            if footer_switch(ui, display, if flip { "FLIP" } else { "NORM" }, p.merge.on.value(), "FLIP inverts path B's phase. With the crossover on, it makes a notch at the crossover (about 120 Hz, nearly silent there) and thins the bass around it. Click to switch") {
             set(setter, &p.merge.flip_b, !flip);
         }
         }
@@ -1742,7 +2425,9 @@ fn io_column(
         } else {
             format!("Listening tools on: {}", names.join(", "))
         };
-        let response = ui.put(button, egui::Button::new(text).fill(fill).stroke(Stroke::new(1.0, GRID)).wrap_mode(egui::TextWrapMode::Extend)).on_hover_text(hover);
+        let response = ui
+            .put(button, egui::Button::new(text).fill(fill).stroke(Stroke::new(1.0, GRID)).wrap_mode(egui::TextWrapMode::Extend))
+            .on_hover_text(hover);
         if response.clicked() {
             open = !open;
         }
@@ -1804,7 +2489,13 @@ fn io_column(
     }
     let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
     let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-    painter.text(Pos2::new(rect.center().x, rect.bottom() - 12.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), if peak > 0.0 { HOT } else { LABEL });
+    painter.text(
+        Pos2::new(rect.center().x, rect.bottom() - 12.0),
+        Align2::CENTER_BOTTOM,
+        text,
+        FontId::proportional(12.0),
+        if peak > 0.0 { HOT } else { LABEL },
+    );
 
     // The jack the cable plugs into.
     let x = if jack_right { rect.right() } else { rect.left() };
@@ -1826,12 +2517,28 @@ fn pedal(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, pedal: &Pedal) -> 
     // Number badge, name and status light.
     let badge = rect.left_top() + Vec2::new(20.0, 18.0);
     painter.circle_filled(badge, 9.0, if on { color } else { OFF_BADGE });
-    painter.text(badge, Align2::CENTER_CENTER, pedal.number.to_string(), FontId::proportional(11.0), if on { Color32::BLACK } else { LABEL });
+    painter.text(
+        badge,
+        Align2::CENTER_CENTER,
+        pedal.number.to_string(),
+        FontId::proportional(11.0),
+        if on { Color32::BLACK } else { LABEL },
+    );
     let name_size = (rect.width() / 12.5).clamp(11.5, 14.0);
-    let name_rect = painter.text(badge + Vec2::new(16.0, 0.0), Align2::LEFT_CENTER, pedal.name, FontId::proportional(name_size), if on { TEXT } else { LABEL });
+    let name_rect = painter.text(
+        badge + Vec2::new(16.0, 0.0),
+        Align2::LEFT_CENTER,
+        pedal.name,
+        FontId::proportional(name_size),
+        if on { TEXT } else { LABEL },
+    );
     // A small arrow after the name: clicking the name picks another effect (ADR 0018).
     let tip = Pos2::new(name_rect.right() + 8.0, name_rect.center().y + 2.0);
-    painter.add(Path::convex_polygon(vec![tip + Vec2::new(-4.0, -3.0), tip + Vec2::new(4.0, -3.0), tip + Vec2::new(0.0, 2.0)], LABEL, Stroke::NONE));
+    painter.add(Path::convex_polygon(
+        vec![tip + Vec2::new(-4.0, -3.0), tip + Vec2::new(4.0, -3.0), tip + Vec2::new(0.0, 2.0)],
+        LABEL,
+        Stroke::NONE,
+    ));
     let led = rect.right_top() + Vec2::new(-16.0, 18.0);
     if on {
         painter.circle_filled(led, 9.0, color.gamma_multiply(0.18));
@@ -1866,10 +2573,19 @@ fn pedal(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, pedal: &Pedal) -> 
         focus_ring(painter, centre, 22.0 * k);
     }
     let label_color = if on { mix(color, Color32::WHITE, 0.5) } else { DIM };
-    painter.text(Pos2::new(rect.left() + 14.0, centre.y), Align2::LEFT_CENTER, if on { "ON" } else { "OFF" }, FontId::proportional(11.0), label_color);
+    painter.text(
+        Pos2::new(rect.left() + 14.0, centre.y),
+        Align2::LEFT_CENTER,
+        if on { "ON" } else { "OFF" },
+        FontId::proportional(11.0),
+        label_color,
+    );
 
     // The display ends above the footswitch's top edge, leaving room for two rows of footer switches.
-    Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.top() + chrome.display_top), Pos2::new(rect.right() - 10.0, rect.bottom() - chrome.footer_bottom))
+    Rect::from_min_max(
+        Pos2::new(rect.left() + 10.0, rect.top() + chrome.display_top),
+        Pos2::new(rect.right() - 10.0, rect.bottom() - chrome.footer_bottom),
+    )
 }
 
 /// Pedals in a row shorter than this pack their knobs, footer and footswitch tighter, so the
@@ -1895,9 +2611,25 @@ struct Chrome {
 impl Chrome {
     fn of(pedal: Rect) -> Self {
         if pedal.height() < COMPACT_BELOW {
-            Chrome { knob_top: 34.0, knob_h: 62.0, knob_max: 28.0, display_top: 98.0, footer_bottom: 86.0, switch_up: 24.0, switch_scale: 0.85 }
+            Chrome {
+                knob_top: 34.0,
+                knob_h: 62.0,
+                knob_max: 28.0,
+                display_top: 98.0,
+                footer_bottom: 86.0,
+                switch_up: 24.0,
+                switch_scale: 0.85,
+            }
         } else {
-            Chrome { knob_top: 38.0, knob_h: 80.0, knob_max: 40.0, display_top: 120.0, footer_bottom: 100.0, switch_up: 30.0, switch_scale: 1.0 }
+            Chrome {
+                knob_top: 38.0,
+                knob_h: 80.0,
+                knob_max: 40.0,
+                display_top: 120.0,
+                footer_bottom: 100.0,
+                switch_up: 30.0,
+                switch_scale: 1.0,
+            }
         }
     }
 
@@ -1935,7 +2667,10 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, color: Color32, ro
     let width = (rect.width() - 12.0) / row.len() as f32;
     let size = (width - 10.0).clamp(24.0, chrome.knob_max);
     for (i, k) in row.iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + 6.0 + i as f32 * width, rect.top() + chrome.knob_top), Vec2::new(width, chrome.knob_h));
+        let area = Rect::from_min_size(
+            Pos2::new(rect.left() + 6.0 + i as f32 * width, rect.top() + chrome.knob_top),
+            Vec2::new(width, chrome.knob_h),
+        );
         // The short label only when the full one wouldn't fit beside its neighbours.
         let label_size = if width < 46.0 { 9.5 } else { 11.0 };
         let full = ui.painter().layout_no_wrap(k.label.to_owned(), FontId::proportional(label_size), TEXT).size().x;
@@ -1981,14 +2716,26 @@ fn comp_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &Sh
     let step_w = ladder.width() / STEPS.len() as f32;
     for (i, &db) in STEPS.iter().enumerate() {
         let centre = Pos2::new(ladder.left() + step_w * (i as f32 + 0.5), ladder.top() + 4.0);
-        let lit_color = if db <= 5.0 { LEVEL } else if db <= 10.0 { WARM } else { HOT };
+        let lit_color = if db <= 5.0 {
+            LEVEL
+        } else if db <= 10.0 {
+            WARM
+        } else {
+            HOT
+        };
         let lit = on && reduction >= db;
         if lit {
             painter.circle_filled(centre, 5.5, lit_color.gamma_multiply(0.25));
         }
         painter.circle_filled(centre, 3.2, if lit { lit_color } else { mix(lit_color, SCREEN, 0.8) });
         if !short && matches!(i, 0 | 2 | 4 | 6 | 9) {
-            painter.text(Pos2::new(centre.x, ladder.bottom() + 1.0), Align2::CENTER_BOTTOM, format!("-{db:.0}"), FontId::proportional(8.0), DIM);
+            painter.text(
+                Pos2::new(centre.x, ladder.bottom() + 1.0),
+                Align2::CENTER_BOTTOM,
+                format!("-{db:.0}"),
+                FontId::proportional(8.0),
+                DIM,
+            );
         }
     }
 
@@ -2028,16 +2775,21 @@ fn octave_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
     // One cycle of the two-octaves-down note across: the note goes round four times.
     let square = |cycles: f32, t: f32| (8.0 * (TAU * cycles * t).sin()).tanh();
     let mixed = |t: f32| {
-        dry * (TAU * 4.0 * t).sin() + up * 2.0 * ((TAU * 4.0 * t).sin().abs() - 0.64) + sub * 0.9 * square(2.0, t) + sub2 * 0.9 * square(1.0, t)
+        dry * (TAU * 4.0 * t).sin()
+            + up * 2.0 * ((TAU * 4.0 * t).sin().abs() - 0.64)
+            + sub * 0.9 * square(2.0, t)
+            + sub2 * 0.9 * square(1.0, t)
     };
     let peak = (0..=160).map(|i| mixed(i as f32 / 160.0).abs()).fold(1.0f32, f32::max);
     let y_of = |v: f32| plot.center().y - (v / peak).clamp(-1.0, 1.0) * plot.height() * 0.45;
     painter.line_segment([Pos2::new(plot.left(), plot.center().y), Pos2::new(plot.right(), plot.center().y)], Stroke::new(1.0, GRID));
     let wave = |f: &dyn Fn(f32) -> f32| -> Vec<Pos2> {
-        (0..=160).map(|i| {
-            let t = i as f32 / 160.0;
-            Pos2::new(plot.left() + t * plot.width(), y_of(f(t)))
-        }).collect()
+        (0..=160)
+            .map(|i| {
+                let t = i as f32 / 160.0;
+                Pos2::new(plot.left() + t * plot.width(), y_of(f(t)))
+            })
+            .collect()
     };
     // The original note, faint, under what comes out.
     painter.add(Path::line(wave(&|t| (TAU * 4.0 * t).sin()), Stroke::new(1.0, LABEL.gamma_multiply(0.35))));
@@ -2069,15 +2821,28 @@ fn di_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalbo
     // The clipper, the mid frequency and the low cut, in a row along the top.
     let third = (rect.width() - 16.0) / 3.0;
     let switches = [
-        (&p.di.valve, if s.valve { "VALVE" } else { "TIGHT" }, "Valve: an asymmetric clipper with even harmonics, warmer. Tight: a symmetric clipper, harder. Click to switch"),
-        (&p.di.mid_high, if s.mid_high { "MID 800" } else { "MID 500" }, "Moves the Mid knob between 500 Hz (body) and 800 Hz (punch). Click to switch"),
+        (
+            &p.di.valve,
+            if s.valve { "VALVE" } else { "TIGHT" },
+            "Valve: an asymmetric clipper with even harmonics, warmer. Tight: a symmetric clipper, harder. Click to switch",
+        ),
+        (
+            &p.di.mid_high,
+            if s.mid_high { "MID 800" } else { "MID 500" },
+            "Moves the Mid knob between 500 Hz (body) and 800 Hz (punch). Click to switch",
+        ),
     ];
-    let slot = |i: usize| Rect::from_min_size(Pos2::new(rect.left() + 4.0 + i as f32 * (third + 4.0), rect.top() + 4.0), Vec2::new(third, 16.0));
+    let slot =
+        |i: usize| Rect::from_min_size(Pos2::new(rect.left() + 4.0 + i as f32 * (third + 4.0), rect.top() + 4.0), Vec2::new(third, 16.0));
     let switch_label = |text: &str| egui::RichText::new(text).size(9.0).color(if on { TEXT } else { LABEL });
     // Three to a row in a 140-pixel pedal: less padding, and never on two lines.
     let padding = std::mem::replace(&mut ui.spacing_mut().button_padding, Vec2::new(2.0, 1.0));
     for (i, (param, text, hover)) in switches.into_iter().enumerate() {
-        if ui.put(slot(i), egui::Button::new(switch_label(text)).fill(Color32::from_gray(34)).wrap_mode(egui::TextWrapMode::Extend)).on_hover_text(hover).clicked() {
+        if ui
+            .put(slot(i), egui::Button::new(switch_label(text)).fill(Color32::from_gray(34)).wrap_mode(egui::TextWrapMode::Extend))
+            .on_hover_text(hover)
+            .clicked()
+        {
             set(setter, param, !param.value());
         }
     }
@@ -2136,8 +2901,16 @@ fn drive_tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &Bas
     // The band switches along the top.
     let half = (rect.width() - 12.0) / 2.0;
     let switches = [
-        (&p.drive.bass_low, if s.bass_low { "BASS 40" } else { "BASS 80" }, "Moves the Bass knob between 80 Hz (punch) and 40 Hz (deep low end). Click to switch"),
-        (&p.drive.mid_high, if s.mid_high { "MID 1K" } else { "MID 500" }, "Moves the Mid knob between 500 Hz (body, growl) and 1 kHz (honk, definition). Click to switch"),
+        (
+            &p.drive.bass_low,
+            if s.bass_low { "BASS 40" } else { "BASS 80" },
+            "Moves the Bass knob between 80 Hz (punch) and 40 Hz (deep low end). Click to switch",
+        ),
+        (
+            &p.drive.mid_high,
+            if s.mid_high { "MID 1K" } else { "MID 500" },
+            "Moves the Mid knob between 500 Hz (body, growl) and 1 kHz (honk, definition). Click to switch",
+        ),
     ];
     for (i, (param, text, hover)) in switches.into_iter().enumerate() {
         let button = Rect::from_min_size(Pos2::new(rect.left() + 4.0 + i as f32 * (half + 4.0), rect.top() + 4.0), Vec2::new(half, 16.0));
@@ -2169,7 +2942,13 @@ fn filter_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassP
     let down = p.filter.down.value();
     let f_max = FILTER_MAX_HZ;
     let live = shared.filter_cutoff_hz.load(Ordering::Relaxed);
-    let cutoff = if on && live > 0.0 { live } else if down { f_max } else { FILTER_MIN_HZ };
+    let cutoff = if on && live > 0.0 {
+        live
+    } else if down {
+        f_max
+    } else {
+        FILTER_MIN_HZ
+    };
     caption(&painter, rect, "SWEEP");
 
     let plot = Rect::from_min_max(rect.min + Vec2::new(6.0, 22.0), rect.max - Vec2::new(6.0, 6.0));
@@ -2200,10 +2979,19 @@ fn filter_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassP
         })
         .collect();
     painter.add(Path::line(curve, Stroke::new(2.0, color)));
-    painter.line_segment([Pos2::new(x_of(cutoff), plot.top()), Pos2::new(x_of(cutoff), plot.bottom())], Stroke::new(1.0, color.gamma_multiply(0.6)));
+    painter.line_segment(
+        [Pos2::new(x_of(cutoff), plot.top()), Pos2::new(x_of(cutoff), plot.bottom())],
+        Stroke::new(1.0, color.gamma_multiply(0.6)),
+    );
     value_text(&painter, rect, format!("{cutoff:.0} Hz"), color);
 
-    if footer_switch(ui, rect, if down { "DOWN" } else { "UP" }, on, "UP: the filter opens as you play harder. DOWN: it closes. Click to switch") {
+    if footer_switch(
+        ui,
+        rect,
+        if down { "DOWN" } else { "UP" },
+        on,
+        "UP: the filter opens as you play harder. DOWN: it closes. Click to switch",
+    ) {
         set(setter, &p.filter.down, !down);
     }
 }
@@ -2275,10 +3063,12 @@ fn chorus_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &
     let depth = p.chorus.depth.value().max(0.02);
     let y_of = |phase: f32| plot.center().y - (phase * TAU).sin() * depth * plot.height() * 0.45;
     painter.line_segment([Pos2::new(plot.left(), plot.center().y), Pos2::new(plot.right(), plot.center().y)], Stroke::new(1.0, GRID));
-    let points: Vec<Pos2> = (0..=120).map(|i| {
-        let t = i as f32 / 120.0;
-        Pos2::new(plot.left() + t * plot.width(), y_of(t))
-    }).collect();
+    let points: Vec<Pos2> = (0..=120)
+        .map(|i| {
+            let t = i as f32 / 120.0;
+            Pos2::new(plot.left() + t * plot.width(), y_of(t))
+        })
+        .collect();
     painter.add(Path::line(points, Stroke::new(2.0, color.gamma_multiply(0.7))));
     // The editor's own clock: a picture of the motion, not the engine's exact phase.
     let phase = if on { (ui.input(|i| i.time) as f32 * p.chorus.rate.value()).fract() } else { 0.0 };
@@ -2293,7 +3083,11 @@ fn chorus_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &
 fn delay_more_toggle(ui: &mut egui::Ui, display: Rect) -> bool {
     let id = ui.scope_id().with("delay_more");
     let more = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
-    if ui.interact(display, id, Sense::click()).on_hover_text("Click to switch between the time and repeats, and the wobble, modulation and ducking").clicked() {
+    if ui
+        .interact(display, id, Sense::click())
+        .on_hover_text("Click to switch between the time and repeats, and the wobble, modulation and ducking")
+        .clicked()
+    {
         ui.data_mut(|d| d.insert_temp(id, !more));
         return !more;
     }
@@ -2334,7 +3128,10 @@ fn eq_panel(ui: &mut egui::Ui, setter: &ParamSetter, pedal: Rect, p: &BassPedalb
     let on = p.eq.on.value();
     let chrome = Chrome::of(pedal);
     let switch_top = chrome.switch_up + 20.0 * chrome.switch_scale;
-    let panel = Rect::from_min_max(Pos2::new(pedal.left() + 10.0, pedal.top() + 36.0), Pos2::new(pedal.right() - 10.0, pedal.bottom() - switch_top - 10.0));
+    let panel = Rect::from_min_max(
+        Pos2::new(pedal.left() + 10.0, pedal.top() + 36.0),
+        Pos2::new(pedal.right() - 10.0, pedal.bottom() - switch_top - 10.0),
+    );
     let painter = ui.painter_at(panel);
     painter.rect_filled(panel, 6.0, SCREEN);
     let color = if on { EQ } else { mix(EQ, DIM, 0.75) };
@@ -2356,7 +3153,10 @@ fn eq_panel(ui: &mut egui::Ui, setter: &ParamSetter, pedal: Rect, p: &BassPedalb
     for (db, text) in [(EQ_RANGE_DB, "+15"), (0.0, "0"), (-EQ_RANGE_DB, "-15")] {
         let y = y_of(db);
         painter.text(Pos2::new(panel.left() + scale_w - 3.0, y), Align2::RIGHT_CENTER, text, FontId::proportional(9.0), DIM);
-        painter.line_segment([Pos2::new(panel.left() + scale_w, y), Pos2::new(column_x(EQ_BANDS - 1) + column_w * 0.5, y)], Stroke::new(1.0, if db == 0.0 { GRID } else { Color32::from_gray(30) }));
+        painter.line_segment(
+            [Pos2::new(panel.left() + scale_w, y), Pos2::new(column_x(EQ_BANDS - 1) + column_w * 0.5, y)],
+            Stroke::new(1.0, if db == 0.0 { GRID } else { Color32::from_gray(30) }),
+        );
     }
 
     // The summed response the engine runs: the pre-warped band gains (ADR 0043), so the curve
@@ -2388,9 +3188,21 @@ fn eq_panel(ui: &mut egui::Ui, setter: &ParamSetter, pedal: Rect, p: &BassPedalb
     sliders.push((&p.eq.level, if narrow { "LVL" } else { "LEVEL" }, "The level after the EQ".to_owned()));
     for (i, (param, name, hover)) in sliders.into_iter().enumerate() {
         let x = column_x(i);
-        let label_size = if narrow { 9.0 } else if column_w < 26.0 { 9.0 } else { 10.0 };
+        let label_size = if narrow {
+            9.0
+        } else if column_w < 26.0 {
+            9.0
+        } else {
+            10.0
+        };
         let label_y = panel.top() + 6.0 + if narrow && i % 2 == 1 && i < EQ_BANDS { 12.0 } else { 0.0 };
-        ui.painter().text(Pos2::new(x, label_y), Align2::CENTER_TOP, name, FontId::proportional(label_size), if i == EQ_BANDS { TEXT } else { LABEL });
+        ui.painter().text(
+            Pos2::new(x, label_y),
+            Align2::CENTER_TOP,
+            name,
+            FontId::proportional(label_size),
+            if i == EQ_BANDS { TEXT } else { LABEL },
+        );
         let column = Rect::from_min_max(Pos2::new(x - column_w * 0.5, track.top()), Pos2::new(x + column_w * 0.5, track.bottom()));
         slider(ui, setter, param, &hover, column, y_of, color, !narrow);
     }
@@ -2399,7 +3211,16 @@ fn eq_panel(ui: &mut egui::Ui, setter: &ParamSetter, pedal: Rect, p: &BassPedalb
 /// A vertical fader with a cream cap. Drag it up or down (Shift for fine steps), double-click
 /// to reset it.
 #[allow(clippy::too_many_arguments)]
-fn slider(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, hover: &str, column: Rect, y_of: impl Fn(f32) -> f32, color: Color32, always_show_value: bool) {
+fn slider(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    param: &FloatParam,
+    hover: &str,
+    column: Rect,
+    y_of: impl Fn(f32) -> f32,
+    color: Color32,
+    always_show_value: bool,
+) {
     let id = ui.scope_id().with(param.name());
     let response = ui.interact(column, id, Sense::click_and_drag()).on_hover_text(format!("{hover}: {param}"));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{hover}: {param}")));
@@ -2426,7 +3247,11 @@ fn slider(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, hover: &s
     let painter = ui.painter();
     let x = column.center().x;
     // The slot.
-    painter.rect_filled(Rect::from_center_size(Pos2::new(x, column.center().y), Vec2::new(4.0, column.height() + 8.0)), 2.0, Color32::from_gray(4));
+    painter.rect_filled(
+        Rect::from_center_size(Pos2::new(x, column.center().y), Vec2::new(4.0, column.height() + 8.0)),
+        2.0,
+        Color32::from_gray(4),
+    );
     // The fill from 0 dB to the value, in the pedal's colour.
     let value = param.value();
     let (y0, y) = (y_of(0.0), y_of(value));
@@ -2446,8 +3271,20 @@ fn slider(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, hover: &s
     if !always_show_value && !active {
         return;
     }
-    let text = if value.abs() >= 10.0 { format!("{value:+.0}") } else if value == 0.0 { "0".to_owned() } else { format!("{value:+.1}") };
-    painter.text(Pos2::new(x, column.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(9.0), if value == 0.0 { DIM } else { LABEL });
+    let text = if value.abs() >= 10.0 {
+        format!("{value:+.0}")
+    } else if value == 0.0 {
+        "0".to_owned()
+    } else {
+        format!("{value:+.1}")
+    };
+    painter.text(
+        Pos2::new(x, column.bottom() + 6.0),
+        Align2::CENTER_TOP,
+        text,
+        FontId::proportional(9.0),
+        if value == 0.0 { DIM } else { LABEL },
+    );
 }
 
 /// The note names, from C.
@@ -2478,7 +3315,11 @@ fn empty_slot(ui: &egui::Ui, rect: Rect, number: usize) {
     painter.text(badge, Align2::CENTER_CENTER, number.to_string(), FontId::proportional(11.0), LABEL);
     let name = painter.text(badge + Vec2::new(16.0, 0.0), Align2::LEFT_CENTER, "EMPTY SLOT", FontId::proportional(13.0), LABEL);
     let tip = Pos2::new(name.right() + 8.0, name.center().y + 2.0);
-    painter.add(Path::convex_polygon(vec![tip + Vec2::new(-4.0, -3.0), tip + Vec2::new(4.0, -3.0), tip + Vec2::new(0.0, 2.0)], LABEL, Stroke::NONE));
+    painter.add(Path::convex_polygon(
+        vec![tip + Vec2::new(-4.0, -3.0), tip + Vec2::new(4.0, -3.0), tip + Vec2::new(0.0, 2.0)],
+        LABEL,
+        Stroke::NONE,
+    ));
     // A plus in a dashed ring, and the hint under it: the whole slot opens the list.
     let hovered = ui.rect_contains_pointer(rect);
     let ink = if hovered { TEXT } else { LABEL };
@@ -2491,13 +3332,27 @@ fn empty_slot(ui: &egui::Ui, rect: Rect, number: usize) {
     }
     painter.line_segment([centre - Vec2::new(8.0, 0.0), centre + Vec2::new(8.0, 0.0)], Stroke::new(2.0, ink));
     painter.line_segment([centre - Vec2::new(0.0, 8.0), centre + Vec2::new(0.0, 8.0)], Stroke::new(2.0, ink));
-    painter.text(centre + Vec2::new(0.0, 34.0), Align2::CENTER_CENTER, "Click to choose an effect", FontId::proportional(11.0), if hovered { LABEL } else { DIM });
+    painter.text(
+        centre + Vec2::new(0.0, 34.0),
+        Align2::CENTER_CENTER,
+        "Click to choose an effect",
+        FontId::proportional(11.0),
+        if hovered { LABEL } else { DIM },
+    );
 }
 
 /// The Input column (ADR 0026, ADR 0049, ADR 0068): the built-in tuner first in the chain, which
 /// hears the bass before any pedal, then TUNE and MUTE, the A4 reference, and the input meter with
 /// the LEVEL knob beside it. The meter and knob match the Output column's, so the two read as a pair.
-fn input_column(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalboardParams, meters: &Meters, shared: &Shared, jack_y: f32) {
+fn input_column(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    rect: Rect,
+    p: &BassPedalboardParams,
+    meters: &Meters,
+    shared: &Shared,
+    jack_y: f32,
+) {
     // Laid out like the Output column, so the two read as a pair: LEVEL on top, then the tuner
     // (screen, TUNE and MUTE, the A4 reference), then the meters to the bottom.
     let painter = ui.painter().clone();
@@ -2534,9 +3389,11 @@ fn input_column(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPed
     let last: Option<(&'static str, i32)> = ui.data(|d| d.get_temp(memory));
     let center = screen.center().x;
     let note_y = screen.top() + 24.0;
-    let bar = Rect::from_min_max(Pos2::new(screen.left() + 8.0, screen.bottom() - 13.0), Pos2::new(screen.right() - 8.0, screen.bottom() - 8.0));
+    let bar =
+        Rect::from_min_max(Pos2::new(screen.left() + 8.0, screen.bottom() - 13.0), Pos2::new(screen.right() - 8.0, screen.bottom() - 8.0));
     painter.rect_filled(bar, 2.0, Color32::from_gray(if hz > 0.0 { 30 } else { 24 }));
-    painter.line_segment([Pos2::new(bar.center().x, bar.top() - 3.0), Pos2::new(bar.center().x, bar.bottom() + 3.0)], Stroke::new(1.0, DIM));
+    painter
+        .line_segment([Pos2::new(bar.center().x, bar.top() - 3.0), Pos2::new(bar.center().x, bar.bottom() + 3.0)], Stroke::new(1.0, DIM));
     if hz > 0.0 {
         // The needle is the fast reading (ADR 0026); the number is the stretch fit's, once the
         // note has held for 0.4 s (ADR 0049).
@@ -2573,10 +3430,23 @@ fn input_column(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPed
     let mute_rect = Rect::from_min_size(Pos2::new(screen.left(), tune.bottom() + 4.0), Vec2::new(screen.width(), 20.0));
     let switch = |ui: &mut egui::Ui, r: Rect, label: &str, lit: bool, color: Color32, hover: &str| {
         let text = egui::RichText::new(label).size(9.5).strong().color(if lit { Color32::BLACK } else { LABEL });
-        ui.put(r, egui::Button::new(text).fill(if lit { color } else { Color32::from_gray(40) }).stroke(Stroke::new(1.0, GRID)).wrap_mode(egui::TextWrapMode::Extend))
-            .on_hover_text(hover)
+        ui.put(
+            r,
+            egui::Button::new(text)
+                .fill(if lit { color } else { Color32::from_gray(40) })
+                .stroke(Stroke::new(1.0, GRID))
+                .wrap_mode(egui::TextWrapMode::Extend),
+        )
+        .on_hover_text(hover)
     };
-    let response = switch(ui, tune, if on { "TUNE ON" } else { "TUNE" }, on, TUNER, "Turn the tuner on or off. It sits first in the chain, before any pedal");
+    let response = switch(
+        ui,
+        tune,
+        if on { "TUNE ON" } else { "TUNE" },
+        on,
+        TUNER,
+        "Turn the tuner on or off. It sits first in the chain, before any pedal",
+    );
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, "Tuner, TUNE"));
     if response.clicked() {
         set(setter, &p.tuner.on, !on);
@@ -2622,7 +3492,10 @@ fn input_column(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPed
     // The meters to the bottom, placed as the Output column's are: a dB scale, green, amber and
     // red, a peak-hold line, a clip light above, and the peak underneath.
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
-    let bars = Rect::from_min_max(Pos2::new(rect.center().x - 4.0, a4_row.bottom() + 22.0), Pos2::new(rect.center().x + 22.0, rect.bottom() - 34.0));
+    let bars = Rect::from_min_max(
+        Pos2::new(rect.center().x - 4.0, a4_row.bottom() + 22.0),
+        Pos2::new(rect.center().x + 22.0, rect.bottom() - 34.0),
+    );
     let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
     for db in [0.0, -12.0, -24.0, -36.0, -48.0] {
         let y = y_of(db);
@@ -2658,7 +3531,13 @@ fn input_column(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPed
     );
     let peak = meters.input[..channels].iter().copied().fold(FLOOR_DB, f32::max);
     let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-    painter.text(Pos2::new(bars.center().x, bars.bottom() + 8.0), Align2::CENTER_TOP, text, FontId::proportional(10.0), if peak > CLIP_DB { HOT } else { DIM });
+    painter.text(
+        Pos2::new(bars.center().x, bars.bottom() + 8.0),
+        Align2::CENTER_TOP,
+        text,
+        FontId::proportional(10.0),
+        if peak > CLIP_DB { HOT } else { DIM },
+    );
 
     // The jack the cable plugs into.
     let jack = Pos2::new(rect.right(), jack_y);
@@ -2678,7 +3557,6 @@ fn tune_color(cents: f32) -> Color32 {
     }
 }
 
-
 /// The synth's voice, picked by clicking the arrows either side, and the note it's following.
 fn synth_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalboardParams, shared: &Shared) {
     let on = p.synth.on.value();
@@ -2692,7 +3570,13 @@ fn synth_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPe
     let voice = p.synth.voice.value();
     let count = SynthVoice::variants().len();
     let size = (rect.height() * 0.22).clamp(12.0, 20.0);
-    painter.text(rect.center() + Vec2::new(0.0, 4.0), Align2::CENTER_CENTER, p.synth.voice.to_string().to_uppercase(), FontId::proportional(size), color);
+    painter.text(
+        rect.center() + Vec2::new(0.0, 4.0),
+        Align2::CENTER_CENTER,
+        p.synth.voice.to_string().to_uppercase(),
+        FontId::proportional(size),
+        color,
+    );
     painter.text(
         rect.center() + Vec2::new(0.0, 6.0 + size),
         Align2::CENTER_TOP,
@@ -2704,7 +3588,11 @@ fn synth_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPe
     for (dir, x) in [(-1i32, rect.left() + 14.0), (1, rect.right() - 14.0)] {
         let centre = Pos2::new(x, rect.center().y + 4.0);
         let hit = Rect::from_center_size(centre, Vec2::new(24.0, 36.0));
-        let response = ui.interact(hit, ui.scope_id().with(("synth_type", dir)), Sense::click()).on_hover_text(if dir < 0 { "The previous type" } else { "The next type" });
+        let response = ui.interact(hit, ui.scope_id().with(("synth_type", dir)), Sense::click()).on_hover_text(if dir < 0 {
+            "The previous type"
+        } else {
+            "The next type"
+        });
         let c = if response.hovered() { TEXT } else { color };
         let d = dir as f32;
         painter.add(Path::convex_polygon(
@@ -2755,7 +3643,13 @@ fn multiband_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared
         painter.rect_filled(bar, 2.0, Color32::from_gray(26));
         let fill = (db.abs() / 20.0).clamp(0.0, 1.0);
         painter.rect_filled(Rect::from_min_max(bar.min, Pos2::new(bar.left() + bar.width() * fill, bar.bottom())), 2.0, color);
-        painter.text(Pos2::new(rect.right() - 6.0, y), Align2::RIGHT_CENTER, if db.abs() < 0.05 { "0.0 dB".to_owned() } else { format!("{:.1} dB", -db.abs()) }, FontId::proportional(9.5), color);
+        painter.text(
+            Pos2::new(rect.right() - 6.0, y),
+            Align2::RIGHT_CENTER,
+            if db.abs() < 0.05 { "0.0 dB".to_owned() } else { format!("{:.1} dB", -db.abs()) },
+            FontId::proportional(9.5),
+            color,
+        );
     }
 }
 
@@ -2795,7 +3689,8 @@ fn bass_od_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
     if plot.height() < 12.0 {
         return;
     }
-    let to_pos = |x: f32, y: f32| Pos2::new(plot.center().x + x * plot.width() * 0.5, plot.center().y - y.clamp(-1.0, 1.0) * plot.height() * 0.5);
+    let to_pos =
+        |x: f32, y: f32| Pos2::new(plot.center().x + x * plot.width() * 0.5, plot.center().y - y.clamp(-1.0, 1.0) * plot.height() * 0.5);
     painter.line_segment([to_pos(-1.0, 0.0), to_pos(1.0, 0.0)], Stroke::new(1.0, GRID));
     painter.line_segment([to_pos(0.0, -1.0), to_pos(0.0, 1.0)], Stroke::new(1.0, GRID));
     let curve: Vec<Pos2> = (0..=100)
@@ -2818,13 +3713,16 @@ fn fuzz_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
     if plot.height() < 12.0 {
         return;
     }
-    let to_pos = |x: f32, y: f32| Pos2::new(plot.center().x + x * plot.width() * 0.5, plot.center().y - y.clamp(-1.0, 1.0) * plot.height() * 0.5);
+    let to_pos =
+        |x: f32, y: f32| Pos2::new(plot.center().x + x * plot.width() * 0.5, plot.center().y - y.clamp(-1.0, 1.0) * plot.height() * 0.5);
     painter.line_segment([to_pos(-1.0, 0.0), to_pos(1.0, 0.0)], Stroke::new(1.0, GRID));
     painter.line_segment([to_pos(0.0, -1.0), to_pos(0.0, 1.0)], Stroke::new(1.0, GRID));
-    let curve: Vec<Pos2> = (0..=100).map(|i| {
-        let x = -1.0 + i as f32 / 50.0;
-        to_pos(x, fuzz_curve(x * 0.3 * gain))
-    }).collect();
+    let curve: Vec<Pos2> = (0..=100)
+        .map(|i| {
+            let x = -1.0 + i as f32 / 50.0;
+            to_pos(x, fuzz_curve(x * 0.3 * gain))
+        })
+        .collect();
     painter.add(Path::line(curve, Stroke::new(2.0, color)));
 }
 
@@ -2835,9 +3733,26 @@ fn gate_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &Sh
     let open = on && shared.gate_open.load(Ordering::Relaxed);
     caption(&painter, rect, "LEVEL");
     let led = Pos2::new(rect.right() - 14.0, rect.top() + 11.0);
-    painter.circle_filled(led, 4.5, if open { LEVEL } else if on { HOT } else { Color32::from_gray(45) });
-    painter.text(led - Vec2::new(10.0, 0.0), Align2::RIGHT_CENTER, if open { "OPEN" } else { "CLOSED" }, FontId::proportional(10.0), if on { LABEL } else { DIM });
-    let bar = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.center().y - 6.0), Pos2::new(rect.right() - 10.0, rect.center().y + 8.0));
+    painter.circle_filled(
+        led,
+        4.5,
+        if open {
+            LEVEL
+        } else if on {
+            HOT
+        } else {
+            Color32::from_gray(45)
+        },
+    );
+    painter.text(
+        led - Vec2::new(10.0, 0.0),
+        Align2::RIGHT_CENTER,
+        if open { "OPEN" } else { "CLOSED" },
+        FontId::proportional(10.0),
+        if on { LABEL } else { DIM },
+    );
+    let bar =
+        Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.center().y - 6.0), Pos2::new(rect.right() - 10.0, rect.center().y + 8.0));
     let (lo, hi) = (-96.0, 0.0);
     let x_of = |db: f32| bar.left() + ((db - lo) / (hi - lo)).clamp(0.0, 1.0) * bar.width();
     painter.rect_filled(bar, 3.0, Color32::from_gray(26));
@@ -2858,10 +3773,12 @@ fn sweep_display(ui: &egui::Ui, rect: Rect, color: Color32, on: bool, rate: f32,
     let depth = depth.max(0.02);
     let y_of = |phase: f32| plot.center().y - (phase * TAU).sin() * depth * plot.height() * 0.45;
     painter.line_segment([Pos2::new(plot.left(), plot.center().y), Pos2::new(plot.right(), plot.center().y)], Stroke::new(1.0, GRID));
-    let points: Vec<Pos2> = (0..=120).map(|i| {
-        let t = i as f32 / 120.0;
-        Pos2::new(plot.left() + t * plot.width(), y_of(t))
-    }).collect();
+    let points: Vec<Pos2> = (0..=120)
+        .map(|i| {
+            let t = i as f32 / 120.0;
+            Pos2::new(plot.left() + t * plot.width(), y_of(t))
+        })
+        .collect();
     painter.add(Path::line(points, Stroke::new(2.0, color.gamma_multiply(0.7))));
     let phase = if on { (ui.input(|i| i.time) as f32 * rate).fract() } else { 0.0 };
     painter.circle_filled(Pos2::new(plot.left() + phase * plot.width(), y_of(phase)), 4.5, color);
@@ -2882,10 +3799,12 @@ fn tremolo_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
         crate::TremoloShapeParam::Optical => crate::effects::TremoloShape::Optical,
     };
     let y_of = |gain: f32| plot.bottom() - gain * plot.height();
-    let points: Vec<Pos2> = (0..=160).map(|i| {
-        let t = i as f32 / 160.0;
-        Pos2::new(plot.left() + t * plot.width(), y_of(tremolo_gain((2.0 * t).fract(), depth, shape)))
-    }).collect();
+    let points: Vec<Pos2> = (0..=160)
+        .map(|i| {
+            let t = i as f32 / 160.0;
+            Pos2::new(plot.left() + t * plot.width(), y_of(tremolo_gain((2.0 * t).fract(), depth, shape)))
+        })
+        .collect();
     painter.add(Path::line(points, Stroke::new(2.0, color.gamma_multiply(0.7))));
     // The dot runs at the knob's rate; when synced the real rate follows the host's tempo.
     let phase = if on { (ui.input(|i| i.time) as f32 * p.tremolo.rate.value() * 0.5).fract() } else { 0.0 };
@@ -2910,7 +3829,13 @@ fn reverb_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
         points.push(Pos2::new(plot.left() + t * plot.width(), y));
     }
     painter.add(Path::line(points, Stroke::new(2.0, color)));
-    painter.text(rect.left_bottom() + Vec2::new(6.0, -3.0), Align2::LEFT_BOTTOM, format!("low cut {}", p.reverb.low_cut), FontId::proportional(9.0), DIM);
+    painter.text(
+        rect.left_bottom() + Vec2::new(6.0, -3.0),
+        Align2::LEFT_BOTTOM,
+        format!("low cut {}", p.reverb.low_cut),
+        FontId::proportional(9.0),
+        DIM,
+    );
 }
 
 /// The wah's peak at its Position. Dragging across the screen rocks it.
@@ -2927,13 +3852,15 @@ fn wah_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPeda
     let x_of = |f: f32| plot.left() + (f.ln() - lo) / (hi - lo) * plot.width();
     // The peak's Q at this position, falling as the sweep rises when Q Follow is up.
     let q = wah_q_at(range, p.wah.q.value(), p.wah.q_follow.value(), hz);
-    let curve: Vec<Pos2> = (0..=120).map(|i| {
-        let f = (lo + (hi - lo) * i as f32 / 120.0).exp();
-        // A band-pass's gain around its centre.
-        let r = f / hz;
-        let gain = 1.0 / (1.0 + q * q * (r - 1.0 / r).powi(2)).sqrt();
-        Pos2::new(plot.left() + i as f32 / 120.0 * plot.width(), plot.bottom() - gain * plot.height() * 0.9)
-    }).collect();
+    let curve: Vec<Pos2> = (0..=120)
+        .map(|i| {
+            let f = (lo + (hi - lo) * i as f32 / 120.0).exp();
+            // A band-pass's gain around its centre.
+            let r = f / hz;
+            let gain = 1.0 / (1.0 + q * q * (r - 1.0 / r).powi(2)).sqrt();
+            Pos2::new(plot.left() + i as f32 / 120.0 * plot.width(), plot.bottom() - gain * plot.height() * 0.9)
+        })
+        .collect();
     painter.rect_filled(Rect::from_x_y_ranges(x_of(range_lo)..=x_of(range_hi), plot.y_range()), 0.0, color.gamma_multiply(0.08));
     painter.add(Path::line(curve, Stroke::new(2.0, color)));
     let response = ui.interact(plot, ui.scope_id().with("wah_rock"), Sense::click_and_drag()).on_hover_text("Drag across to rock the wah");
@@ -2974,7 +3901,16 @@ fn freeze_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &
 
 /// The file a NAM or Cab pedal plays, with arrows to step through its folder and a LOAD
 /// button. Returns the rect left for the pedal's own drawing.
-fn file_row(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, color: Color32, files: &Files, kind: FileKind, name: &str, error: Option<&str>) -> Rect {
+fn file_row(
+    ui: &mut egui::Ui,
+    painter: &egui::Painter,
+    rect: Rect,
+    color: Color32,
+    files: &Files,
+    kind: FileKind,
+    name: &str,
+    error: Option<&str>,
+) -> Rect {
     let row = Rect::from_min_max(rect.min + Vec2::new(4.0, 4.0), Pos2::new(rect.right() - 4.0, rect.top() + 22.0));
     let load = Rect::from_min_max(Pos2::new(row.right() - 44.0, row.top()), row.max);
     let text = egui::RichText::new("LOAD").size(10.0).color(TEXT);
@@ -2986,7 +3922,10 @@ fn file_row(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, color: Color
         files.open_dialog(kind);
     }
     let has_file = !name.is_empty();
-    let name_rect = Rect::from_min_max(Pos2::new(row.left() + (if has_file { 16.0 } else { 2.0 }), row.top()), Pos2::new(load.left() - (if has_file { 18.0 } else { 4.0 }), row.bottom()));
+    let name_rect = Rect::from_min_max(
+        Pos2::new(row.left() + (if has_file { 16.0 } else { 2.0 }), row.top()),
+        Pos2::new(load.left() - (if has_file { 18.0 } else { 4.0 }), row.bottom()),
+    );
     let shown = if has_file { name.trim_end_matches(".nam").trim_end_matches(".wav").to_owned() } else { "no file".to_owned() };
     let font = FontId::proportional(11.0);
     let fits = |t: &str| painter.layout_no_wrap(t.to_owned(), font.clone(), TEXT).size().x <= name_rect.width();
@@ -3006,7 +3945,11 @@ fn file_row(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, color: Color
         for (dir, x) in [(-1isize, row.left() + 7.0), (1, load.left() - 9.0)] {
             let centre = Pos2::new(x, row.center().y);
             let hit = Rect::from_center_size(centre, Vec2::new(16.0, 20.0));
-            let response = ui.interact(hit, ui.scope_id().with(("file_step", kind as u8, dir)), Sense::click()).on_hover_text(if dir < 0 { "The previous file in this folder" } else { "The next file in this folder" });
+            let response = ui.interact(hit, ui.scope_id().with(("file_step", kind as u8, dir)), Sense::click()).on_hover_text(if dir < 0 {
+                "The previous file in this folder"
+            } else {
+                "The next file in this folder"
+            });
             let d = dir as f32;
             painter.add(Path::convex_polygon(
                 vec![centre + Vec2::new(4.0 * d, 0.0), centre + Vec2::new(-3.0 * d, -5.0), centre + Vec2::new(-3.0 * d, 5.0)],
@@ -3019,7 +3962,13 @@ fn file_row(ui: &mut egui::Ui, painter: &egui::Painter, rect: Rect, color: Color
         }
     }
     if let Some(error) = error {
-        painter.text(Pos2::new(rect.left() + 6.0, row.bottom() + 4.0), Align2::LEFT_TOP, format!("Couldn't load: {error}"), FontId::proportional(9.0), HOT);
+        painter.text(
+            Pos2::new(rect.left() + 6.0, row.bottom() + 4.0),
+            Align2::LEFT_TOP,
+            format!("Couldn't load: {error}"),
+            FontId::proportional(9.0),
+            HOT,
+        );
     }
     Rect::from_min_max(Pos2::new(rect.left(), row.bottom() + 2.0), rect.max)
 }
@@ -3119,7 +4068,11 @@ fn cab_selectors(ui: &mut egui::Ui, setter: &ParamSetter, display: Rect, p: &Bas
     let mic = p.cab.mic.value() as usize;
     let items = [
         (SPEAKERS[speaker], true, "The built-in cabinet's speaker: a small one is brighter, a big one darker. Click for the next one"),
-        (ENCLOSURES[enclosure], true, "Ported: a vented box, tighter at the tuning with a bass bump. Sealed: a softer, tighter bottom. Click to switch"),
+        (
+            ENCLOSURES[enclosure],
+            true,
+            "Ported: a vented box, tighter at the tuning with a bass bump. Sealed: a softer, tighter bottom. Click to switch",
+        ),
         (MICS[mic], true, "The mic: on the cone's axis or off it, and near the grille (a bass lift) or far. Click for the next one"),
     ];
     match footer_row(ui, display, &items, on) {
@@ -3138,7 +4091,17 @@ fn focus_ring(painter: &egui::Painter, centre: Pos2, radius: f32) {
     painter.circle_stroke(centre, radius + 2.0, Stroke::new(2.0, LABEL));
 }
 
-fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &str, hover: &str, color: Color32, origin: f32, size: f32, area: Rect) {
+fn knob<P: Param>(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    param: &P,
+    label: &str,
+    hover: &str,
+    color: Color32,
+    origin: f32,
+    size: f32,
+    area: Rect,
+) {
     let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + size / 2.0 + 2.0), Vec2::splat(size));
     let id = ui.scope_id().with(param.name());
     let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
@@ -3188,19 +4151,28 @@ fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &st
         focus_ring(painter, centre, radius);
     }
     let angle = start + sweep * value;
-    painter.line_segment([centre + Vec2::angled(angle) * (cap * 0.25), centre + Vec2::angled(angle) * (cap - 2.0)], Stroke::new(2.5, Color32::WHITE));
+    painter.line_segment(
+        [centre + Vec2::angled(angle) * (cap * 0.25), centre + Vec2::angled(angle) * (cap - 2.0)],
+        Stroke::new(2.5, Color32::WHITE),
+    );
     // Smaller text where four knobs share a narrow pedal.
     let (label_size, value_size) = if area.width() < 46.0 { (9.5, 9.0) } else { (11.0, 10.0) };
     painter.text(Pos2::new(area.center().x, knob_rect.bottom() + 5.0), Align2::CENTER_TOP, label, FontId::proportional(label_size), TEXT);
-    painter.text(Pos2::new(area.center().x, knob_rect.bottom() + 18.0), Align2::CENTER_TOP, param.to_string(), FontId::proportional(value_size), LABEL);
+    painter.text(
+        Pos2::new(area.center().x, knob_rect.bottom() + 18.0),
+        Align2::CENTER_TOP,
+        param.to_string(),
+        FontId::proportional(value_size),
+        LABEL,
+    );
 }
 
 #[cfg(test)]
 mod tests {
     //! The palette's contrast (ADR 0068), checked on the real constants.
     use super::*;
-    use look::headless::Headless;
     use crate::accessibility::{contrast, delta_e, linear, simulate, smallest_grey_for};
+    use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]

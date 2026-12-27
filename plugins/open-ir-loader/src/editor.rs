@@ -1,14 +1,13 @@
 use crate::cabinet::{self, Mic, Speaker};
 use crate::filters::Coefficients;
-use convolution::ir::response_frequency;
 use crate::loader::{Loader, Status};
 use crate::{CabinetParam, IrLoader, IrLoaderParams, MicParam, Task};
+use convolution::ir::response_frequency;
 use egui::{self, Align2, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{choice, panel, panel_title, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -82,9 +81,8 @@ impl IrLoaderEditor {
         let picked = self.picked.clone();
         let open = self.dialog_open.clone();
         let pick = move || {
-            let mut dialog = rfd::FileDialog::new()
-                .set_title("Load an impulse response")
-                .add_filter("WAV impulse responses", &["wav", "wave", "WAV"]);
+            let mut dialog =
+                rfd::FileDialog::new().set_title("Load an impulse response").add_filter("WAV impulse responses", &["wav", "wave", "WAV"]);
             if let Some(folder) = folder {
                 dialog = dialog.set_directory(folder);
             }
@@ -107,10 +105,7 @@ impl IrLoaderEditor {
         let current = PathBuf::from(self.current_path());
         let Some(folder) = current.parent() else { return };
         let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.is_file() && is_wav(p))
-            .collect();
+        let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && is_wav(p)).collect();
         if files.is_empty() {
             return;
         }
@@ -182,47 +177,42 @@ impl IrLoaderEditor {
         let params = self.params.clone();
         let sample_rate = self.loader.sample_rate.load(Ordering::Relaxed);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        title(ui, &THEME, "OPEN IR LOADER");
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new("zero latency").color(THEME.label)).on_hover_text(
-                                "The start of the response is convolved directly and the rest by FFT, so nothing is delayed",
-                            );
-                            if let Ok(mut updates) = self.updates.lock() {
-                                updates.menu(ui);
-                            }
-                        });
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    title(ui, &THEME, "OPEN IR LOADER");
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("zero latency").color(THEME.label))
+                            .on_hover_text("The start of the response is convolved directly and the rest by FFT, so nothing is delayed");
+                        if let Ok(mut updates) = self.updates.lock() {
+                            updates.menu(ui);
+                        }
                     });
-                    ui.add_space(6.0);
-
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let gap = 10.0;
-                    let file_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), 58.0));
-                    let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
-                    let middle = Rect::from_min_max(
-                        Pos2::new(full.left(), file_rect.bottom() + gap),
-                        Pos2::new(full.right(), bottom.top() - gap),
-                    );
-                    let wave_rect = Rect::from_min_max(middle.min, Pos2::new(middle.center().x - gap / 2.0, middle.bottom()));
-                    let response_rect = Rect::from_min_max(Pos2::new(middle.center().x + gap / 2.0, middle.top()), middle.max);
-                    let switch_rect = Rect::from_min_max(Pos2::new(bottom.right() - 150.0, bottom.top()), bottom.max);
-                    let normalize_rect = Rect::from_min_max(switch_rect.min, Pos2::new(switch_rect.right(), switch_rect.top() + 66.0));
-                    let cabinet_rect = Rect::from_min_max(Pos2::new(switch_rect.left(), normalize_rect.bottom() + gap / 2.0), switch_rect.max);
-                    let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
-
-                    self.file_bar(ui, file_rect, &status);
-                    waveform(ui, wave_rect, &params, &status);
-                    response(ui, response_rect, &params, &status, sample_rate);
-                    knobs(ui, setter, knobs_rect, &params);
-                    normalize_switch(ui, setter, normalize_rect, &params);
-                    cabinet_controls(ui, setter, cabinet_rect, &params);
                 });
+                ui.add_space(6.0);
+
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let gap = 10.0;
+                let file_rect = Rect::from_min_size(full.min, Vec2::new(full.width(), 58.0));
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let middle =
+                    Rect::from_min_max(Pos2::new(full.left(), file_rect.bottom() + gap), Pos2::new(full.right(), bottom.top() - gap));
+                let wave_rect = Rect::from_min_max(middle.min, Pos2::new(middle.center().x - gap / 2.0, middle.bottom()));
+                let response_rect = Rect::from_min_max(Pos2::new(middle.center().x + gap / 2.0, middle.top()), middle.max);
+                let switch_rect = Rect::from_min_max(Pos2::new(bottom.right() - 150.0, bottom.top()), bottom.max);
+                let normalize_rect = Rect::from_min_max(switch_rect.min, Pos2::new(switch_rect.right(), switch_rect.top() + 66.0));
+                let cabinet_rect = Rect::from_min_max(Pos2::new(switch_rect.left(), normalize_rect.bottom() + gap / 2.0), switch_rect.max);
+                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
+
+                self.file_bar(ui, file_rect, &status);
+                waveform(ui, wave_rect, &params, &status);
+                response(ui, response_rect, &params, &status, sample_rate);
+                knobs(ui, setter, knobs_rect, &params);
+                normalize_switch(ui, setter, normalize_rect, &params);
+                cabinet_controls(ui, setter, cabinet_rect, &params);
             });
+        });
     }
 }
 
@@ -243,10 +233,18 @@ impl IrLoaderEditor {
             {
                 self.open_dialog();
             }
-            if ui.add_enabled(loaded, egui::Button::new("◀").min_size(Vec2::new(30.0, 30.0))).on_hover_text("The previous WAV file in this folder").clicked() {
+            if ui
+                .add_enabled(loaded, egui::Button::new("◀").min_size(Vec2::new(30.0, 30.0)))
+                .on_hover_text("The previous WAV file in this folder")
+                .clicked()
+            {
                 self.step(-1);
             }
-            if ui.add_enabled(loaded, egui::Button::new("▶").min_size(Vec2::new(30.0, 30.0))).on_hover_text("The next WAV file in this folder").clicked() {
+            if ui
+                .add_enabled(loaded, egui::Button::new("▶").min_size(Vec2::new(30.0, 30.0)))
+                .on_hover_text("The next WAV file in this folder")
+                .clicked()
+            {
                 self.step(1);
             }
             ui.add_space(8.0);
@@ -268,7 +266,11 @@ impl IrLoaderEditor {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(loaded, egui::Button::new("Clear").min_size(Vec2::new(60.0, 30.0))).on_hover_text("Unload the response, so the sound passes through").clicked() {
+                if ui
+                    .add_enabled(loaded, egui::Button::new("Clear").min_size(Vec2::new(60.0, 30.0)))
+                    .on_hover_text("Unload the response, so the sound passes through")
+                    .clicked()
+                {
                     self.load(String::new());
                 }
             });
@@ -282,11 +284,7 @@ fn details(status: &Status) -> String {
     let rate = status.file_sample_rate / 1000.0;
     let rate = if rate.fract() == 0.0 { format!("{rate:.0} kHz") } else { format!("{rate:.1} kHz") };
     let more = if status.file_truncated { "+" } else { "" };
-    format!(
-        "{channels} · {rate} · {}{more}, using {}",
-        duration(status.file_seconds),
-        duration(status.used_seconds)
-    )
+    format!("{channels} · {rate} · {}{more}, using {}", duration(status.file_seconds), duration(status.used_seconds))
 }
 
 fn duration(seconds: f32) -> String {
@@ -303,7 +301,8 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, params: &IrLoaderParams, status: &Sta
     panel(&painter, rect, THEME.graph);
     panel_title(&painter, &THEME, rect, "WAVEFORM");
     let plot = Rect::from_min_max(rect.min + Vec2::new(12.0, 30.0), rect.max - Vec2::new(12.0, 26.0));
-    painter.line_segment([Pos2::new(plot.left(), plot.center().y), Pos2::new(plot.right(), plot.center().y)], Stroke::new(1.0, THEME.faint));
+    painter
+        .line_segment([Pos2::new(plot.left(), plot.center().y), Pos2::new(plot.right(), plot.center().y)], Stroke::new(1.0, THEME.faint));
     if status.peaks.is_empty() || status.file_seconds <= 0.0 {
         return;
     }
@@ -333,11 +332,7 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, params: &IrLoaderParams, status: &Sta
         let t = (t0 + t1) / 2.0;
         let color = if t >= start && t <= end { THEME.accent } else { THEME.dim.gamma_multiply(0.7) };
         let x = plot.left() + col as f32;
-        painter.rect_filled(
-            Rect::from_x_y_ranges(x..=x + 1.0, plot.center().y - height..=plot.center().y + height),
-            0.0,
-            color,
-        );
+        painter.rect_filled(Rect::from_x_y_ranges(x..=x + 1.0, plot.center().y - height..=plot.center().y + height), 0.0, color);
     }
     for (t, label) in [(start, "start"), (end, "end")] {
         let x = x_of(t);
@@ -367,12 +362,19 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &IrLoaderParams, status: &Sta
     let x_of = |hz: f32| plot.left() + plot.width() * (hz / 20.0).ln() / (1000.0f32).ln();
     for db in [0.0f32, -12.0, -24.0, -36.0] {
         let y = y_of(db);
-        painter.line_segment([Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }));
+        painter.line_segment(
+            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+            Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }),
+        );
         painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(10.0), THEME.dim);
     }
-    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")] {
+    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")]
+    {
         let x = x_of(hz);
-        painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if label.is_empty() { THEME.faint } else { THEME.grid }));
+        painter.line_segment(
+            [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
+            Stroke::new(1.0, if label.is_empty() { THEME.faint } else { THEME.grid }),
+        );
         if !label.is_empty() {
             painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.dim);
         }
@@ -415,10 +417,16 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &IrLoaderParams, status: &Sta
     }
     painter.add(Shape::line(points, Stroke::new(2.0, THEME.accent)));
     // Where the filters are, when they're on.
-    for (on, hz) in [(params.low_cut.value() > crate::filters::LOW_CUT_MIN_HZ, params.low_cut.value()), (params.high_cut.value() < crate::filters::HIGH_CUT_MAX_HZ, params.high_cut.value())] {
+    for (on, hz) in [
+        (params.low_cut.value() > crate::filters::LOW_CUT_MIN_HZ, params.low_cut.value()),
+        (params.high_cut.value() < crate::filters::HIGH_CUT_MAX_HZ, params.high_cut.value()),
+    ] {
         if on {
             let x = x_of(hz);
-            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, THEME.negative.gamma_multiply(0.6)));
+            painter.line_segment(
+                [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
+                Stroke::new(1.0, THEME.negative.gamma_multiply(0.6)),
+            );
         }
     }
     painter.text(rect.right_top() + Vec2::new(-12.0, 10.0), Align2::RIGHT_TOP, "dB, from the peak", FontId::proportional(11.0), THEME.dim);
@@ -447,9 +455,11 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &IrLoaderP
 
 fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &IrLoaderParams) {
     panel(ui.painter(), rect, THEME.panel);
-    let hover = "Scales the response so noise comes out at the level it went in. Off plays the file at its own level, which may be much louder";
+    let hover =
+        "Scales the response so noise comes out at the level it went in. Off plays the file at its own level, which may be much louder";
     ui.painter().text(rect.center_top() + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, "NORMALIZE", FontId::proportional(13.0), THEME.text);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
+    let mut child =
+        ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
     child.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let on = params.normalize.value();
@@ -530,7 +540,6 @@ fn cabinet_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
     });
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -566,7 +575,8 @@ mod tests {
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
         for (size, picture) in [(MIN_SIZE, "ir-loader-smallest"), (WINDOW_SIZE, "ir-loader")] {
             let plugin = crate::IrLoader::default();
-            let mut editor = IrLoaderEditor::new(plugin.params.clone(), plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+            let mut editor =
+                IrLoaderEditor::new(plugin.params.clone(), plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());

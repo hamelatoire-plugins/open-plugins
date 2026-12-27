@@ -6,8 +6,8 @@
 //! cuts its audio into blocks (ADR 0013).
 
 use crate::cabinet::{Cabinet, Mic, Speaker};
-use convolution::engine::MAX_CHANNELS;
 use crate::filters::{Biquad, Coefficients};
+use convolution::engine::MAX_CHANNELS;
 
 /// How often the cutoffs and the cabinet choice are taken, in frames.
 pub const FILTER_UPDATE: usize = 16;

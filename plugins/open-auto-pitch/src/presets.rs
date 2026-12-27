@@ -72,8 +72,23 @@ pub const PRESETS: [Preset; 10] = [
 /// The parameters a preset doesn't set itself: the per-song ones, which stay where the user
 /// put them.
 pub const KEPT: [&str; 17] = [
-    "range", "key", "scale", "on_1", "on_2", "on_3", "on_4", "on_5", "on_6", "on_7", "on_8", "on_9", "on_10",
-    "on_11", "on_12", "reference", "mix",
+    "range",
+    "key",
+    "scale",
+    "on_1",
+    "on_2",
+    "on_3",
+    "on_4",
+    "on_5",
+    "on_6",
+    "on_7",
+    "on_8",
+    "on_9",
+    "on_10",
+    "on_11",
+    "on_12",
+    "reference",
+    "mix",
 ];
 
 impl Preset {
@@ -96,9 +111,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.
@@ -151,16 +167,9 @@ mod tests {
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!KEPT.contains(&id), "{}: sets the kept {id}", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
     }

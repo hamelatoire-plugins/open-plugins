@@ -1,5 +1,4 @@
 use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
 use crate::scale::{Key, NoteSet, Scale};
 use crate::tracker::Range;
 use crate::{AutoPitch, AutoPitchParams, Shared, GRAPH_LENGTH, NO_NOTE};
@@ -7,12 +6,12 @@ use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, St
 use look::{choice, keep_arrows, panel, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
+use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -56,11 +55,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<AutoPitchParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<AutoPitchParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -128,40 +123,36 @@ impl AutoPitchEditor {
         ui.ctx().request_repaint();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, shared, advanced, &mut self.presets);
-                    ui.add_space(6.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, shared, advanced, &mut self.presets);
+                ui.add_space(6.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let knobs_height = 92.0;
-                    let scale_height = 150.0;
-                    let gap = 10.0;
-                    let knobs_rect = Rect::from_min_max(
-                        Pos2::new(full.left(), full.bottom() - knobs_height),
-                        full.max,
-                    );
-                    let scale_rect = Rect::from_min_max(
-                        Pos2::new(full.left(), knobs_rect.top() - gap - scale_height),
-                        Pos2::new(full.right(), knobs_rect.top() - gap),
-                    );
-                    let top = Rect::from_min_max(full.min, Pos2::new(full.right(), scale_rect.top() - gap));
-                    let note_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 250.0, top.bottom()));
-                    let graph_rect = Rect::from_min_max(Pos2::new(note_rect.right() + gap, top.top()), top.max);
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let knobs_height = 92.0;
+                let scale_height = 150.0;
+                let gap = 10.0;
+                let knobs_rect = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - knobs_height), full.max);
+                let scale_rect = Rect::from_min_max(
+                    Pos2::new(full.left(), knobs_rect.top() - gap - scale_height),
+                    Pos2::new(full.right(), knobs_rect.top() - gap),
+                );
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), scale_rect.top() - gap));
+                let note_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 250.0, top.bottom()));
+                let graph_rect = Rect::from_min_max(Pos2::new(note_rect.right() + gap, top.top()), top.max);
 
-                    note_display(ui, note_rect, shared);
-                    pitch_graph(ui, graph_rect, params, shared, state, dt);
-                    scale_panel(ui, setter, scale_rect, params, shared);
-                    // In the scale panel's free corner: the top bar is full (ADR 0016).
-                    let corner = Rect::from_min_max(scale_rect.max - Vec2::new(UPDATE_MENU_WIDTH + 24.0, 34.0), scale_rect.max - Vec2::splat(10.0));
-                    let layout = egui::Layout::right_to_left(egui::Align::Max);
-                    self.updates.menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner).layout(layout)));
-                    knobs(ui, setter, knobs_rect, params, advanced);
-                });
+                note_display(ui, note_rect, shared);
+                pitch_graph(ui, graph_rect, params, shared, state, dt);
+                scale_panel(ui, setter, scale_rect, params, shared);
+                // In the scale panel's free corner: the top bar is full (ADR 0016).
+                let corner =
+                    Rect::from_min_max(scale_rect.max - Vec2::new(UPDATE_MENU_WIDTH + 24.0, 34.0), scale_rect.max - Vec2::splat(10.0));
+                let layout = egui::Layout::right_to_left(egui::Align::Max);
+                self.updates.menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner).layout(layout)));
+                knobs(ui, setter, knobs_rect, params, advanced);
             });
+        });
     }
 }
 
@@ -204,9 +195,7 @@ fn top_bar(
                 // Right to left, so add them in reverse.
                 for option in Range::ALL.into_iter().rev() {
                     let name = Range::variants()[option.to_index()];
-                    if choice(ui, range == option, name, option.describe(), 0.0)
-                        .clicked()
-                    {
+                    if choice(ui, range == option, name, option.describe(), 0.0).clicked() {
                         set(setter, &params.range, option);
                     }
                 }
@@ -218,10 +207,7 @@ fn top_bar(
                 if !hidden.is_empty() {
                     let text = format!("Also set in Advanced: {}", hidden.join(", "));
                     let label = egui::Label::new(RichText::new(text).size(11.0).color(HEARD)).truncate().sense(Sense::click());
-                    if ui
-                        .add(label)
-                        .on_hover_text("These controls are hidden here but still shape the sound. Click to show them")
-                        .clicked()
+                    if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked()
                     {
                         params.advanced_view.store(true, Ordering::Relaxed);
                     }
@@ -305,13 +291,7 @@ fn deviation_meter(painter: &egui::Painter, rect: Rect, before: Option<f32>, aft
             Pos2::new(rect.left(), rect.top() + row_height * row as f32 + 6.0),
             Vec2::new(rect.width(), row_height - 12.0),
         );
-        painter.text(
-            Pos2::new(rect.left() - 8.0, track.center().y),
-            Align2::RIGHT_CENTER,
-            label,
-            FontId::proportional(11.0),
-            THEME.label,
-        );
+        painter.text(Pos2::new(rect.left() - 8.0, track.center().y), Align2::RIGHT_CENTER, label, FontId::proportional(11.0), THEME.label);
         painter.rect_filled(track, 3.0, THEME.graph);
         if let Some(cents) = value {
             let x = x_of(cents);
@@ -332,14 +312,7 @@ fn deviation_meter(painter: &egui::Painter, rect: Rect, before: Option<f32>, aft
 }
 
 /// The last few seconds of pitch, heard and played, over a piano roll of the scale.
-fn pitch_graph(
-    ui: &mut egui::Ui,
-    rect: Rect,
-    params: &AutoPitchParams,
-    shared: &Shared,
-    state: &mut State,
-    dt: f32,
-) {
+fn pitch_graph(ui: &mut egui::Ui, rect: Rect, params: &AutoPitchParams, shared: &Shared, state: &mut State, dt: f32) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(44.0, 8.0), rect.max - Vec2::new(8.0, 8.0));
@@ -347,10 +320,7 @@ fn pitch_graph(
     let point = |ring: &[AtomicF32], i: usize| ring[(head + i) % GRAPH_LENGTH].load(Ordering::Relaxed);
 
     // Follow the voice: centre on the average of the last half second heard.
-    let recent: Vec<f32> = (GRAPH_LENGTH - 100..GRAPH_LENGTH)
-        .map(|i| point(&shared.graph_in, i))
-        .filter(|m| !m.is_nan())
-        .collect();
+    let recent: Vec<f32> = (GRAPH_LENGTH - 100..GRAPH_LENGTH).map(|i| point(&shared.graph_in, i)).filter(|m| !m.is_nan()).collect();
     if !recent.is_empty() {
         let mean = recent.iter().sum::<f32>() / recent.len() as f32;
         state.graph_centre += (mean - state.graph_centre) * (dt * 2.0).min(1.0);
@@ -380,7 +350,10 @@ fn pitch_graph(
             THEME.graph
         };
         painter.rect_filled(band, 0.0, fill);
-        painter.line_segment([Pos2::new(plot.left(), band.bottom()), Pos2::new(plot.right(), band.bottom())], Stroke::new(1.0, Color32::from_rgb(24, 30, 38)));
+        painter.line_segment(
+            [Pos2::new(plot.left(), band.bottom()), Pos2::new(plot.right(), band.bottom())],
+            Stroke::new(1.0, Color32::from_rgb(24, 30, 38)),
+        );
         if (plot.top() + 4.0..=plot.bottom() - 4.0).contains(&y) {
             let name = if pc == 0 { notes::note_name(note) } else { notes::note_letter(note).to_owned() };
             painter.text(
@@ -442,9 +415,7 @@ fn scale_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Aut
             let name = Key::variants()[option.to_index()];
             let text = if scale == Scale::Custom { RichText::new(name).color(THEME.dim) } else { RichText::new(name) };
             let response = ui.add_sized([34.0, 24.0], egui::Button::selectable(key == option, text));
-            if response
-                .on_hover_text(if scale == Scale::Custom { "A custom scale ignores the key" } else { "The scale's root" })
-                .clicked()
+            if response.on_hover_text(if scale == Scale::Custom { "A custom scale ignores the key" } else { "The scale's root" }).clicked()
             {
                 set(setter, &params.key, option);
             }
@@ -491,10 +462,10 @@ fn keyboard(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoPi
             let x = rect.left() + white as f32 * white_width;
             keys.push((pc, Rect::from_center_size(Pos2::new(x, rect.top() + black_size.y / 2.0), black_size)));
         } else {
-            keys.push((pc, Rect::from_min_size(
-                Pos2::new(rect.left() + white as f32 * white_width, rect.top()),
-                Vec2::new(white_width, rect.height()),
-            )));
+            keys.push((
+                pc,
+                Rect::from_min_size(Pos2::new(rect.left() + white as f32 * white_width, rect.top()), Vec2::new(white_width, rect.height())),
+            ));
             white += 1;
         }
     }
@@ -615,10 +586,7 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoPitch
     knobs.push((&params.mix, "MIX", "The corrected voice against the original"));
     let cell = rect.width() / knobs.len() as f32;
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(rect.left() + cell * i as f32, rect.top() + 8.0),
-            Vec2::new(cell, rect.height() - 16.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 8.0), Vec2::new(cell, rect.height() - 16.0));
         Knob::new(param, label).hover(hover).from_zero().show(ui, setter, &THEME, area);
     }
 }
@@ -627,8 +595,8 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoPitch
 mod tests {
     //! The palette's contrast and colour-vision checks (ADR 0020), on the real constants.
     use super::*;
-    use look::headless::Headless;
     use crate::accessibility::{contrast, delta_e, linear, simulate, smallest_grey_for};
+    use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
@@ -641,7 +609,8 @@ mod tests {
 
     #[test]
     fn text_passes_aa_on_every_panel() {
-        for (name, colour) in [("TEXT", THEME.text), ("LABEL", THEME.label), ("DIM", THEME.dim), ("ACCENT", THEME.accent), ("HEARD", HEARD)] {
+        for (name, colour) in [("TEXT", THEME.text), ("LABEL", THEME.label), ("DIM", THEME.dim), ("ACCENT", THEME.accent), ("HEARD", HEARD)]
+        {
             for bg in panels() {
                 // The graph's lit rows name their notes in THEME.text, never in THEME.dim.
                 if colour == THEME.dim && bg == rgb(ROW_LIT) {

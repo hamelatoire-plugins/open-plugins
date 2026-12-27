@@ -79,14 +79,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            notes: NoteSet::ALL,
-            amount: 1.0,
-            speed_ms: 20.0,
-            tolerance_cents: 0.0,
-            detune_cents: 0.0,
-            reference_hz: 440.0,
-        }
+        Self { notes: NoteSet::ALL, amount: 1.0, speed_ms: 20.0, tolerance_cents: 0.0, detune_cents: 0.0, reference_hz: 440.0 }
     }
 }
 
@@ -153,9 +146,7 @@ impl Tracker {
         let pitch = if util::gain_to_db(rms) < GATE_DB {
             None
         } else {
-            self.detectors[range.to_index()]
-                .detect(frame)
-                .filter(|p| p.clarity >= MIN_CLARITY && p.freq >= range.min_freq())
+            self.detectors[range.to_index()].detect(frame).filter(|p| p.clarity >= MIN_CLARITY && p.freq >= range.min_freq())
         };
 
         // The pitch as a MIDI note, and the period it was measured at.
@@ -202,13 +193,7 @@ impl Tracker {
         self.shift += (desired - self.shift) * follow;
         self.shift = self.shift.clamp(-MAX_SHIFT, MAX_SHIFT);
 
-        Reading {
-            period,
-            ratio: 2f32.powf(self.shift / 12.0),
-            input_midi,
-            target: self.target,
-            shift: self.shift,
-        }
+        Reading { period, ratio: 2f32.powf(self.shift / 12.0), input_midi, target: self.target, shift: self.shift }
     }
 }
 

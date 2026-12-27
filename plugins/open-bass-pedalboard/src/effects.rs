@@ -5,12 +5,12 @@
 
 use crate::analogue::{ln_cosh, Adaa};
 use crate::oversampling::{Aligned, Oversampler};
-use pitch_detect::Analyzer;
-use crusher::{period_for_hz, Crusher, Settings as CrusherSettings};
-use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Svf2, Trail};
 use crate::pedals::{drive_gain, Frame, MAX_CHANNELS};
 use crate::stretch_fit::StretchFit;
+use crusher::{period_for_hz, Crusher, Settings as CrusherSettings};
 use nice_plug::prelude::Enum;
+use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Svf2, Trail};
+use pitch_detect::Analyzer;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 fn mono(frame: &Frame, n: usize) -> f32 {
@@ -190,27 +190,137 @@ struct Voice {
 
 const VOICES: [Voice; SYNTH_VOICES] = [
     // Saw: a classic filtered saw that opens as you dig in.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 3.0, resonance: 1.5, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 3.0,
+        resonance: 1.5,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Square: hollow and round.
-    Voice { wave: Wave::Square, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 2.5, resonance: 1.2, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Square,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 2.5,
+        resonance: 1.2,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Sub pulse: a narrow pulse an octave down, for weight.
-    Voice { wave: Wave::Pulse, octave_down: 1, detune_cents: 0.0, sub: 0.0, env_octaves: 2.0, resonance: 1.0, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Pulse,
+        octave_down: 1,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 2.0,
+        resonance: 1.0,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Twin saw: two saws a little apart, wide and thick.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 12.0, sub: 0.0, env_octaves: 2.5, resonance: 1.2, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 12.0,
+        sub: 0.0,
+        env_octaves: 2.5,
+        resonance: 1.2,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Octave stack: a saw with a square sub.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.8, env_octaves: 2.5, resonance: 1.4, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.8,
+        env_octaves: 2.5,
+        resonance: 1.4,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Squelch: a big resonant sweep.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 4.5, resonance: 7.0, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 4.5,
+        resonance: 7.0,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Wobble: the cutoff swings on an LFO.
-    Voice { wave: Wave::Square, octave_down: 0, detune_cents: 0.0, sub: 0.5, env_octaves: 0.0, resonance: 4.0, lfo: true, glide: false, raw: false },
+    Voice {
+        wave: Wave::Square,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.5,
+        env_octaves: 0.0,
+        resonance: 4.0,
+        lfo: true,
+        glide: false,
+        raw: false,
+    },
     // Chip: a raw square, no filter.
-    Voice { wave: Wave::Square, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 0.0, resonance: 0.7, lfo: false, glide: false, raw: true },
+    Voice {
+        wave: Wave::Square,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 0.0,
+        resonance: 0.7,
+        lfo: false,
+        glide: false,
+        raw: true,
+    },
     // Sweep down: the filter closes as you play harder.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: -3.0, resonance: 3.0, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: -3.0,
+        resonance: 3.0,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Glide: a saw that slides between notes.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.3, env_octaves: 2.0, resonance: 1.5, lfo: false, glide: true, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.3,
+        env_octaves: 2.0,
+        resonance: 1.5,
+        lfo: false,
+        glide: true,
+        raw: false,
+    },
     // Ghost: a soft sine an octave down.
-    Voice { wave: Wave::Sine, octave_down: 1, detune_cents: 0.0, sub: 0.0, env_octaves: 1.0, resonance: 0.8, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Sine,
+        octave_down: 1,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 1.0,
+        resonance: 0.8,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -975,9 +1085,7 @@ pub fn phaser_hz(lfo: f32, depth: f32) -> f32 {
 /// small signals pass as they do through the ideal stage. `tb` and `den` are `tanh(drive * bias)`
 /// and `drive * (1 - tb^2)`, worked out once per block.
 fn jfet_sat(u: f32, tb: f32, den: f32) -> f32 {
-    (
-        (PHASER_JFET_DRIVE * (u + PHASER_JFET_BIAS)).tanh() - tb
-    ) / den
+    ((PHASER_JFET_DRIVE * (u + PHASER_JFET_BIAS)).tanh() - tb) / den
 }
 
 pub struct Phaser {
@@ -1356,9 +1464,7 @@ impl Tremolo {
     /// The LFO rate in Hz: the rate knob when free, or one cycle per division of the host's tempo.
     fn rate(&self) -> f64 {
         match (self.s.sync.beats_per_cycle(), self.tempo) {
-            (Some(beats), Some(bpm)) if bpm > 0.0 => {
-                (bpm / 60.0 / beats).clamp(TREMOLO_RATE_HZ.0 as f64, TREMOLO_RATE_HZ.1 as f64)
-            }
+            (Some(beats), Some(bpm)) if bpm > 0.0 => (bpm / 60.0 / beats).clamp(TREMOLO_RATE_HZ.0 as f64, TREMOLO_RATE_HZ.1 as f64),
             _ => self.s.rate_hz as f64,
         }
     }
@@ -2359,7 +2465,15 @@ impl DiPreamp {
             tone: [Biquad::new(Coeffs::PASS); 4],
             adaa: Adaa::default(),
         };
-        Self { fade: Fade::new(false, sample_rate), sample_rate, channels: [c; MAX_CHANNELS], gain: drive_gain(0.5), bias: 0.0, blend: 0.0, level: 1.0 }
+        Self {
+            fade: Fade::new(false, sample_rate),
+            sample_rate,
+            channels: [c; MAX_CHANNELS],
+            gain: drive_gain(0.5),
+            bias: 0.0,
+            blend: 0.0,
+            level: 1.0,
+        }
     }
 
     pub fn set(&mut self, s: &DiSettings) {
@@ -2556,10 +2670,13 @@ mod tests {
             let out = run(24_000, |i| sine(i, 55.0, 0.3), |f| fz.process(f, 1));
             assert!(out.iter().all(|v| v.abs() < 2.0));
             let mut hp = [Biquad::new(Coeffs::highpass(SR, 400.0, 0.707)), Biquad::new(Coeffs::highpass(SR, 400.0, 0.707))];
-            let upper: Vec<f32> = out.iter().map(|&v| {
-                let y = hp[0].process(v);
-                hp[1].process(y)
-            }).collect();
+            let upper: Vec<f32> = out
+                .iter()
+                .map(|&v| {
+                    let y = hp[0].process(v);
+                    hp[1].process(y)
+                })
+                .collect();
             rms(&upper[12_000..]) / rms(&out[12_000..])
         };
         // A 55 Hz sine has nothing above 400 Hz. A perfect square wave would have about 22 % of
@@ -2748,7 +2865,8 @@ mod tests {
         }
         let env = (1.0 - (-t / 0.002).exp()) * (-t / 0.9).exp();
         let f = 41.2;
-        let s = (TAU * f * t).sin() + 0.35 * (TAU * 2.0 * f * t).sin() + 0.15 * (TAU * 3.0 * f * t).sin() + 0.05 * (TAU * 4.0 * f * t).sin();
+        let s =
+            (TAU * f * t).sin() + 0.35 * (TAU * 2.0 * f * t).sin() + 0.15 * (TAU * 3.0 * f * t).sin() + 0.05 * (TAU * 4.0 * f * t).sin();
         0.5 * env * s / 1.55
     }
 
@@ -3590,7 +3708,19 @@ mod di_tests {
     const SETTLE: usize = 24_000;
 
     fn flat(valve: bool) -> DiSettings {
-        DiSettings { on: true, blend: 0.0, drive: 0.5, valve, low_cut_hz: 0.0, grunt_db: 0.0, mid_db: 0.0, mid_high: false, attack_db: 0.0, presence_db: 0.0, level_db: 0.0 }
+        DiSettings {
+            on: true,
+            blend: 0.0,
+            drive: 0.5,
+            valve,
+            low_cut_hz: 0.0,
+            grunt_db: 0.0,
+            mid_db: 0.0,
+            mid_high: false,
+            attack_db: 0.0,
+            presence_db: 0.0,
+            level_db: 0.0,
+        }
     }
 
     fn sines(parts: &[(f32, f32)], n: usize) -> Vec<f32> {
@@ -3648,7 +3778,16 @@ mod di_tests {
     #[test]
     fn full_blend_is_the_bass_untouched() {
         // Blend at 1 returns the input bit for bit, whatever the other controls are.
-        let s = DiSettings { blend: 1.0, drive: 1.0, grunt_db: 12.0, mid_db: -12.0, presence_db: 9.0, low_cut_hz: 160.0, valve: true, ..flat(true) };
+        let s = DiSettings {
+            blend: 1.0,
+            drive: 1.0,
+            grunt_db: 12.0,
+            mid_db: -12.0,
+            presence_db: 9.0,
+            low_cut_hz: 160.0,
+            valve: true,
+            ..flat(true)
+        };
         let input = sines(&[(55.0, 0.2), (220.0, 0.05)], 4_096);
         assert_eq!(run(s, &input), input);
     }

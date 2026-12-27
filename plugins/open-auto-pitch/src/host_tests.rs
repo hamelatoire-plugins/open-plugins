@@ -60,9 +60,7 @@ fn run_as_host(plugin: &mut AutoPitch, input: &[Vec<f32>; 2], channels: usize, b
 }
 
 fn max_diff(a: &[Vec<f32>; 2], b: &[Vec<f32>; 2], channels: usize) -> f32 {
-    (0..channels)
-        .flat_map(|c| a[c].iter().zip(&b[c]).map(|(x, y)| (x - y).abs()))
-        .fold(0.0, f32::max)
+    (0..channels).flat_map(|c| a[c].iter().zip(&b[c]).map(|(x, y)| (x - y).abs())).fold(0.0, f32::max)
 }
 
 #[test]

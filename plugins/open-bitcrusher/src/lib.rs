@@ -37,11 +37,7 @@ pub struct Scope {
 impl Scope {
     fn new() -> Self {
         let buffer = || (0..SCOPE_LEN).map(|_| AtomicF32::new(0.0)).collect();
-        Self {
-            input: buffer(),
-            crushed: buffer(),
-            written: AtomicUsize::new(0),
-        }
+        Self { input: buffer(), crushed: buffer(), written: AtomicUsize::new(0) }
     }
 }
 
@@ -134,14 +130,8 @@ pub fn bits_to_string(bits: f32) -> String {
 }
 
 fn string_to_bits(text: &str) -> Option<f32> {
-    let text = text
-        .trim()
-        .trim_end_matches('s')
-        .trim_end_matches("bit")
-        .trim();
-    text.parse::<f32>()
-        .ok()
-        .map(|b| b.clamp(MIN_BITS, MAX_BITS))
+    let text = text.trim().trim_end_matches('s').trim_end_matches("bit").trim();
+    text.parse::<f32>().ok().map(|b| b.clamp(MIN_BITS, MAX_BITS))
 }
 
 fn factor_to_string(factor: f32) -> String {
@@ -162,30 +152,16 @@ impl Default for BitcrusherParams {
         Self {
             advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
-            drive: FloatParam::new(
-                "Drive",
-                0.0,
-                FloatRange::Linear {
-                    min: DRIVE_MIN_DB,
-                    max: DRIVE_MAX_DB,
-                },
-            )
-            .with_step_size(0.1)
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_value_to_string(Arc::new(db_to_string))
-            .with_string_to_value(Arc::new(string_to_db)),
-            bits: FloatParam::new(
-                "Bit Depth",
-                8.0,
-                FloatRange::Linear {
-                    min: MIN_BITS,
-                    max: MAX_BITS,
-                },
-            )
-            .with_step_size(0.01)
-            .with_smoother(SmoothingStyle::Linear(30.0))
-            .with_value_to_string(Arc::new(bits_to_string))
-            .with_string_to_value(Arc::new(string_to_bits)),
+            drive: FloatParam::new("Drive", 0.0, FloatRange::Linear { min: DRIVE_MIN_DB, max: DRIVE_MAX_DB })
+                .with_step_size(0.1)
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_value_to_string(Arc::new(db_to_string))
+                .with_string_to_value(Arc::new(string_to_db)),
+            bits: FloatParam::new("Bit Depth", 8.0, FloatRange::Linear { min: MIN_BITS, max: MAX_BITS })
+                .with_step_size(0.01)
+                .with_smoother(SmoothingStyle::Linear(30.0))
+                .with_value_to_string(Arc::new(bits_to_string))
+                .with_string_to_value(Arc::new(string_to_bits)),
             fractional: BoolParam::new("Fractional Bits", false),
             quantize: EnumParam::new("Quantize", QuantizeMode::MidTread),
             dither: EnumParam::new("Dither", Dither::Off),
@@ -193,11 +169,7 @@ impl Default for BitcrusherParams {
             downsample: FloatParam::new(
                 "Downsample",
                 4.0,
-                FloatRange::Skewed {
-                    min: 1.0,
-                    max: MAX_FACTOR,
-                    factor: FloatRange::skew_factor(-1.5),
-                },
+                FloatRange::Skewed { min: 1.0, max: MAX_FACTOR, factor: FloatRange::skew_factor(-1.5) },
             )
             .with_step_size(0.01)
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
@@ -206,11 +178,7 @@ impl Default for BitcrusherParams {
             rate: FloatParam::new(
                 "Rate",
                 8_000.0,
-                FloatRange::Skewed {
-                    min: MIN_RATE_HZ,
-                    max: MAX_RATE_HZ,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: MIN_RATE_HZ, max: MAX_RATE_HZ, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_value_to_string(formatters::v2s_f32_hz_then_khz(1))
@@ -229,18 +197,11 @@ impl Default for BitcrusherParams {
                 .with_unit("%")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
-            output: FloatParam::new(
-                "Output",
-                0.0,
-                FloatRange::Linear {
-                    min: OUTPUT_MIN_DB,
-                    max: OUTPUT_MAX_DB,
-                },
-            )
-            .with_step_size(0.1)
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_value_to_string(Arc::new(db_to_string))
-            .with_string_to_value(Arc::new(string_to_db)),
+            output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: OUTPUT_MIN_DB, max: OUTPUT_MAX_DB })
+                .with_step_size(0.1)
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_value_to_string(Arc::new(db_to_string))
+                .with_string_to_value(Arc::new(string_to_db)),
         }
     }
 }
@@ -316,11 +277,7 @@ impl Default for BitcrusherPlugin {
         Self {
             params: Arc::new(BitcrusherParams::default()),
             editor_state: editor::default_state(),
-            shared: Arc::new(Shared {
-                input_peaks: Default::default(),
-                output_peaks: Default::default(),
-                scope: Scope::new(),
-            }),
+            shared: Arc::new(Shared { input_peaks: Default::default(), output_peaks: Default::default(), scope: Scope::new() }),
             crusher: None,
             input_meter: PeakMeter::default(),
             output_meter: PeakMeter::default(),
@@ -357,11 +314,7 @@ impl Plugin for BitcrusherPlugin {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        editor::create(
-            self.editor_state.clone(),
-            self.params.clone(),
-            self.shared.clone(),
-        )
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
     }
 
     /// The plugin has no latency and reports none. CLAP 1.2 allows a latency change only inside
@@ -387,12 +340,7 @@ impl Plugin for BitcrusherPlugin {
         self.output_meter.take();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(crusher) = self.crusher.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -432,10 +380,7 @@ impl Plugin for BitcrusherPlugin {
         if measure {
             scope.written.store(written, Ordering::Release);
             // Raise each shared peak, so the editor never misses one between frames.
-            let pairs = [
-                (&self.shared.input_peaks, self.input_meter.take()),
-                (&self.shared.output_peaks, self.output_meter.take()),
-            ];
+            let pairs = [(&self.shared.input_peaks, self.input_meter.take()), (&self.shared.output_peaks, self.output_meter.take())];
             for (shared, peaks) in pairs {
                 for (shared, peak) in shared.iter().zip(peaks) {
                     if peak > shared.load(Ordering::Relaxed) {
@@ -450,22 +395,16 @@ impl Plugin for BitcrusherPlugin {
 
 impl ClapPlugin for BitcrusherPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.bitcrusher";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Bit depth and sample-rate reduction, with dither, filters and jitter");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Bit depth and sample-rate reduction, with dither, filters and jitter");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-        ClapFeature::Distortion,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono, ClapFeature::Distortion];
 }
 
 impl Vst3Plugin for BitcrusherPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireBcrs_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(BitcrusherPlugin);
@@ -509,11 +448,7 @@ mod tests {
     /// Sets a parameter the way a host does.
     fn set_plain<P: Param>(param: &P, value: P::Plain) {
         // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
-        unsafe {
-            param
-                .as_ptr()
-                ._internal_set_normalized_value(param.preview_normalized(value))
-        };
+        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
     }
 
     #[test]
