@@ -524,7 +524,7 @@ const OCT_LOCK: f32 = 0.6;
 /// The tracked mode's gate opens while the level is above this fraction of its slow peak (-40 dB).
 const OCT_GATE_RATIO: f32 = 0.01;
 /// The gate's slow peak falls by this factor per sample (about 21 s to 1/e at 48 kHz).
-const OCT_PEAK_DECAY: f32 = 0.999_999_0;
+const OCT_PEAK_DECAY: f32 = 0.999_999;
 
 /// One octave down by flipping a square wave on every other upward zero crossing of the
 /// low-passed note, and two down by flipping a second square on every other flip of the
@@ -1704,7 +1704,7 @@ impl Board {
         // Which pedals are fully off before this block's settings, so one that comes back on
         // starts from silence instead of replaying the buffer it stopped with.
         // Indexed by the pedal's number; a number no effect has counts as off and is skipped.
-        let was_off: [bool; crate::chain::KINDS] = std::array::from_fn(|i| Pedal::from_index(i as u8).map_or(true, |p| self.pedal_off(p)));
+        let was_off: [bool; crate::chain::KINDS] = std::array::from_fn(|i| Pedal::from_index(i as u8).is_none_or(|p| self.pedal_off(p)));
         self.set_settings(s);
         for (i, &off) in was_off.iter().enumerate() {
             if let Some(pedal) = Pedal::from_index(i as u8) {
@@ -2336,9 +2336,7 @@ mod tests {
     #[test]
     fn input_and_output_gain_apply_to_the_chain() {
         let mut board = Board::new(SR);
-        let mut s = Settings::default();
-        s.input_db = 6.0;
-        s.output_db = -6.0;
+        let s = Settings { input_db: 6.0, output_db: -6.0, ..Settings::default() };
         board.set_block(&s);
         let mut y = [0.25, 0.25];
         board.process(&mut y);
@@ -2433,7 +2431,7 @@ mod tests {
     /// Time from the end of a burst until the reduction is back within 1 dB.
     fn recovery_samples(s: &Settings, burst: f32) -> f32 {
         let mut x = bass_note(41.2, burst, 0.25);
-        x.extend(std::iter::repeat(0.0).take((2.5 * SR) as usize));
+        x.extend(std::iter::repeat_n(0.0, (2.5 * SR) as usize));
         let trace = comp_trace(s, &x);
         let end = (burst * SR) as usize;
         trace[end..].iter().position(|&g| g > -1.0).unwrap_or(trace.len() - end) as f32
@@ -2537,8 +2535,7 @@ mod tests {
     /// The pitch of the octaver's output for a sustained 110 Hz sine, from its upward zero
     /// crossings after a low-pass that keeps only the lowest note in it.
     fn octave_hz(set: impl Fn(&mut OctSettings), lowpass_hz: f32) -> (f32, f32) {
-        let mut s = Settings::default();
-        s.oct = OctSettings { on: true, sub: 0.0, dry: 0.0, up: 0.0, sub2: 0.0 };
+        let mut s = Settings { oct: OctSettings { on: true, sub: 0.0, dry: 0.0, up: 0.0, sub2: 0.0 }, ..Settings::default() };
         set(&mut s.oct);
         let mut board = Board::new(SR);
         board.set_block(&s);
@@ -2589,8 +2586,7 @@ mod tests {
 
     /// Runs one octave down (sub only) over a signal.
     fn sub_only(input: &[f32]) -> Vec<f32> {
-        let mut s = Settings::default();
-        s.oct = OctSettings { on: true, sub: 1.0, dry: 0.0, up: 0.0, sub2: 0.0 };
+        let s = Settings { oct: OctSettings { on: true, sub: 1.0, dry: 0.0, up: 0.0, sub2: 0.0 }, ..Settings::default() };
         let mut board = Board::new(SR);
         board.set_block(&s);
         input
@@ -3110,14 +3106,15 @@ mod tests {
         const SR: f64 = 48_000.0;
         const DELAY: usize = 127;
         const RUN: usize = 96_000;
-        const WIN: usize = 48_000; // the last second, a whole number of cycles at each frequency
-                                   // Level of the steady sine at `f` in `y`, in dB relative to a unit sine.
+        // The last second, a whole number of cycles at each frequency.
+        const WIN: usize = 48_000;
+        // Level of the steady sine at `f` in `y`, in dB relative to a unit sine.
         let level_db = |y: &[f64], f: f64| {
             let (mut s, mut c) = (0.0, 0.0);
-            for t in RUN - WIN..RUN {
+            for (t, y) in y.iter().enumerate().take(RUN).skip(RUN - WIN) {
                 let w = std::f64::consts::TAU * f * t as f64 / SR;
-                s += y[t] * w.sin();
-                c += y[t] * w.cos();
+                s += y * w.sin();
+                c += y * w.cos();
             }
             20.0 * (2.0 * (s * s + c * c).sqrt() / WIN as f64).log10()
         };
@@ -3189,7 +3186,8 @@ mod tests {
         let input = phrase(0.9);
         let default = [Pedal::Comp, Pedal::Oct, Pedal::Drive, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq];
         let fuzz_order = [Pedal::Comp, Pedal::Fuzz, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq, Pedal::Oct];
-        let cases: [(&str, [Pedal; 7], fn(&mut Settings)); 4] = [
+        type Change = fn(&mut Settings);
+        let cases: [(&str, [Pedal; 7], Change); 4] = [
             ("overdrive", default, |s| {
                 s.drive.on = true;
                 s.drive.drive = 0.9;
@@ -3219,7 +3217,7 @@ mod tests {
             let mut board = board_of(order, &s);
             // Tail long enough to hear the delay repeats and the chorus.
             let mut x = input.clone();
-            x.extend(std::iter::repeat(0.0).take(SR as usize * 3));
+            x.extend(std::iter::repeat_n(0.0, SR as usize * 3));
             for v in &mut x {
                 let mut f = [*v, 0.0];
                 board.process(&mut f[..1]);
@@ -3597,7 +3595,7 @@ mod split_tests {
             left.push(y[0]);
             right.push(y[1]);
         }
-        let ratio = rms(&settled(&right).to_vec()) / rms(settled(&left));
+        let ratio = rms(settled(&right)) / rms(settled(&left));
         assert!((ratio - 0.5).abs() < 0.02, "{ratio}");
     }
 

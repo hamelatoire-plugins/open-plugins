@@ -174,7 +174,7 @@ impl PitchShifter {
             return;
         }
 
-        if (self.written as usize) % HOP == 0 {
+        if (self.written as usize).is_multiple_of(HOP) {
             self.track();
         }
         self.place_marks();

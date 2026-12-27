@@ -86,12 +86,12 @@ fn realtime_factor(order: &[Pedal; SLOTS], settings: &Settings) -> f64 {
         let mut buf = input.clone();
         // `process` takes one stereo frame per call: feed the frames one at a time.
         // Let the board's fades and the first blocks settle before timing starts.
-        for frame in buf[..2 * 4_800].chunks_exact_mut(2) {
+        for frame in buf[..2 * 4_800].as_chunks_mut::<2>().0 {
             board.process(frame);
         }
         let mut buf = input.clone();
         let start = Instant::now();
-        for frame in buf.chunks_exact_mut(2) {
+        for frame in buf.as_chunks_mut::<2>().0 {
             board.process(frame);
         }
         let secs = start.elapsed().as_secs_f64();

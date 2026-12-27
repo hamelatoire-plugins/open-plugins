@@ -85,7 +85,7 @@ fn the_fit_waits_for_the_note_to_hold_its_window() {
 #[test]
 fn silence_clears_the_note_and_the_fit() {
     let mut x = pluck(55.0, 0.0, 1.5);
-    x.extend(std::iter::repeat(0.0).take((1.5 * SR) as usize));
+    x.extend(std::iter::repeat_n(0.0, (1.5 * SR) as usize));
     let readings = readings_in_blocks(&x, 512);
     let (freq, fit) = readings.last().copied().unwrap();
     assert_eq!((freq, fit), (0.0, 0.0));

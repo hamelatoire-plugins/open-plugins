@@ -1773,7 +1773,7 @@ fn draw_pedal(
             if footer_switch(
                 ui,
                 display,
-                &format!("HUM {}", p.gate.mains.to_string()),
+                &format!("HUM {}", p.gate.mains),
                 p.gate.on.value(),
                 "Filters the mains hum out of the detector only, so hum doesn't hold the gate open. Click for the next setting",
             ) {
@@ -3188,13 +3188,7 @@ fn eq_panel(ui: &mut egui::Ui, setter: &ParamSetter, pedal: Rect, p: &BassPedalb
     sliders.push((&p.eq.level, if narrow { "LVL" } else { "LEVEL" }, "The level after the EQ".to_owned()));
     for (i, (param, name, hover)) in sliders.into_iter().enumerate() {
         let x = column_x(i);
-        let label_size = if narrow {
-            9.0
-        } else if column_w < 26.0 {
-            9.0
-        } else {
-            10.0
-        };
+        let label_size = if narrow || column_w < 26.0 { 9.0 } else { 10.0 };
         let label_y = panel.top() + 6.0 + if narrow && i % 2 == 1 && i < EQ_BANDS { 12.0 } else { 0.0 };
         ui.painter().text(
             Pos2::new(x, label_y),
@@ -3765,6 +3759,7 @@ fn gate_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &Sh
 }
 
 /// A modulation effect's sweep, with a dot moving at its Rate on the editor's clock.
+#[allow(clippy::too_many_arguments)]
 fn sweep_display(ui: &egui::Ui, rect: Rect, color: Color32, on: bool, rate: f32, depth: f32, rate_text: &str, title: &str) {
     let (painter, color) = screen(ui, rect, color, on);
     caption(&painter, rect, title);
@@ -3901,6 +3896,7 @@ fn freeze_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &
 
 /// The file a NAM or Cab pedal plays, with arrows to step through its folder and a LOAD
 /// button. Returns the rect left for the pedal's own drawing.
+#[allow(clippy::too_many_arguments)]
 fn file_row(
     ui: &mut egui::Ui,
     painter: &egui::Painter,
@@ -4083,14 +4079,14 @@ fn cab_selectors(ui: &mut egui::Ui, setter: &ParamSetter, display: Rect, p: &Bas
     }
 }
 
-/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it. The arc fills from `origin`, a normalized value.
-#[allow(clippy::too_many_arguments)]
 /// The outline a focused control draws, so a keyboard user can see where focus is (ADR 0068).
 fn focus_ring(painter: &egui::Painter, centre: Pos2, radius: f32) {
     painter.circle_stroke(centre, radius + 2.0, Stroke::new(2.0, LABEL));
 }
 
+/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
+/// steps), double-click to reset it. The arc fills from `origin`, a normalized value.
+#[allow(clippy::too_many_arguments)]
 fn knob<P: Param>(
     ui: &mut egui::Ui,
     setter: &ParamSetter,

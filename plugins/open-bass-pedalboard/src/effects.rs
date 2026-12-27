@@ -135,7 +135,7 @@ impl Tuner {
         self.last_hz = hz;
         if self.steady < FIT_AFTER {
             self.fit_hz = 0.0;
-        } else if (self.steady - FIT_AFTER) % FIT_EVERY == 0 {
+        } else if (self.steady - FIT_AFTER).is_multiple_of(FIT_EVERY) {
             self.fit_hz = self.fit.estimate(hz).unwrap_or(0.0);
         }
     }
@@ -433,7 +433,7 @@ impl Mpm {
         self.dec_sum = 0.0;
         self.dec_count = 0;
         self.decimated += 1;
-        if self.decimated % self.every == 0 {
+        if self.decimated.is_multiple_of(self.every) {
             // Six periods of the zero-crossing pitch, 512 to 1024 samples. It must hold the lag of a
             // 25 Hz fundamental, so it can't shrink with a pitch that is an octave high.
             let window = ((6.0 * self.fs / zc_hz).round() as usize).clamp(MPM_MIN_WINDOW, MPM_RING);
@@ -481,7 +481,7 @@ fn mpm_pick(buf: &[f32], fs: f32, prefix: &mut [f32], nsdf: &mut [f32], peaks: &
         }
         let mut best: Option<(usize, f32)> = None;
         while t < n && nsdf[t] > 0.0 {
-            if best.map_or(true, |(_, v)| nsdf[t] > v) {
+            if best.is_none_or(|(_, v)| nsdf[t] > v) {
                 best = Some((t, nsdf[t]));
             }
             t += 1;
@@ -1358,6 +1358,8 @@ impl TremoloSync {
 
 /// The crossover between the lows and the top, and the Q of each Linkwitz-Riley section (ADR 0044).
 pub const TREMOLO_CROSSOVER_HZ: f32 = 250.0;
+// Not FRAC_1_SQRT_2, which would change the sound very slightly.
+#[allow(clippy::approx_constant)]
 const TREMOLO_LR4_Q: f32 = 0.7071;
 /// The tremolo's rate range in Hz, which a synced rate is held to.
 pub const TREMOLO_RATE_HZ: (f32, f32) = (0.25, 16.0);
@@ -1615,7 +1617,7 @@ const DUCK_FULL: f32 = 0.251_188_6;
 
 /// Entry (i, j) of the 8 x 8 Hadamard matrix before scaling: +1 or -1.
 fn hadamard(i: usize, j: usize) -> f32 {
-    if (i & j).count_ones() % 2 == 0 {
+    if (i & j).count_ones().is_multiple_of(2) {
         1.0
     } else {
         -1.0
@@ -1718,19 +1720,18 @@ impl Dense {
             line.lp = flush(line.g * (1.0 - line.p) * out[i] + line.p * line.lp);
             damped[i] = line.lp;
         }
-        for i in 0..8 {
+        for (i, line) in self.lines.iter_mut().enumerate() {
             let mut fb = 0.0;
-            for j in 0..8 {
-                fb += hadamard(i, j) * damped[j];
+            for (j, y) in damped.iter().enumerate() {
+                fb += hadamard(i, j) * y;
             }
-            let line = &mut self.lines[i];
             line.buf[line.pos] = flush(DENSE_IN * hadamard(i, 7) * xin + HADAMARD_SCALE * fb);
             line.pos = (line.pos + 1) % line.buf.len();
         }
         let (mut l, mut r) = (0f32, 0f32);
-        for j in 0..8 {
-            l += hadamard(1, j) * out[j];
-            r += hadamard(2, j) * out[j];
+        for (j, y) in out.iter().enumerate() {
+            l += hadamard(1, j) * y;
+            r += hadamard(2, j) * y;
         }
         [l * HADAMARD_SCALE, r * HADAMARD_SCALE]
     }
@@ -1992,9 +1993,9 @@ fn nsdf(buf: &[f32], mean: f32, lag: usize) -> f32 {
     // Four lanes, so the sums can run in parallel and vectorise.
     let (mut num, mut e1, mut e2) = ([0.0f32; 4], [0.0f32; 4], [0.0f32; 4]);
     let (head, tail) = (&buf[..n], &buf[lag..]);
-    let (ha, ta) = (head.chunks_exact(4), tail.chunks_exact(4));
-    let rest = ha.remainder().iter().zip(ta.remainder());
-    for (a4, b4) in ha.zip(ta) {
+    let ((ha, head_rest), (ta, tail_rest)) = (head.as_chunks::<4>(), tail.as_chunks::<4>());
+    let rest = head_rest.iter().zip(tail_rest);
+    for (a4, b4) in ha.iter().zip(ta) {
         for k in 0..4 {
             let a = a4[k] - mean;
             let b = b4[k] - mean;
@@ -2187,12 +2188,12 @@ impl Freeze {
         self.swell = (self.swell + self.swell_step).min(1.0);
         let octave = self.s.octave;
         let octave_rate = if self.s.octave_up { 2.0 } else { 0.5 };
-        for c in 0..n {
-            let x = frame[c];
+        for (c, sample) in frame[..n].iter_mut().enumerate() {
+            let x = *sample;
             let held = self.sample_at(c, self.pos);
             let below = if octave > 0.0 { self.sample_at(c, self.octave_pos) } else { 0.0 };
             let out = x * self.s.dry + (held * self.s.level + below * octave) * self.swell;
-            frame[c] = x + (out - x) * fade;
+            *sample = x + (out - x) * fade;
         }
         self.pos += 1.0;
         if self.pos >= self.m {

@@ -39,7 +39,7 @@ impl Tone {
     /// Whether this frame takes new settings. Call once per frame, before [`set`](Self::set).
     #[inline]
     pub fn update_due(&mut self) -> bool {
-        let due = self.clock % FILTER_UPDATE == 0;
+        let due = self.clock.is_multiple_of(FILTER_UPDATE);
         self.clock = self.clock.wrapping_add(1);
         due
     }

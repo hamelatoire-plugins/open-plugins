@@ -199,7 +199,7 @@ fn render(input: &[Frame], channels: usize, sample_rate: f32, settings: &Setting
     let latency = board.latency();
 
     let mut frames = input.to_vec();
-    frames.extend(std::iter::repeat([0.0f32; MAX_CHANNELS]).take(latency));
+    frames.extend(std::iter::repeat_n([0.0f32; MAX_CHANNELS], latency));
     for block in frames.chunks_mut(HOST_BLOCK) {
         board.set_tempo(Some(bpm));
         board.set_block(settings);

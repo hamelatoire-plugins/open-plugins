@@ -175,7 +175,7 @@ mod tests {
     fn run(seconds: f32, base: &Settings, mut change: impl FnMut(usize, &mut Settings, &mut Board) -> bool) -> Vec<f32> {
         const SR: f32 = 48_000.0;
         let mut board = Board::new(SR);
-        let mut s = base.clone();
+        let mut s = *base;
         board.set_block(&s);
         let n = (seconds * SR) as usize;
         let mut out = Vec::with_capacity(n);

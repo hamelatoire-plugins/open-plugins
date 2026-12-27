@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(cents_color(IN_TUNE_CENTS), THEME.level);
         assert_eq!(cents_color(CLOSE_CENTS), THEME.warn);
         assert_eq!(cents_color(CLOSE_CENTS + 0.1), THEME.clip);
-        assert!(IN_TUNE_CENTS < CLOSE_CENTS);
+        const { assert!(IN_TUNE_CENTS < CLOSE_CENTS) };
     }
 
     #[test]

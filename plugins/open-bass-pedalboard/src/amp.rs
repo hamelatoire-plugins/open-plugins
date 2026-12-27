@@ -485,8 +485,8 @@ mod tests {
         assert!(board.has_model());
         assert_eq!(board.latency(), 0, "the same rate needs no resampling");
         // Past the footswitch's fade, the model halves a tone well above the crossover.
-        for i in 2_000..4_800 {
-            assert!((out[i] - 0.5 * sine(i, 1_000.0)).abs() < 1e-3, "{i}: {}", out[i]);
+        for (i, y) in out.iter().enumerate().take(4_800).skip(2_000) {
+            assert!((y - 0.5 * sine(i, 1_000.0)).abs() < 1e-3, "{i}: {y}");
         }
     }
 

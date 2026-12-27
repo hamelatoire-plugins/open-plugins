@@ -622,8 +622,7 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     }
     painter.add(Shape::line(points, Stroke::new(2.0, if stages.is_empty() { THEME.dim } else { colour })));
     if settings.eq_on {
-        for i in 0..BANDS {
-            let band = settings.bands[i];
+        for band in &settings.bands {
             painter.circle_filled(Pos2::new(x_of(band.freq), y_of(band.gain_db)), 4.0, colour);
         }
     }

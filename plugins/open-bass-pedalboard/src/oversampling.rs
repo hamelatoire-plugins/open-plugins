@@ -155,7 +155,6 @@ mod tests {
 
     /// The analysis length: at 48 kHz a bin is 2.93 Hz, so bin 511 is about 1497 Hz.
     const N: usize = 16_384;
-    const FS: f64 = 48_000.0;
 
     /// The response at `f` (cycles per 2x sample) of one branch: `P(w) = prod (a + w) / (1 + a w)`,
     /// with `w = e^{-j 4 pi f}`, the host-rate delay.
