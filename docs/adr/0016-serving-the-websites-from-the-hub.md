@@ -6,30 +6,30 @@ status: proposed
 
 Each plugin's website is served by the hub repository, `hamelatoire-plugins.github.io`, as a folder named after the plugin, once the plugin's release home has its own GitHub Pages turned off. The address stays `https://hamelatoire-plugins.github.io/<repo>/`. The source stays here, in `plugins/<repo>/site/`.
 
-This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Nothing is built, and nothing changes until the trial below has passed.
+This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and [step 1 of the trial](#step-1-a-throwaway-repository) is done; no plugin's site has moved.
 
 **The move isn't needed to keep the addresses alive.** An archived repository goes on serving its site. It's needed to go on *editing* the sites, because an archived repository can't be pushed to. So if the trial fails, the sites can stay where they are.
 
 ## How GitHub Pages picks the site
 
-GitHub documents the two kinds of address, `<owner>.github.io` for the hub and `<owner>.github.io/<repo>` for a project ([types of site](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#types-of-github-pages-sites)). It doesn't say what happens when the hub also has a folder called `<repo>`. **Documented** below means GitHub's documentation says so, **observed** means seen on public repositories on 26 December 2026, and **inferred** means not confirmed.
+GitHub documents the two kinds of address, `<owner>.github.io` for the hub and `<owner>.github.io/<repo>` for a project ([types of site](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#types-of-github-pages-sites)). It doesn't say what happens when the hub also has a folder called `<repo>`. **Documented** below means GitHub's documentation says so, **observed** means seen on 26 December 2026, on public repositories or in the trial, and **inferred** means not confirmed.
 
 | The project repository | What its address serves | How we know |
 |---|---|---|
 | Has Pages on | The project's site only. A file missing there is a 404, even if the hub has it. | Observed: `openzipkin/zipkin-helm` has no `index.html` but its hub's `zipkin-helm/` does, and the address is a 404 |
-| Has Pages off, never deployed or unpublished | The hub's folder | Observed: 69 repositories, such as `makepad/makepad`, serve the hub's file. How long the switch takes after Pages is turned off is unknown |
+| Has Pages off, never deployed or unpublished | The hub's folder | Observed: 69 repositories, such as `makepad/makepad`, serve the hub's file. In the trial it took over within 9 seconds of Pages going off |
 | Is archived with Pages on | The project's site, as it was | Observed: 14 of 15 archived repositories with Pages answer, one last pushed to in 2020, and `interlay/docs` does even though its hub has a `docs/`. The [GOV.UK manual](https://docs.publishing.service.gov.uk/manual/retiring-a-repo.html) says the same, and that the Pages settings become read-only. GitHub's [page on archiving](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories) doesn't mention Pages |
 | Is archived with Pages off | The hub's folder | Observed: `bati-itao/learning` and three others there |
-| Is deleted | The hub's folder, if there is one | Documented: deleting the repository [deletes its site](https://docs.github.com/en/pages/getting-started-with-github-pages/deleting-a-github-pages-site). Inferred: the hub's folder then takes over. Never done here, because it would delete the releases too |
+| Is deleted | The hub's folder, if there is one | Documented: deleting the repository [deletes its site](https://docs.github.com/en/pages/getting-started-with-github-pages/deleting-a-github-pages-site). Inferred: the hub's folder then takes over; the trial didn't see it. Never done to a release home, because it would delete the releases too |
 
 Two things follow:
 
 - **The order is safe:** the hub's folder can be published first, where nobody sees it, and Pages turned off second.
-- **Pages has to be turned off before the archive,** because the settings are read-only after it.
+- **Pages has to be turned off before the archive,** because the settings are read-only after it: in the trial GitHub answered "Repository is archived".
 
 ## How the hub serves them
 
-The hub's Pages source changes from its `main` branch to a GitHub Actions workflow in the hub. That workflow checks out the hub's `main` and this repository's `main`, puts each moved plugin's site in its folder with the code `scripts/publish_site.py` already has, checks the result and deploys it as one site.
+The hub's Pages source is a GitHub Actions workflow in the hub, in place of its `main` branch. That workflow checks out the hub's `main` and this repository's `main`, puts each moved plugin's site in its folder with the code `scripts/publish_site.py` already has, checks the result and deploys it as one site.
 
 - **A list in `scripts/publish_site.py`, `HUB_SITES`, names the moved plugins.** `pages.yml` here publishes the others to `gh-pages` as now, and for those on the list starts the hub's workflow.
 - **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from both `main` branches as they are then.
@@ -87,12 +87,21 @@ Two steps, each stopping at the first surprise. Every command that changes somet
 
 ### Step 1: a throwaway repository
 
-This tries every switch in the table, and times it, with no real address at risk. It needs the hub's workflow, with `HUB_SITES` empty.
+Done on 26 December 2026 with a repository made for it, `pages-trial`, and a folder of the same name in the hub. The address was read about every 3 seconds.
 
-1. Save the hub's page: `curl -s https://hamelatoire-plugins.github.io/ | shasum -a 256`. Merge the workflow into the hub, set its Pages source to "GitHub Actions" and run it. Check that the page and `style.css` are the same as before.
-2. Create a public repository, `pages-trial`, with an `index.html` that says "project", and turn its Pages on. Add `pages-trial/index.html`, saying "hub", to the hub.
-3. Read `https://hamelatoire-plugins.github.io/pages-trial/` after each change, and note how long it takes: Pages on (expect "project"), archived ("project"), unarchived with Pages off ("hub"), archived again ("hub"), deleted ("hub"). Pages lets browsers and its own cache keep a page for 10 minutes, so wait that long before calling a result wrong.
-4. Make a pull request to the hub that breaks a check, and see that nothing is deployed. Then remove the folder.
+| Change | What the address served | How long it took |
+|---|---|---|
+| The hub's Pages source changed from its branch to the workflow | The hub's page, the same as before, all the way through | The first deployment took 2 minutes |
+| A folder added to the hub, no project yet | hub | 30 seconds from the merge |
+| The project created, Pages turned on | a 404, then project | The 404 lasted 26 seconds, until the project's first deployment |
+| Archived | project | No change in 75 seconds |
+| Unarchived, Pages turned off | hub, with no 404 seen | Within 9 seconds |
+| Archived again, Pages off | hub | No change |
+
+- **Moving a site to the hub costs seconds at most. Moving one back can cost half a minute or more** of 404, until the project deploys.
+- **Turning Pages on a second time wasn't timed to the end.** The hub's page stayed for the 67 seconds until Pages was turned off again, before that deployment had finished.
+- **A build with the hub's `index.html` removed was stopped** by the check in its pull request, and nothing was deployed.
+- **Deleting the project wasn't observed.** It was deleted at the end, but the folder left the hub at about the same time, and nobody read the address in between. It's a 404 now, as it should be with neither. No plugin's move deletes anything, so this doesn't hold up step 2.
 
 ### Step 2: Open Pitch to MIDI
 
@@ -131,7 +140,7 @@ gh workflow enable pages.yml -R hamelatoire-plugins/open-pitch-to-midi
 gh workflow run pages.yml -R hamelatoire-plugins/open-pitch-to-midi
 ```
 
-The project's site takes the address back as soon as it deploys, whatever the hub holds. That workflow waits for the self-hosted runner, so check that it's running before step 4. Take the plugin off `HUB_SITES` afterwards.
+The project's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). That workflow waits for the self-hosted runner, so check that it's running before step 4. Take the plugin off `HUB_SITES` afterwards.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
@@ -140,11 +149,10 @@ The project's site takes the address back as soon as it deploys, whatever the hu
 Only you can answer or do these:
 
 1. **Is one point of failure acceptable?** The checks cover bad content, not the hub's settings or a suspended account.
-2. **How long may an address be down while it switches?** Step 1 measures it.
-3. **May the trial create and delete `pages-trial`,** and change the hub's Pages source?
-4. **Does the release App cover the hub?** If it's installed on chosen repositories, the hub has to be added. That lets it write to the hub's branches other than `main`.
-5. **Skip ADR 0007's Pages settings for the other release homes?** Only Open Lofi deploys from `gh-pages` so far; the other 35 still use their own workflows. Going straight to the hub means changing each one's settings once and not twice. The recommendation is yes, if the trial can come before their next site change.
-6. **Who turns Pages off in 36 repositories?** It needs admin or maintainer rights, which the App doesn't have and shouldn't get. By hand, or by a script you run as yourself.
+2. **How long may an address be down while it switches?** Step 1 saw no gap going to the hub, and 26 seconds of 404 when a project's Pages was first turned on.
+3. **Does the release App cover the hub?** If it's installed on chosen repositories, the hub has to be added. That lets it write to the hub's branches other than `main`.
+4. **Skip ADR 0007's Pages settings for the other release homes?** Only Open Lofi deploys from `gh-pages` so far; the other 35 still use their own workflows. Going straight to the hub means changing each one's settings once and not twice. The recommendation is yes, if the trial can come before their next site change.
+5. **Who turns Pages off in 36 repositories?** It needs admin or maintainer rights, which the App doesn't have and shouldn't get. By hand, or by a script you run as yourself.
 
 ## Considered Options
 
