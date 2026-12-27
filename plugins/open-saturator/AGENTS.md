@@ -22,6 +22,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/presets`: user presets, shared by the family (ADR 0014).
 - `installer/linux/build.sh`: the Linux packages (.deb, .rpm and Arch) that install the plugins to `/usr/lib/vst3` and `/usr/lib/clap` (ADR 0015).
 - `src/lib.rs`: parameters, smoothing, latency reporting and the preset tests. `src/editor.rs`: the transfer curve, harmonics view, meters and controls, with the simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `SaturatorParams::hidden_changes`.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 
 ## Rules the code depends on
 
