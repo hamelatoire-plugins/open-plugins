@@ -6,8 +6,8 @@
 //! Adding a target (for example the pedals of ADR 0055, 0057 and 0072) means adding one entry
 //! here, and the editor and the parameter pick it up from the table.
 
-use pedal_blocks::one_pole;
 use crate::pedals::Settings;
+use pedal_blocks::one_pole;
 
 /// How long the source takes to settle, for targets that don't glide themselves (ADR 0060).
 pub const SMOOTHING_SECONDS: f32 = 0.010;

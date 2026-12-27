@@ -10,7 +10,6 @@ pub mod flanger;
 #[cfg(test)]
 mod host_tests;
 pub mod presets;
-pub mod update_check;
 
 use flanger::{BlockSettings, Flanger, Mode, SampleSettings, Sweep, MAX_CHANNELS, MAX_DEPTH_MS, MAX_FEEDBACK, MAX_MANUAL_MS, MIN_DELAY_MS};
 use lfo::{Division, Rate, Shape};

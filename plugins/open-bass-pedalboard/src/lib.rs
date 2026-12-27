@@ -5,23 +5,22 @@ use std::sync::{Arc, Mutex, RwLock};
 
 mod editor;
 // The update notice (ADR 0051): opt-in, off by default, one request a day at most.
-pub mod update_check;
 pub mod amp;
 pub mod analogue;
 pub mod auto_gain;
-pub mod output_tools;
-pub mod loading;
 pub mod chain;
 pub mod effects;
+pub mod loading;
 pub mod multiband;
+pub mod output_tools;
 // The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
 pub mod pitch_shift;
 // The tuner's stretch fit (ADR 0049): beside `crates/pitch-detect`, which stays unchanged.
-pub mod stretch_fit;
 pub mod layout;
 pub mod pages;
 pub mod pedals;
 pub mod preset_menu;
+pub mod stretch_fit;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
 // The bass overdrive (ADR 0072): a stompbox with dry lows, beside the amp drive and the fuzz.
@@ -46,8 +45,8 @@ pub mod expression;
 // Keyboard control and contrast arithmetic for the editor (ADR 0068).
 pub mod accessibility;
 // Test-only prototypes for ADR 0061 (scenes and snapshots); not built into the plugin.
-pub mod scenes;
 pub mod ab;
+pub mod scenes;
 // The starting board (ADR 0054): test-only pin of the default order.
 #[cfg(test)]
 mod starting_board_tests;
@@ -57,10 +56,11 @@ pub mod midi;
 use bass_overdrive::BassOverdriveSettings;
 use output_tools::OutputToolSettings;
 use pedals::{
-    Board, CabSettings, MultibandSettings, ChorusSettings, CompSettings, DelaySettings, DriveSettings, EqSettings, FilterSettings, FlangerSettings, NamSettings,
-    BitcrusherSettings, DiSettings, FreezeSettings, FuzzSettings, GateMains, GateSettings, GATE_SILENCE_DB, MergeSettings, OctSettings, PhaserSettings, ReverbSettings, Settings,
-    PitchSettings, SplitSettings, SynthSettings, TremoloLows, TremoloSettings, TremoloShape, TremoloStereo, TremoloSync, TunerSettings, WahSettings,
-    COMP_RATIOS, EQ_BANDS, EQ_RANGE_DB, MAX_CHANNELS, MAX_DELAY_MS, NAM_MAX_HZ, NAM_MIN_HZ, SPLIT_MAX_HZ, SPLIT_MIN_HZ, TREMOLO_RATE_HZ,
+    BitcrusherSettings, Board, CabSettings, ChorusSettings, CompSettings, DelaySettings, DiSettings, DriveSettings, EqSettings,
+    FilterSettings, FlangerSettings, FreezeSettings, FuzzSettings, GateMains, GateSettings, MergeSettings, MultibandSettings, NamSettings,
+    OctSettings, PhaserSettings, PitchSettings, ReverbSettings, Settings, SplitSettings, SynthSettings, TremoloLows, TremoloSettings,
+    TremoloShape, TremoloStereo, TremoloSync, TunerSettings, WahSettings, COMP_RATIOS, EQ_BANDS, EQ_RANGE_DB, GATE_SILENCE_DB,
+    MAX_CHANNELS, MAX_DELAY_MS, NAM_MAX_HZ, NAM_MIN_HZ, SPLIT_MAX_HZ, SPLIT_MIN_HZ, TREMOLO_RATE_HZ,
 };
 
 /// The meters' floor, in dB.
@@ -203,7 +203,6 @@ fn db_param(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
         .with_unit(" dB")
         .with_value_to_string(formatters::v2s_f32_rounded(1))
 }
-
 
 /// The mains hum the noise gate's detector can ignore (ADR 0039). The ids are saved: keep them.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -1307,7 +1306,11 @@ impl Default for BassPedalboardParams {
                 value: percent("Expression", 0.0),
                 target: IntParam::new("Expression target", 0, IntRange::Linear { min: 0, max: expression::TARGETS.len() as i32 })
                     .with_value_to_string(Arc::new(|v| expression::target_name(v).to_owned()))
-                    .with_string_to_value(Arc::new(|s| (0..=expression::TARGETS.len() as i32).find(|&v| expression::target_name(v).eq_ignore_ascii_case(s.trim())).or_else(|| s.trim().parse().ok()))),
+                    .with_string_to_value(Arc::new(|s| {
+                        (0..=expression::TARGETS.len() as i32)
+                            .find(|&v| expression::target_name(v).eq_ignore_ascii_case(s.trim()))
+                            .or_else(|| s.trim().parse().ok())
+                    })),
                 heel: percent("Expression heel", 0.0),
                 toe: percent("Expression toe", 1.0),
                 curve: FloatParam::new("Expression curve", 1.0, FloatRange::Linear { min: 0.25, max: 4.0 })
@@ -1383,10 +1386,18 @@ impl Default for BassPedalboardParams {
                     .with_value_to_string(Arc::new(|v| {
                         // Also where it would show as "20 Hz", which reads back as "flat".
                         let hz = pedals::chorus_low_cut_hz(v);
-                        if hz < 20.5 { "flat".to_owned() } else { format!("{hz:.0} Hz") }
+                        if hz < 20.5 {
+                            "flat".to_owned()
+                        } else {
+                            format!("{hz:.0} Hz")
+                        }
                     }))
                     .with_string_to_value(Arc::new(|s| {
-                        if s.trim().eq_ignore_ascii_case("flat") { Some(1.0) } else { parse_hz(s).map(|hz| log_knob(hz, 500.0, 20.0 / 500.0)) }
+                        if s.trim().eq_ignore_ascii_case("flat") {
+                            Some(1.0)
+                        } else {
+                            parse_hz(s).map(|hz| log_knob(hz, 500.0, 20.0 / 500.0))
+                        }
                     })),
             },
             delay: DelayParams {
@@ -1479,9 +1490,13 @@ impl Default for BassPedalboardParams {
             },
             phaser: PhaserParams {
                 on: BoolParam::new("Phaser", d.phaser.on),
-                rate: FloatParam::new("Phaser rate", d.phaser.rate_hz, FloatRange::Skewed { min: 0.05, max: 8.0, factor: FloatRange::skew_factor(-1.0) })
-                    .with_unit(" Hz")
-                    .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
+                rate: FloatParam::new(
+                    "Phaser rate",
+                    d.phaser.rate_hz,
+                    FloatRange::Skewed { min: 0.05, max: 8.0, factor: FloatRange::skew_factor(-1.0) },
+                )
+                .with_unit(" Hz")
+                .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
                 depth: percent("Phaser depth", d.phaser.depth),
                 feedback: percent("Phaser resonance", d.phaser.feedback),
                 mix: percent("Phaser mix", d.phaser.mix),
@@ -1489,9 +1504,13 @@ impl Default for BassPedalboardParams {
             },
             flanger: FlangerParams {
                 on: BoolParam::new("Flanger", d.flanger.on),
-                rate: FloatParam::new("Flanger rate", d.flanger.rate_hz, FloatRange::Skewed { min: 0.05, max: 5.0, factor: FloatRange::skew_factor(-1.0) })
-                    .with_unit(" Hz")
-                    .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
+                rate: FloatParam::new(
+                    "Flanger rate",
+                    d.flanger.rate_hz,
+                    FloatRange::Skewed { min: 0.05, max: 5.0, factor: FloatRange::skew_factor(-1.0) },
+                )
+                .with_unit(" Hz")
+                .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
                 depth: percent("Flanger depth", d.flanger.depth),
                 feedback: percent("Flanger regen", d.flanger.feedback),
                 mix: percent("Flanger mix", d.flanger.mix),
@@ -1501,9 +1520,13 @@ impl Default for BassPedalboardParams {
             },
             tremolo: TremoloParams {
                 on: BoolParam::new("Tremolo", d.tremolo.on),
-                rate: FloatParam::new("Tremolo rate", d.tremolo.rate_hz, FloatRange::Skewed { min: TREMOLO_RATE_HZ.0, max: TREMOLO_RATE_HZ.1, factor: FloatRange::skew_factor(-1.0) })
-                    .with_unit(" Hz")
-                    .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
+                rate: FloatParam::new(
+                    "Tremolo rate",
+                    d.tremolo.rate_hz,
+                    FloatRange::Skewed { min: TREMOLO_RATE_HZ.0, max: TREMOLO_RATE_HZ.1, factor: FloatRange::skew_factor(-1.0) },
+                )
+                .with_unit(" Hz")
+                .with_value_to_string(Arc::new(|v| format!("{v:.2}"))),
                 depth: percent("Tremolo depth", d.tremolo.depth),
                 square: BoolParam::new("Tremolo square (replaced)", false).hide(),
                 shape: EnumParam::new("Tremolo shape", tremolo_shape_param(d.tremolo.shape)),
@@ -1553,7 +1576,9 @@ impl Default for BassPedalboardParams {
                 )
                 .with_smoother(SmoothingStyle::Logarithmic(30.0))
                 .with_value_to_string(Arc::new(|v| format!("{:.1} kHz", v / 1_000.0)))
-                .with_string_to_value(Arc::new(|s| parse_hz(if s.to_ascii_lowercase().contains("hz") { s.to_owned() } else { format!("{s} kHz") }.as_str()))),
+                .with_string_to_value(Arc::new(|s| {
+                    parse_hz(if s.to_ascii_lowercase().contains("hz") { s.to_owned() } else { format!("{s} kHz") }.as_str())
+                })),
                 mix: percent("Bitcrusher mix", d.bitcrusher.mix),
                 lows: percent("Bitcrusher lows", d.bitcrusher.lows),
                 level: db_param("Bitcrusher level", d.bitcrusher.level_db, -24.0, 12.0),
@@ -1561,14 +1586,10 @@ impl Default for BassPedalboardParams {
             },
             pitch: PitchParams {
                 on: BoolParam::new("Pitch shifter", d.pitch.on),
-                semitones: FloatParam::new(
-                    "Pitch shifter semitones",
-                    d.pitch.semitones,
-                    FloatRange::Linear { min: -12.0, max: 12.0 },
-                )
-                .with_smoother(SmoothingStyle::Linear(30.0))
-                .with_unit(" st")
-                .with_value_to_string(Arc::new(|v| format!("{:+.1}", no_minus_zero(v, 1)))),
+                semitones: FloatParam::new("Pitch shifter semitones", d.pitch.semitones, FloatRange::Linear { min: -12.0, max: 12.0 })
+                    .with_smoother(SmoothingStyle::Linear(30.0))
+                    .with_unit(" st")
+                    .with_value_to_string(Arc::new(|v| format!("{:+.1}", no_minus_zero(v, 1)))),
                 mix: percent("Pitch shifter mix", d.pitch.mix),
                 level: db_param("Pitch shifter level", d.pitch.level_db, -24.0, 12.0),
             },
@@ -1648,7 +1669,10 @@ impl Default for BassPedalboardParams {
                     .with_string_to_value(Arc::new(|s| parse_hz(s).map(|hz| log_knob(hz, 20.0, 10.0)))),
                 high_cut: FloatParam::new("Cab high cut", d.cab.high_cut, FloatRange::Linear { min: 0.0, max: 1.0 })
                     .with_value_to_string(Arc::new(|v| format!("{:.1} kHz", amp::cab_high_cut_hz(v) / 1000.0)))
-                    .with_string_to_value(Arc::new(|s| parse_hz(if s.to_ascii_lowercase().contains("hz") { s.to_owned() } else { format!("{s} kHz") }.as_str()).map(|hz| log_knob(hz, 2_000.0, 8.0)))),
+                    .with_string_to_value(Arc::new(|s| {
+                        parse_hz(if s.to_ascii_lowercase().contains("hz") { s.to_owned() } else { format!("{s} kHz") }.as_str())
+                            .map(|hz| log_knob(hz, 2_000.0, 8.0))
+                    })),
                 cab_type: EnumParam::new("Cab speaker", CabTypeParam::from_index(d.cab.cab_type)),
                 enclosure: EnumParam::new("Cab enclosure", CabEnclosureParam::from_index(d.cab.enclosure)),
                 mic: EnumParam::new("Cab mic", CabMicParam::from_index(d.cab.mic)),
@@ -1907,11 +1931,7 @@ impl BassPedalboardParams {
                 blend: self.multiband.blend.value(),
                 output_db: self.multiband.output.value(),
             },
-            split: SplitSettings {
-                on: self.split.on.value(),
-                crossover: self.split.crossover.value(),
-                freq_hz: self.split.freq.value(),
-            },
+            split: SplitSettings { on: self.split.on.value(), crossover: self.split.crossover.value(), freq_hz: self.split.freq.value() },
             merge: MergeSettings {
                 on: self.merge.on.value(),
                 level_a_db: self.merge.level_a.value(),
@@ -2069,12 +2089,7 @@ impl Plugin for OpenBassPedalboard {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // MIDI first (ADR 0059): footswitch toggles and the expression CC are kept here; a
         // preset load is left for the editor. Nothing in this loop allocates or locks.
         while let Some(event) = context.next_event() {
@@ -2232,7 +2247,21 @@ mod tests {
     fn the_v0_1_0_ids_that_were_replaced_still_load_but_are_hidden() {
         let params = BassPedalboardParams::default();
         let map = params.param_map();
-        for id in ["eq_low", "eq_mid", "eq_high", "comp_sustain", "drive_tone", "filter_range", "filter_mix", "comp_detect", "comp_release_mode", "oct_track", "filter_mode", "phaser_character", "reverb_engine"] {
+        for id in [
+            "eq_low",
+            "eq_mid",
+            "eq_high",
+            "comp_sustain",
+            "drive_tone",
+            "filter_range",
+            "filter_mix",
+            "comp_detect",
+            "comp_release_mode",
+            "oct_track",
+            "filter_mode",
+            "phaser_character",
+            "reverb_engine",
+        ] {
             let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{id} is gone"));
             assert!(unsafe { ptr.flags() }.contains(ParamFlags::HIDDEN), "{id}");
         }

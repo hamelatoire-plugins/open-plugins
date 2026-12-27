@@ -22,6 +22,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer, Open Formant Shifter |
+| `update-notice` (built, as the crate `update_notice`) | `update_check.rs`, and the update menu in each `editor.rs` ([ADR 0017](0017-one-update-notice-for-every-plugin.md)) | the 13 plugins that had it, from Open Bass Pedalboard, then the 23 other released plugins with a window |
 | … | the smaller pairs | two plugins each |
 
 More copies differ only a little. Those are merged one at a time, with a listening check, not in the move. These crates needed no listening check:

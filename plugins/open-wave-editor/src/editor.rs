@@ -4,6 +4,7 @@ use crate::sample::{Marker, Range, Sample};
 use crate::spectro;
 use crate::{StartParam, WaveEditorParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, TextureHandle, TextureOptions, Vec2};
+use look::{mix, set, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -12,20 +13,16 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use update_notice::{Product, Updates};
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(28, 35, 45);
+/// The family's look, in the plugin's own accent (ADR 0018 at the root).
+const THEME: Theme = Theme::new(Color32::from_rgb(240, 150, 110)).with_negative(Color32::from_rgb(110, 170, 230));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-wave-editor", name: "OpenWaveEditor", version: env!("CARGO_PKG_VERSION") };
 const PANEL_HI: Color32 = Color32::from_rgb(42, 52, 66);
 const GUTTER: f32 = 46.0;
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
-const GRID: Color32 = Color32::from_rgb(44, 53, 66);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(220);
 const WAVE: Color32 = Color32::from_rgb(120, 200, 150);
-const ACCENT: Color32 = Color32::from_rgb(240, 150, 110);
 const MARKER: Color32 = Color32::from_rgb(110, 170, 230);
-const HOT: Color32 = Color32::from_rgb(235, 80, 70);
-const LEVEL: Color32 = Color32::from_rgb(90, 200, 130);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1060.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 520.0);
@@ -136,6 +133,8 @@ pub struct WaveEditor {
     params: Arc<WaveEditorParams>,
     shared: Arc<Shared>,
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     mode: ViewMode,
     /// The visible part: start frame and length. `None` is the whole sample.
     view: Option<(f64, f64)>,
@@ -167,6 +166,7 @@ impl WaveEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             mode: ViewMode::Wave,
             view: None,
             natural: true,
@@ -720,14 +720,16 @@ fn freq_ticks(natural: bool, lo: f32, hi: f32) -> Vec<(f32, String)> {
 
 // ---- Drawing helpers -----------------------------------------------------------------------------
 
-fn lerp_colour(a: Color32, b: Color32, t: f32) -> Color32 {
-    let t = t.clamp(0.0, 1.0);
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t) as u8;
-    Color32::from_rgb(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()))
+fn card_frame() -> egui::Frame {
+    egui::Frame::new().fill(THEME.panel).corner_radius(7.0).inner_margin(egui::Margin::symmetric(5, 3))
 }
 
-fn card_frame() -> egui::Frame {
-    egui::Frame::new().fill(PANEL).corner_radius(7.0).inner_margin(egui::Margin::symmetric(5, 3))
+/// Names a drawn button for a screen reader, and rings it while it has the keyboard's focus.
+fn show_focus(ui: &egui::Ui, response: &egui::Response, selected: bool, name: &str) {
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, name));
+    if response.has_focus() {
+        ui.painter().rect_stroke(response.rect, 5.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
+    }
 }
 
 fn chip_ui(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32) -> egui::Response {
@@ -750,12 +752,13 @@ fn chip_ui(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32) -> eg
         painter.rect_stroke(rect, 5.0, Stroke::new(1.0, accent.gamma_multiply(0.7)), egui::StrokeKind::Inside);
     }
     painter.galley(Pos2::new(rect.center().x - galley.size().x * 0.5, rect.center().y - galley.size().y * 0.5), galley, colour);
+    show_focus(ui, &resp, selected, text);
     resp
 }
 
 /// A command button: a chip that sends `cmd`.
 fn quick(ui: &mut egui::Ui, cmds: &mut Vec<Cmd>, text: &str, cmd: Cmd, hover: &str) {
-    if chip_ui(ui, text, false, ACCENT).on_hover_text(hover).clicked() {
+    if chip_ui(ui, text, false, THEME.accent).on_hover_text(hover).clicked() {
         cmds.push(cmd);
     }
 }
@@ -774,13 +777,14 @@ fn icon_button(
         Some(c) => c.gamma_multiply(if resp.hovered() { 0.38 } else { 0.28 }),
         None if resp.is_pointer_button_down_on() => PANEL_HI.gamma_multiply(1.4),
         None if resp.hovered() => PANEL_HI,
-        None => PANEL,
+        None => THEME.panel,
     };
     painter.rect_filled(rect, 8.0, fill);
     if let Some(c) = active {
         painter.rect_stroke(rect, 8.0, Stroke::new(1.0, c.gamma_multiply(0.8)), egui::StrokeKind::Inside);
     }
     paint(painter, rect.center(), active.unwrap_or(Color32::from_gray(215)));
+    show_focus(ui, &resp, active.is_some(), hover);
     resp.on_hover_text(hover)
 }
 
@@ -789,12 +793,6 @@ fn item(ui: &mut egui::Ui, cmds: &mut Vec<Cmd>, text: &str, cmd: Cmd) {
         cmds.push(cmd);
         ui.close();
     }
-}
-
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
 }
 
 /// Runs `add` in a left-to-right row with centred contents inside `rect`.
@@ -806,7 +804,25 @@ fn row(ui: &mut egui::Ui, rect: Rect, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 fn caption(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).size(10.0).color(LABEL));
+    ui.label(RichText::new(text).size(10.0).color(THEME.label));
+}
+
+/// The shared look, with what this window changes in it.
+fn apply_style(ctx: &egui::Context) {
+    THEME.apply(ctx);
+    let mut style = (*ctx.global_style()).clone();
+    style.visuals.window_fill = THEME.panel;
+    style.visuals.extreme_bg_color = THEME.graph;
+    let w = &mut style.visuals.widgets;
+    for s in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
+        s.corner_radius = egui::CornerRadius::same(5);
+    }
+    w.inactive.weak_bg_fill = THEME.panel;
+    w.inactive.bg_fill = THEME.panel;
+    w.hovered.weak_bg_fill = PANEL_HI;
+    w.open.weak_bg_fill = PANEL_HI;
+    style.spacing.button_padding = Vec2::new(8.0, 3.0);
+    ctx.set_global_style(style);
 }
 
 impl NiceEguiApp for WaveEditor {
@@ -816,23 +832,10 @@ impl NiceEguiApp for WaveEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        style.visuals.window_fill = PANEL;
-        style.visuals.extreme_bg_color = GRAPH;
-        let w = &mut style.visuals.widgets;
-        for s in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-            s.corner_radius = egui::CornerRadius::same(5);
-        }
-        w.inactive.weak_bg_fill = PANEL;
-        w.inactive.bg_fill = PANEL;
-        w.hovered.weak_bg_fill = PANEL_HI;
-        w.open.weak_bg_fill = PANEL_HI;
-        style.spacing.button_padding = Vec2::new(8.0, 3.0);
-        ctx.set_global_style(style);
+        apply_style(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -842,6 +845,13 @@ impl NiceEguiApp for WaveEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl WaveEditor {
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         if self.gui.is_none() {
             return;
         }
@@ -917,7 +927,7 @@ impl WaveEditor {
     /// Title, the four menus, and the view and zoom controls on the right.
     fn menu_row(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
         row(ui, rect, |ui| {
-            ui.label(RichText::new("OPEN WAVE EDITOR").size(13.0).strong().color(Color32::from_gray(200)));
+            ui.label(RichText::new("OPEN WAVE EDITOR").size(13.0).strong().color(THEME.text));
             ui.add_space(8.0);
             ui.menu_button("File", |ui| {
                 item(ui, cmds, "New", Cmd::New);
@@ -972,6 +982,8 @@ impl WaveEditor {
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.updates.menu(ui);
+                ui.add_space(6.0);
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
                 card_frame().show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
@@ -1014,18 +1026,18 @@ impl WaveEditor {
         };
         let shown = if armed { len } else { shared.play_pos.load(Ordering::Relaxed) };
 
-        ui.painter().rect_filled(rect, 10.0, PANEL.gamma_multiply(0.7));
+        ui.painter().rect_filled(rect, 10.0, THEME.panel.gamma_multiply(0.7));
         row(ui, rect.shrink2(Vec2::new(8.0, 0.0)), |ui| {
             let size = Vec2::new(38.0, 34.0);
-            let rec_colour = if armed { HOT } else { Color32::from_rgb(200, 70, 62) };
-            if icon_button(ui, size, armed.then_some(HOT), "Arm recording: the input is captured as set under Start", |p, c, _| {
+            let rec_colour = if armed { THEME.clip } else { Color32::from_rgb(200, 70, 62) };
+            if icon_button(ui, size, armed.then_some(THEME.clip), "Arm recording: the input is captured as set under Start", |p, c, _| {
                 p.circle_filled(c, 7.0, rec_colour);
             })
             .clicked()
             {
                 cmds.push(Cmd::Record);
             }
-            if icon_button(ui, size, playing.then_some(LEVEL), "Play or pause (Space)", |p, c, col| {
+            if icon_button(ui, size, playing.then_some(THEME.level), "Play or pause (Space)", |p, c, col| {
                 if playing {
                     p.rect_filled(Rect::from_center_size(c + Vec2::new(-3.8, 0.0), Vec2::new(4.0, 13.0)), 1.0, col);
                     p.rect_filled(Rect::from_center_size(c + Vec2::new(3.8, 0.0), Vec2::new(4.0, 13.0)), 1.0, col);
@@ -1048,7 +1060,7 @@ impl WaveEditor {
             {
                 cmds.push(Cmd::Stop);
             }
-            if icon_button(ui, size, looping.then_some(ACCENT), "Loop the selection, or everything", |p, c, col| {
+            if icon_button(ui, size, looping.then_some(THEME.accent), "Loop the selection, or everything", |p, c, col| {
                 let body = Rect::from_center_size(c + Vec2::new(0.0, 1.0), Vec2::new(17.0, 10.0));
                 p.rect_stroke(body, 4.0, Stroke::new(1.8, col), egui::StrokeKind::Middle);
                 p.add(Path::convex_polygon(
@@ -1065,21 +1077,21 @@ impl WaveEditor {
 
             // Time readout.
             let (box_rect, _) = ui.allocate_exact_size(Vec2::new(150.0, 36.0), Sense::hover());
-            ui.painter().rect_filled(box_rect, 7.0, GRAPH);
-            ui.painter().rect_stroke(box_rect, 7.0, Stroke::new(1.0, GRID), egui::StrokeKind::Inside);
+            ui.painter().rect_filled(box_rect, 7.0, THEME.graph);
+            ui.painter().rect_stroke(box_rect, 7.0, Stroke::new(1.0, THEME.grid), egui::StrokeKind::Inside);
             ui.painter().text(
                 box_rect.center() + Vec2::new(0.0, 2.0),
                 Align2::CENTER_CENTER,
                 fmt_time(shown, rate),
                 FontId::monospace(22.0),
-                if armed { HOT } else { Color32::from_rgb(235, 238, 242) },
+                if armed { THEME.clip } else { Color32::from_rgb(235, 238, 242) },
             );
             ui.painter().text(
                 box_rect.left_top() + Vec2::new(7.0, 3.0),
                 Align2::LEFT_TOP,
                 if armed { "REC" } else { "POS" },
                 FontId::proportional(8.5),
-                LABEL,
+                THEME.label,
             );
             ui.add_space(10.0);
 
@@ -1098,7 +1110,7 @@ impl WaveEditor {
                 ("Append", params.append.value(), &params.append, "Add a new recording to the end of the sample"),
                 ("Follow", params.follow.value(), &params.follow, "The host's transport plays and stops the sample"),
             ] {
-                if chip_ui(ui, text, value, LEVEL).on_hover_text(hover).clicked() {
+                if chip_ui(ui, text, value, THEME.level).on_hover_text(hover).clicked() {
                     set(setter, param, !value);
                 }
             }
@@ -1209,7 +1221,7 @@ impl WaveEditor {
             (p.sample.len(), p.sample.rate, p.markers.iter().map(|m| (m.pos, m.name.clone())).collect::<Vec<_>>())
         };
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 8.0, GRAPH);
+        painter.rect_filled(rect, 8.0, THEME.graph);
 
         let (wave_rect, spec_rect) = match self.mode {
             ViewMode::Wave => (Some(rect), None),
@@ -1245,7 +1257,7 @@ impl WaveEditor {
         }
         if len == 0 {
             let c = plot.center();
-            painter.circle_filled(c - Vec2::new(0.0, 22.0), 9.0, HOT.gamma_multiply(0.55));
+            painter.circle_filled(c - Vec2::new(0.0, 22.0), 9.0, THEME.clip.gamma_multiply(0.55));
             painter.text(
                 c + Vec2::new(0.0, 6.0),
                 Align2::CENTER_CENTER,
@@ -1258,7 +1270,7 @@ impl WaveEditor {
                 Align2::CENTER_CENTER,
                 "Press record, or load a WAV file from File",
                 FontId::proportional(12.5),
-                LABEL,
+                THEME.label,
             );
         }
 
@@ -1273,17 +1285,17 @@ impl WaveEditor {
                 Pos2::new(x_of(sel.start as f64).clamp(plot.left(), plot.right()), overlay.top()),
                 Pos2::new(x_of(sel.end as f64).clamp(plot.left(), plot.right()), overlay.bottom()),
             );
-            painter.rect_filled(sel_rect, 0.0, ACCENT.gamma_multiply(0.16));
+            painter.rect_filled(sel_rect, 0.0, THEME.accent.gamma_multiply(0.16));
             for f in [sel.start, sel.end] {
                 let x = x_of(f as f64);
                 if x >= plot.left() - 0.5 && x <= plot.right() + 0.5 {
                     let hot = hover.is_some_and(|h| near(h.x, f) && overlay.contains(h));
                     painter.line_segment(
                         [Pos2::new(x, overlay.top()), Pos2::new(x, overlay.bottom())],
-                        Stroke::new(if hot { 2.0 } else { 1.0 }, ACCENT),
+                        Stroke::new(if hot { 2.0 } else { 1.0 }, THEME.accent),
                     );
                     let grip = Rect::from_center_size(Pos2::new(x, overlay.center().y), Vec2::new(if hot { 7.0 } else { 5.0 }, 22.0));
-                    painter.rect_filled(grip, 3.0, if hot { Color32::from_rgb(255, 190, 150) } else { ACCENT });
+                    painter.rect_filled(grip, 3.0, if hot { Color32::from_rgb(255, 190, 150) } else { THEME.accent });
                     painter.line_segment(
                         [Pos2::new(x, grip.top() + 6.0), Pos2::new(x, grip.bottom() - 6.0)],
                         Stroke::new(1.0, Color32::from_rgb(90, 45, 25)),
@@ -1296,7 +1308,7 @@ impl WaveEditor {
                     Align2::CENTER_BOTTOM,
                     fmt_time(sel.len(), rate),
                     FontId::monospace(10.5),
-                    ACCENT,
+                    THEME.accent,
                 );
             }
         }
@@ -1350,7 +1362,7 @@ impl WaveEditor {
                 Pos2::new(plot.right() - galley.size().x - 34.0, plot.top() + 8.0),
                 Vec2::new(galley.size().x + 26.0, 20.0),
             );
-            painter.rect_filled(pill, 10.0, HOT.gamma_multiply(if waiting { 0.45 } else { 0.8 }));
+            painter.rect_filled(pill, 10.0, THEME.clip.gamma_multiply(if waiting { 0.45 } else { 0.8 }));
             painter.circle_filled(Pos2::new(pill.left() + 10.0, pill.center().y), 4.0, Color32::WHITE);
             painter.galley(Pos2::new(pill.left() + 19.0, pill.center().y - galley.size().y * 0.5), galley, Color32::WHITE);
         }
@@ -1367,12 +1379,12 @@ impl WaveEditor {
                 );
                 let f = frame_of(pos.x);
                 let text = format!("{}  f {f}", fmt_time(f, rate));
-                let galley = painter.layout_no_wrap(text, FontId::monospace(10.5), TEXT);
+                let galley = painter.layout_no_wrap(text, FontId::monospace(10.5), THEME.text);
                 let w = galley.size().x + 12.0;
                 let x = if pos.x + 10.0 + w > plot.right() { pos.x - 10.0 - w } else { pos.x + 10.0 };
                 let tag = Rect::from_min_size(Pos2::new(x, overlay.top() + 20.0), Vec2::new(w, 18.0));
                 painter.rect_filled(tag, 5.0, Color32::from_rgba_unmultiplied(8, 10, 14, 220));
-                painter.galley(Pos2::new(tag.left() + 6.0, tag.center().y - galley.size().y * 0.5), galley, TEXT);
+                painter.galley(Pos2::new(tag.left() + 6.0, tag.center().y - galley.size().y * 0.5), galley, THEME.text);
             }
         }
 
@@ -1507,7 +1519,7 @@ impl WaveEditor {
                     let y = mid + side * dy;
                     painter.line_segment(
                         [Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
-                        Stroke::new(1.0, if db == 0.0 { GRID.gamma_multiply(0.9) } else { GRID.gamma_multiply(0.45) }),
+                        Stroke::new(1.0, if db == 0.0 { THEME.grid.gamma_multiply(0.9) } else { THEME.grid.gamma_multiply(0.45) }),
                     );
                 }
                 let y = mid - dy;
@@ -1517,7 +1529,7 @@ impl WaveEditor {
                         Align2::RIGHT_CENTER,
                         format!("{db:.0}"),
                         FontId::proportional(9.5),
-                        LABEL,
+                        THEME.label,
                     );
                     last_label = y;
                 }
@@ -1531,7 +1543,7 @@ impl WaveEditor {
                 Align2::RIGHT_CENTER,
                 "-inf",
                 FontId::proportional(9.0),
-                LABEL.gamma_multiply(0.7),
+                THEME.label.gamma_multiply(0.7),
             );
             if n > 1 || len == 0 {
                 painter.text(
@@ -1539,15 +1551,21 @@ impl WaveEditor {
                     Align2::CENTER_CENTER,
                     names.get(ch).copied().unwrap_or("M"),
                     FontId::proportional(12.0),
-                    TEXT,
+                    THEME.text,
                 );
             } else {
-                painter.text(Pos2::new(rect.left() - 28.0, top + 10.0), Align2::CENTER_CENTER, names[0], FontId::proportional(12.0), TEXT);
+                painter.text(
+                    Pos2::new(rect.left() - 28.0, top + 10.0),
+                    Align2::CENTER_CENTER,
+                    names[0],
+                    FontId::proportional(12.0),
+                    THEME.text,
+                );
             }
             if ch + 1 < n {
                 painter.line_segment(
                     [Pos2::new(rect.left() - GUTTER, top + lane_h), Pos2::new(rect.right(), top + lane_h)],
-                    Stroke::new(1.0, GRID),
+                    Stroke::new(1.0, THEME.grid),
                 );
             }
             let Some(lane) = lanes.get(ch).filter(|_| len > 0) else {
@@ -1563,13 +1581,13 @@ impl WaveEditor {
                 painter.add(Path::line(points, Stroke::new(1.5, WAVE)));
             } else {
                 // A filled envelope, brightest at its tips and darker towards the centre line.
-                let deep = lerp_colour(Color32::from_rgb(10, 13, 18), WAVE, 0.38);
+                let deep = mix(Color32::from_rgb(10, 13, 18), WAVE, 0.38);
                 let mut mesh = egui::Mesh::default();
                 for (x, &(lo, hi)) in lane.iter().enumerate() {
                     let x0 = rect.left() + x as f32;
                     let (y_hi, y_lo) = (mid - hi.clamp(-1.0, 1.0) * half, mid - lo.clamp(-1.0, 1.0) * half);
                     let y_lo = y_lo.max(y_hi + 1.0);
-                    let tip = if hi > 1.0 || lo < -1.0 { HOT } else { WAVE };
+                    let tip = if hi > 1.0 || lo < -1.0 { THEME.clip } else { WAVE };
                     let c_mid = mid.clamp(y_hi, y_lo);
                     let base = mesh.vertices.len() as u32;
                     for (y, c) in [(y_hi, tip), (c_mid, deep), (y_lo, tip)] {
@@ -1627,9 +1645,9 @@ impl WaveEditor {
         let (lo_hz, hi_hz) = (30.0f32, (rate * 0.5).max(60.0));
         for (t, label) in freq_ticks(self.natural, lo_hz, hi_hz) {
             let y = rect.bottom() - t * rect.height();
-            painter.line_segment([Pos2::new(rect.left() - 4.0, y), Pos2::new(rect.left(), y)], Stroke::new(1.0, LABEL));
+            painter.line_segment([Pos2::new(rect.left() - 4.0, y), Pos2::new(rect.left(), y)], Stroke::new(1.0, THEME.label));
             painter.line_segment([Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)], Stroke::new(1.0, Color32::from_white_alpha(14)));
-            painter.text(Pos2::new(rect.left() - 7.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(9.5), LABEL);
+            painter.text(Pos2::new(rect.left() - 7.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(9.5), THEME.label);
         }
         // The colour legend.
         let h = (rect.height() - 24.0).clamp(0.0, 110.0);
@@ -1681,19 +1699,19 @@ impl WaveEditor {
         while t <= end {
             let x = x_at(t);
             if x >= plot.left() - 0.5 {
-                painter.line_segment([Pos2::new(x, bar.bottom() - 7.0), Pos2::new(x, bar.bottom())], Stroke::new(1.0, LABEL));
+                painter.line_segment([Pos2::new(x, bar.bottom() - 7.0), Pos2::new(x, bar.bottom())], Stroke::new(1.0, THEME.label));
                 painter.text(
                     Pos2::new(x + 4.0, bar.center().y - 2.0),
                     Align2::LEFT_CENTER,
                     fmt_time((t * rate as f64) as usize, rate),
                     FontId::monospace(10.0),
-                    LABEL,
+                    THEME.label,
                 );
             }
             for k in 1..5 {
                 let xm = x_at(t + step * k as f64 / 5.0);
                 if xm >= plot.left() && xm <= plot.right() {
-                    painter.line_segment([Pos2::new(xm, bar.bottom() - 3.0), Pos2::new(xm, bar.bottom())], Stroke::new(1.0, GRID));
+                    painter.line_segment([Pos2::new(xm, bar.bottom() - 3.0), Pos2::new(xm, bar.bottom())], Stroke::new(1.0, THEME.grid));
                 }
             }
             t += step;
@@ -1704,7 +1722,7 @@ impl WaveEditor {
     fn overview(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let shared = self.shared.clone();
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 7.0, GRAPH);
+        painter.rect_filled(rect, 7.0, THEME.graph);
         let len = shared.lock().sample.len();
         let inner = rect.shrink2(Vec2::new(GUTTER - 4.0, 3.0));
         let cols = inner.width().max(1.0) as usize;
@@ -1714,10 +1732,10 @@ impl WaveEditor {
             self.overview.lanes = build_lanes(&p.sample, 0.0, len.max(1) as f64, cols);
             self.overview.key = key;
         }
-        painter.text(Pos2::new(rect.left() + 8.0, rect.center().y), Align2::LEFT_CENTER, "MAP", FontId::proportional(9.0), LABEL);
+        painter.text(Pos2::new(rect.left() + 8.0, rect.center().y), Align2::LEFT_CENTER, "MAP", FontId::proportional(9.0), THEME.label);
         let mid = inner.center().y;
         let half = inner.height() * 0.5;
-        painter.line_segment([Pos2::new(inner.left(), mid), Pos2::new(inner.right(), mid)], Stroke::new(1.0, GRID));
+        painter.line_segment([Pos2::new(inner.left(), mid), Pos2::new(inner.right(), mid)], Stroke::new(1.0, THEME.grid));
         if len > 0 {
             let lanes = &self.overview.lanes;
             for x in 0..cols {
@@ -1734,7 +1752,7 @@ impl WaveEditor {
                 painter.rect_filled(
                     Rect::from_min_max(Pos2::new(x_frac(a), inner.top()), Pos2::new(x_frac(b), inner.bottom())),
                     0.0,
-                    ACCENT.gamma_multiply(0.25),
+                    THEME.accent.gamma_multiply(0.25),
                 );
             }
             let head = (shared.play_pos.load(Ordering::Relaxed) as f32 / len as f32).clamp(0.0, 1.0);
@@ -1771,18 +1789,20 @@ impl WaveEditor {
             return;
         };
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 8.0, GRAPH);
+        painter.rect_filled(rect, 8.0, THEME.graph);
         let params = &*self.params;
         let setter = gui.param_setter();
         let plot = Rect::from_min_max(rect.min + Vec2::new(8.0, 24.0), rect.max - Vec2::new(8.0, 22.0));
         let y_of = |db: f32| plot.bottom() - ((db.clamp(METER_MIN, METER_MAX) - METER_MIN) / (METER_MAX - METER_MIN)) * plot.height();
-        painter.text(Pos2::new(rect.center().x, rect.top() + 7.0), Align2::CENTER_TOP, "INPUT", FontId::proportional(10.0), LABEL);
+        painter.text(Pos2::new(rect.center().x, rect.top() + 7.0), Align2::CENTER_TOP, "INPUT", FontId::proportional(10.0), THEME.label);
         for (i, peak) in self.meters[0].iter().enumerate() {
             let x = plot.left() + 4.0 + i as f32 * 16.0;
             let bar = Rect::from_min_max(Pos2::new(x, plot.top()), Pos2::new(x + 12.0, plot.bottom()));
             painter.rect_filled(bar, 3.0, Color32::from_rgb(22, 28, 36));
             // Green, then amber above -12 dB, then red above -3 dB.
-            for (lo, hi, colour) in [(METER_MIN, -12.0f32, LEVEL), (-12.0, -3.0, Color32::from_rgb(225, 190, 70)), (-3.0, METER_MAX, HOT)] {
+            for (lo, hi, colour) in
+                [(METER_MIN, -12.0f32, THEME.level), (-12.0, -3.0, Color32::from_rgb(225, 190, 70)), (-3.0, METER_MAX, THEME.clip)]
+            {
                 if *peak > lo {
                     let seg = Rect::from_min_max(Pos2::new(x, y_of(peak.min(hi))), Pos2::new(x + 12.0, y_of(lo)));
                     painter.rect_filled(seg, 0.0, colour);
@@ -1793,19 +1813,25 @@ impl WaveEditor {
                 Align2::CENTER_BOTTOM,
                 if i == 0 { "L" } else { "R" },
                 FontId::proportional(10.0),
-                LABEL,
+                THEME.label,
             );
         }
         for db in [0.0, -12.0, -24.0, -48.0] {
             let y = y_of(db);
-            painter.line_segment([Pos2::new(plot.left() + 38.0, y), Pos2::new(plot.right(), y)], Stroke::new(1.0, GRID));
-            painter.text(Pos2::new(plot.right(), y - 1.0), Align2::RIGHT_BOTTOM, format!("{db:.0}"), FontId::proportional(9.0), LABEL);
+            painter.line_segment([Pos2::new(plot.left() + 38.0, y), Pos2::new(plot.right(), y)], Stroke::new(1.0, THEME.grid));
+            painter.text(
+                Pos2::new(plot.right(), y - 1.0),
+                Align2::RIGHT_BOTTOM,
+                format!("{db:.0}"),
+                FontId::proportional(9.0),
+                THEME.label,
+            );
         }
         // The On input threshold: drag its line.
         let threshold = params.threshold.value();
         let ty = y_of(threshold);
         let on_input = params.start.value() == StartParam::OnInput;
-        let colour = if on_input { ACCENT } else { Color32::from_gray(95) };
+        let colour = if on_input { THEME.accent } else { Color32::from_gray(95) };
         painter.line_segment([Pos2::new(plot.left(), ty), Pos2::new(plot.right(), ty)], Stroke::new(1.5, colour));
         painter.add(Path::convex_polygon(
             vec![Pos2::new(plot.left() - 7.0, ty - 4.0), Pos2::new(plot.left() - 7.0, ty + 4.0), Pos2::new(plot.left() - 1.0, ty)],
@@ -1847,14 +1873,20 @@ impl WaveEditor {
         ];
         let mut x = rect.left() + 4.0;
         for (label, value) in fields {
-            let l = painter.layout_no_wrap(label.to_owned(), FontId::proportional(9.0), LABEL);
-            let v = painter.layout_no_wrap(value, FontId::monospace(11.0), TEXT);
+            let l = painter.layout_no_wrap(label.to_owned(), FontId::proportional(9.0), THEME.label);
+            let v = painter.layout_no_wrap(value, FontId::monospace(11.0), THEME.text);
             let (lw, vw) = (l.size().x, v.size().x);
-            painter.galley(Pos2::new(x, rect.center().y - l.size().y * 0.5), l, LABEL);
-            painter.galley(Pos2::new(x + lw + 5.0, rect.center().y - v.size().y * 0.5), v, TEXT);
+            painter.galley(Pos2::new(x, rect.center().y - l.size().y * 0.5), l, THEME.label);
+            painter.galley(Pos2::new(x + lw + 5.0, rect.center().y - v.size().y * 0.5), v, THEME.text);
             x += lw + vw + 22.0;
         }
-        painter.text(rect.right_center() - Vec2::new(4.0, 0.0), Align2::RIGHT_CENTER, &self.status, FontId::proportional(12.0), ACCENT);
+        painter.text(
+            rect.right_center() - Vec2::new(4.0, 0.0),
+            Align2::RIGHT_CENTER,
+            &self.status,
+            FontId::proportional(12.0),
+            THEME.accent,
+        );
     }
 }
 
@@ -1869,6 +1901,7 @@ fn start_name(s: StartParam) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use look::headless::Headless;
 
     fn markers(positions: &[usize]) -> Vec<Marker> {
         let mut m = Vec::new();
@@ -1955,5 +1988,23 @@ mod tests {
         assert_eq!(fmt_hz(1000.0), "1 kHz");
         assert_eq!(fmt_hz(500.0), "500 Hz");
         assert!(freq_ticks(true, 30.0, 11_025.0).iter().all(|t| t.1 != "20 kHz"));
+    }
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "wave-editor-smallest"), (WINDOW_SIZE, "wave-editor")] {
+            let plugin = crate::OpenWaveEditor::default();
+            let mut editor = WaveEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            apply_style(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["File", "Dual", "Fit", "Play or pause", "Apply", "Natural"] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
 }

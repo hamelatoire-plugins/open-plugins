@@ -20,49 +20,95 @@ pub const PRESETS: [Preset; 5] = [
         name: "Warm Bus",
         description: "A British console's glue: a low-end bump, a soft top and a gentle compressor",
         values: &[
-            ("eq_on", 1.0), ("lf_gain", 2.0), ("lmf_freq", 300.0), ("lmf_gain", -1.5), ("hf_gain", 1.0),
-            ("comp_on", 1.0), ("comp_threshold", -16.0), ("comp_ratio", 2.5),
-            ("colour_on", 1.0), ("colour", 1.0), ("colour_amount", 0.4),
+            ("eq_on", 1.0),
+            ("lf_gain", 2.0),
+            ("lmf_freq", 300.0),
+            ("lmf_gain", -1.5),
+            ("hf_gain", 1.0),
+            ("comp_on", 1.0),
+            ("comp_threshold", -16.0),
+            ("comp_ratio", 2.5),
+            ("colour_on", 1.0),
+            ("colour", 1.0),
+            ("colour_amount", 0.4),
         ],
     },
     Preset {
         name: "Bright Air",
         description: "A modern desk's sheen: a lifted top, a tighter low end and a light squeeze",
         values: &[
-            ("filters_on", 1.0), ("hpf_freq", 100.0), ("lpf_freq", 18_000.0),
-            ("eq_on", 1.0), ("lf_gain", -1.0), ("hf_freq", 10_000.0), ("hf_gain", 3.5),
-            ("comp_on", 1.0), ("comp_threshold", -20.0), ("comp_ratio", 2.0),
-            ("colour_on", 1.0), ("colour", 3.0), ("colour_amount", 0.3),
+            ("filters_on", 1.0),
+            ("hpf_freq", 100.0),
+            ("lpf_freq", 18_000.0),
+            ("eq_on", 1.0),
+            ("lf_gain", -1.0),
+            ("hf_freq", 10_000.0),
+            ("hf_gain", 3.5),
+            ("comp_on", 1.0),
+            ("comp_threshold", -20.0),
+            ("comp_ratio", 2.0),
+            ("colour_on", 1.0),
+            ("colour", 3.0),
+            ("colour_amount", 0.3),
         ],
     },
     Preset {
         name: "Smooth Vocal",
         description: "A warm valve chain for a voice: less mud, a little presence and steady levels",
         values: &[
-            ("filters_on", 1.0), ("hpf_freq", 90.0),
-            ("eq_on", 1.0), ("lmf_freq", 300.0), ("lmf_gain", -2.5), ("hmf_freq", 3_500.0), ("hmf_gain", 2.0), ("hf_freq", 9_000.0), ("hf_gain", 2.0),
-            ("comp_on", 1.0), ("comp_threshold", -22.0), ("comp_ratio", 3.0),
-            ("colour_on", 1.0), ("colour", 4.0), ("colour_amount", 0.35),
+            ("filters_on", 1.0),
+            ("hpf_freq", 90.0),
+            ("eq_on", 1.0),
+            ("lmf_freq", 300.0),
+            ("lmf_gain", -2.5),
+            ("hmf_freq", 3_500.0),
+            ("hmf_gain", 2.0),
+            ("hf_freq", 9_000.0),
+            ("hf_gain", 2.0),
+            ("comp_on", 1.0),
+            ("comp_threshold", -22.0),
+            ("comp_ratio", 3.0),
+            ("colour_on", 1.0),
+            ("colour", 4.0),
+            ("colour_amount", 0.35),
         ],
     },
     Preset {
         name: "Tape Glue",
         description: "Tape on the mix bus: soft compression, a little warmth and the top rolled off",
         values: &[
-            ("filters_on", 1.0), ("lpf_freq", 14_000.0),
-            ("eq_on", 1.0), ("lf_gain", 1.0), ("hf_freq", 7_000.0), ("hf_gain", -1.0),
-            ("comp_on", 1.0), ("comp_threshold", -14.0), ("comp_ratio", 2.0),
-            ("colour_on", 1.0), ("colour", 5.0), ("colour_amount", 0.6),
+            ("filters_on", 1.0),
+            ("lpf_freq", 14_000.0),
+            ("eq_on", 1.0),
+            ("lf_gain", 1.0),
+            ("hf_freq", 7_000.0),
+            ("hf_gain", -1.0),
+            ("comp_on", 1.0),
+            ("comp_threshold", -14.0),
+            ("comp_ratio", 2.0),
+            ("colour_on", 1.0),
+            ("colour", 5.0),
+            ("colour_amount", 0.6),
         ],
     },
     Preset {
         name: "Telephone",
         description: "A narrow, boxy line: band-limited, mid-forward and driven through an American desk",
         values: &[
-            ("filters_on", 1.0), ("hpf_freq", 400.0), ("lpf_freq", 3_400.0),
-            ("eq_on", 1.0), ("lf_gain", -6.0), ("lmf_freq", 1_200.0), ("lmf_gain", 3.0), ("hf_gain", -4.0),
-            ("comp_on", 1.0), ("comp_threshold", -20.0), ("comp_ratio", 4.0),
-            ("colour_on", 1.0), ("colour", 2.0), ("colour_amount", 0.7),
+            ("filters_on", 1.0),
+            ("hpf_freq", 400.0),
+            ("lpf_freq", 3_400.0),
+            ("eq_on", 1.0),
+            ("lf_gain", -6.0),
+            ("lmf_freq", 1_200.0),
+            ("lmf_gain", 3.0),
+            ("hf_gain", -4.0),
+            ("comp_on", 1.0),
+            ("comp_threshold", -20.0),
+            ("comp_ratio", 4.0),
+            ("colour_on", 1.0),
+            ("colour", 2.0),
+            ("colour_amount", 0.7),
         ],
     },
 ];
@@ -94,9 +140,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.

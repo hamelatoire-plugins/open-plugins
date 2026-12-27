@@ -47,11 +47,7 @@ pub struct Arpeggiator {
 
 impl Default for Arpeggiator {
     fn default() -> Self {
-        Self {
-            params: Arc::new(ArpeggiatorParams::default()),
-            held: [0; MAX_NOTES],
-            held_len: 0,
-        }
+        Self { params: Arc::new(ArpeggiatorParams::default()), held: [0; MAX_NOTES], held_len: 0 }
     }
 }
 
@@ -85,11 +81,7 @@ impl Plugin for Arpeggiator {
     // A MIDI effect, as in Open Step Sequencer (its ADR 0006): a silent stereo output first,
     // then no audio at all for hosts that allow it.
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        AudioIOLayout {
-            main_input_channels: None,
-            main_output_channels: NonZeroU32::new(2),
-            ..AudioIOLayout::const_default()
-        },
+        AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() },
         AudioIOLayout::const_default(),
     ];
 
@@ -109,28 +101,17 @@ impl Plugin for Arpeggiator {
         self.held_len = 0;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         for channel in buffer.as_slice() {
             channel.fill(0.0);
         }
         // Skeleton: track the held keys. The arpeggio's own note-ons and note-offs come next.
         while let Some(event) = context.next_event() {
             match event {
-                NoteEvent::NoteOn {
-                    channel: Channel::Number(_),
-                    key: Key::Number(n),
-                    velocity,
-                    ..
-                } if velocity > 0.0 && n < 128 => self.press(n),
-                NoteEvent::NoteOff {
-                    key: Key::Number(n),
-                    ..
-                } if n < 128 => self.release(n),
+                NoteEvent::NoteOn { channel: Channel::Number(_), key: Key::Number(n), velocity, .. } if velocity > 0.0 && n < 128 => {
+                    self.press(n)
+                }
+                NoteEvent::NoteOff { key: Key::Number(n), .. } if n < 128 => self.release(n),
                 _ => {}
             }
         }
@@ -140,20 +121,15 @@ impl Plugin for Arpeggiator {
 
 impl ClapPlugin for Arpeggiator {
     const CLAP_ID: &'static str = "com.hamelatoire.open-arpeggiator";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A free MIDI arpeggiator synced to the host");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A free MIDI arpeggiator synced to the host");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::NoteEffect,
-        ClapFeature::Utility,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::NoteEffect, ClapFeature::Utility];
 }
 
 impl Vst3Plugin for Arpeggiator {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireArpeg";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(Arpeggiator);

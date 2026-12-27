@@ -20,6 +20,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/presets.rs`: the factory presets and the menu's matching (ADR 0011). A preset sets every parameter but Output; add new ones at the end.
 - `crates/presets`: user presets as JSON files in the Documents folder (ADR 0014).
 - `src/lib.rs`: parameters, the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `VibratoParams::hidden_changes`.
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows installer (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 
 ## Rules the code depends on

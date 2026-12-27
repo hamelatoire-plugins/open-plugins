@@ -56,16 +56,8 @@ pub const PRESETS: [Preset; 11] = [
         description: "A soft, wavering octave up behind the original, for pads and guitars",
         values: &[("pitch", 12.0), ("grain", 140.0), ("jitter", 0.5), ("correlate", 0.0), ("mix", 0.35)],
     },
-    Preset {
-        name: "Tiny Voice",
-        description: "A small, high voice a major sixth up",
-        values: &[("pitch", 9.0), ("grain", 30.0)],
-    },
-    Preset {
-        name: "Giant Voice",
-        description: "A huge, slow voice almost an octave down",
-        values: &[("pitch", -9.0), ("grain", 110.0)],
-    },
+    Preset { name: "Tiny Voice", description: "A small, high voice a major sixth up", values: &[("pitch", 9.0), ("grain", 30.0)] },
+    Preset { name: "Giant Voice", description: "A huge, slow voice almost an octave down", values: &[("pitch", -9.0), ("grain", 110.0)] },
     Preset {
         name: "Glitch Grains",
         description: "Tiny grains scattered at random, a fourth up: stuttery and broken",
@@ -97,9 +89,10 @@ impl Preset {
 
     /// Whether every parameter matches this preset.
     pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
+        params
+            .param_map()
+            .into_iter()
+            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
     }
 
     /// Sets every parameter through the host, as one gesture per parameter.
@@ -150,16 +143,9 @@ mod tests {
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!KEPT.contains(&id), "{}: sets {id}, which presets keep", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
         let mut names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
@@ -190,11 +176,8 @@ mod tests {
         for preset in &PRESETS {
             let params = PitchShifterParams::default();
             load(&params, preset);
-            let settings = Settings {
-                ratio: ratio_of(params.knob_shift()),
-                jitter: params.jitter.value(),
-                correlate: params.correlate.value(),
-            };
+            let settings =
+                Settings { ratio: ratio_of(params.knob_shift()), jitter: params.jitter.value(), correlate: params.correlate.value() };
             let mut shifter = Shifter::new(SR, params.grain.value());
             let (mut wet, mut dry) = ([0.0; 2], [0.0; 2]);
             let mut energy = 0.0;

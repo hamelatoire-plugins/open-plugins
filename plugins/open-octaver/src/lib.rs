@@ -47,13 +47,7 @@ impl Default for OctaverParams {
 
 impl OctaverParams {
     pub fn settings(&self) -> OctSettings {
-        OctSettings {
-            on: self.on.value(),
-            sub: self.sub.value(),
-            dry: self.dry.value(),
-            up: self.up.value(),
-            sub2: self.sub2.value(),
-        }
+        OctSettings { on: self.on.value(), sub: self.sub.value(), dry: self.dry.value(), up: self.up.value(), sub2: self.sub2.value() }
     }
 }
 
@@ -118,12 +112,7 @@ impl Plugin for Octaver {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -196,7 +185,9 @@ mod tests {
             .map(|i| {
                 let t = i as f32 / SR;
                 let env = (-t / tau).exp();
-                hzs.iter().map(|&hz| 0.2 * env * ((TAU * hz * t).sin() + 0.5 * (TAU * 2.0 * hz * t).sin() + 0.3 * (TAU * 3.0 * hz * t).sin())).sum()
+                hzs.iter()
+                    .map(|&hz| 0.2 * env * ((TAU * hz * t).sin() + 0.5 * (TAU * 2.0 * hz * t).sin() + 0.3 * (TAU * 3.0 * hz * t).sin()))
+                    .sum()
             })
             .collect()
     }

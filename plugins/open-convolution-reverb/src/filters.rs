@@ -28,13 +28,7 @@ impl Coefficients {
         }
         let (cos, alpha) = Self::prewarp(hz, sample_rate);
         let a0 = 1.0 + alpha;
-        Self {
-            b0: (1.0 + cos) / 2.0 / a0,
-            b1: -(1.0 + cos) / a0,
-            b2: (1.0 + cos) / 2.0 / a0,
-            a1: -2.0 * cos / a0,
-            a2: (1.0 - alpha) / a0,
-        }
+        Self { b0: (1.0 + cos) / 2.0 / a0, b1: -(1.0 + cos) / a0, b2: (1.0 + cos) / 2.0 / a0, a1: -2.0 * cos / a0, a2: (1.0 - alpha) / a0 }
     }
 
     /// High cut at `hz`, or nothing at the top of its range, where it reads "Off".
@@ -44,13 +38,7 @@ impl Coefficients {
         }
         let (cos, alpha) = Self::prewarp(hz.min(sample_rate * 0.45), sample_rate);
         let a0 = 1.0 + alpha;
-        Self {
-            b0: (1.0 - cos) / 2.0 / a0,
-            b1: (1.0 - cos) / a0,
-            b2: (1.0 - cos) / 2.0 / a0,
-            a1: -2.0 * cos / a0,
-            a2: (1.0 - alpha) / a0,
-        }
+        Self { b0: (1.0 - cos) / 2.0 / a0, b1: (1.0 - cos) / a0, b2: (1.0 - cos) / 2.0 / a0, a1: -2.0 * cos / a0, a2: (1.0 - alpha) / a0 }
     }
 
     fn prewarp(hz: f32, sample_rate: f32) -> (f32, f32) {

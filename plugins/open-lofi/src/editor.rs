@@ -1,7 +1,8 @@
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
-use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape as Path, Stroke, Vec2, WidgetInfo};
+use look::{choice, mix, panel, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -10,20 +11,13 @@ use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
-const BACKGROUND: Color32 = Color32::from_rgb(24, 21, 19);
-const PANEL: Color32 = Color32::from_rgb(38, 33, 29);
-const PANEL_OFF: Color32 = Color32::from_rgb(30, 27, 24);
-const GRAPH: Color32 = Color32::from_rgb(17, 15, 13);
-const GRID: Color32 = Color32::from_rgb(62, 55, 48);
-const LABEL: Color32 = Color32::from_rgb(160, 146, 128);
-const TEXT: Color32 = Color32::from_gray(225);
-const ACCENT: Color32 = Color32::from_rgb(232, 168, 92);
-const NEGATIVE: Color32 = Color32::from_rgb(120, 180, 200);
-const LEVEL: Color32 = Color32::from_rgb(150, 200, 110);
-const HOT: Color32 = Color32::from_rgb(235, 80, 70);
-const DIM: Color32 = Color32::from_gray(85);
+/// The family's look, in the plugin's own accent (ADR 0018 at the root).
+const THEME: Theme = Theme::new(Color32::from_rgb(232, 168, 92)).with_negative(Color32::from_rgb(120, 180, 200));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-lofi", name: "OpenLofi", version: env!("CARGO_PKG_VERSION") };
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1040.0, 600.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 580.0);
@@ -43,13 +37,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<LofiParams>, share
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        LofiEditor {
-            presets: PresetMenu::new(OpenLofi::NAME, OpenLofi::CLAP_ID, &KEPT, params.user_preset.clone()),
-            params,
-            shared,
-            gui: None,
-            meters: Meters::default(),
-        },
+        LofiEditor::new(params, shared),
     )
 }
 
@@ -83,6 +71,8 @@ pub struct LofiEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     meters: Meters,
     /// The preset menu, with the user presets (ADR 0016).
     presets: PresetMenu,
@@ -95,12 +85,10 @@ impl NiceEguiApp for LofiEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -110,6 +98,24 @@ impl NiceEguiApp for LofiEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl LofiEditor {
+    fn new(params: Arc<LofiParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            presets: PresetMenu::new(OpenLofi::NAME, OpenLofi::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: None,
+            updates: Updates::new(PRODUCT),
+            meters: Meters::default(),
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -121,7 +127,7 @@ impl NiceEguiApp for LofiEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, params, shared, &mut self.presets);
+                top_bar(ui, gui, params, shared, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -149,26 +155,21 @@ impl NiceEguiApp for LofiEditor {
     }
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Shared, presets: &mut PresetMenu, updates: &mut Updates) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN LO-FI").size(17.0).strong().color(TEXT));
+        title(ui, &THEME, "OPEN LO-FI");
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(LABEL));
+        ui.label(RichText::new("PRESET").color(THEME.label));
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency = shared.latency.load(Ordering::Relaxed);
             let sr = shared.sample_rate.load(Ordering::Relaxed).max(1.0);
-            ui.label(RichText::new(format!("latency {:.1} ms", latency as f32 * 1000.0 / sr)).color(DIM)).on_hover_text(
+            ui.label(RichText::new(format!("latency {:.1} ms", latency as f32 * 1000.0 / sr)).color(THEME.dim)).on_hover_text(
                 "The wobble's still delay plus the oversampling. The host makes up for it, and the dry signal is delayed to match",
             );
         });
@@ -177,24 +178,28 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Sh
 
 /// A module's panel: its background, its switch and name in the header, and the knob cells.
 /// Returns whether the module is on.
-fn panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, title: &str, hover: &str, on: &BoolParam, fade: f32) -> bool {
+fn module_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, title: &str, hover: &str, on: &BoolParam, fade: f32) -> bool {
     let enabled = on.value();
-    ui.painter().rect_filled(rect, 6.0, if enabled { PANEL } else { PANEL_OFF });
+    ui.painter().rect_filled(rect, 6.0, if enabled { THEME.panel } else { mix(THEME.background, THEME.panel, 0.4) });
     let switch = Rect::from_min_size(rect.left_top() + Vec2::new(10.0, 8.0), Vec2::new(140.0, 20.0));
     let id = ui.scope_id().with(title);
     let response = ui.interact(switch, id, Sense::click()).on_hover_text(hover);
     if response.clicked() {
         set(setter, on, !enabled);
     }
+    response.widget_info(|| WidgetInfo::selected(Role::Button, true, enabled, title));
+    if response.has_focus() {
+        ui.painter().rect_stroke(switch, 4.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
+    }
     let led = switch.left_center() + Vec2::new(7.0, 0.0);
-    ui.painter().circle_filled(led, 6.0, GRAPH);
-    ui.painter().circle_filled(led, 4.5, DIM.lerp_to_gamma(ACCENT, fade));
+    ui.painter().circle_filled(led, 6.0, THEME.graph);
+    ui.painter().circle_filled(led, 4.5, mix(THEME.off, THEME.accent, fade));
     ui.painter().text(
         led + Vec2::new(14.0, 0.0),
         Align2::LEFT_CENTER,
         title,
         FontId::proportional(13.0),
-        if enabled { TEXT } else { LABEL },
+        if enabled { THEME.text } else { THEME.label },
     );
     enabled
 }
@@ -210,57 +215,54 @@ fn fade(shared: &Shared, module: usize) -> f32 {
 }
 
 fn wobble_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = panel(ui, setter, rect, "WOBBLE", "Tape wow and flutter: the pitch drifts and warbles", &params.wobble_on, fade(shared, 0));
-    knob(
+    let on =
+        module_panel(ui, setter, rect, "WOBBLE", "Tape wow and flutter: the pitch drifts and warbles", &params.wobble_on, fade(shared, 0));
+    Knob::new(&params.wobble_amount, "AMOUNT").hover("How far the wobble moves the pitch. Scaled by the Lo-fi macro").active(on).show(
         ui,
         setter,
-        &params.wobble_amount,
-        "AMOUNT",
-        "How far the wobble moves the pitch. Scaled by the Lo-fi macro",
-        on,
-        0.0,
+        &THEME,
         knob_area(rect, 0, 3, 0),
     );
-    knob(ui, setter, &params.wow, "WOW", "A slow, wide pitch sway, like an off-centre reel", on, 0.0, knob_area(rect, 1, 3, 0));
-    knob(ui, setter, &params.flutter, "FLUTTER", "A fast, fine warble, like a worn capstan", on, 0.0, knob_area(rect, 2, 3, 0));
-    knob(
+    Knob::new(&params.wow, "WOW").hover("A slow, wide pitch sway, like an off-centre reel").active(on).show(
         ui,
         setter,
-        &params.drift,
-        "DRIFT",
-        "A random wander on top, which also makes the wow's speed unsteady",
-        on,
-        0.0,
+        &THEME,
+        knob_area(rect, 1, 3, 0),
+    );
+    Knob::new(&params.flutter, "FLUTTER").hover("A fast, fine warble, like a worn capstan").active(on).show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(rect, 2, 3, 0),
+    );
+    Knob::new(&params.drift, "DRIFT").hover("A random wander on top, which also makes the wow's speed unsteady").active(on).show(
+        ui,
+        setter,
+        &THEME,
         knob_area(rect, 0, 3, 1),
     );
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
-    knob(
-        ui,
-        setter,
-        &params.wobble_stereo,
-        "STEREO",
-        "How differently the left and right channels wobble. 0% moves them together",
-        on && stereo,
-        0.0,
-        knob_area(rect, 1, 3, 1),
-    );
+    Knob::new(&params.wobble_stereo, "STEREO")
+        .hover("How differently the left and right channels wobble. 0% moves them together")
+        .active(on && stereo)
+        .show(ui, setter, &THEME, knob_area(rect, 1, 3, 1));
 
     // Where each channel's pitch sits in the wobble's range.
     let area = knob_area(rect, 2, 3, 1).shrink2(Vec2::new(10.0, 6.0));
     let painter = ui.painter();
-    painter.rect_filled(area, 4.0, GRAPH);
-    painter.line_segment([area.center_top(), area.center_bottom()], Stroke::new(1.0, GRID));
+    painter.rect_filled(area, 4.0, THEME.graph);
+    painter.line_segment([area.center_top(), area.center_bottom()], Stroke::new(1.0, THEME.grid));
     let ms = shared.wobble_ms.each_ref().map(|a| a.load(Ordering::Relaxed));
     for (c, ms) in ms.iter().enumerate().take(if stereo { 2 } else { 1 }) {
         let x = area.center().x + (ms / MAX_EXCURSION_MS).clamp(-1.0, 1.0) * area.width() * 0.5;
         let y = area.top() + area.height() * (0.35 + 0.3 * c as f32);
-        painter.circle_filled(Pos2::new(x, y), 4.0, if on { ACCENT.gamma_multiply(1.0 - 0.4 * c as f32) } else { DIM });
+        painter.circle_filled(Pos2::new(x, y), 4.0, if on { THEME.accent.gamma_multiply(1.0 - 0.4 * c as f32) } else { THEME.dim });
     }
-    painter.text(area.center_bottom() + Vec2::new(0.0, -2.0), Align2::CENTER_BOTTOM, "delay", FontId::proportional(10.0), DIM);
+    painter.text(area.center_bottom() + Vec2::new(0.0, -2.0), Align2::CENTER_BOTTOM, "delay", FontId::proportional(10.0), THEME.dim);
 }
 
 fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = panel(
+    let on = module_panel(
         ui,
         setter,
         rect,
@@ -269,31 +271,23 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         &params.saturate_on,
         fade(shared, 1),
     );
-    knob(
+    Knob::new(&params.saturate_amount, "AMOUNT").hover("How much of the saturated sound. Scaled by the Lo-fi macro").active(on).show(
         ui,
         setter,
-        &params.saturate_amount,
-        "AMOUNT",
-        "How much of the saturated sound. Scaled by the Lo-fi macro",
-        on,
-        0.0,
+        &THEME,
         knob_area(rect, 0, 3, 0),
     );
-    knob(
+    Knob::new(&params.drive, "DRIVE").hover("How hard the signal hits the tape. The level is kept about the same").active(on).show(
         ui,
         setter,
-        &params.drive,
-        "DRIVE",
-        "How hard the signal hits the tape. The level is kept about the same",
-        on,
-        0.0,
+        &THEME,
         knob_area(rect, 1, 3, 0),
     );
 
     // The curve at the current drive.
     let area = knob_area(rect, 2, 3, 0).shrink2(Vec2::new(8.0, 4.0));
     let painter = ui.painter();
-    painter.rect_filled(area, 4.0, GRAPH);
+    painter.rect_filled(area, 4.0, THEME.graph);
     let drive = 10f32.powf(params.drive.value() / 20.0);
     let amount = (params.saturate_amount.value() * params.lofi.value()).clamp(0.0, 1.0);
     let points: Vec<Pos2> = (0..=60)
@@ -303,23 +297,25 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
             Pos2::new(area.center().x + x * area.width() * 0.45, area.center().y - y.clamp(-1.0, 1.0) * area.height() * 0.45)
         })
         .collect();
-    painter.line_segment([area.left_bottom(), area.right_top()], Stroke::new(1.0, GRID));
-    painter.add(Path::line(points, Stroke::new(2.0, if on { ACCENT } else { DIM })));
+    painter.line_segment([area.left_bottom(), area.right_top()], Stroke::new(1.0, THEME.grid));
+    painter.add(Path::line(points, Stroke::new(2.0, if on { THEME.accent } else { THEME.dim })));
 
     let row = knob_area(rect, 0, 1, 1);
     let mut child = ui.new_child(
         egui::UiBuilder::new().max_rect(Rect::from_min_size(row.min + Vec2::new(10.0, 10.0), Vec2::new(row.width() - 20.0, 60.0))),
     );
-    child.label(RichText::new("OVERSAMPLING").size(11.0).color(LABEL));
+    child.label(RichText::new("OVERSAMPLING").size(11.0).color(THEME.label));
     child.horizontal(|ui| {
         let current = params.oversampling.value();
         for (value, text) in [(OversamplingParam::X1, "OFF"), (OversamplingParam::X2, "2x"), (OversamplingParam::X4, "4x")] {
-            if ui
-                .add_sized([54.0, 22.0], egui::Button::selectable(current == value, text))
-                .on_hover_text(
-                    "Runs the saturation at a higher rate so its harmonics don't fold back. Higher is cleaner but adds latency and CPU",
-                )
-                .clicked()
+            if choice(
+                ui,
+                current == value,
+                text,
+                "Runs the saturation at a higher rate so its harmonics don't fold back. Higher is cleaner but adds latency and CPU",
+                54.0,
+            )
+            .clicked()
                 && current != value
             {
                 set(setter, &params.oversampling, value);
@@ -329,7 +325,7 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
 }
 
 fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = panel(
+    let on = module_panel(
         ui,
         setter,
         rect,
@@ -338,32 +334,27 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
         &params.degrade_on,
         fade(shared, 2),
     );
-    knob(
+    Knob::new(&params.degrade_amount, "AMOUNT")
+        .hover("Slides from clean (24 bits at the host's rate) to the knobs' settings. Scaled by the Lo-fi macro")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 0, 3, 0));
+    Knob::new(&params.bits, "BITS").hover("The bit depth at full amount. Fewer bits, more grit").active(on).show(
         ui,
         setter,
-        &params.degrade_amount,
-        "AMOUNT",
-        "Slides from clean (24 bits at the host's rate) to the knobs' settings. Scaled by the Lo-fi macro",
-        on,
-        0.0,
-        knob_area(rect, 0, 3, 0),
+        &THEME,
+        knob_area(rect, 1, 3, 0),
     );
-    knob(ui, setter, &params.bits, "BITS", "The bit depth at full amount. Fewer bits, more grit", on, 0.0, knob_area(rect, 1, 3, 0));
-    knob(
+    Knob::new(&params.rate, "RATE").hover("The sample rate at full amount. Lower rates alias, folding highs back down").active(on).show(
         ui,
         setter,
-        &params.rate,
-        "RATE",
-        "The sample rate at full amount. Lower rates alias, folding highs back down",
-        on,
-        0.0,
+        &THEME,
         knob_area(rect, 2, 3, 0),
     );
 
     // A staircase of the effective bits and rate.
     let area = knob_area(rect, 0, 1, 1).shrink2(Vec2::new(10.0, 8.0));
     let painter = ui.painter();
-    painter.rect_filled(area, 4.0, GRAPH);
+    painter.rect_filled(area, 4.0, THEME.graph);
     let s = params.settings().degrade;
     let sr = shared.sample_rate.load(Ordering::Relaxed).max(1.0);
     let ratio = s.effective_ratio(sr) as f32;
@@ -378,32 +369,38 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
         let q = (v * steps).round() / steps;
         points.push(Pos2::new(area.left() + area.width() * i as f32 / n as f32, area.center().y - q * area.height() * 0.4));
     }
-    painter.add(Path::line(points, Stroke::new(1.5, if on { ACCENT } else { DIM })));
+    painter.add(Path::line(points, Stroke::new(1.5, if on { THEME.accent } else { THEME.dim })));
     painter.text(
         area.right_top() + Vec2::new(-6.0, 4.0),
         Align2::RIGHT_TOP,
         format!("{bits:.1} bit  {}", crate::hz_to_string(sr * ratio)),
         FontId::proportional(10.0),
-        LABEL,
+        THEME.label,
     );
 }
 
 fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = panel(ui, setter, rect, "NOISE", "Vinyl crackle and pops, tape hiss and mains hum", &params.noise_on, fade(shared, 3));
-    knob(
+    let on = module_panel(ui, setter, rect, "NOISE", "Vinyl crackle and pops, tape hiss and mains hum", &params.noise_on, fade(shared, 3));
+    Knob::new(&params.noise_amount, "AMOUNT").hover("The level of all the noise. Scaled by the Lo-fi macro").active(on).show(
         ui,
         setter,
-        &params.noise_amount,
-        "AMOUNT",
-        "The level of all the noise. Scaled by the Lo-fi macro",
-        on,
-        0.0,
+        &THEME,
         knob_area(rect, 0, 3, 0),
     );
-    knob(ui, setter, &params.density, "DENSITY", "How many crackles and pops", on, 0.0, knob_area(rect, 1, 3, 0));
-    knob(ui, setter, &params.crackle, "CRACKLE", "How loud the crackles and pops are", on, 0.0, knob_area(rect, 2, 3, 0));
-    knob(ui, setter, &params.hiss, "HISS", "Tape hiss", on, 0.0, knob_area(rect, 0, 3, 1));
-    knob(ui, setter, &params.hum, "HUM", "Mains hum, with its buzzing harmonics", on, 0.0, knob_area(rect, 1, 3, 1));
+    Knob::new(&params.density, "DENSITY").hover("How many crackles and pops").active(on).show(ui, setter, &THEME, knob_area(rect, 1, 3, 0));
+    Knob::new(&params.crackle, "CRACKLE").hover("How loud the crackles and pops are").active(on).show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(rect, 2, 3, 0),
+    );
+    Knob::new(&params.hiss, "HISS").hover("Tape hiss").active(on).show(ui, setter, &THEME, knob_area(rect, 0, 3, 1));
+    Knob::new(&params.hum, "HUM").hover("Mains hum, with its buzzing harmonics").active(on).show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(rect, 1, 3, 1),
+    );
 
     let area = knob_area(rect, 2, 3, 1).shrink2(Vec2::new(4.0, 0.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
@@ -412,10 +409,14 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
     child.horizontal(|ui| {
         let mains = params.mains.value();
         for (value, text) in [(MainsParam::Hz50, "50"), (MainsParam::Hz60, "60")] {
-            if ui
-                .add_sized([(w - 4.0) / 2.0, 22.0], egui::Button::selectable(mains == value, text))
-                .on_hover_text("The hum's frequency: 50 Hz mains (Europe, most of the world) or 60 Hz (the Americas)")
-                .clicked()
+            if choice(
+                ui,
+                mains == value,
+                text,
+                "The hum's frequency: 50 Hz mains (Europe, most of the world) or 60 Hz (the Americas)",
+                (w - 4.0) / 2.0,
+            )
+            .clicked()
                 && mains != value
             {
                 set(setter, &params.mains, value);
@@ -423,23 +424,27 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
         }
     });
     let follow = params.follow.value();
-    if child
-        .add_sized([w, 22.0], egui::Button::selectable(follow, "FOLLOW"))
-        .on_hover_text("On: the noise rises and falls with the input's level, and stops in the gaps. Off: it plays all the time")
-        .clicked()
+    if choice(
+        &mut child,
+        follow,
+        "FOLLOW",
+        "On: the noise rises and falls with the input's level, and stops in the gaps. Off: it plays all the time",
+        w,
+    )
+    .clicked()
     {
         set(setter, &params.follow, !follow);
     }
     if follow {
         let gain = shared.noise_follow.load(Ordering::Relaxed);
         let bar = child.allocate_space(Vec2::new(w, 6.0)).1;
-        child.painter().rect_filled(bar, 2.0, GRAPH);
-        child.painter().rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * gain, bar.height())), 2.0, ACCENT);
+        child.painter().rect_filled(bar, 2.0, THEME.graph);
+        child.painter().rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * gain, bar.height())), 2.0, THEME.accent);
     }
 }
 
 fn tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = panel(
+    let on = module_panel(
         ui,
         setter,
         rect,
@@ -448,46 +453,36 @@ fn tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lofi
         &params.tone_on,
         fade(shared, 4),
     );
-    knob(
+    Knob::new(&params.tone_amount, "AMOUNT")
+        .hover("Slides the cuts from full range to the knobs, and the tilt from flat. Scaled by the Lo-fi macro")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 0, 4, 0));
+    Knob::new(&params.low_cut, "LOW CUT").hover("Takes out the lows below this, at 24 dB per octave").active(on).show(
         ui,
         setter,
-        &params.tone_amount,
-        "AMOUNT",
-        "Slides the cuts from full range to the knobs, and the tilt from flat. Scaled by the Lo-fi macro",
-        on,
-        0.0,
-        knob_area(rect, 0, 4, 0),
+        &THEME,
+        knob_area(rect, 1, 4, 0),
     );
-    knob(ui, setter, &params.low_cut, "LOW CUT", "Takes out the lows below this, at 24 dB per octave", on, 0.0, knob_area(rect, 1, 4, 0));
-    knob(
+    Knob::new(&params.high_cut, "HIGH CUT").hover("Takes out the highs above this, at 24 dB per octave").active(on).show(
         ui,
         setter,
-        &params.high_cut,
-        "HIGH CUT",
-        "Takes out the highs above this, at 24 dB per octave",
-        on,
-        0.0,
+        &THEME,
         knob_area(rect, 2, 4, 0),
     );
-    let zero = params.tilt.preview_normalized(0.0);
-    knob(
+    Knob::new(&params.tilt, "TILT").hover("Darker (negative) or brighter (positive), pivoting at 1 kHz").origin(0.0).active(on).show(
         ui,
         setter,
-        &params.tilt,
-        "TILT",
-        "Darker (negative) or brighter (positive), pivoting at 1 kHz",
-        on,
-        zero,
+        &THEME,
         knob_area(rect, 3, 4, 0),
     );
 
     // The band on a log axis from 20 Hz to 20 kHz.
     let area = knob_area(rect, 0, 1, 1).shrink2(Vec2::new(10.0, 8.0));
     let painter = ui.painter();
-    painter.rect_filled(area, 4.0, GRAPH);
+    painter.rect_filled(area, 4.0, THEME.graph);
     let x_of = |hz: f32| area.left() + (hz / 20.0).log10() / 3.0 * area.width();
     for hz in [100.0, 1_000.0, 10_000.0] {
-        painter.line_segment([Pos2::new(x_of(hz), area.top()), Pos2::new(x_of(hz), area.bottom())], Stroke::new(1.0, GRID));
+        painter.line_segment([Pos2::new(x_of(hz), area.top()), Pos2::new(x_of(hz), area.bottom())], Stroke::new(1.0, THEME.grid));
     }
     let (low, high, tilt) = params.settings().tone.effective();
     let points: Vec<Pos2> = (0..=120)
@@ -499,27 +494,33 @@ fn tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lofi
             Pos2::new(x_of(hz), area.top() + 6.0 + (-db / 30.0).clamp(0.0, 1.0) * (area.height() - 12.0))
         })
         .collect();
-    painter.add(Path::line(points, Stroke::new(2.0, if on { ACCENT } else { DIM })));
+    painter.add(Path::line(points, Stroke::new(2.0, if on { THEME.accent } else { THEME.dim })));
 }
 
 fn space_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = panel(ui, setter, rect, "SPACE", "A small, dark room added on top", &params.space_on, fade(shared, 5));
-    knob(ui, setter, &params.space_amount, "AMOUNT", "The room's level. Scaled by the Lo-fi macro", on, 0.0, knob_area(rect, 0, 3, 0));
-    knob(ui, setter, &params.decay, "DECAY", "How long the room rings, to 60 dB down", on, 0.0, knob_area(rect, 1, 3, 0));
-    knob(
+    let on = module_panel(ui, setter, rect, "SPACE", "A small, dark room added on top", &params.space_on, fade(shared, 5));
+    Knob::new(&params.space_amount, "AMOUNT").hover("The room's level. Scaled by the Lo-fi macro").active(on).show(
         ui,
         setter,
-        &params.space_tone,
-        "TONE",
-        "How bright the room is. Its tail darkens as it dies away",
-        on,
-        0.0,
+        &THEME,
+        knob_area(rect, 0, 3, 0),
+    );
+    Knob::new(&params.decay, "DECAY").hover("How long the room rings, to 60 dB down").active(on).show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(rect, 1, 3, 0),
+    );
+    Knob::new(&params.space_tone, "TONE").hover("How bright the room is. Its tail darkens as it dies away").active(on).show(
+        ui,
+        setter,
+        &THEME,
         knob_area(rect, 2, 3, 0),
     );
 
     let area = knob_area(rect, 0, 1, 1).shrink2(Vec2::new(10.0, 8.0));
     let painter = ui.painter();
-    painter.rect_filled(area, 4.0, GRAPH);
+    painter.rect_filled(area, 4.0, THEME.graph);
     let decay = params.decay.value();
     let level = (params.space_amount.value() * params.lofi.value()).clamp(0.0, 1.0);
     let points: Vec<Pos2> = (0..=100)
@@ -529,30 +530,25 @@ fn space_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
             Pos2::new(area.left() + area.width() * i as f32 / 100.0, area.bottom() - 4.0 - env * (area.height() - 8.0))
         })
         .collect();
-    painter.add(Path::line(points, Stroke::new(2.0, if on { ACCENT } else { DIM })));
-    painter.text(area.right_bottom() + Vec2::new(-6.0, -4.0), Align2::RIGHT_BOTTOM, "3 s", FontId::proportional(10.0), DIM);
+    painter.add(Path::line(points, Stroke::new(2.0, if on { THEME.accent } else { THEME.dim })));
+    painter.text(area.right_bottom() + Vec2::new(-6.0, -4.0), Align2::RIGHT_BOTTOM, "3 s", FontId::proportional(10.0), THEME.dim);
 }
 
 fn global_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared, meters: &Meters) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
-    ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "GLOBAL", FontId::proportional(13.0), TEXT);
+    panel(ui.painter(), rect, THEME.panel);
+    ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "GLOBAL", FontId::proportional(13.0), THEME.text);
     let big = Rect::from_min_size(Pos2::new(rect.left(), rect.top() + 34.0), Vec2::new(rect.width(), 84.0));
-    knob(ui, setter, &params.lofi, "LO-FI", "Scales every module's amount at once. 0% is clean", true, 0.0, big);
+    Knob::new(&params.lofi, "LO-FI").hover("Scales every module's amount at once. 0% is clean").show(ui, setter, &THEME, big);
     let half = |i: usize| {
         Rect::from_min_size(Pos2::new(rect.left() + i as f32 * rect.width() / 2.0, big.bottom() + 8.0), Vec2::new(rect.width() / 2.0, 84.0))
     };
-    knob(
+    Knob::new(&params.mix, "MIX").hover("The processed sound against the dry one. 0% is the dry signal, delayed to match").show(
         ui,
         setter,
-        &params.mix,
-        "MIX",
-        "The processed sound against the dry one. 0% is the dry signal, delayed to match",
-        true,
-        0.0,
+        &THEME,
         half(0),
     );
-    let zero = params.output.preview_normalized(0.0);
-    knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, half(1));
+    Knob::new(&params.output, "OUTPUT").hover("The level after the mix").origin(0.0).show(ui, setter, &THEME, half(1));
 
     let bars =
         Rect::from_min_max(Pos2::new(rect.left() + 10.0, half(0).bottom() + 24.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 24.0));
@@ -570,91 +566,45 @@ fn level_meters(ui: &mut egui::Ui, bars: Rect, meters: &Meters, shared: &Shared)
         for (c, &db) in values[..channels].iter().enumerate() {
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, GRAPH);
+            painter.rect_filled(bar, 2.0, THEME.graph);
             let color = if db > 0.0 {
-                HOT
+                THEME.clip
             } else if db > -6.0 {
                 Color32::from_rgb(230, 200, 80)
             } else {
-                LEVEL
+                THEME.level
             };
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
-        painter.line_segment([Pos2::new(area.left() + 3.0, y0), Pos2::new(area.right() - 3.0, y0)], Stroke::new(1.0, LABEL));
-        painter.text(Pos2::new(area.center().x, bars.top() - 4.0), Align2::CENTER_BOTTOM, title, FontId::proportional(11.0), LABEL);
+        painter.line_segment([Pos2::new(area.left() + 3.0, y0), Pos2::new(area.right() - 3.0, y0)], Stroke::new(1.0, THEME.label));
+        painter.text(Pos2::new(area.center().x, bars.top() - 4.0), Align2::CENTER_BOTTOM, title, FontId::proportional(11.0), THEME.label);
         let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
         let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(Pos2::new(area.center().x, bars.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(11.0), TEXT);
+        painter.text(Pos2::new(area.center().x, bars.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(11.0), THEME.text);
     }
 }
 
-/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it. The arc fills from `origin`, a normalized value.
-#[allow(clippy::too_many_arguments)]
-fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &str, hover: &str, enabled: bool, origin: f32, area: Rect) {
-    let size = 44.0;
-    let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + size / 2.0), Vec2::splat(size));
-    let id = ui.scope_id().with(param.name());
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
 
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "lofi-smallest"), (WINDOW_SIZE, "lofi")] {
+            let plugin = crate::OpenLofi::default();
+            let mut editor = LofiEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["WOBBLE", "SPACE", "WOW: ", "LO-FI: ", "MIX: ", "OUTPUT: ", "FOLLOW"] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    let painter = ui.painter();
-    let centre = knob_rect.center();
-    let radius = size / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * PI, 1.5 * PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    let accent = if !enabled {
-        DIM
-    } else if value < origin {
-        NEGATIVE
-    } else {
-        ACCENT
-    };
-    painter.add(Path::line(arc(0.0, 1.0), Stroke::new(4.0, GRID)));
-    painter.add(Path::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0, accent)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(centre, radius - 6.0, Color32::from_gray(if hovered { 75 } else { 58 }));
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [centre + Vec2::angled(angle) * (radius - 14.0), centre + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0, if enabled { Color32::WHITE } else { DIM }),
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 5.0),
-        Align2::CENTER_TOP,
-        label,
-        FontId::proportional(12.0),
-        if enabled { TEXT } else { DIM },
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 21.0),
-        Align2::CENTER_TOP,
-        param.to_string(),
-        FontId::proportional(12.0),
-        if enabled { LABEL } else { DIM },
-    );
 }

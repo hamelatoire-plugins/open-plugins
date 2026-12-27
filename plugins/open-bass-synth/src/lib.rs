@@ -169,12 +169,7 @@ impl Plugin for OpenBassSynth {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -187,10 +182,8 @@ impl Plugin for OpenBassSynth {
                 *slot = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
             engine.process(&mut frame, channels);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = frame[c];
-                }
+            for (sample, out) in samples.into_iter().zip(frame) {
+                *sample = out;
             }
         }
         ProcessStatus::Normal

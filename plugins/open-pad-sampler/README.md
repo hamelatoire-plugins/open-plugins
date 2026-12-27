@@ -39,6 +39,8 @@ multi-out.
   ([ADR 0007](docs/adr/0007-kit-folders.md)). Pad settings are saved with the project and the
   kit rather than being host parameters; only Volume, Voices and Full level are
   ([ADR 0003](docs/adr/0003-pad-settings-are-saved-with-the-kit.md)).
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

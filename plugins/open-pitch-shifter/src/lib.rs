@@ -97,14 +97,10 @@ fn percent(name: &str, default: f32) -> FloatParam {
 impl Default for PitchShifterParams {
     fn default() -> Self {
         Self {
-            pitch: FloatParam::new(
-                "Pitch",
-                0.0,
-                FloatRange::Linear { min: -MAX_SEMITONES, max: MAX_SEMITONES },
-            )
-            .with_step_size(1.0)
-            .with_unit(" st")
-            .with_value_to_string(Arc::new(signed)),
+            pitch: FloatParam::new("Pitch", 0.0, FloatRange::Linear { min: -MAX_SEMITONES, max: MAX_SEMITONES })
+                .with_step_size(1.0)
+                .with_unit(" st")
+                .with_value_to_string(Arc::new(signed)),
             fine: FloatParam::new("Fine", 0.0, FloatRange::Linear { min: -100.0, max: 100.0 })
                 .with_step_size(1.0)
                 .with_unit(" cents")
@@ -112,11 +108,7 @@ impl Default for PitchShifterParams {
             grain: FloatParam::new(
                 "Grain size",
                 60.0,
-                FloatRange::Skewed {
-                    min: MIN_GRAIN_MS,
-                    max: MAX_GRAIN_MS,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: MIN_GRAIN_MS, max: MAX_GRAIN_MS, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_step_size(1.0)
             .with_unit(" ms"),
@@ -174,9 +166,7 @@ impl Default for PitchShifter {
 
 impl PitchShifter {
     fn publish_latency(&self, shifter: &Shifter) {
-        self.shared
-            .latency_seconds
-            .store(shifter.latency() as f32 / self.sample_rate, Ordering::Relaxed);
+        self.shared.latency_seconds.store(shifter.latency() as f32 / self.sample_rate, Ordering::Relaxed);
     }
 
     fn release(&mut self, note: u8) {
@@ -283,12 +273,7 @@ impl Plugin for PitchShifter {
         self.shared.midi_note.store(NO_NOTE, Ordering::Relaxed);
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut shifter) = self.shifter.take() else {
             return ProcessStatus::Normal;
         };
@@ -320,11 +305,7 @@ impl Plugin for PitchShifter {
             let note = self.current_note().filter(|_| midi);
             shift = knob_shift + note.map_or(0.0, |n| (n as i32 - root) as f32);
             shift = shift.clamp(-MAX_SEMITONES, MAX_SEMITONES);
-            let settings = Settings {
-                ratio: shifter::ratio_of(shift),
-                jitter: params.jitter.value(),
-                correlate: params.correlate.value(),
-            };
+            let settings = Settings { ratio: shifter::ratio_of(shift), jitter: params.jitter.value(), correlate: params.correlate.value() };
 
             let channels = samples.len().min(MAX_CHANNELS);
             for (c, x) in input[..channels].iter_mut().enumerate() {
@@ -367,22 +348,16 @@ impl Plugin for PitchShifter {
 
 impl ClapPlugin for PitchShifter {
     const CLAP_ID: &'static str = "com.hamelatoire.pitch-shifter";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Shifts the pitch of any sound up or down two octaves, by knob or by MIDI note");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Shifts the pitch of any sound up or down two octaves, by knob or by MIDI note");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::PitchShifter,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::PitchShifter, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for PitchShifter {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoirePShft";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::PitchShift];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::PitchShift];
 }
 
 nice_export_clap!(PitchShifter);
@@ -432,7 +407,10 @@ mod tests {
         fn next_event(&mut self) -> Option<PluginNoteEvent<PitchShifter>> {
             None
         }
-        fn try_send_event(&mut self, event: PluginNoteEvent<PitchShifter>) -> Result<(), (PluginNoteEvent<PitchShifter>, nice_plug::context::process::SendEventError)> {
+        fn try_send_event(
+            &mut self,
+            event: PluginNoteEvent<PitchShifter>,
+        ) -> Result<(), (PluginNoteEvent<PitchShifter>, nice_plug::context::process::SendEventError)> {
             Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
         }
         fn set_latency_samples(&self, samples: u32) {
@@ -451,7 +429,8 @@ mod tests {
             let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
             let mut plugin = PitchShifter::default();
             let layout = PitchShifter::AUDIO_IO_LAYOUTS[0];
-            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            let config =
+                BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
             assert!(plugin.activate(&layout, &config, &mut host));
             let before = host.latency.take().expect("activate reports the latency");
 

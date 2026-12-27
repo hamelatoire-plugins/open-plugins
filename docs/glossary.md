@@ -23,10 +23,11 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 - **Tag:** here `<repo>/vX.Y.Z`; in the release home `vX.Y.Z`.
 - **Release assets:** the zips the bundle and the websites read, `<repo>-plugins-windows.zip`, `-macos-universal.zip` and `-linux.zip`, plus the installers and `latest.json`. Their names and layout are a contract (Open Plugins Bundle ADR 0007).
 - **`latest.json`:** the small file on every release that a plugin's opt-in update check reads (Open Bass Pedalboard ADR 0051).
+- **Update notice:** the opt-in check for a newer release and the **Updates** menu that shows it, `crates/update-notice` (ADR 0017).
 
 ## Formats and tools
 
-- **nice-plug:** the RustAudio fork of nih-plug every plugin is built on, pinned once in the root `Cargo.toml` (ADR 0001).
+- **nice-plug:** the RustAudio fork of nih-plug every plugin is built on, pinned once in the root `Cargo.toml`, for now on our own fork with two fixes (ADR 0001).
 - **VST3, CLAP:** the two plugin formats nice-plug builds. **AU** is the Audio Unit, the CLAP wrapped by **clap-wrapper**; **AUv3** is its app-extension form.
 - **Standalone:** the plugin as its own app, with an audio device in place of a host.
 - **xtask:** `cargo xtask bundle -p <crate> --release`, which builds the `.vst3` and `.clap` bundles into `target/bundled/`.

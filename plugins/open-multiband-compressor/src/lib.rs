@@ -10,10 +10,10 @@ pub mod multiband;
 pub mod presets;
 pub mod spectrum;
 
-use crossover::{BANDS, MAX_FREQ, MIN_FREQ, SPLITS};
 use crate::dynamics::detector::Detection;
 use crate::dynamics::gain_computer::GainComputer;
 use crate::dynamics::{gain_to_db, FLOOR_DB};
+use crossover::{BANDS, MAX_FREQ, MIN_FREQ, SPLITS};
 use multiband::{BandSettings, MultibandCompressor, Settings, MAX_CHANNELS};
 use spectrum::SpectrumAnalyzer;
 
@@ -116,7 +116,15 @@ pub struct BandParams {
 fn milliseconds(name: String, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 9.995 { format!("{v:.2}") } else if v < 99.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| {
+            if v < 9.995 {
+                format!("{v:.2}")
+            } else if v < 99.95 {
+                format!("{v:.1}")
+            } else {
+                format!("{v:.0}")
+            }
+        }))
 }
 
 fn decibels(name: impl Into<String>, default: f32, min: f32, max: f32) -> FloatParam {
@@ -211,11 +219,7 @@ impl BandParams {
 
     /// The static curve the knobs set, without smoothing.
     pub fn curve(&self) -> GainComputer {
-        GainComputer {
-            threshold_db: self.threshold.value(),
-            ratio: ratio_value(self.ratio.value()),
-            knee_db: self.knee.value(),
-        }
+        GainComputer { threshold_db: self.threshold.value(), ratio: ratio_value(self.ratio.value()), knee_db: self.knee.value() }
     }
 
     fn next_settings(&self) -> BandSettings {
@@ -382,13 +386,7 @@ const fn layout(channels: u32) -> AudioIOLayout {
     AudioIOLayout {
         main_input_channels: NonZeroU32::new(channels),
         main_output_channels: NonZeroU32::new(channels),
-        names: PortNames {
-            layout: None,
-            main_input: Some("Input"),
-            main_output: Some("Output"),
-            aux_inputs: &[],
-            aux_outputs: &[],
-        },
+        names: PortNames { layout: None, main_input: Some("Input"), main_output: Some("Output"), aux_inputs: &[], aux_outputs: &[] },
         ..AudioIOLayout::const_default()
     }
 }
@@ -451,12 +449,7 @@ impl Plugin for OpenMultibandCompressor {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut compressor) = self.compressor.take() else {
             return ProcessStatus::Normal;
         };
@@ -516,22 +509,16 @@ impl Plugin for OpenMultibandCompressor {
 
 impl ClapPlugin for OpenMultibandCompressor {
     const CLAP_ID: &'static str = "com.hamelatoire.multiband-compressor";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A three-band compressor with phase-coherent Linkwitz-Riley crossovers");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A three-band compressor with phase-coherent Linkwitz-Riley crossovers");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Compressor,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Compressor, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenMultibandCompressor {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireMbcmp";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
 }
 
 nice_export_clap!(OpenMultibandCompressor);
@@ -638,11 +625,7 @@ mod tests {
             for i in 0..96_000 {
                 let t = i as f32 / 48_000.0;
                 let burst = if (i / 6_000) % 2 == 0 { 1.0 } else { 0.05 };
-                let x = burst
-                    * [60.0, 400.0, 1_500.0, 8_000.0]
-                        .iter()
-                        .map(|f| 0.3 * (std::f32::consts::TAU * f * t).sin())
-                        .sum::<f32>();
+                let x = burst * [60.0, 400.0, 1_500.0, 8_000.0].iter().map(|f| 0.3 * (std::f32::consts::TAU * f * t).sin()).sum::<f32>();
                 compressor.set(&params.next_settings());
                 let frame = compressor.process(&[x, -0.5 * x], &mut out);
                 assert!(out.iter().all(|v| v.is_finite()), "{}: {out:?} at {i}", preset.name);
@@ -667,10 +650,7 @@ mod tests {
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!presets::KEPT.contains(&id), "{}: sets kept {id}", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
                 assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }

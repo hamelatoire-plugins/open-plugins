@@ -20,6 +20,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/modulator.rs`: the engine: both modes and their crossfade, modulation, stereo, feedback (ADR 0006), mix and output gain.
 - `src/lib.rs`: parameters, the lock-free sample rings for the editor (ADR 0007). `src/editor.rs`: the window and its FFT, with the simple and advanced views (ADR 0014). A new control goes in one view or the other; an advanced-only one also goes in `RingModParams::hidden_changes`.
 - `src/presets.rs`: the factory presets (ADR 0012). `crates/presets`: the user presets, saved as JSON files (ADR 0015).
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows wizard (`windows/`, ADR 0010), the macOS package (`macos/`, ADR 0013) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
 
 ## Rules the code depends on

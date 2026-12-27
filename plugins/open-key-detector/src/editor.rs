@@ -2,20 +2,20 @@ use crate::chroma::BINS;
 use crate::key::{self, Key, Mode, Profile, NOTE_NAMES};
 use crate::{DetectorParams, Shared};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
+use look::{choice, panel, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-key-detector", name: "OpenKeyDetector", version: env!("CARGO_PKG_VERSION") };
 const SEGMENT: Color32 = Color32::from_rgb(36, 44, 55);
-const GRID: Color32 = Color32::from_rgb(38, 46, 57);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(225);
-const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
 const TONIC: Color32 = Color32::from_rgb(255, 196, 70);
 
 /// Seconds of music before the editor names a key at all.
@@ -136,7 +136,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DetectorParams>, s
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        DetectorEditor { params, shared, gui: None, state: State::default() },
+        DetectorEditor::new(params, shared),
     )
 }
 
@@ -145,6 +145,8 @@ pub struct DetectorEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
 }
 
@@ -155,12 +157,10 @@ impl NiceEguiApp for DetectorEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -169,6 +169,17 @@ impl NiceEguiApp for DetectorEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl DetectorEditor {
+    fn new(params: Arc<DetectorParams>, shared: Arc<Shared>) -> Self {
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), state: State::default() }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -183,7 +194,7 @@ impl NiceEguiApp for DetectorEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, setter, params, shared, state);
+                top_bar(ui, setter, params, shared, state, &mut self.updates);
                 ui.add_space(6.0);
                 strip(ui, setter, params, state);
                 ui.add_space(8.0);
@@ -192,7 +203,9 @@ impl NiceEguiApp for DetectorEditor {
                 let wheel_size = full.height().min(full.width() * 0.45);
                 let wheel_rect = Rect::from_min_size(Pos2::new(full.right() - wheel_size, full.top()), Vec2::splat(wheel_size));
                 let left = Rect::from_min_max(full.min, Pos2::new(wheel_rect.left() - 10.0, full.bottom()));
-                let key_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.top() + 226.0));
+                // Leaves the notes heard enough height for their bars in the smallest window.
+                let key_height = (left.height() - 100.0).min(226.0);
+                let key_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.top() + key_height));
                 let chroma_rect = Rect::from_min_max(Pos2::new(left.left(), key_rect.bottom() + 10.0), left.max);
                 ui.allocate_rect(full, Sense::hover());
 
@@ -205,23 +218,13 @@ impl NiceEguiApp for DetectorEditor {
     }
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, shared: &Shared, state: &mut State) {
+fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, shared: &Shared, state: &mut State, updates: &mut Updates) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN KEY DETECTOR").size(17.0).strong().color(TEXT));
+        title(ui, &THEME, "OPEN KEY DETECTOR");
         ui.add_space(16.0);
 
         let holding = shared.hold.load(Ordering::Relaxed);
-        if ui
-            .selectable_label(holding, if holding { "▶ Listen" } else { "⏸ Hold" })
-            .on_hover_text("Stops listening and keeps the key it has")
-            .clicked()
-        {
+        if choice(ui, holding, if holding { "▶ Listen" } else { "⏸ Hold" }, "Stops listening and keeps the key it has", 0.0).clicked() {
             shared.hold.store(!holding, Ordering::Relaxed);
         }
         if ui.button("⟲ Reset").on_hover_text("Forgets everything heard so far. Use it before playing another song.").clicked() {
@@ -242,6 +245,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, sha
         }
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            updates.menu(ui);
             let profile = params.profile.value();
             egui::ComboBox::from_id_salt("profile")
                 .selected_text(Profile::variants()[profile.to_index()])
@@ -259,7 +263,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, sha
                     "Which notes are expected in a key. Pop and electronic suits most modern \
                      music; the classical ones were measured on Western art music.",
                 );
-            ui.label(RichText::new("Profile").color(LABEL));
+            ui.label(RichText::new("Profile").color(THEME.label));
         });
     });
 }
@@ -267,11 +271,11 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, sha
 /// The Window knob and the readouts beside it.
 fn strip(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, state: &State) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
     let cell = rect.width() / 3.0;
     let area =
         |i: usize| Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 48.0));
-    knob(ui, setter, &params.window, "WINDOW", area(0));
+    Knob::new(&params.window, "WINDOW").beside().show(ui, setter, &THEME, area(0));
 
     let heard = state.heard as u32;
     readout(ui, area(1), "HEARD", &format!("{}:{:02} of music", heard / 60, heard % 60));
@@ -286,94 +290,34 @@ fn strip(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, state
 fn readout(ui: &egui::Ui, area: Rect, label: &str, value: &str) {
     let painter = ui.painter();
     let x = area.left() + 8.0;
-    painter.text(Pos2::new(x, area.center().y - 2.0), Align2::LEFT_BOTTOM, label, FontId::proportional(15.0), TEXT);
-    painter.text(Pos2::new(x, area.center().y + 2.0), Align2::LEFT_TOP, value, FontId::proportional(14.0), LABEL);
-}
-
-/// A knob with its name and value beside it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it.
-fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, area: Rect) {
-    let knob_rect = Rect::from_min_size(area.min, Vec2::splat(area.height()));
-    let id = ui.scope_id().with(label);
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag());
-
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-    let response = response.on_hover_text(
-        "How much of the recent music the key is judged on. Shorter windows follow key changes; \
-         the top keeps everything since the last reset.",
-    );
-
-    let painter = ui.painter();
-    let center = knob_rect.center();
-    let radius = knob_rect.width() / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * std::f32::consts::PI, 1.5 * std::f32::consts::PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| {
-                let a = start + sweep * (from + (to - from) * i as f32 / 32.0);
-                center + Vec2::angled(a) * radius
-            })
-            .collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0_f32, GRID)));
-    painter.add(Shape::line(arc(0.0, value), Stroke::new(4.0_f32, ACCENT)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(center, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [center + Vec2::angled(angle) * (radius - 16.0), center + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0_f32, Color32::WHITE),
-    );
-
-    let text_x = knob_rect.right() + 10.0;
-    painter.text(Pos2::new(text_x, area.center().y - 2.0), Align2::LEFT_BOTTOM, label, FontId::proportional(15.0), TEXT);
-    painter.text(Pos2::new(text_x, area.center().y + 2.0), Align2::LEFT_TOP, param.to_string(), FontId::proportional(14.0), LABEL);
+    painter.text(Pos2::new(x, area.center().y - 2.0), Align2::LEFT_BOTTOM, label, FontId::proportional(13.0), THEME.text);
+    painter.text(Pos2::new(x, area.center().y + 2.0), Align2::LEFT_TOP, value, FontId::proportional(13.0), THEME.label);
 }
 
 /// The key in large type, what it's related to, how sure the detector is, and the runners-up.
 fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let left = rect.left() + 18.0;
     let (status, settled) = state.status(holding);
     let ranking = &state.ranking;
 
     let Some(key) = state.key() else {
-        painter.text(Pos2::new(left, rect.top() + 14.0), Align2::LEFT_TOP, "KEY", FontId::proportional(13.0), LABEL);
-        painter.text(Pos2::new(left, rect.top() + 30.0), Align2::LEFT_TOP, "—", FontId::proportional(60.0), LABEL);
+        painter.text(Pos2::new(left, rect.top() + 14.0), Align2::LEFT_TOP, "KEY", FontId::proportional(13.0), THEME.label);
+        painter.text(Pos2::new(left, rect.top() + 30.0), Align2::LEFT_TOP, "—", FontId::proportional(60.0), THEME.label);
         painter.text(
             Pos2::new(left, rect.top() + 118.0),
             Align2::LEFT_TOP,
             "Play some music through the plugin.",
             FontId::proportional(15.0),
-            LABEL,
+            THEME.label,
         );
-        painter.text(Pos2::new(left, rect.top() + 142.0), Align2::LEFT_TOP, status, FontId::proportional(14.0), ACCENT);
+        painter.text(Pos2::new(left, rect.top() + 142.0), Align2::LEFT_TOP, status, FontId::proportional(14.0), THEME.accent);
         return;
     };
 
-    painter.text(Pos2::new(left, rect.top() + 14.0), Align2::LEFT_TOP, "KEY", FontId::proportional(13.0), LABEL);
-    let color = if state.heard < SETTLE_SECONDS { TEXT.gamma_multiply(0.6) } else { Color32::WHITE };
+    painter.text(Pos2::new(left, rect.top() + 14.0), Align2::LEFT_TOP, "KEY", FontId::proportional(13.0), THEME.label);
+    let color = if state.heard < SETTLE_SECONDS { THEME.text.gamma_multiply(0.6) } else { Color32::WHITE };
     let name = painter.text(Pos2::new(left, rect.top() + 30.0), Align2::LEFT_TOP, key.name(), FontId::proportional(56.0), color);
     painter.text(
         Pos2::new(name.right() + 14.0, name.bottom() - 10.0),
@@ -387,17 +331,17 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
         Align2::LEFT_TOP,
         format!("Relative {}  ·  {}", key.relative().name(), key.relative().wheel_code()),
         FontId::proportional(15.0),
-        LABEL,
+        THEME.label,
     );
 
     // How clearly it beats the runner-up.
     let clarity = key::clarity(ranking);
     let bar = Rect::from_min_size(Pos2::new(left, name.bottom() + 36.0), Vec2::new(150.0, 6.0));
-    painter.rect_filled(bar, 3.0, GRID);
+    painter.rect_filled(bar, 3.0, THEME.grid);
     painter.rect_filled(
         Rect::from_min_size(bar.min, Vec2::new(bar.width() * clarity, bar.height())),
         3.0,
-        if settled { ACCENT } else { ACCENT.gamma_multiply(0.6) },
+        if settled { THEME.accent } else { THEME.accent.gamma_multiply(0.6) },
     );
     let clarity_text = match clarity {
         c if c > 0.6 => "Clear",
@@ -409,23 +353,23 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
         Align2::LEFT_CENTER,
         format!("{clarity_text}  ·  {status}"),
         FontId::proportional(14.0),
-        if settled { ACCENT } else { LABEL },
+        if settled { THEME.accent } else { THEME.label },
     );
 
     // The runners-up, in a row below.
     let y = bar.bottom() + 22.0;
-    painter.text(Pos2::new(left, y), Align2::LEFT_TOP, "ALTERNATIVES", FontId::proportional(13.0), LABEL);
+    painter.text(Pos2::new(left, y), Align2::LEFT_TOP, "ALTERNATIVES", FontId::proportional(13.0), THEME.label);
     let best_score = ranking[0].1.max(1e-6);
     let column = (rect.width() - 36.0) / ALTERNATIVES as f32;
     for (i, &(other, score)) in ranking.iter().skip(1).take(ALTERNATIVES).enumerate() {
         let x = left + column * i as f32;
         let width = column - 18.0;
-        painter.text(Pos2::new(x, y + 20.0), Align2::LEFT_TOP, other.name(), FontId::proportional(16.0), TEXT);
-        painter.text(Pos2::new(x + width, y + 21.0), Align2::RIGHT_TOP, other.wheel_code(), FontId::proportional(14.0), LABEL);
+        painter.text(Pos2::new(x, y + 20.0), Align2::LEFT_TOP, other.name(), FontId::proportional(16.0), THEME.text);
+        painter.text(Pos2::new(x + width, y + 21.0), Align2::RIGHT_TOP, other.wheel_code(), FontId::proportional(14.0), THEME.label);
         let bar = Rect::from_min_size(Pos2::new(x, y + 42.0), Vec2::new(width, 4.0));
-        painter.rect_filled(bar, 2.0, GRID);
+        painter.rect_filled(bar, 2.0, THEME.grid);
         let fill = (score / best_score).clamp(0.0, 1.0);
-        painter.rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * fill, 4.0)), 2.0, LABEL);
+        painter.rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * fill, 4.0)), 2.0, THEME.label);
     }
 }
 
@@ -433,8 +377,14 @@ fn key_panel(ui: &egui::Ui, rect: Rect, state: &State, holding: bool) {
 /// what's playing now.
 fn chroma_panel(ui: &egui::Ui, rect: Rect, state: &State) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
-    painter.text(Pos2::new(rect.left() + 18.0, rect.top() + 12.0), Align2::LEFT_TOP, "NOTES HEARD", FontId::proportional(13.0), LABEL);
+    panel(&painter, rect, THEME.panel);
+    painter.text(
+        Pos2::new(rect.left() + 18.0, rect.top() + 12.0),
+        Align2::LEFT_TOP,
+        "NOTES HEARD",
+        FontId::proportional(13.0),
+        THEME.label,
+    );
     let plot = Rect::from_min_max(Pos2::new(rect.left() + 18.0, rect.top() + 36.0), Pos2::new(rect.right() - 18.0, rect.bottom() - 26.0));
     if plot.height() < 20.0 {
         return;
@@ -450,9 +400,9 @@ fn chroma_panel(ui: &egui::Ui, rect: Rect, state: &State) {
         let level = if peak > 0.0 { state.chroma[pc] / peak } else { 0.0 };
         let color = match key {
             Some(k) if k.tonic == pc => TONIC,
-            Some(_) if scale[pc] => ACCENT,
-            Some(_) => LABEL.gamma_multiply(0.5),
-            None => ACCENT.gamma_multiply(0.7),
+            Some(_) if scale[pc] => THEME.accent,
+            Some(_) => THEME.label.gamma_multiply(0.5),
+            None => THEME.accent.gamma_multiply(0.7),
         };
         let top = column.bottom() - column.height() * level;
         painter.rect_filled(Rect::from_min_max(Pos2::new(column.left(), top), column.max), 3.0, color);
@@ -466,7 +416,7 @@ fn chroma_panel(ui: &egui::Ui, rect: Rect, state: &State) {
             Align2::CENTER_TOP,
             NOTE_NAMES[pc],
             FontId::proportional(13.0),
-            if scale[pc] { TEXT } else { LABEL },
+            if scale[pc] { THEME.text } else { THEME.label },
         );
     }
 }
@@ -475,7 +425,7 @@ fn chroma_panel(ui: &egui::Ui, rect: Rect, state: &State) {
 /// each lit by how well it matches.
 fn wheel(ui: &egui::Ui, rect: Rect, state: &State) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let center = rect.center();
     let outer = rect.width() / 2.0 - 12.0;
     let middle = outer * 0.68;
@@ -502,7 +452,7 @@ fn wheel(ui: &egui::Ui, rect: Rect, state: &State) {
         let angle = -std::f32::consts::FRAC_PI_2 + step as f32 * std::f32::consts::TAU / 12.0;
         for (key, r0, r1) in [(major, middle, outer), (minor, inner, middle)] {
             let s = lit(score[key.tonic][(key.mode == Mode::Minor) as usize]);
-            let color = lerp(SEGMENT, ACCENT, s);
+            let color = lerp(SEGMENT, THEME.accent, s);
             sector(&painter, center, r0 + 1.5, r1 - 1.5, angle, color);
             let is_best = best == Some(key);
             if is_best {
@@ -515,13 +465,13 @@ fn wheel(ui: &egui::Ui, rect: Rect, state: &State) {
                 Align2::CENTER_CENTER,
                 key.short_name(),
                 FontId::proportional(size),
-                if is_best || s > 0.5 { Color32::WHITE } else { LABEL },
+                if is_best || s > 0.5 { Color32::WHITE } else { THEME.label },
             );
         }
     }
     let (text, color) = match best {
         Some(key) => (key.wheel_code(), TONIC),
-        None => ("–".to_owned(), LABEL),
+        None => ("–".to_owned(), THEME.label),
     };
     painter.text(center, Align2::CENTER_CENTER, text, FontId::proportional(22.0), color);
 }
@@ -560,4 +510,26 @@ fn sector_outline(painter: &egui::Painter, center: Pos2, r0: f32, r1: f32, angle
     let mut points = outer;
     points.extend(inner);
     painter.add(Shape::closed_line(points, Stroke::new(2.0_f32, color)));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "key-detector-smallest"), (WINDOW_SIZE, "key-detector")] {
+            let plugin = crate::KeyDetector::default();
+            let mut editor = DetectorEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            assert!(names.iter().any(|name| name.starts_with("WINDOW: ")), "the knob isn\'t among {names:?}");
+        }
+    }
 }

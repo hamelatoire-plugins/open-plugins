@@ -7,8 +7,8 @@
 //! `process`. The plugin's `process` itself needs a host, so it isn't driven here.
 
 use crate::cabinet::{Mic, Speaker};
-use convolution::engine::{block_for, Engine, MAX_CHANNELS};
 use crate::tone::Tone;
+use convolution::engine::{block_for, Engine, MAX_CHANNELS};
 
 const SR: f32 = 48_000.0;
 /// The host block sizes a DAW or an offline bounce may use.
@@ -58,11 +58,7 @@ struct Setup {
 
 /// Runs `audio` in host blocks of `host_block` frames.
 fn run(audio: &[[f32; 2]], setup: Setup, host_block: usize) -> Vec<[f32; 2]> {
-    let mut engine = if setup.with_ir {
-        Engine::new(&response(3_000), MAX_CHANNELS, block_for(SR))
-    } else {
-        Engine::empty()
-    };
+    let mut engine = if setup.with_ir { Engine::new(&response(3_000), MAX_CHANNELS, block_for(SR)) } else { Engine::empty() };
     let mut tone = Tone::new(SR);
     let mut out = Vec::with_capacity(audio.len());
     for block in audio.chunks(host_block) {

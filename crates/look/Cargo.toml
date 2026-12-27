@@ -1,0 +1,22 @@
+[package]
+name = "look"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "The family's shared look: the colours, and the knobs, switches, titles and meters the editors draw (ADR 0018)."
+
+[features]
+# Runs an editor without a window, for tests and screenshots. Only ever on as a dev-dependency.
+headless = ["dep:png"]
+
+[dependencies]
+nice-plug = { workspace = true }
+egui = { workspace = true }
+# MIT or Apache-2.0.
+png = { version = "0.18", optional = true }
+
+[dev-dependencies]
+egui = { workspace = true, features = ["default_fonts"] }
+look = { path = ".", features = ["headless"] }

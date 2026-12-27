@@ -24,9 +24,10 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0013).
 - `crates/presets`: the user presets as JSON files in the Documents folder (ADR 0015).
 - `src/editor.rs`: the waveform, the meters, the knobs and switches, the preset menu and the Updates menu.
-- `src/update_check.rs`: the opt-in update notice (ADR 0017), copied from Open Bass Pedalboard with this repository's URLs.
-- `src/accessibility.rs`: the knobs' arrow keys and the contrast and colour-vision checks (ADR 0020).
+- `crates/update-notice`, at the root: the opt-in update notice (ADR 0017, and ADR 0017 at the root).
+- `src/accessibility.rs`: contrast and colour-vision checks (ADR 0020).
 - `src/host_tests.rs`: block-size, sample-rate, latency and session checks (ADR 0018). Test-only.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `au/`: the AUv2 (`build.sh`, ADR 0012) and the AUv3 (`build-auv3.sh`, needs Xcode, ADR 0019).
 - `installer/`: the Windows wizard (`windows/`, ADR 0011), the macOS package (`macos/`, ADR 0014) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
 

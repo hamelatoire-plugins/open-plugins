@@ -22,13 +22,12 @@ crusher = { workspace = true }
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
-# The update check's settings and answer.
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-dirs = "6"
-# The opt-in update check (ADR 0017): one GET of a small file on GitHub, only if the user turns
-# it on. MIT OR Apache-2.0, with rustls.
-ureq = "3"
+# The opt-in update notice, shared with the other plugins.
+update_notice = { workspace = true }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }

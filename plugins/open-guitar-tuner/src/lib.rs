@@ -11,7 +11,6 @@ mod measure;
 pub mod notes;
 mod stretch_fit;
 // The update notice (ADR 0015): opt-in, off by default, one request a day at most.
-pub mod update_check;
 
 use measure::Measure;
 use notes::Tuning;
@@ -52,16 +51,9 @@ pub struct TunerParams {
 impl Default for TunerParams {
     fn default() -> Self {
         Self {
-            reference: FloatParam::new(
-                "Reference A4",
-                440.0,
-                FloatRange::Linear {
-                    min: 415.0,
-                    max: 466.0,
-                },
-            )
-            .with_step_size(1.0)
-            .with_unit(" Hz"),
+            reference: FloatParam::new("Reference A4", 440.0, FloatRange::Linear { min: 415.0, max: 466.0 })
+                .with_step_size(1.0)
+                .with_unit(" Hz"),
             tuning: EnumParam::new("Tuning", Tuning::Chromatic),
             mute: BoolParam::new("Mute", false),
         }
@@ -112,11 +104,7 @@ impl Plugin for Tuner {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        editor::create(
-            self.editor_state.clone(),
-            self.params.clone(),
-            self.shared.clone(),
-        )
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
     }
 
     fn activate(
@@ -135,23 +123,13 @@ impl Plugin for Tuner {
         }
         self.shared.fit_freq.store(0.0, Ordering::Relaxed);
         self.shared.freq.store(0.0, Ordering::Relaxed);
-        self.shared
-            .level_db
-            .store(util::MINUS_INFINITY_DB, Ordering::Relaxed);
+        self.shared.level_db.store(util::MINUS_INFINITY_DB, Ordering::Relaxed);
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let mute = self.params.mute.value();
         // Measuring only matters while someone can see the result.
-        let mut measure = self
-            .measure
-            .as_mut()
-            .filter(|_| self.editor_state.is_open());
+        let mut measure = self.measure.as_mut().filter(|_| self.editor_state.is_open());
 
         for mut samples in buffer.iter_samples() {
             // Non-finite input is silence, for the readings too.
@@ -179,22 +157,13 @@ impl ClapPlugin for Tuner {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A guitar and bass tuner");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Analyzer,
-        ClapFeature::Utility,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Utility, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for Tuner {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireTuner";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[
-        Vst3SubCategory::Fx,
-        Vst3SubCategory::Analyzer,
-        Vst3SubCategory::Tools,
-    ];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(Tuner);

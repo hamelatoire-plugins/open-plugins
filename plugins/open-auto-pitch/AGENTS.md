@@ -22,7 +22,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/presets.rs`: the factory presets the editor applies (ADR 0011).
 - `crates/presets`: saving, loading and deleting the user's own presets as JSON files (ADR 0014).
 - `src/lib.rs`: parameters, latency reporting and what the editor reads. `src/editor.rs`: the window.
-- `src/update_check.rs`: the opt-in update notice (ADR 0016). `src/accessibility.rs`: keyboard steps and the contrast checks (ADR 0020). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0018).
+- `crates/update-notice`, at the root: the opt-in update notice (ADR 0016, and ADR 0017 at the root). `src/accessibility.rs`: contrast checks (ADR 0020). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0018).
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `au/`: the Audio Unit (ADR 0010) and the AUv3 app (`build-auv3.sh`, ADR 0019), both wrapping the CLAP.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 

@@ -5,7 +5,8 @@ use crate::presets::PRESETS;
 use crate::sample::{Sample, EXTENSIONS};
 use crate::user_presets::{Choice, PresetMenu};
 use crate::{PadSamplerParams, Shared};
-use egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
+use egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Role, Sense, Stroke, StrokeKind, Vec2, WidgetInfo};
+use look::{choice, section, title, toggle, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::widgets::ParamSlider;
 use nice_plug_egui::{
@@ -15,18 +16,15 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use update_notice::{Product, Updates};
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
+/// The family's look, in the plugin's own accent (ADR 0018 at the root).
+const THEME: Theme = Theme::new(Color32::from_rgb(240, 150, 60)).with_negative(Color32::from_rgb(72, 176, 235));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-pad-sampler", name: "OpenPadSampler", version: env!("CARGO_PKG_VERSION") };
 const PAD: Color32 = Color32::from_rgb(38, 46, 58);
 const PAD_LOADED: Color32 = Color32::from_rgb(48, 60, 76);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(220);
-const ACCENT: Color32 = Color32::from_rgb(240, 150, 60);
 const WAVE: Color32 = Color32::from_rgb(110, 200, 220);
-const ERROR: Color32 = Color32::from_rgb(235, 90, 80);
-const DIM: Color32 = Color32::from_gray(80);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1140.0, 650.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(1100.0, 620.0);
@@ -42,23 +40,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<PadSamplerParams>,
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        PadSamplerEditor {
-            params,
-            shared,
-            gui: None,
-            bank: 0,
-            selected: 0,
-            pressed: None,
-            dragging: None,
-            marker: None,
-            presets: PresetMenu::new(<crate::PadSampler as Plugin>::NAME, <crate::PadSampler as ClapPlugin>::CLAP_ID),
-            jobs: Arc::new(Mutex::new(Vec::new())),
-            busy: Arc::new(AtomicBool::new(false)),
-            message: None,
-            chop_slices: 16,
-            chop_transients: true,
-            chop_sensitivity: 0.5,
-        },
+        PadSamplerEditor::new(params, shared),
     )
 }
 
@@ -80,6 +62,8 @@ pub struct PadSamplerEditor {
     params: Arc<PadSamplerParams>,
     shared: Arc<Shared>,
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     /// The bank the grid shows, from 0 (A) to 3 (D).
     bank: usize,
     /// The pad the right-hand side edits.
@@ -273,6 +257,15 @@ impl PadSamplerEditor {
     }
 }
 
+/// The shared look, with what this window changes in it.
+fn apply_style(ctx: &egui::Context) {
+    THEME.apply(ctx);
+    let mut style = (*ctx.global_style()).clone();
+    style.visuals.slider_trailing_fill = true;
+    style.spacing.slider_width = 110.0;
+    ctx.set_global_style(style);
+}
+
 impl NiceEguiApp for PadSamplerEditor {
     fn build(
         &mut self,
@@ -280,14 +273,10 @@ impl NiceEguiApp for PadSamplerEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.7);
-        style.visuals.slider_trailing_fill = true;
-        style.spacing.slider_width = 110.0;
-        ctx.set_global_style(style);
+        apply_style(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -297,6 +286,34 @@ impl NiceEguiApp for PadSamplerEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl PadSamplerEditor {
+    fn new(params: Arc<PadSamplerParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            params,
+            shared,
+            gui: None,
+            updates: Updates::new(PRODUCT),
+            bank: 0,
+            selected: 0,
+            pressed: None,
+            dragging: None,
+            marker: None,
+            presets: PresetMenu::new(<crate::PadSampler as Plugin>::NAME, <crate::PadSampler as ClapPlugin>::CLAP_ID),
+            jobs: Arc::new(Mutex::new(Vec::new())),
+            busy: Arc::new(AtomicBool::new(false)),
+            message: None,
+            chop_slices: 16,
+            chop_transients: true,
+            chop_sensitivity: 0.5,
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.clone() else {
             return;
         };
@@ -331,19 +348,18 @@ impl PadSamplerEditor {
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let params = self.params.clone();
         ui.horizontal(|ui| {
-            ui.label(RichText::new("OPEN PAD SAMPLER").size(17.0).strong().color(TEXT));
+            title(ui, &THEME, "OPEN PAD SAMPLER");
             ui.add_space(14.0);
             for bank in 0..BANKS {
-                let text = RichText::new(format!("{}", (b'A' + bank as u8) as char)).strong();
-                if ui
-                    .add_sized([30.0, 24.0], egui::Button::selectable(self.bank == bank, text))
-                    .on_hover_text(format!(
-                        "Bank {}: pads {} to {}",
-                        (b'A' + bank as u8) as char,
-                        pad_name(bank * 16),
-                        pad_name(bank * 16 + 15)
-                    ))
-                    .clicked()
+                let text = ((b'A' + bank as u8) as char).to_string();
+                if choice(
+                    ui,
+                    self.bank == bank,
+                    &text,
+                    &format!("Bank {}: pads {} to {}", (b'A' + bank as u8) as char, pad_name(bank * 16), pad_name(bank * 16 + 15)),
+                    30.0,
+                )
+                .clicked()
                 {
                     self.bank = bank;
                     self.selected = bank * BANK_PADS + self.selected % BANK_PADS;
@@ -353,10 +369,14 @@ impl PadSamplerEditor {
 
             let mut levels = params.kit.levels();
             let was = levels;
-            if ui
-                .add_sized([92.0, 24.0], egui::Button::selectable(levels.enabled, "16 LEVELS"))
-                .on_hover_text("Spread the selected pad's sound over the 16 pads of this bank, by velocity or by tune")
-                .clicked()
+            if choice(
+                ui,
+                levels.enabled,
+                "16 LEVELS",
+                "Spread the selected pad's sound over the 16 pads of this bank, by velocity or by tune",
+                92.0,
+            )
+            .clicked()
             {
                 levels = if levels.enabled {
                     LevelsValues { enabled: false, ..levels }
@@ -375,13 +395,16 @@ impl PadSamplerEditor {
                     ui.selectable_value(&mut levels.mode, LevelsMode::Tune, "Tune");
                 });
             if levels.enabled {
-                ui.label(RichText::new(format!("{} on bank {}", pad_name(levels.source), (b'A' + levels.bank as u8) as char)).color(LABEL));
+                ui.label(
+                    RichText::new(format!("{} on bank {}", pad_name(levels.source), (b'A' + levels.bank as u8) as char)).color(THEME.label),
+                );
             }
             if levels != was {
                 params.kit.set_levels(levels);
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.updates.menu(ui);
                 if ui.button("Save kit…").on_hover_text("Save the kit as a folder: kit.json and the samples").clicked() {
                     self.save_kit_dialog();
                 }
@@ -397,21 +420,12 @@ impl PadSamplerEditor {
         let params = self.params.clone();
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let ui = &mut child;
-        let full = params.full_level.value();
-        if ui
-            .add_sized([92.0, 24.0], egui::Button::selectable(full, "FULL LEVEL"))
-            .on_hover_text("Play every note at full velocity")
-            .clicked()
-        {
-            setter.begin_set_parameter(&params.full_level);
-            setter.set_parameter(&params.full_level, !full);
-            setter.end_set_parameter(&params.full_level);
-        }
+        toggle(ui, setter, &THEME, &params.full_level, "FULL LEVEL", "Play every note at full velocity", THEME.accent);
         ui.add_space(8.0);
-        ui.label(RichText::new("Voices").color(LABEL));
+        ui.label(RichText::new("Voices").color(THEME.label));
         ui.add(ParamSlider::for_param(&params.voices, setter).with_width(60.0));
         ui.add_space(8.0);
-        ui.label(RichText::new("Volume").color(LABEL));
+        ui.label(RichText::new("Volume").color(THEME.label));
         ui.add(ParamSlider::for_param(&params.volume, setter).with_width(90.0));
     }
 
@@ -432,6 +446,7 @@ impl PadSamplerEditor {
         for (i, &r) in pad_rects.iter().enumerate() {
             let pad = self.bank * BANK_PADS + i;
             let response = ui.interact(r, ui.make_persistent_id(("pad", pad)), Sense::click_and_drag());
+            response.widget_info(|| WidgetInfo::labeled(Role::Button, true, pad_name(pad)));
             if pointer.is_some_and(|p| r.contains(p)) {
                 hovered_pad = Some(pad);
             }
@@ -485,7 +500,7 @@ impl PadSamplerEditor {
             let sample = kit.sample(sound);
             let lit = self.shared.pad_voices[pad].load(Ordering::Relaxed) > 0;
             let fill = if lit {
-                ACCENT
+                THEME.accent
             } else if sample.is_some() {
                 PAD_LOADED
             } else {
@@ -493,12 +508,12 @@ impl PadSamplerEditor {
             };
             painter.rect_filled(r, CornerRadius::same(6), fill);
             if pad == self.selected {
-                painter.rect_stroke(r, CornerRadius::same(6), Stroke::new(2.0, TEXT), StrokeKind::Inside);
+                painter.rect_stroke(r, CornerRadius::same(6), Stroke::new(2.0, THEME.text), StrokeKind::Inside);
             } else if self.dragging.is_some() && hovered_pad == Some(pad) {
                 painter.rect_stroke(r, CornerRadius::same(6), Stroke::new(2.0, WAVE), StrokeKind::Inside);
             }
-            let text = if lit { BACKGROUND } else { TEXT };
-            let label = if lit { BACKGROUND } else { LABEL };
+            let text = if lit { THEME.background } else { THEME.text };
+            let label = if lit { THEME.background } else { THEME.label };
             painter.text(r.left_top() + Vec2::new(8.0, 6.0), Align2::LEFT_TOP, pad_name(pad), FontId::proportional(14.0), text);
             painter.text(
                 r.right_top() + Vec2::new(-8.0, 7.0),
@@ -548,11 +563,17 @@ impl PadSamplerEditor {
         let voices = self.shared.voices.load(Ordering::Relaxed);
         let aux = self.shared.aux_outputs.load(Ordering::Relaxed);
         let right = format!("{voices} voices{}", if aux == 0 { " · stereo only" } else { "" });
-        painter.text(rect.right_center(), Align2::RIGHT_CENTER, right, FontId::proportional(12.0), LABEL);
+        painter.text(rect.right_center(), Align2::RIGHT_CENTER, right, FontId::proportional(12.0), THEME.label);
         if let Some((text, error, at)) = &self.message {
             if at.elapsed().as_secs_f32() < 8.0 || *error {
                 let text = ellipsize(text, (rect.width() / 7.5) as usize);
-                painter.text(rect.left_center(), Align2::LEFT_CENTER, text, FontId::proportional(12.0), if *error { ERROR } else { LABEL });
+                painter.text(
+                    rect.left_center(),
+                    Align2::LEFT_CENTER,
+                    text,
+                    FontId::proportional(12.0),
+                    if *error { THEME.clip } else { THEME.label },
+                );
             }
         } else {
             painter.text(
@@ -560,13 +581,13 @@ impl PadSamplerEditor {
                 Align2::LEFT_CENTER,
                 "Click to play · drag a pad onto another to copy it · right-click for more",
                 FontId::proportional(12.0),
-                DIM,
+                THEME.dim,
             );
         }
     }
 
     fn pad_editor(&mut self, ui: &mut egui::Ui, rect: Rect) {
-        ui.painter().rect_filled(rect, CornerRadius::same(6), PANEL);
+        ui.painter().rect_filled(rect, CornerRadius::same(6), THEME.panel);
         let inner = rect.shrink(12.0);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
         let ui = &mut child;
@@ -576,9 +597,9 @@ impl PadSamplerEditor {
         let sample = kit.sample(pad);
 
         ui.horizontal(|ui| {
-            ui.label(RichText::new(pad_name(pad)).size(16.0).strong().color(ACCENT));
+            ui.label(RichText::new(pad_name(pad)).size(16.0).strong().color(THEME.accent));
             let name = sample.as_ref().map_or("No sample".to_owned(), |s| s.name.clone());
-            ui.label(RichText::new(ellipsize(&name, 34)).size(14.0).color(TEXT))
+            ui.label(RichText::new(ellipsize(&name, 34)).size(14.0).color(THEME.text))
                 .on_hover_text(sample.as_ref().map_or(String::new(), |s| s.path.clone()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(sample.is_some(), egui::Button::new("Clear")).clicked() {
@@ -601,7 +622,7 @@ impl PadSamplerEditor {
         let mut values = kit.pads[pad].get();
         let before = values;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Preset").color(LABEL));
+            ui.label(RichText::new("Preset").color(THEME.label));
             match self.presets.ui(ui, &before, &PRESETS) {
                 Some(Choice::Factory(i)) => values = before.with_sound_of(&PRESETS[i].values()),
                 Some(Choice::User(sound)) => values = before.with_sound_of(&sound),
@@ -623,10 +644,10 @@ impl PadSamplerEditor {
                     sample.seconds()
                 ))
                 .size(11.0)
-                .color(LABEL),
+                .color(THEME.label),
             );
         } else {
-            ui.label(RichText::new("Load a sample, or right-click a pad").size(11.0).color(LABEL));
+            ui.label(RichText::new("Load a sample, or right-click a pad").size(11.0).color(THEME.label));
         }
         ui.add_space(6.0);
 
@@ -634,7 +655,7 @@ impl PadSamplerEditor {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(column_width);
-                section(ui, "SOUND");
+                section(ui, &THEME, "SOUND");
                 egui::Grid::new("sound").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
                     row(ui, "Tune", egui::Slider::new(&mut values.tune, -36.0..=36.0).step_by(1.0).suffix(" st"));
                     row(ui, "Fine", egui::Slider::new(&mut values.cents, -100.0..=100.0).step_by(1.0).suffix(" ct"));
@@ -648,9 +669,9 @@ impl PadSamplerEditor {
                     .on_hover_text("How much the velocity changes the level");
                 });
                 ui.add_space(6.0);
-                section(ui, "FILTER");
+                section(ui, &THEME, "FILTER");
                 egui::Grid::new("filter").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Type").color(LABEL));
+                    ui.label(RichText::new("Type").color(THEME.label));
                     ui.horizontal(|ui| {
                         for mode in FilterMode::ALL {
                             ui.selectable_value(&mut values.filter, mode, mode.name());
@@ -658,13 +679,13 @@ impl PadSamplerEditor {
                     });
                     ui.end_row();
                     let on = values.filter != FilterMode::Off;
-                    ui.label(RichText::new("Cutoff").color(LABEL));
+                    ui.label(RichText::new("Cutoff").color(THEME.label));
                     ui.add_enabled(
                         on,
                         egui::Slider::new(&mut values.cutoff, 20.0..=20_000.0).logarithmic(true).custom_formatter(|v, _| hz_text(v as f32)),
                     );
                     ui.end_row();
-                    ui.label(RichText::new("Resonance").color(LABEL));
+                    ui.label(RichText::new("Resonance").color(THEME.label));
                     ui.add_enabled(
                         on,
                         egui::Slider::new(&mut values.resonance, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
@@ -675,7 +696,7 @@ impl PadSamplerEditor {
             ui.add_space(16.0);
             ui.vertical(|ui| {
                 ui.set_width(column_width);
-                section(ui, "AMP ENVELOPE");
+                section(ui, &THEME, "AMP ENVELOPE");
                 egui::Grid::new("envelope").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
                     row(
                         ui,
@@ -704,17 +725,19 @@ impl PadSamplerEditor {
                     .on_hover_text("Gate mode only: how long the sound fades after the note ends");
                 });
                 ui.add_space(6.0);
-                section(ui, "PLAYBACK");
+                section(ui, &THEME, "PLAYBACK");
                 egui::Grid::new("playback").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
-                    ui.label(RichText::new("Mode").color(LABEL));
+                    ui.label(RichText::new("Mode").color(THEME.label));
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut values.mode, PlayMode::OneShot, "One shot")
                             .on_hover_text("Plays to the end whatever the note's length");
                         ui.selectable_value(&mut values.mode, PlayMode::Gate, "Gate").on_hover_text("Plays while the note is held");
-                        ui.checkbox(&mut values.reverse, "Reverse");
+                        if ui.selectable_label(values.reverse, "Reverse").on_hover_text("Plays the sample backwards").clicked() {
+                            values.reverse = !values.reverse;
+                        }
                     });
                     ui.end_row();
-                    ui.label(RichText::new("Choke").color(LABEL))
+                    ui.label(RichText::new("Choke").color(THEME.label))
                         .on_hover_text("A pad in a group cuts off the others in it, like a closed hi-hat an open one");
                     egui::ComboBox::from_id_salt("choke")
                         .width(90.0)
@@ -726,7 +749,7 @@ impl PadSamplerEditor {
                             }
                         });
                     ui.end_row();
-                    ui.label(RichText::new("Output").color(LABEL));
+                    ui.label(RichText::new("Output").color(THEME.label));
                     egui::ComboBox::from_id_salt("output")
                         .width(90.0)
                         .selected_text(output_name(values.output))
@@ -738,7 +761,7 @@ impl PadSamplerEditor {
                         .response
                         .on_hover_text("Aux outputs need the multi-out layout in the host. Without it, every pad plays through Main");
                     ui.end_row();
-                    ui.label(RichText::new("MIDI note").color(LABEL));
+                    ui.label(RichText::new("MIDI note").color(THEME.label));
                     ui.add(
                         egui::DragValue::new(&mut values.note)
                             .range(0..=127)
@@ -753,9 +776,9 @@ impl PadSamplerEditor {
         }
 
         ui.add_space(8.0);
-        section(ui, "CHOP");
+        section(ui, &THEME, "CHOP");
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Slices").color(LABEL));
+            ui.label(RichText::new("Slices").color(THEME.label));
             ui.add(egui::DragValue::new(&mut self.chop_slices).range(2..=64));
             ui.selectable_value(&mut self.chop_transients, false, "Even grid");
             ui.selectable_value(&mut self.chop_transients, true, "Transients");
@@ -781,9 +804,9 @@ impl PadSamplerEditor {
     /// The waveform, with the start and end markers to drag and the playhead.
     fn waveform(&mut self, ui: &mut egui::Ui, rect: Rect, sample: Option<&Sample>, values: &mut PadValues) {
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, CornerRadius::same(4), GRAPH);
+        painter.rect_filled(rect, CornerRadius::same(4), THEME.graph);
         let Some(sample) = sample else {
-            painter.text(rect.center(), Align2::CENTER_CENTER, "Empty pad", FontId::proportional(13.0), DIM);
+            painter.text(rect.center(), Align2::CENTER_CENTER, "Empty pad", FontId::proportional(13.0), THEME.dim);
             return;
         };
         let x_of = |f: f32| rect.left() + f * rect.width();
@@ -838,18 +861,24 @@ impl PadSamplerEditor {
         }
         for (f, label) in [(values.start, "S"), (values.end, "E")] {
             let x = x_of(f);
-            painter.line_segment([Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())], Stroke::new(2.0, ACCENT));
+            painter.line_segment([Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())], Stroke::new(2.0, THEME.accent));
             let tab = Rect::from_center_size(Pos2::new(x, rect.top() + 8.0), Vec2::new(14.0, 14.0));
-            painter.rect_filled(tab, CornerRadius::same(2), ACCENT);
-            painter.text(tab.center(), Align2::CENTER_CENTER, label, FontId::proportional(10.0), BACKGROUND);
+            painter.rect_filled(tab, CornerRadius::same(2), THEME.accent);
+            painter.text(tab.center(), Align2::CENTER_CENTER, label, FontId::proportional(10.0), THEME.background);
         }
         if values.reverse {
-            painter.text(rect.right_bottom() + Vec2::new(-6.0, -4.0), Align2::RIGHT_BOTTOM, "REVERSE", FontId::proportional(10.0), ACCENT);
+            painter.text(
+                rect.right_bottom() + Vec2::new(-6.0, -4.0),
+                Align2::RIGHT_BOTTOM,
+                "REVERSE",
+                FontId::proportional(10.0),
+                THEME.accent,
+            );
         }
         let playhead = self.shared.playheads[self.levels_source(self.selected)].load(Ordering::Relaxed);
         if playhead >= 0.0 {
             let x = x_of(playhead);
-            painter.line_segment([Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())], Stroke::new(1.0, TEXT));
+            painter.line_segment([Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())], Stroke::new(1.0, THEME.text));
         }
     }
 
@@ -859,12 +888,8 @@ impl PadSamplerEditor {
     }
 }
 
-fn section(ui: &mut egui::Ui, title: &str) {
-    ui.label(RichText::new(title).size(11.0).strong().color(LABEL));
-}
-
 fn row(ui: &mut egui::Ui, label: &str, slider: egui::Slider) -> egui::Response {
-    ui.label(RichText::new(label).color(LABEL));
+    ui.label(RichText::new(label).color(THEME.label));
     let response = ui.add(slider);
     ui.end_row();
     response
@@ -911,5 +936,29 @@ fn ms_text(ms: f32) -> String {
         format!("{ms:.1} ms")
     } else {
         format!("{ms:.0} ms")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "pad-sampler-smallest"), (WINDOW_SIZE, "pad-sampler")] {
+            let plugin = crate::PadSampler::default();
+            let mut editor = PadSamplerEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            apply_style(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["A", "16 LEVELS", "FULL LEVEL", "A1", "Load…", "One shot", "Reverse", "Even grid", "Save kit"] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
 }

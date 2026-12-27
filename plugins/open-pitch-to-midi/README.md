@@ -15,6 +15,8 @@ in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 - Optional pitch bend that follows your bends and vibrato, with a bend range to match the synth.
 - Transpose by up to three octaves, and pick the MIDI channel.
 - Passes your guitar through, or mutes it so only the synth is heard.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## Hosts
 

@@ -94,7 +94,8 @@ fn block_size_does_not_change_the_output() {
 #[test]
 fn block_size_does_not_change_any_single_effect() {
     let input = bass_input(SR as usize);
-    let tests: [(&str, fn(&mut Settings)); 7] = [
+    type Change = fn(&mut Settings);
+    let tests: [(&str, Change); 7] = [
         ("comp", |s| s.comp.on = true),
         ("drive", |s| s.drive.on = true),
         ("chorus", |s| s.chorus.on = true),

@@ -19,8 +19,9 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/envelope.rs`: the envelope follower (ADR 0005).
 - `src/auto_filter.rs`: the engine: drive, modulation in octaves (ADR 0006), stereo phase, mix and output gain.
 - `installer/`: the Windows wizard (`windows/`, ADR 0010), the macOS package (`macos/`, ADR 0014) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
-- `src/update_check.rs`: the opt-in update notice (ADR 0017), copied from Open Bass Pedalboard. `src/host_tests.rs`: test-only host checks, the block size and the latency (ADR 0018). `src/accessibility.rs`: keyboard steps and the contrast and colour-vision arithmetic (ADR 0020). `au/build-auv3.sh`: the AUv3 (ADR 0019).
+- `crates/update-notice`, at the root: the opt-in update notice (ADR 0017, and ADR 0017 at the root). `src/host_tests.rs`: test-only host checks, the block size and the latency (ADR 0018). `src/accessibility.rs`: contrast and colour-vision arithmetic (ADR 0020). `au/build-auv3.sh`: the AUv3 (ADR 0019).
 - `src/lib.rs`: parameters, the sidechain bus (ADR 0007), the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0012). `src/presets.rs`: the factory presets the editor applies (ADR 0013). `crates/presets`: user presets, shared by the family (ADR 0015). A new control goes in one view or the other; an advanced-only one also goes in `AutoFilterParams::hidden_changes`.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 
 ## Rules the code depends on
 

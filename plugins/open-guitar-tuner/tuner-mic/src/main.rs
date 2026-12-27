@@ -17,10 +17,10 @@ use anyhow::{bail, Context, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use pitch_detect::Analyzer;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use pitch_detect::Analyzer;
 use tuner::notes::{self, Tuning};
 
 /// Within this many cents a string counts as in tune.
@@ -65,11 +65,7 @@ struct Input {
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let filter = args
-        .iter()
-        .position(|a| a == "--input")
-        .and_then(|i| args.get(i + 1))
-        .cloned();
+    let filter = args.iter().position(|a| a == "--input").and_then(|i| args.get(i + 1)).cloned();
 
     eframe::run_native(
         "Guitar Tuner",
@@ -85,13 +81,7 @@ fn main() -> eframe::Result {
             let mut visuals = egui::Visuals::dark();
             visuals.panel_fill = BACKGROUND;
             cc.egui_ctx.set_visuals(visuals);
-            let mut app = TunerApp {
-                shared: Arc::default(),
-                input: None,
-                devices: input_names(),
-                a4: 440.0,
-                tuning: Tuning::Chromatic,
-            };
+            let mut app = TunerApp { shared: Arc::default(), input: None, devices: input_names(), a4: 440.0, tuning: Tuning::Chromatic };
             app.connect(filter.as_deref());
             Ok(Box::new(app))
         }),
@@ -118,42 +108,28 @@ fn icon() -> egui::IconData {
             rgba.extend_from_slice(&color.to_array());
         }
     }
-    egui::IconData {
-        rgba,
-        width: SIZE,
-        height: SIZE,
-    }
+    egui::IconData { rgba, width: SIZE, height: SIZE }
 }
 
 fn device_name(device: &cpal::Device) -> String {
-    device
-        .description()
-        .map(|d| d.name().to_string())
-        .unwrap_or_else(|_| "Unknown device".to_string())
+    device.description().map(|d| d.name().to_string()).unwrap_or_else(|_| "Unknown device".to_string())
 }
 
 fn input_names() -> Vec<String> {
-    cpal::default_host()
-        .input_devices()
-        .map(|devices| devices.map(|d| device_name(&d)).collect())
-        .unwrap_or_default()
+    cpal::default_host().input_devices().map(|devices| devices.map(|d| device_name(&d)).collect()).unwrap_or_default()
 }
 
 fn open_input(filter: Option<&str>, shared: Arc<Shared>) -> Result<Input> {
     let host = cpal::default_host();
     let device = match filter {
-        None => host
-            .default_input_device()
-            .context("There is no default input device")?,
+        None => host.default_input_device().context("There is no default input device")?,
         Some(part) => host
             .input_devices()?
             .find(|d| device_name(d).contains(part))
             .with_context(|| format!("No input device name contains {part:?}"))?,
     };
 
-    let supported = device
-        .default_input_config()
-        .context("The input device has no usable format")?;
+    let supported = device.default_input_config().context("The input device has no usable format")?;
     let sample_format = supported.sample_format();
     let sample_rate = supported.sample_rate();
     let channels = supported.channels();
@@ -168,20 +144,11 @@ fn open_input(filter: Option<&str>, shared: Arc<Shared>) -> Result<Input> {
     };
     stream.play().context("Could not start the input stream")?;
 
-    Ok(Input {
-        _stream: stream,
-        device: device_name(&device),
-    })
+    Ok(Input { _stream: stream, device: device_name(&device) })
 }
 
 /// Builds an input stream that mixes each frame to mono and feeds the analyzer.
-fn build<T>(
-    device: &cpal::Device,
-    config: cpal::StreamConfig,
-    channels: u16,
-    sample_rate: u32,
-    shared: Arc<Shared>,
-) -> Result<cpal::Stream>
+fn build<T>(device: &cpal::Device, config: cpal::StreamConfig, channels: u16, sample_rate: u32, shared: Arc<Shared>) -> Result<cpal::Stream>
 where
     T: cpal::SizedSample,
     f32: FromSample<T>,
@@ -292,24 +259,14 @@ impl TunerApp {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("tuning")
-                .selected_text(
-                    TUNING_CHOICES
-                        .iter()
-                        .find(|(t, _)| *t == self.tuning)
-                        .map_or("", |(_, name)| name),
-                )
+                .selected_text(TUNING_CHOICES.iter().find(|(t, _)| *t == self.tuning).map_or("", |(_, name)| name))
                 .show_ui(ui, |ui| {
                     for (tuning, name) in TUNING_CHOICES {
                         ui.selectable_value(&mut self.tuning, tuning, name);
                     }
                 });
             ui.label(RichText::new("A4").color(LABEL));
-            ui.add(
-                egui::DragValue::new(&mut self.a4)
-                    .range(415.0..=466.0)
-                    .speed(0.1)
-                    .suffix(" Hz"),
-            );
+            ui.add(egui::DragValue::new(&mut self.a4).range(415.0..=466.0).speed(0.1).suffix(" Hz"));
         });
         self.input_picker(ui);
 
@@ -319,11 +276,7 @@ impl TunerApp {
                 Some(r) => (
                     notes::note_letter(r.target).to_string(),
                     notes::note_octave(r.target).to_string(),
-                    if r.cents.abs() <= IN_TUNE_CENTS {
-                        GREEN
-                    } else {
-                        TEXT
-                    },
+                    if r.cents.abs() <= IN_TUNE_CENTS { GREEN } else { TEXT },
                 ),
                 None => ("–".to_string(), String::new(), LABEL),
             };
@@ -369,12 +322,7 @@ impl TunerApp {
                         _ => LABEL,
                     };
                     column.vertical_centered(|ui| {
-                        ui.label(
-                            RichText::new(notes::note_name(midi))
-                                .size(16.0)
-                                .strong()
-                                .color(color),
-                        );
+                        ui.label(RichText::new(notes::note_name(midi)).size(16.0).strong().color(color));
                     });
                 }
             });
@@ -390,32 +338,13 @@ fn meter(ui: &mut egui::Ui, cents: Option<f32>) {
     let x = |c: f32| rect.left() + rect.width() * (c.clamp(-50.0, 50.0) / 100.0 + 0.5);
 
     painter.rect_filled(rect, 6.0, SEGMENT);
-    let zone = Rect::from_min_max(
-        Pos2::new(x(-IN_TUNE_CENTS), rect.top()),
-        Pos2::new(x(IN_TUNE_CENTS), rect.bottom()),
-    );
+    let zone = Rect::from_min_max(Pos2::new(x(-IN_TUNE_CENTS), rect.top()), Pos2::new(x(IN_TUNE_CENTS), rect.bottom()));
     painter.rect_filled(zone, 0.0, Color32::from_rgba_unmultiplied(92, 204, 120, 60));
-    painter.line_segment(
-        [
-            Pos2::new(rect.center().x, rect.top()),
-            Pos2::new(rect.center().x, rect.bottom()),
-        ],
-        Stroke::new(1.0, DIM),
-    );
+    painter.line_segment([Pos2::new(rect.center().x, rect.top()), Pos2::new(rect.center().x, rect.bottom())], Stroke::new(1.0, DIM));
 
     if let Some(c) = cents {
-        let color = if c.abs() <= IN_TUNE_CENTS {
-            GREEN
-        } else {
-            AMBER
-        };
-        painter.line_segment(
-            [
-                Pos2::new(x(c), rect.top() - 5.0),
-                Pos2::new(x(c), rect.bottom() + 5.0),
-            ],
-            Stroke::new(4.0, color),
-        );
+        let color = if c.abs() <= IN_TUNE_CENTS { GREEN } else { AMBER };
+        painter.line_segment([Pos2::new(x(c), rect.top() - 5.0), Pos2::new(x(c), rect.bottom() + 5.0)], Stroke::new(4.0, color));
     }
 
     ui.horizontal(|ui| {

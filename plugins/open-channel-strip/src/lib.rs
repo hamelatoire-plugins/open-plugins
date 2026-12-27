@@ -3,7 +3,6 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
-mod accessibility;
 pub mod colour;
 pub mod dynamics;
 mod editor;
@@ -14,11 +13,10 @@ mod host_tests;
 mod presets;
 pub mod stereo;
 pub mod strip;
-pub mod update_check;
 
 use crate::dynamics::{gain_to_db, FLOOR_DB};
-use gate::GateSettings;
 use colour::Character;
+use gate::GateSettings;
 use strip::{Band, CompressorSettings, Order, Settings, Strip, BANDS, MAX_CHANNELS};
 
 /// Ratio values at or above this are ∞:1.
@@ -90,12 +88,8 @@ impl BandParams {
         Self {
             freq: hertz(&format!("{name} frequency"), freq, min, max),
             gain: decibels(&format!("{name} gain"), 0.0, -15.0, 15.0),
-            q: FloatParam::new(
-                format!("{name} Q"),
-                q,
-                FloatRange::Skewed { min: 0.3, max: 6.0, factor: FloatRange::skew_factor(-1.0) },
-            )
-            .with_step_size(0.01),
+            q: FloatParam::new(format!("{name} Q"), q, FloatRange::Skewed { min: 0.3, max: 6.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_step_size(0.01),
         }
     }
 
@@ -313,9 +307,13 @@ impl Default for StripParams {
                 .with_step_size(0.1)
                 .with_unit(" dB"),
             gate_attack: milliseconds("Gate attack", 1.0, 0.1, 50.0),
-            gate_hold: FloatParam::new("Gate hold", 50.0, FloatRange::Skewed { min: 0.0, max: 1_000.0, factor: FloatRange::skew_factor(-2.0) })
-                .with_step_size(1.0)
-                .with_unit(" ms"),
+            gate_hold: FloatParam::new(
+                "Gate hold",
+                50.0,
+                FloatRange::Skewed { min: 0.0, max: 1_000.0, factor: FloatRange::skew_factor(-2.0) },
+            )
+            .with_step_size(1.0)
+            .with_unit(" ms"),
             gate_release: milliseconds("Gate release", 150.0, 5.0, 2_000.0),
             eq_on: BoolParam::new("EQ on", true),
             low: BandParams::new("Low shelf", 100.0, 30.0, 450.0, 0.707),
@@ -495,13 +493,7 @@ const fn layout(channels: u32) -> AudioIOLayout {
     AudioIOLayout {
         main_input_channels: NonZeroU32::new(channels),
         main_output_channels: NonZeroU32::new(channels),
-        names: PortNames {
-            layout: None,
-            main_input: Some("Input"),
-            main_output: Some("Output"),
-            aux_inputs: &[],
-            aux_outputs: &[],
-        },
+        names: PortNames { layout: None, main_input: Some("Input"), main_output: Some("Output"), aux_inputs: &[], aux_outputs: &[] },
         ..AudioIOLayout::const_default()
     }
 }
@@ -549,12 +541,7 @@ impl Plugin for OpenChannelStrip {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         self.run(buffer);
         ProcessStatus::Normal
     }
@@ -620,8 +607,7 @@ impl ClapPlugin for OpenChannelStrip {
 
 impl Vst3Plugin for OpenChannelStrip {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireChst_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Eq, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Eq, Vst3SubCategory::Dynamics];
 }
 
 nice_export_clap!(OpenChannelStrip);

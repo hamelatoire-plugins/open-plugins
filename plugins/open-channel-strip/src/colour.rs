@@ -71,8 +71,12 @@ impl Character {
     pub fn description(self) -> &'static str {
         match self {
             Character::Clean => "Transparent. The colour stage only rounds off peaks as you raise the amount",
-            Character::British => "Transformer warmth with even and odd harmonics, a low-end bump, a soft top, broad EQ bells and a soft RMS compressor",
-            Character::American => "Punchy, mostly odd harmonics, proportional-Q EQ that narrows as it boosts, and a hard-knee peak compressor",
+            Character::British => {
+                "Transformer warmth with even and odd harmonics, a low-end bump, a soft top, broad EQ bells and a soft RMS compressor"
+            }
+            Character::American => {
+                "Punchy, mostly odd harmonics, proportional-Q EQ that narrows as it boosts, and a hard-knee peak compressor"
+            }
             Character::Modern => "Tight and clean, a brighter top, and a fast hard-ish VCA compressor",
             Character::Tube => "Warm, mostly even harmonics, gentle wide EQ and a very soft compressor that smooths transients",
             Character::Tape => "Soft saturation, a head bump in the lows, a gentle high roll-off and soft RMS compression",

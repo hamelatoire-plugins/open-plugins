@@ -12,6 +12,10 @@ cargo run --release --bin stereo-expander-standalone -- --input-device ""
 
 Check changes to the editor in a host or the standalone, since the tests only cover the processing and the meters.
 
+The opt-in update notice is `crates/update-notice`, at the root (the root's ADR 0017).
+
+The window's colours and controls are `crates/look`, at the root, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+
 ## Rules the code depends on
 
 - **The mono fold-down never changes:** the expander only adds to and scales the side, so `(L+R)/2` of the output equals that of the input (ADR 0003). `the_mono_sum_is_untouched_at_any_setting` checks it; keep it passing.

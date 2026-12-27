@@ -8,8 +8,8 @@ pub mod loader;
 pub mod tone;
 pub mod tuner;
 
-use nam::engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
 use loader::Loader;
+use nam::engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
 use tone::{Biquad, Coefficients, Gate, GATE_MAX_DB, GATE_OFF_DB, TONE_RANGE_DB};
 use tuner::Analyzer;
 
@@ -65,11 +65,7 @@ fn decibels(name: &str, min: f32, max: f32) -> FloatParam {
     FloatParam::new(
         name,
         util::db_to_gain(0.0),
-        FloatRange::Skewed {
-            min: util::db_to_gain(min),
-            max: util::db_to_gain(max),
-            factor: FloatRange::gain_skew_factor(min, max),
-        },
+        FloatRange::Skewed { min: util::db_to_gain(min), max: util::db_to_gain(max), factor: FloatRange::gain_skew_factor(min, max) },
     )
     .with_smoother(SmoothingStyle::Logarithmic(30.0))
     .with_unit(" dB")
@@ -93,7 +89,11 @@ impl Default for NamPlayerParams {
             gate: FloatParam::new("Gate", GATE_OFF_DB, FloatRange::Linear { min: GATE_OFF_DB, max: GATE_MAX_DB })
                 .with_value_to_string(Arc::new(|v| {
                     // Also where it would show as "-100 dB", which reads back as "Off".
-                    if v < GATE_OFF_DB + 0.5 { "Off".to_owned() } else { format!("{v:.0} dB") }
+                    if v < GATE_OFF_DB + 0.5 {
+                        "Off".to_owned()
+                    } else {
+                        format!("{v:.0} dB")
+                    }
                 }))
                 .with_string_to_value(Arc::new(|s| {
                     let s = s.trim().trim_end_matches("dB").trim();
@@ -401,12 +401,7 @@ impl Plugin for NamPlayer {
         self.tuner.reset();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Non-finite input is silence, for the tuner, the model and the meters.
         for x in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()).filter(|x| !x.is_finite()) {
             *x = 0.0;
@@ -516,16 +511,11 @@ impl Plugin for NamPlayer {
 
 impl ClapPlugin for NamPlayer {
     const CLAP_ID: &'static str = "com.hamelatoire.nam-player";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Plays Neural Amp Modeler captures of amps and pedals, with a cabinet IR loader");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Plays Neural Amp Modeler captures of amps and pedals, with a cabinet IR loader");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Distortion,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for NamPlayer {
@@ -541,10 +531,10 @@ conformance::conforms!(NamPlayer);
 
 #[cfg(test)]
 mod tests {
-    use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
-    use nam::NamFile;
     use super::tone::{Biquad, Coefficients, Gate};
     use super::{NamPlayer, Task};
+    use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
+    use nam::NamFile;
     use nice_plug::context::process::{SendEventError, Transport};
     use nice_plug::context::PluginApi;
     use nice_plug::prelude::*;
@@ -672,7 +662,8 @@ mod tests {
         });
         std::fs::write(&path, model.to_string()).expect("the temporary folder is writable");
         let layout = NamPlayer::AUDIO_IO_LAYOUTS[0];
-        let config = BufferConfig { sample_rate: 44_100.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+        let config =
+            BufferConfig { sample_rate: 44_100.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
 
         for api in [PluginApi::Clap, PluginApi::Vst3, PluginApi::Standalone] {
             let mut host = Host { api, transport: Transport::new(44_100.0), latency: Cell::default(), restarts: Cell::default() };

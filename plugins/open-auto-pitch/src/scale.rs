@@ -106,11 +106,7 @@ impl NoteSet {
     /// The scale's notes in the key, or `custom` for [`Scale::Custom`].
     pub fn new(key: Key, scale: Scale, custom: NoteSet) -> Self {
         match scale.steps() {
-            Some(steps) => NoteSet(
-                steps
-                    .iter()
-                    .fold(0, |set, step| set | 1 << ((key.pitch_class() + step) % 12)),
-            ),
+            Some(steps) => NoteSet(steps.iter().fold(0, |set, step| set | 1 << ((key.pitch_class() + step) % 12))),
             None => custom,
         }
     }
@@ -162,10 +158,7 @@ mod tests {
 
     #[test]
     fn a_minor_has_the_same_notes_as_c_major() {
-        assert_eq!(
-            NoteSet::new(Key::A, Scale::Minor, NoteSet::default()),
-            NoteSet::new(Key::C, Scale::Major, NoteSet::default())
-        );
+        assert_eq!(NoteSet::new(Key::A, Scale::Minor, NoteSet::default()), NoteSet::new(Key::C, Scale::Major, NoteSet::default()));
     }
 
     #[test]

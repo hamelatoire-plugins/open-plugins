@@ -41,6 +41,8 @@ and the simple view names any that are away from their defaults
   channel is in it, and **input and output meters**.
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it,
   hold Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 There is no dry signal and no Mix knob: a vibrato is wet only, and mixing the dry signal back
 in makes a chorus. The delay is part of the effect, so the plugin reports no latency; see

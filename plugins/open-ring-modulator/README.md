@@ -38,6 +38,8 @@ the same number of Hz with a single-sideband shifter, and watch the spectrum mov
   menu works in both.
 - Mono or stereo, with **no latency**. Drag the corner to resize the window. Drag a knob up or
   down to turn it, hold Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 <img src="docs/screenshots/shift.png" alt="Open Ring Modulator in shift mode: the output's spectrum moved up from the input's, an arrow showing a 29 Hz shift, a phasor for the left and right channels turning opposite ways, and the advanced view's knobs" width="760">
 

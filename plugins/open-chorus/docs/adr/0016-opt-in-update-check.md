@@ -1,14 +1,16 @@
 # An opt-in check for a newer version
 
-The plugin ships through GitHub releases and nothing told a user that a newer one existed. This follows Open Bass Pedalboard's ADR 0051, which compares the version sources and HTTP crates; `src/update_check.rs` is a port of it pointed at this repository.
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017). The menu is a button after the preset menu, no longer the plugin's title.
+
+The plugin ships through GitHub releases and nothing told a user that a newer one existed. This follows Open Bass Pedalboard's ADR 0051, which compares the version sources and HTTP crates.
 
 ## Decision
 
-- **Off by default.** The plugin made no network calls before, so the user turns the check on, in the menu under the plugin's name in the header. The menu says what is sent: the IP address and a `User-Agent` of `OpenChorus/<version>`. No identifiers, and nothing is downloaded or installed.
+- **Off by default.** The plugin made no network calls before, so the user turns the check on, in the **Updates** menu in the header. The menu says what is sent: the IP address and a `User-Agent` of `OpenChorus/<version>`. No identifiers, and nothing is downloaded or installed.
 - **Source:** `releases/latest/download/latest.json`, which the release job now writes, with the GitHub REST API only as a fallback when that file is missing. A release URL outside this repository is refused.
 - **When:** at most once a day, on a background thread started when the editor opens, with a 5-second timeout and a 64 KiB limit. Every failure is silent. `process` never touches it.
 - **State:** `update.json` in the per-user data folder (`open-chorus/`), shared by every instance. It is not a parameter and not saved in sessions.
-- **The notice:** the title in the header turns orange and reads NEW, and the menu offers the release page, Skip this version and Dismiss.
+- **The notice:** the button reads **New version**, and the menu offers the release page, Skip this version and Dismiss.
 - **Crate:** `ureq` 3 (MIT OR Apache-2.0), with its default rustls TLS.
 
 ## Consequences

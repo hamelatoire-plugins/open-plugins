@@ -1,21 +1,18 @@
 use crate::meter::STEPS_PER_SECOND;
 use crate::{LoudnessParams, Shared, Units, GAIN_RANGE_DB, HISTORY_LEN};
 use egui::{self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2};
+use look::{choice, panel, set, title, toggle, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
-const BG: Color32 = Color32::from_rgb(16, 19, 24);
-const PANEL: Color32 = Color32::from_rgb(25, 30, 38);
-const TRACK: Color32 = Color32::from_rgb(36, 43, 54);
-const GRID: Color32 = Color32::from_rgb(44, 52, 64);
-const TEXT: Color32 = Color32::from_rgb(214, 222, 232);
-const MUTED: Color32 = Color32::from_rgb(128, 140, 156);
-const BLUE: Color32 = Color32::from_rgb(74, 160, 214);
-const GREEN: Color32 = Color32::from_rgb(88, 204, 120);
-const AMBER: Color32 = Color32::from_rgb(240, 170, 60);
-const RED: Color32 = Color32::from_rgb(236, 84, 76);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-loudness-meter", name: "OpenLoudnessMeter", version: env!("CARGO_PKG_VERSION") };
+/// The peak bars, lighter than the marks over them.
 const PEAK: Color32 = Color32::from_rgb(150, 166, 186);
 
 /// Loudness within this many LU of the target counts as on target.
@@ -99,11 +96,11 @@ fn db_text(db: f32, unit: &str) -> String {
 
 fn loudness_color(lu: f32) -> Color32 {
     if lu > ON_TARGET_LU {
-        AMBER
+        THEME.warn
     } else if lu >= -ON_TARGET_LU {
-        GREEN
+        THEME.level
     } else {
-        BLUE
+        THEME.accent
     }
 }
 
@@ -120,7 +117,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<LoudnessParams>, s
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::non_resizable()),
-        LoudnessEditor { params, shared, gui: None, view: View::default() },
+        LoudnessEditor::new(params, shared),
     )
 }
 
@@ -129,6 +126,8 @@ pub struct LoudnessEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     view: View,
 }
 
@@ -139,14 +138,10 @@ impl NiceEguiApp for LoudnessEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BG;
-        style.visuals.override_text_color = Some(TEXT);
-        style.spacing.item_spacing = Vec2::new(8.0, 6.0);
-        style.spacing.button_padding = Vec2::new(10.0, 4.0);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -155,6 +150,17 @@ impl NiceEguiApp for LoudnessEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl LoudnessEditor {
+    fn new(params: Arc<LoudnessParams>, shared: Arc<Shared>) -> Self {
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), view: View::default() }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -191,8 +197,8 @@ impl NiceEguiApp for LoudnessEditor {
             view.true_peak_db[ch] = tp.max(view.true_peak_db[ch] - fall);
         }
 
-        egui::CentralPanel::default().frame(egui::Frame::default().fill(BG).inner_margin(14.0)).show(ui, |ui| {
-            header(ui, setter, params, shared, &readings);
+        egui::CentralPanel::default().frame(egui::Frame::default().fill(THEME.background).inner_margin(14.0)).show(ui, |ui| {
+            header(ui, setter, params, shared, &readings, &mut self.updates);
             ui.add_space(10.0);
             let body = ui.available_rect_before_wrap();
             let left = Rect::from_min_size(body.min, Vec2::new(470.0, body.height()));
@@ -201,12 +207,6 @@ impl NiceEguiApp for LoudnessEditor {
             graph(ui, right, view, shared, &readings);
         });
     }
-}
-
-fn set_param<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
 }
 
 /// A drag value bound to a float parameter, with the begin and end gestures hosts expect.
@@ -229,7 +229,7 @@ fn drag_param(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, range
         setter.end_set_parameter(param);
     }
     if drag.double_clicked() {
-        set_param(setter, param, param.default_plain_value());
+        set(setter, param, param.default_plain_value());
     }
 }
 
@@ -239,33 +239,39 @@ fn enum_combo<T: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &
         for (i, name) in T::variants().iter().enumerate() {
             let option = T::from_index(i);
             if ui.selectable_label(option == current, *name).clicked() {
-                set_param(setter, param, option);
+                set(setter, param, option);
             }
         }
     });
 }
 
-fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shared: &Shared, readings: &Readings) {
+fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shared: &Shared, readings: &Readings, updates: &mut Updates) {
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("Open Loudness Meter").size(20.0).strong());
-        ui.label(egui::RichText::new("BS.1770-4 · EBU R128").size(12.0).color(MUTED));
+        title(ui, &THEME, "OPEN LOUDNESS METER");
+        ui.label(egui::RichText::new("BS.1770-4 · EBU R128").size(12.0).color(THEME.label));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let mut reset_on_play = params.reset_on_play.value();
-            if ui.checkbox(&mut reset_on_play, "Reset on play").changed() {
-                set_param(setter, &params.reset_on_play, reset_on_play);
-            }
+            updates.menu(ui);
+            toggle(
+                ui,
+                setter,
+                &THEME,
+                &params.reset_on_play,
+                "Reset on play",
+                "Starts a new measurement each time the host starts to play",
+                THEME.accent,
+            );
         });
     });
     ui.add_space(6.0);
 
-    egui::Frame::default().fill(PANEL).corner_radius(6.0).inner_margin(10.0).show(ui, |ui| {
+    egui::Frame::default().fill(THEME.panel).corner_radius(6.0).inner_margin(10.0).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label("Target");
             drag_param(ui, setter, &params.target, -36.0..=0.0, 0.1, " LUFS");
             egui::ComboBox::from_id_salt("preset").selected_text("Presets").width(130.0).show_ui(ui, |ui| {
                 for &(name, lufs) in PRESETS {
                     if ui.selectable_label(readings.target == lufs, name).clicked() {
-                        set_param(setter, &params.target, lufs);
+                        set(setter, &params.target, lufs);
                     }
                 }
             });
@@ -286,7 +292,7 @@ fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shar
                 );
                 if auto.clicked() {
                     let gain = (params.gain.value() + readings.target - readings.integrated).clamp(-GAIN_RANGE_DB, GAIN_RANGE_DB);
-                    set_param(setter, &params.gain, (gain * 100.0).round() / 100.0);
+                    set(setter, &params.gain, (gain * 100.0).round() / 100.0);
                     shared.reset_requested.store(true, Ordering::Relaxed);
                 }
                 if ui.button("Reset").clicked() {
@@ -317,7 +323,7 @@ fn fraction(value: f32, (low, high): (f32, f32)) -> f32 {
 }
 
 fn fill_bar(painter: &Painter, bar: Rect, amount: f32, color: Color32) {
-    painter.rect_filled(bar, 3.0, TRACK);
+    painter.rect_filled(bar, 3.0, THEME.graph);
     if amount > 0.0 {
         let filled = Rect::from_min_size(bar.min, Vec2::new(bar.width() * amount, bar.height()));
         painter.rect_filled(filled, 3.0, color);
@@ -333,12 +339,12 @@ fn marker(painter: &Painter, bar: Rect, amount: f32, color: Color32) {
 fn scale_ticks(painter: &Painter, bar: Rect, range: (f32, f32), ticks: &[f32], label: impl Fn(f32) -> String) {
     for &t in ticks {
         let x = bar.left() + bar.width() * fraction(t, range);
-        painter.text(Pos2::new(x, bar.bottom()), Align2::CENTER_BOTTOM, label(t), FontId::proportional(10.5), MUTED);
+        painter.text(Pos2::new(x, bar.bottom()), Align2::CENTER_BOTTOM, label(t), FontId::proportional(10.5), THEME.label);
     }
 }
 
 fn row_text(painter: &Painter, label: Rect, value: Rect, name: &str, reading: String, color: Color32) {
-    painter.text(label.left_center() + Vec2::new(12.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(15.0), TEXT);
+    painter.text(label.left_center() + Vec2::new(12.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(15.0), THEME.text);
     painter.text(value.right_center() - Vec2::new(12.0, 0.0), Align2::RIGHT_CENTER, reading, FontId::monospace(15.0), color);
 }
 
@@ -363,7 +369,7 @@ fn next_row(y: &mut f32, rect: Rect, height: f32) -> Rect {
 fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
     ui.allocate_rect(rect, Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
 
     let mut y = rect.top() + 10.0;
 
@@ -379,14 +385,14 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
         let h = (bar.height() - gap * (channels - 1) as f32) / channels as f32;
         for ch in 0..channels {
             let lane = Rect::from_min_size(Pos2::new(bar.left(), bar.top() + ch as f32 * (h + gap)), Vec2::new(bar.width(), h));
-            let color = if live[ch] > TRUE_PEAK_CEILING { RED } else { PEAK };
+            let color = if live[ch] > TRUE_PEAK_CEILING { THEME.clip } else { PEAK };
             fill_bar(&painter, lane, fraction(live[ch], peak_range), color);
             if max[ch].is_finite() {
-                marker(&painter, lane, fraction(max[ch], peak_range), MUTED);
+                marker(&painter, lane, fraction(max[ch], peak_range), THEME.label);
             }
         }
         let worst = max[0].max(if channels > 1 { max[1] } else { max[0] });
-        let color = if worst > TRUE_PEAK_CEILING { RED } else { TEXT };
+        let color = if worst > TRUE_PEAK_CEILING { THEME.clip } else { THEME.text };
         row_text(&painter, label, value, name, db_text(worst, unit), color);
     }
 
@@ -414,16 +420,16 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
         let color = loudness_color(lu);
         fill_bar(&painter, bar, fraction(lu, r.scale), color);
         if let Some(max) = max.filter(|m| m.is_finite()) {
-            marker(&painter, bar, fraction(max - r.target, r.scale), MUTED);
+            marker(&painter, bar, fraction(max - r.target, r.scale), THEME.label);
         }
-        let text_color = if lufs.is_finite() { color } else { MUTED };
+        let text_color = if lufs.is_finite() { color } else { THEME.label };
         row_text(&painter, label, value, name, r.loudness_text(lufs), text_color);
     }
 
     // The loudness range, drawn as the span it covers.
     let row = next_row(&mut y, rect, 48.0);
     let (label, bar, value) = columns(row.shrink2(Vec2::new(0.0, 9.0)));
-    painter.rect_filled(bar, 3.0, TRACK);
+    painter.rect_filled(bar, 3.0, THEME.graph);
     let text = match r.range {
         Some((low, high)) => {
             let a = fraction(low - r.target, r.scale);
@@ -432,15 +438,18 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
                 bar.left() + bar.width() * a..=(bar.left() + bar.width() * b).max(bar.left() + bar.width() * a + 2.0),
                 bar.y_range(),
             );
-            painter.rect_filled(span, 3.0, BLUE.gamma_multiply(0.8));
+            painter.rect_filled(span, 3.0, THEME.accent.gamma_multiply(0.8));
             format!("{:.1} LU", high - low)
         }
         None => "–".to_owned(),
     };
-    row_text(&painter, label, value, "Range", text, if r.range.is_some() { TEXT } else { MUTED });
+    row_text(&painter, label, value, "Range", text, if r.range.is_some() { THEME.text } else { THEME.label });
 
     // The target line through every loudness bar.
-    painter.line_segment([Pos2::new(target_x, loudness_top), Pos2::new(target_x, y - 6.0)], Stroke::new(1.0_f32, TEXT.gamma_multiply(0.5)));
+    painter.line_segment(
+        [Pos2::new(target_x, loudness_top), Pos2::new(target_x, y - 6.0)],
+        Stroke::new(1.0_f32, THEME.text.gamma_multiply(0.5)),
+    );
 
     // Summary figures along the bottom.
     let tp = r.max_true_peak[0].max(r.max_true_peak[1]);
@@ -452,18 +461,18 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
         ("Gain to target", if r.integrated.is_finite() { format!("{:+.1} dB", r.target - r.integrated) } else { "–".into() }),
     ];
     let bottom = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 46.0), rect.max - Vec2::new(12.0, 8.0));
-    painter.line_segment([bottom.left_top(), bottom.right_top()], Stroke::new(1.0_f32, GRID));
+    painter.line_segment([bottom.left_top(), bottom.right_top()], Stroke::new(1.0_f32, THEME.grid));
     let cell_w = bottom.width() / stats.len() as f32;
     for (i, (name, value)) in stats.iter().enumerate() {
         let x = bottom.left() + cell_w * i as f32;
-        painter.text(Pos2::new(x, bottom.top() + 8.0), Align2::LEFT_TOP, *name, FontId::proportional(11.0), MUTED);
-        painter.text(Pos2::new(x, bottom.top() + 22.0), Align2::LEFT_TOP, value, FontId::monospace(14.0), TEXT);
+        painter.text(Pos2::new(x, bottom.top() + 8.0), Align2::LEFT_TOP, *name, FontId::proportional(11.0), THEME.label);
+        painter.text(Pos2::new(x, bottom.top() + 22.0), Align2::LEFT_TOP, value, FontId::monospace(14.0), THEME.text);
     }
 }
 
 fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Readings) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
 
     // Controls along the top.
     let bar = Rect::from_min_size(rect.min + Vec2::new(10.0, 8.0), Vec2::new(rect.width() - 20.0, 24.0));
@@ -471,14 +480,14 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
     controls.label(egui::RichText::new("History").strong());
     controls.add_space(8.0);
     for (i, (name, _)) in SPANS.iter().enumerate() {
-        if controls.selectable_label(view.span == i, *name).clicked() {
+        if choice(&mut controls, view.span == i, name, "", 0.0).clicked() {
             view.span = i;
         }
     }
     let written = shared.history.written.load(Ordering::Acquire);
     controls.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         let paused = view.paused_at.is_some();
-        if ui.selectable_label(paused, if paused { "▶ Resume" } else { "⏸ Pause" }).clicked() {
+        if choice(ui, paused, if paused { "▶ Resume" } else { "⏸ Pause" }, "Freezes the history", 0.0).clicked() {
             view.paused_at = if paused { None } else { Some(written) };
         }
     });
@@ -488,7 +497,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
     }
 
     let plot = Rect::from_min_max(rect.min + Vec2::new(46.0, 42.0), rect.max - Vec2::new(12.0, 30.0));
-    painter.rect_filled(plot, 2.0, BG);
+    painter.rect_filled(plot, 2.0, THEME.graph);
     let y_for = |lu: f32| plot.bottom() - plot.height() * fraction(lu, r.scale);
 
     for t in lu_ticks(r.scale) {
@@ -496,13 +505,13 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
         let zero = t.abs() < 0.01;
         painter.line_segment(
             [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0_f32, if zero { TEXT.gamma_multiply(0.45) } else { GRID }),
+            Stroke::new(1.0_f32, if zero { THEME.text.gamma_multiply(0.45) } else { THEME.grid }),
         );
         let label = match r.units {
             Units::Relative => format!("{t:+.0}"),
             Units::Absolute => format!("{:.0}", t + r.target),
         };
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(10.5), MUTED);
+        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(10.5), THEME.label);
     }
 
     let seconds = SPANS[view.span].1;
@@ -515,7 +524,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
     for i in 0..=5 {
         let age = points * i / 5;
         let x = x_for(age);
-        painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0_f32, GRID.gamma_multiply(0.6)));
+        painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0_f32, THEME.grid.gamma_multiply(0.6)));
         let secs = age / STEPS_PER_SECOND;
         let label = if secs == 0 {
             "now".to_owned()
@@ -524,7 +533,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
         } else {
             format!("-{secs}s")
         };
-        painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, label, FontId::proportional(10.5), MUTED);
+        painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, label, FontId::proportional(10.5), THEME.label);
     }
 
     // One column per pixel: the short-term loudness filled in, the momentary as a line.
@@ -553,39 +562,66 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
         if m.is_finite() {
             momentary_line.push(Pos2::new(x, y_for(m - r.target)));
         } else if momentary_line.len() > 1 {
-            painter.add(Shape::line(std::mem::take(&mut momentary_line), Stroke::new(1.0_f32, TEXT.gamma_multiply(0.7))));
+            painter.add(Shape::line(std::mem::take(&mut momentary_line), Stroke::new(1.0_f32, THEME.text.gamma_multiply(0.7))));
         } else {
             momentary_line.clear();
         }
     }
     if momentary_line.len() > 1 {
-        painter.add(Shape::line(momentary_line, Stroke::new(1.0_f32, TEXT.gamma_multiply(0.7))));
+        painter.add(Shape::line(momentary_line, Stroke::new(1.0_f32, THEME.text.gamma_multiply(0.7))));
     }
 
     // The integrated loudness so far.
     if r.integrated.is_finite() {
         let y = y_for(r.integrated - r.target);
-        painter.add(Shape::dashed_line(&[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)], Stroke::new(1.5_f32, AMBER), 6.0, 4.0));
+        painter.add(Shape::dashed_line(
+            &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
+            Stroke::new(1.5_f32, THEME.warn),
+            6.0,
+            4.0,
+        ));
         painter.text(
             Pos2::new(plot.left() + 6.0, y - 3.0),
             Align2::LEFT_BOTTOM,
             format!("Integrated {}", r.loudness_text(r.integrated)),
             FontId::proportional(11.0),
-            AMBER,
+            THEME.warn,
         );
     }
-    painter.rect_stroke(plot, CornerRadius::same(2), Stroke::new(1.0_f32, GRID), StrokeKind::Inside);
+    painter.rect_stroke(plot, CornerRadius::same(2), Stroke::new(1.0_f32, THEME.grid), StrokeKind::Inside);
 
     // A legend in the top right.
     let font = FontId::proportional(11.0);
     let mut x = plot.right() - 8.0;
     let y = plot.top() + 14.0;
     for (name, short_term) in [("short-term", true), ("momentary", false)] {
-        let text = painter.text(Pos2::new(x, y), Align2::RIGHT_CENTER, name, font.clone(), MUTED);
+        let text = painter.text(Pos2::new(x, y), Align2::RIGHT_CENTER, name, font.clone(), THEME.label);
         let swatch =
             Rect::from_center_size(Pos2::new(text.left() - 12.0, y), if short_term { Vec2::new(8.0, 8.0) } else { Vec2::new(12.0, 1.5) });
-        let color = if short_term { GREEN.gamma_multiply(0.7) } else { TEXT.gamma_multiply(0.7) };
+        let color = if short_term { THEME.level.gamma_multiply(0.7) } else { THEME.text.gamma_multiply(0.7) };
         painter.rect_filled(swatch, 1.0, color);
         x = swatch.left() - 14.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard() {
+        let plugin = crate::LoudnessMeter::default();
+        let mut editor = LoudnessEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.picture("loudness-meter");
+        let names = window.tab_through(|ui| editor.draw(ui));
+        for control in ["Reset on play", "⏸ Pause", "Reset"] {
+            assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+        }
     }
 }

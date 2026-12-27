@@ -187,11 +187,7 @@ impl NoteTracker {
             self.candidate = Some(note);
             self.candidate_count = 1;
         }
-        let needed = if self.current.is_some() {
-            self.confirm_change
-        } else {
-            self.confirm_on
-        };
+        let needed = if self.current.is_some() { self.confirm_change } else { self.confirm_on };
         if self.candidate_count >= needed {
             let velocity = if self.current.is_some() {
                 // A hammer-on or slide: no new pluck, so use the level now.
@@ -228,17 +224,10 @@ mod tests {
     use super::*;
 
     const HOP: f32 = 0.0025;
-    const SETTINGS: Settings = Settings {
-        gate_db: -50.0,
-        retrigger: true,
-    };
+    const SETTINGS: Settings = Settings { gate_db: -50.0, retrigger: true };
 
     fn reading(midi: Option<f32>, level_db: f32) -> Reading {
-        Reading {
-            midi,
-            level_db,
-            onset: false,
-        }
+        Reading { midi, level_db, onset: false }
     }
 
     /// Feeds `count` copies of `r` and returns every event, in order.
@@ -246,10 +235,7 @@ mod tests {
         let mut out = Vec::new();
         for i in 0..count {
             // Only the first reading of a run carries the onset.
-            let r = Reading {
-                onset: r.onset && i == 0,
-                ..r
-            };
+            let r = Reading { onset: r.onset && i == 0, ..r };
             out.extend(tracker.update(r, &SETTINGS, 4).iter());
         }
         out
@@ -259,10 +245,7 @@ mod tests {
     fn a_steady_pitch_starts_one_note() {
         let mut t = NoteTracker::new(HOP);
         let events = feed(&mut t, reading(Some(40.1), -20.0), 50);
-        assert!(
-            matches!(events[..], [Event::NoteOn { note: 40, .. }]),
-            "{events:?}"
-        );
+        assert!(matches!(events[..], [Event::NoteOn { note: 40, .. }]), "{events:?}");
         assert_eq!(t.current(), Some(40));
     }
 
@@ -308,41 +291,26 @@ mod tests {
         let mut t = NoteTracker::new(HOP);
         feed(&mut t, reading(Some(45.0), -20.0), 10);
         let events = feed(&mut t, reading(Some(47.0), -24.0), 10);
-        assert!(
-            matches!(events[..], [Event::NoteOff, Event::NoteOn { note: 47, .. }]),
-            "{events:?}"
-        );
+        assert!(matches!(events[..], [Event::NoteOff, Event::NoteOn { note: 47, .. }]), "{events:?}");
     }
 
     #[test]
     fn a_re_pluck_restarts_the_note() {
         let mut t = NoteTracker::new(HOP);
         feed(&mut t, reading(Some(45.0), -30.0), 10);
-        let pluck = Reading {
-            onset: true,
-            ..reading(Some(45.0), -15.0)
-        };
+        let pluck = Reading { onset: true, ..reading(Some(45.0), -15.0) };
         let events = feed(&mut t, pluck, 20);
-        assert!(
-            matches!(events[..], [Event::NoteOff, Event::NoteOn { note: 45, .. }]),
-            "{events:?}"
-        );
+        assert!(matches!(events[..], [Event::NoteOff, Event::NoteOn { note: 45, .. }]), "{events:?}");
     }
 
     #[test]
     fn retrigger_can_be_turned_off() {
         let mut t = NoteTracker::new(HOP);
-        let settings = Settings {
-            retrigger: false,
-            ..SETTINGS
-        };
+        let settings = Settings { retrigger: false, ..SETTINGS };
         for _ in 0..10 {
             t.update(reading(Some(45.0), -30.0), &settings, 4);
         }
-        let pluck = Reading {
-            onset: true,
-            ..reading(Some(45.0), -15.0)
-        };
+        let pluck = Reading { onset: true, ..reading(Some(45.0), -15.0) };
         assert!(t.update(pluck, &settings, 4).is_empty());
     }
 

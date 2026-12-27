@@ -41,12 +41,7 @@ impl Converter {
         let reading = self.analyzer.push(sample, range)?;
         let holdoff = self.analyzer.half_frame_hops(range);
         let events = self.tracker.update(reading, settings, holdoff);
-        Some(Update {
-            reading,
-            events,
-            note: self.tracker.current(),
-            bend: self.tracker.bend(),
-        })
+        Some(Update { reading, events, note: self.tracker.current(), bend: self.tracker.bend() })
     }
 }
 
@@ -57,10 +52,7 @@ mod tests {
     use std::f32::consts::TAU;
 
     const SAMPLE_RATE: f32 = 48_000.0;
-    const SETTINGS: Settings = Settings {
-        gate_db: -50.0,
-        retrigger: true,
-    };
+    const SETTINGS: Settings = Settings { gate_db: -50.0, retrigger: true };
 
     fn freq(midi: i32) -> f32 {
         440.0 * 2f32.powf((midi - 69) as f32 / 12.0)
@@ -75,9 +67,7 @@ mod tests {
                 let t = i as f32 / SAMPLE_RATE;
                 let env = (t / 0.002).min(1.0) * (-t / decay).exp();
                 env * amplitude
-                    * (0.6 * (TAU * f * t).sin()
-                        + 0.3 * (TAU * 2.0 * f * t + 0.5).sin()
-                        + 0.1 * (TAU * 3.0 * f * t + 1.0).sin())
+                    * (0.6 * (TAU * f * t).sin() + 0.3 * (TAU * 2.0 * f * t + 0.5).sin() + 0.1 * (TAU * 3.0 * f * t + 1.0).sin())
             })
             .collect()
     }
@@ -182,11 +172,7 @@ mod tests {
     #[test]
     fn a_held_low_note_never_retriggers_itself() {
         // No decay at all: the envelope's ripple on the slowest waveform mustn't look like plucks.
-        for (midi, range) in [
-            (23, Range::BassFromB0),
-            (26, Range::BassFromD1),
-            (38, Range::GuitarFromD2),
-        ] {
+        for (midi, range) in [(23, Range::BassFromB0), (26, Range::BassFromD1), (38, Range::GuitarFromD2)] {
             let mut audio = pluck(midi, 0.3, 1e9, 2.0);
             audio.extend(silence(0.5));
             let events = run(&audio, range);
@@ -224,16 +210,13 @@ mod no_allocations {
 
     #[test]
     fn pushing_samples_never_allocates() {
-        let settings = Settings {
-            gate_db: -50.0,
-            retrigger: true,
-        };
+        let settings = Settings { gate_db: -50.0, retrigger: true };
         let mut converter = Converter::new(48_000.0);
         let audio: Vec<f32> = (0..48_000)
             .map(|i| {
                 let t = i as f32 / 48_000.0;
                 // A new note every 100 ms, so notes start, change and stop.
-                let midi = 28 + (i / 4_800) as i32 * 3;
+                let midi = 28 + (i / 4_800) * 3;
                 let f = 440.0 * 2f32.powf((midi - 69) as f32 / 12.0);
                 0.3 * (-(t % 0.1) / 0.2).exp() * (TAU * f * t).sin()
             })

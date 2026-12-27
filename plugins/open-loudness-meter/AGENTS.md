@@ -12,6 +12,10 @@ cargo run --release --bin loudness-standalone -- --input-device ""
 
 Check changes to the editor in a host or the standalone, since the tests only cover the measurement.
 
+The opt-in update notice is `crates/update-notice`, at the root (the root's ADR 0017).
+
+The window's colours and controls are `crates/look`, at the root, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+
 ## Rules the code depends on
 
 - **Real-time safe `process`:** the meter runs on the audio thread, all the time (ADR 0004). Allocate every buffer in `Meter::new`.

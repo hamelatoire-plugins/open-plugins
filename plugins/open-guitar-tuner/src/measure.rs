@@ -5,9 +5,9 @@
 //! then twice a second, and it starts again on a new note. Nothing here allocates after
 //! [`Measure::new`], so [`Measure::push`] is safe on the audio thread.
 
-use pitch_detect::Analyzer;
 use crate::stretch_fit::StretchFit;
 use crate::Shared;
+use pitch_detect::Analyzer;
 use std::sync::atomic::Ordering::Relaxed;
 
 /// The analyzer measures 60 times a second, so this runs the fit twice a second.
@@ -29,13 +29,7 @@ pub struct Measure {
 
 impl Measure {
     pub fn new(sample_rate: f32) -> Self {
-        Self {
-            analyzer: Analyzer::new(sample_rate),
-            fit: StretchFit::new(sample_rate),
-            last_freq: None,
-            held: 0,
-            since_fit: 0,
-        }
+        Self { analyzer: Analyzer::new(sample_rate), fit: StretchFit::new(sample_rate), last_freq: None, held: 0, since_fit: 0 }
     }
 
     pub fn reset(&mut self) {

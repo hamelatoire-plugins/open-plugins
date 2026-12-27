@@ -45,12 +45,7 @@ pub enum Range {
 }
 
 impl Range {
-    const ALL: [Range; 4] = [
-        Range::BassFromB0,
-        Range::BassFromD1,
-        Range::GuitarFromB1,
-        Range::GuitarFromD2,
-    ];
+    const ALL: [Range; 4] = [Range::BassFromB0, Range::BassFromD1, Range::GuitarFromB1, Range::GuitarFromD2];
 
     /// A little below the range's lowest note: B0 (30.9 Hz), D1 (36.7 Hz), B1 (61.7 Hz) and D2
     /// (73.4 Hz).
@@ -74,20 +69,12 @@ struct Envelope {
 impl Envelope {
     fn new(sample_rate: f32, attack_seconds: f32, release_seconds: f32) -> Self {
         let coeff = |seconds: f32| (-1.0 / (seconds * sample_rate)).exp();
-        Self {
-            attack: coeff(attack_seconds),
-            release: coeff(release_seconds),
-            value: 0.0,
-        }
+        Self { attack: coeff(attack_seconds), release: coeff(release_seconds), value: 0.0 }
     }
 
     fn push(&mut self, x: f32) -> f32 {
         let x = x.abs();
-        let coeff = if x > self.value {
-            self.attack
-        } else {
-            self.release
-        };
+        let coeff = if x > self.value { self.attack } else { self.release };
         self.value = coeff * self.value + (1.0 - coeff) * x;
         self.value
     }
@@ -117,10 +104,7 @@ pub struct Analyzer {
 
 impl Analyzer {
     pub fn new(sample_rate: f32) -> Self {
-        let detectors: Vec<_> = Range::ALL
-            .iter()
-            .map(|r| PitchDetector::new(sample_rate, r.min_freq()))
-            .collect();
+        let detectors: Vec<_> = Range::ALL.iter().map(|r| PitchDetector::new(sample_rate, r.min_freq())).collect();
         let longest = detectors.iter().map(|d| d.size()).max().unwrap_or(1);
         Self {
             sample_rate,
@@ -195,16 +179,8 @@ impl Analyzer {
         self.hop_peak = 0.0;
         self.onset_in_hop = false;
 
-        let midi = if level_db > FLOOR_DB {
-            self.detect(range)
-        } else {
-            None
-        };
-        Some(Reading {
-            midi,
-            level_db,
-            onset,
-        })
+        let midi = if level_db > FLOOR_DB { self.detect(range) } else { None };
+        Some(Reading { midi, level_db, onset })
     }
 
     fn detect(&mut self, range: Range) -> Option<f32> {

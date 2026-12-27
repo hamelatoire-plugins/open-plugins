@@ -26,6 +26,8 @@ VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
 - Drag the corner to resize the window. Drag the knob up or down to turn it, hold Shift for fine
   steps, and double-click to reset it.
 - Passes audio through untouched.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

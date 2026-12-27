@@ -3,17 +3,16 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
+pub mod accessibility;
 pub mod compressor;
 pub mod dynamics;
-pub mod accessibility;
 mod editor;
 pub mod presets;
-pub mod update_check;
 
-use compressor::{lookahead_samples, Compressor, Settings, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
 use crate::dynamics::detector::Detection;
 use crate::dynamics::gain_computer::GainComputer;
 use crate::dynamics::{gain_to_db, FLOOR_DB};
+use compressor::{lookahead_samples, Compressor, Settings, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
 
 /// How many points the gain reduction history keeps: one every 10 ms, so about 4 seconds.
 pub const GRAPH_LENGTH: usize = 400;
@@ -151,7 +150,15 @@ fn percent(name: &str, default: f32) -> FloatParam {
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 9.995 { format!("{v:.2}") } else if v < 99.95 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| {
+            if v < 9.995 {
+                format!("{v:.2}")
+            } else if v < 99.95 {
+                format!("{v:.1}")
+            } else {
+                format!("{v:.0}")
+            }
+        }))
 }
 
 /// "4.0:1", or "∞:1" at the top of the range. Just under the top keeps its decimal: "40:1" would
@@ -202,9 +209,7 @@ impl Default for CompressorParams {
             .with_step_size(0.1)
             .with_value_to_string(Arc::new(ratio_to_string))
             .with_string_to_value(Arc::new(string_to_ratio)),
-            knee: FloatParam::new("Knee", 6.0, FloatRange::Linear { min: 0.0, max: 24.0 })
-                .with_step_size(0.1)
-                .with_unit(" dB"),
+            knee: FloatParam::new("Knee", 6.0, FloatRange::Linear { min: 0.0, max: 24.0 }).with_step_size(0.1).with_unit(" dB"),
             attack: milliseconds("Attack", 10.0, 0.05, 250.0),
             release: milliseconds("Release", 150.0, 5.0, 2_500.0),
             auto_release: BoolParam::new("Auto release", false),
@@ -258,11 +263,7 @@ impl CompressorParams {
 
     /// The static curve the knobs set, without smoothing.
     pub fn curve(&self) -> GainComputer {
-        GainComputer {
-            threshold_db: self.threshold.value(),
-            ratio: ratio_value(self.ratio.value()),
-            knee_db: self.knee.value(),
-        }
+        GainComputer { threshold_db: self.threshold.value(), ratio: ratio_value(self.ratio.value()), knee_db: self.knee.value() }
     }
 
     /// The settings for the next sample, with the smoothed values advanced by one.
@@ -382,10 +383,7 @@ impl Plugin for OpenCompressor {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        layout(2, &[new_nonzero_u32(2)]),
-        layout(1, &[new_nonzero_u32(1)]),
-    ];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[layout(2, &[new_nonzero_u32(2)]), layout(1, &[new_nonzero_u32(1)])];
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
@@ -429,12 +427,7 @@ impl Plugin for OpenCompressor {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut compressor) = self.compressor.take() else {
             return ProcessStatus::Normal;
         };
@@ -518,22 +511,16 @@ impl Plugin for OpenCompressor {
 
 impl ClapPlugin for OpenCompressor {
     const CLAP_ID: &'static str = "com.hamelatoire.compressor";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A compressor with soft knee, sidechain, lookahead and parallel mix");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A compressor with soft knee, sidechain, lookahead and parallel mix");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Compressor,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Compressor, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenCompressor {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireCompr";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
 }
 
 nice_export_clap!(OpenCompressor);
@@ -646,10 +633,7 @@ mod tests {
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!presets::KEPT.contains(&id), "{}: sets kept {id}", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
                 assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }

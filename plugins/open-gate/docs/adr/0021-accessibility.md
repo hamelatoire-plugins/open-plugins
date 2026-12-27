@@ -8,7 +8,7 @@ Ported from Open Bass Pedalboard (its ADR 0068).
 
 ## Decision
 
-- Every knob takes focus with Tab or a click and shows a ring. Arrows step it (Page Up and Down ten times as far, Shift a tenth), Delete resets it.
+- Every knob takes focus with Tab and shows a ring. A click doesn't give it focus, so the host keeps its space bar (ADR 0018 at the root). Arrows step it (Page Up and Down ten times as far, Shift a tenth), Delete resets it.
 - Knobs and the open/closed status give screen readers a role, name and value. Buttons are egui buttons, which already do.
 - Text colours reach 4.5:1 and waveform marks 3:1 on their backgrounds; the closed red and the input grey were lightened. Colour pairs stay apart in simulated protanopia, deuteranopia and tritanopia. Tests in `editor.rs` check all of this against the real palette.
 
