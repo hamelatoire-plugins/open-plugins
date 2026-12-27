@@ -3,7 +3,7 @@ use crate::dsp::saturator::{auto_gain, harmonics, MAX_CHANNELS};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{CurveType, OversamplingFactor, SaturatorParams, SaturatorPlugin, Shared};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, Vec2, WidgetInfo};
-use look::{choice, panel, set, title, turn_with_keys, Theme};
+use look::{at_right, choice, header, panel, set, title, together, turn_with_keys, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -150,7 +150,7 @@ impl SaturatorEditor {
 }
 
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &SaturatorParams, advanced: bool, presets: &mut PresetMenu) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN SATURATOR");
         ui.add_space(16.0);
         for (text, value, hover) in [
@@ -162,14 +162,16 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &S
             }
         }
         ui.add_space(16.0);
-        ui.label(RichText::new("Preset").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("Preset").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             if advanced {
                 let current = params.oversampling.value();
                 egui::ComboBox::from_id_salt("oversampling")

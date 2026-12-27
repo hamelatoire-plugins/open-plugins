@@ -3,7 +3,7 @@ use crate::oscillator::waveform_value;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{hz_to_string, shift_to_string, ModSourceParam, ModeParam, OpenRingModulator, RingModParams, Shared, WaveformParam};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme};
+use look::{at_right, choice, header, panel, set, title, together, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -206,7 +206,7 @@ fn options<T: Enum + PartialEq + Copy + 'static>(
 }
 
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &RingModParams, shared: &Shared, presets: &mut PresetMenu) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN RING MODULATOR");
         ui.add_space(20.0);
         options(
@@ -234,13 +234,15 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &R
             }
         }
         ui.add_space(16.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
+        at_right(ui, |ui| {
             let text = match params.mode.value() {
                 ModeParam::Ring => format!("carrier {}", hz_to_string(shared.carrier_hz.load(Ordering::Relaxed))),
                 ModeParam::Shift => format!("shift {}", shift_to_string(shared.shift_hz.load(Ordering::Relaxed))),

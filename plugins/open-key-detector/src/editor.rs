@@ -196,7 +196,9 @@ impl DetectorEditor {
                 let wheel_size = full.height().min(full.width() * 0.45);
                 let wheel_rect = Rect::from_min_size(Pos2::new(full.right() - wheel_size, full.top()), Vec2::splat(wheel_size));
                 let left = Rect::from_min_max(full.min, Pos2::new(wheel_rect.left() - 10.0, full.bottom()));
-                let key_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.top() + 226.0));
+                // Leaves the notes heard enough height for their bars in the smallest window.
+                let key_height = (left.height() - 100.0).min(226.0);
+                let key_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.top() + key_height));
                 let chroma_rect = Rect::from_min_max(Pos2::new(left.left(), key_rect.bottom() + 10.0), left.max);
                 ui.allocate_rect(full, Sense::hover());
 

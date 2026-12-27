@@ -2,7 +2,7 @@ use crate::expander::{band_gain, resonance_to_q, Listen, MOD_RANGE};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{ExpanderParams, ExpanderPlugin, Shared};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{lit_choice, panel, set, title, Knob, Theme, BLUE};
+use look::{at_right, header, lit_choice, panel, set, title, together, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -156,21 +156,23 @@ fn top_bar(
     state: &mut State,
     presets: &mut PresetMenu,
 ) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN STEREO EXPANDER");
         ui.add_space(16.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
         ui.add_space(12.0);
         if ui.button("⟲ Reset").on_hover_text("Clears the highest levels").clicked() {
             state.max_db = [f32::NEG_INFINITY; 4];
         }
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             let listen = params.listen.value();
             // Right to left, so add them in reverse.
             for option in [Listen::Side, Listen::Mono, Listen::Stereo] {
