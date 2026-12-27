@@ -1,36 +1,20 @@
-use crate::accessibility;
 use crate::echo::{echo_taps, mix_gains, Mode, MAX_TIME_MS};
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{ms_to_string, DelayParams, ModeParam, OpenDelay, Shared, FLOOR_DB};
-use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use look::{choice, panel, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
-const GRID: Color32 = Color32::from_rgb(44, 53, 66);
-const FAINT: Color32 = Color32::from_rgb(28, 35, 45);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(220);
-const ACCENT: Color32 = Color32::from_rgb(110, 200, 220);
-const NEGATIVE: Color32 = Color32::from_rgb(240, 160, 70);
-const LEVEL: Color32 = Color32::from_rgb(90, 200, 130);
-const HOT: Color32 = Color32::from_rgb(235, 80, 70);
-/// Quiet text: the grid's labels and the tags. Grey 136 is the darkest grey with 4.5:1 on every
-/// panel (ADR 0021).
-const DIM: Color32 = Color32::from_gray(136);
-/// A control that does nothing in the current mode. Inactive controls are exempt from the
-/// contrast minimum, and staying darker than `DIM` is what shows they're off.
-const DISABLED: Color32 = Color32::from_gray(80);
+/// The family's look, in the plugin's own accent (ADR 0018 at the root).
+const THEME: Theme = Theme::new(Color32::from_rgb(110, 200, 220));
 /// The left channel's echoes, and the right's.
 const SIDE: [Color32; 2] = [Color32::from_rgb(110, 200, 220), Color32::from_rgb(240, 170, 90)];
 const DRY: Color32 = Color32::from_gray(150);
@@ -59,14 +43,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DelayParams>, shar
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        DelayEditor {
-            presets: PresetMenu::new(OpenDelay::NAME, OpenDelay::CLAP_ID, &KEPT, params.user_preset.clone()),
-            params,
-            shared,
-            gui: None,
-            meters: Meters::default(),
-            updates: Updates::new(PRODUCT),
-        },
+        DelayEditor::new(params, shared),
     )
 }
 
@@ -119,11 +96,7 @@ impl NiceEguiApp for DelayEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         self.presets.refresh();
         // Only does anything if the user has turned the update check on (ADR 0018).
@@ -136,6 +109,24 @@ impl NiceEguiApp for DelayEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl DelayEditor {
+    fn new(params: Arc<DelayParams>, shared: Arc<Shared>) -> Self {
+        Self {
+            presets: PresetMenu::new(OpenDelay::NAME, OpenDelay::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: None,
+            meters: Meters::default(),
+            updates: Updates::new(PRODUCT),
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -167,18 +158,6 @@ impl NiceEguiApp for DelayEditor {
     }
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
-fn set_normalized<P: Param>(setter: &ParamSetter, param: &P, normalized: f32) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter_normalized(param, normalized);
-    setter.end_set_parameter(param);
-}
-
 /// The host's tempo, if it gives one.
 fn host_tempo(shared: &Shared) -> Option<f64> {
     let tempo = shared.tempo.load(Ordering::Relaxed);
@@ -196,7 +175,7 @@ fn top_bar(
     ui.horizontal(|ui| {
         // Tight, so the preset menu and the update menu both fit at the minimum width.
         ui.spacing_mut().item_spacing.x = 4.0;
-        ui.label(RichText::new("OPEN DELAY").size(17.0).strong().color(Color32::from_gray(225)));
+        title(ui, &THEME, "OPEN DELAY");
         ui.add_space(4.0);
         let mode = params.mode.value();
         for (m, text, hover) in [
@@ -204,12 +183,7 @@ fn top_bar(
             (ModeParam::PingPong, "PING-PONG", "The input, summed to mono, echoes left, then right, then left..."),
             (ModeParam::Dual, "DUAL", "Each side echoes itself at its own time"),
         ] {
-            if ui
-                .add_sized([62.0, 22.0], egui::Button::selectable(mode == m, text).wrap_mode(egui::TextWrapMode::Extend))
-                .on_hover_text(hover)
-                .clicked()
-                && mode != m
-            {
+            if choice(ui, mode == m, text, hover, 62.0).clicked() && mode != m {
                 set(setter, &params.mode, m);
             }
         }
@@ -219,7 +193,7 @@ fn top_bar(
             ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
             ("ADVANCED", true, "Every control: adds wow, drive, modulation, the BBD, duck, width and trails"),
         ] {
-            if ui.add_sized([62.0, 22.0], egui::Button::selectable(advanced == value, text)).on_hover_text(hover).clicked() {
+            if choice(ui, advanced == value, text, hover, 62.0).clicked() {
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
@@ -257,7 +231,7 @@ fn nice_step(span: f32, lines: f32) -> f32 {
 /// the tags.
 fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Shared, duck: f32, advanced: bool) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, GRAPH);
+    panel(&painter, rect, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(16.0, 34.0), rect.max - Vec2::new(16.0, 26.0));
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
     let tempo = host_tempo(shared);
@@ -282,14 +256,17 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
         while i as f32 * beat <= span {
             let x = x_of(i as f32 * beat);
             let bar = i % 4 == 0;
-            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, if bar { GRID } else { FAINT }));
+            painter.line_segment(
+                [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
+                Stroke::new(1.0, if bar { THEME.grid } else { THEME.faint }),
+            );
             if bar && i > 0 {
                 painter.text(
                     Pos2::new(x + 3.0, plot.bottom() + 4.0),
                     Align2::LEFT_TOP,
                     format!("bar {}", i / 4 + 1),
                     FontId::proportional(10.0),
-                    DIM,
+                    THEME.dim,
                 );
             }
             i += every;
@@ -299,16 +276,16 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
         let mut ms = 0.0;
         while ms <= span {
             let x = x_of(ms);
-            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, FAINT));
+            painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, THEME.faint));
             if ms > 0.0 {
                 let text = if step >= 1000.0 { format!("{} s", ms / 1000.0) } else { format!("{ms:.0}") };
-                painter.text(Pos2::new(x + 3.0, plot.bottom() + 4.0), Align2::LEFT_TOP, text, FontId::proportional(10.0), DIM);
+                painter.text(Pos2::new(x + 3.0, plot.bottom() + 4.0), Align2::LEFT_TOP, text, FontId::proportional(10.0), THEME.dim);
             }
             ms += step;
         }
-        painter.text(Pos2::new(plot.left() + 3.0, plot.bottom() + 4.0), Align2::LEFT_TOP, "ms", FontId::proportional(10.0), DIM);
+        painter.text(Pos2::new(plot.left() + 3.0, plot.bottom() + 4.0), Align2::LEFT_TOP, "ms", FontId::proportional(10.0), THEME.dim);
     }
-    painter.line_segment([Pos2::new(plot.left(), mid), Pos2::new(plot.right(), mid)], Stroke::new(1.0, GRID));
+    painter.line_segment([Pos2::new(plot.left(), mid), Pos2::new(plot.right(), mid)], Stroke::new(1.0, THEME.grid));
     if stereo {
         painter.text(Pos2::new(plot.right(), plot.top()), Align2::RIGHT_TOP, "L", FontId::proportional(11.0), SIDE[0]);
         painter.text(Pos2::new(plot.right(), plot.bottom()), Align2::RIGHT_BOTTOM, "R", FontId::proportional(11.0), SIDE[1]);
@@ -344,7 +321,7 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
         stem(x, t.gain * wet_gain * duck, t.channel, color, true);
     });
 
-    painter.text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "ECHOES", FontId::proportional(12.0), LABEL);
+    painter.text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "ECHOES", FontId::proportional(12.0), THEME.label);
     let describe = |c: usize| {
         let ms = ms_to_string(times[c]);
         if params.sync.value() {
@@ -360,7 +337,7 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
         Some(tempo) => format!("{summary}  ·  {tempo:.1} BPM"),
         None => format!("{summary}  ·  120 BPM (no host)"),
     };
-    let color = if shared.playing.load(Ordering::Relaxed) { ACCENT } else { TEXT };
+    let color = if shared.playing.load(Ordering::Relaxed) { THEME.accent } else { THEME.text };
     painter.text(rect.right_top() + Vec2::new(-12.0, 8.0), Align2::RIGHT_TOP, summary, FontId::proportional(12.0), color);
     let mut tags = Vec::new();
     if params.wobble.value() > 0.0 {
@@ -382,19 +359,19 @@ fn taps_view(ui: &mut egui::Ui, rect: Rect, params: &DelayParams, shared: &Share
     if !hidden.is_empty() {
         let text = format!("Also set in Advanced: {}", hidden.join(", "));
         let area = Rect::from_min_size(rect.left_top() + Vec2::new(80.0, 6.0), Vec2::new(rect.width() * 0.4, 18.0));
-        let label = egui::Label::new(RichText::new(text).size(12.0).color(NEGATIVE)).truncate().sense(Sense::click());
+        let label = egui::Label::new(RichText::new(text).size(12.0).color(THEME.negative)).truncate().sense(Sense::click());
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
         if child.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
             params.advanced_view.store(true, Ordering::Relaxed);
         }
     } else if !tags.is_empty() {
-        painter.text(rect.left_top() + Vec2::new(80.0, 8.0), Align2::LEFT_TOP, tags.join("  ·  "), FontId::proportional(12.0), DIM);
+        painter.text(rect.left_top() + Vec2::new(80.0, 8.0), Align2::LEFT_TOP, tags.join("  ·  "), FontId::proportional(12.0), THEME.dim);
     }
 }
 
 fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared, params: &DelayParams) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
     let mix_bar =
@@ -408,39 +385,37 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
         for (c, &db) in values[..channels].iter().enumerate() {
             let left = area.left() + 5.0 + c as f32 * (width + 3.0);
             let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, GRAPH);
-            let color = if db > 0.0 {
-                HOT
-            } else if db > -6.0 {
-                Color32::from_rgb(230, 200, 80)
-            } else {
-                LEVEL
-            };
+            painter.rect_filled(bar, 2.0, THEME.graph);
+            let color = THEME.level_color(db);
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
         let y0 = y_of(0.0);
-        painter.line_segment([Pos2::new(area.left() + 3.0, y0), Pos2::new(area.right() - 3.0, y0)], Stroke::new(1.0, LABEL));
-        painter.text(Pos2::new(area.center().x, rect.top() + 10.0), Align2::CENTER_TOP, title, FontId::proportional(12.0), LABEL);
+        painter.line_segment([Pos2::new(area.left() + 3.0, y0), Pos2::new(area.right() - 3.0, y0)], Stroke::new(1.0, THEME.label));
+        painter.text(Pos2::new(area.center().x, rect.top() + 10.0), Align2::CENTER_TOP, title, FontId::proportional(12.0), THEME.label);
         let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
         let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), TEXT);
+        painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.text);
     }
     // The ducking, hanging down from the top: how far the echoes are pushed down.
     {
         let area = Rect::from_min_size(Pos2::new(bars.left() + column * 2.0, bars.top()), Vec2::new(column, bars.height()));
         let bar = Rect::from_min_max(Pos2::new(area.left() + 8.0, area.top()), Pos2::new(area.right() - 8.0, area.bottom()));
-        painter.rect_filled(bar, 2.0, GRAPH);
+        painter.rect_filled(bar, 2.0, THEME.graph);
         let reduction = 1.0 - meters.duck;
-        painter.rect_filled(Rect::from_min_max(bar.min, Pos2::new(bar.right(), bar.top() + reduction * bar.height())), 2.0, NEGATIVE);
-        painter.text(Pos2::new(area.center().x, rect.top() + 10.0), Align2::CENTER_TOP, "DUCK", FontId::proportional(12.0), LABEL);
+        painter.rect_filled(Rect::from_min_max(bar.min, Pos2::new(bar.right(), bar.top() + reduction * bar.height())), 2.0, THEME.negative);
+        painter.text(Pos2::new(area.center().x, rect.top() + 10.0), Align2::CENTER_TOP, "DUCK", FontId::proportional(12.0), THEME.label);
         let text = if reduction < 0.005 { "0".to_owned() } else { format!("-{:.0}%", reduction * 100.0) };
-        painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), TEXT);
+        painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.text);
     }
     let mix = params.mix.value();
-    painter.text(Pos2::new(mix_bar.left(), mix_bar.top() - 4.0), Align2::LEFT_BOTTOM, "DRY", FontId::proportional(10.0), LABEL);
-    painter.text(Pos2::new(mix_bar.right(), mix_bar.top() - 4.0), Align2::RIGHT_BOTTOM, "WET", FontId::proportional(10.0), LABEL);
-    painter.rect_filled(mix_bar, 2.0, GRAPH);
-    painter.rect_filled(Rect::from_min_max(mix_bar.min, Pos2::new(mix_bar.left() + mix * mix_bar.width(), mix_bar.bottom())), 2.0, ACCENT);
+    painter.text(Pos2::new(mix_bar.left(), mix_bar.top() - 4.0), Align2::LEFT_BOTTOM, "DRY", FontId::proportional(10.0), THEME.label);
+    painter.text(Pos2::new(mix_bar.right(), mix_bar.top() - 4.0), Align2::RIGHT_BOTTOM, "WET", FontId::proportional(10.0), THEME.label);
+    painter.rect_filled(mix_bar, 2.0, THEME.graph);
+    painter.rect_filled(
+        Rect::from_min_max(mix_bar.min, Pos2::new(mix_bar.left() + mix * mix_bar.width(), mix_bar.bottom())),
+        2.0,
+        THEME.accent,
+    );
 }
 
 /// The sections of knobs along the bottom: time, feedback, tape and output in the advanced
@@ -468,8 +443,8 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
         sections.insert(3, (mod_rect, "MOD"));
     }
     for (r, title) in sections {
-        ui.painter().rect_filled(r, 6.0, PANEL);
-        ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), LABEL);
+        panel(ui.painter(), r, THEME.panel);
+        ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
     }
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
     let dual = params.mode.value() == ModeParam::Dual && stereo;
@@ -477,29 +452,31 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
     let sync = params.sync.value();
     let (left_label, right_label) = if dual { ("LEFT", "RIGHT") } else { ("TIME", "RIGHT") };
     if sync {
-        knob(
+        Knob::new(&params.division, left_label).hover("The delay as a note length at the host's tempo. A bar is four beats").show(
             ui,
             setter,
-            &params.division,
-            left_label,
-            "The delay as a note length at the host's tempo. A bar is four beats",
-            true,
-            0.0,
+            &THEME,
             knob_area(time_rect, 0),
         );
-        knob(
+        Knob::new(&params.division_right, right_label).hover("The right side's note length, in Dual mode").active(dual).show(
             ui,
             setter,
-            &params.division_right,
-            right_label,
-            "The right side's note length, in Dual mode",
-            dual,
-            0.0,
+            &THEME,
             knob_area(time_rect, 1),
         );
     } else {
-        knob(ui, setter, &params.time, left_label, "The delay time. Type a value like 375 ms or 1.2 s", true, 0.0, knob_area(time_rect, 0));
-        knob(ui, setter, &params.time_right, right_label, "The right side's delay time, in Dual mode", dual, 0.0, knob_area(time_rect, 1));
+        Knob::new(&params.time, left_label).hover("The delay time. Type a value like 375 ms or 1.2 s").show(
+            ui,
+            setter,
+            &THEME,
+            knob_area(time_rect, 0),
+        );
+        Knob::new(&params.time_right, right_label).hover("The right side's delay time, in Dual mode").active(dual).show(
+            ui,
+            setter,
+            &THEME,
+            knob_area(time_rect, 1),
+        );
     }
     {
         let area = Rect::from_min_max(
@@ -511,22 +488,32 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
         child.spacing_mut().button_padding.x = 1.0;
         child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         let w = area.width();
-        if child.add_sized([w, 24.0], egui::Button::selectable(!sync, "MS")).on_hover_text("A free time in ms").clicked() && sync {
+        if choice(&mut child, !sync, "MS", "A free time in ms", w).clicked() && sync {
             set(setter, &params.sync, false);
         }
-        if child
-            .add_sized([w, 24.0], egui::Button::selectable(sync, "SYNC"))
-            .on_hover_text("A note length at the host's tempo: straight, dotted or triplet")
-            .clicked()
-            && !sync
-        {
+        if choice(&mut child, sync, "SYNC", "A note length at the host's tempo: straight, dotted or triplet", w).clicked() && !sync {
             set(setter, &params.sync, true);
         }
     }
 
-    knob(ui, setter, &params.feedback, "FEEDBACK", "How much of each echo comes back as the next one", true, 0.0, knob_area(loop_rect, 0));
-    knob(ui, setter, &params.low_cut, "LOW CUT", "A high-pass in the loop: each repeat gets thinner", true, 0.0, knob_area(loop_rect, 1));
-    knob(ui, setter, &params.high_cut, "HIGH CUT", "A low-pass in the loop: each repeat gets darker", true, 0.0, knob_area(loop_rect, 2));
+    Knob::new(&params.feedback, "FEEDBACK").hover("How much of each echo comes back as the next one").show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(loop_rect, 0),
+    );
+    Knob::new(&params.low_cut, "LOW CUT").hover("A high-pass in the loop: each repeat gets thinner").show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(loop_rect, 1),
+    );
+    Knob::new(&params.high_cut, "HIGH CUT").hover("A low-pass in the loop: each repeat gets darker").show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(loop_rect, 2),
+    );
 
     if advanced {
         header_toggle(ui, setter, &params.bbd, "BBD", "Voices the loop as a bucket-brigade chip: each repeat is sampled at the chip's clock and band-limited, so long delays are darker", loop_rect);
@@ -538,87 +525,63 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &DelayP
             "When the host bypasses the plugin, the echoes ring out instead of stopping",
             out_rect,
         );
-        knob(
+        Knob::new(&params.wobble, "WOW").hover("Wow and flutter: the tape's speed wobbles, bending the echoes' pitch").show(
             ui,
             setter,
-            &params.wobble,
-            "WOW",
-            "Wow and flutter: the tape's speed wobbles, bending the echoes' pitch",
-            true,
-            0.0,
+            &THEME,
             knob_area(tape_rect, 0),
         );
-        knob(
+        Knob::new(&params.drive, "DRIVE").hover("Tape saturation in the loop: rounds off loud repeats, more with each pass").show(
             ui,
             setter,
-            &params.drive,
-            "DRIVE",
-            "Tape saturation in the loop: rounds off loud repeats, more with each pass",
-            true,
-            0.0,
+            &THEME,
             knob_area(tape_rect, 1),
         );
 
         let modulated = params.mod_depth.value() > 0.0;
-        knob(
+        Knob::new(&params.mod_depth, "DEPTH").hover("Sweeps the delay time by this much, so the echoes' pitch bends like a chorus").show(
             ui,
             setter,
-            &params.mod_depth,
-            "DEPTH",
-            "Sweeps the delay time by this much, so the echoes' pitch bends like a chorus",
-            true,
-            0.0,
+            &THEME,
             knob_area(mod_rect, 0),
         );
-        knob(ui, setter, &params.mod_rate, "RATE", "How fast the modulation sweeps", modulated, 0.0, knob_area(mod_rect, 1));
+        Knob::new(&params.mod_rate, "RATE").hover("How fast the modulation sweeps").active(modulated).show(
+            ui,
+            setter,
+            &THEME,
+            knob_area(mod_rect, 1),
+        );
 
         let ducked = params.duck.value() > 0.0;
-        knob(
+        Knob::new(&params.duck, "DUCK").hover("Pushes the echoes down while you play, and lets them back up in the gaps").show(
             ui,
             setter,
-            &params.duck,
-            "DUCK",
-            "Pushes the echoes down while you play, and lets them back up in the gaps",
-            true,
-            0.0,
+            &THEME,
             knob_area(out_rect, 0),
         );
-        knob(
+        Knob::new(&params.duck_release, "RELEASE").hover("How fast the ducked echoes come back up once you stop").active(ducked).show(
             ui,
             setter,
-            &params.duck_release,
-            "RELEASE",
-            "How fast the ducked echoes come back up once you stop",
-            ducked,
-            0.0,
+            &THEME,
             knob_area(out_rect, 1),
         );
-        let unity = params.width.preview_normalized(1.0);
-        knob(
-            ui,
-            setter,
-            &params.width,
-            "WIDTH",
-            "The echoes' stereo width. 0% is mono, 200% twice as wide",
-            stereo,
-            unity,
-            knob_area(out_rect, 2),
-        );
+        Knob::new(&params.width, "WIDTH")
+            .hover("The echoes' stereo width. 0% is mono, 200% twice as wide")
+            .origin(1.0)
+            .active(stereo)
+            .show(ui, setter, &THEME, knob_area(out_rect, 2));
     }
     // Mix and Output follow Duck, Release and Width, or start the section in the simple view.
     let first = if advanced { 3 } else { 0 };
-    knob(
+    Knob::new(&params.mix, "MIX")
+        .hover("Dry against wet: the dry stays full up to 50%, the wet is full from 50%. 0% is the dry signal untouched")
+        .show(ui, setter, &THEME, knob_area(out_rect, first));
+    Knob::new(&params.output, "OUTPUT").hover("The level after the mix").origin(0.0).show(
         ui,
         setter,
-        &params.mix,
-        "MIX",
-        "Dry against wet: the dry stays full up to 50%, the wet is full from 50%. 0% is the dry signal untouched",
-        true,
-        0.0,
-        knob_area(out_rect, first),
+        &THEME,
+        knob_area(out_rect, first + 1),
     );
-    let zero = params.output.preview_normalized(0.0);
-    knob(ui, setter, &params.output, "OUTPUT", "The level after the mix", true, zero, knob_area(out_rect, first + 1));
 }
 
 /// A small on/off switch at the right of a section's title row.
@@ -632,108 +595,28 @@ fn header_toggle(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, tex
     }
 }
 
-/// steps), double-click to reset it. The arc fills from `origin`, a normalized value.
-#[allow(clippy::too_many_arguments)]
-fn knob<P: Param>(ui: &mut egui::Ui, setter: &ParamSetter, param: &P, label: &str, hover: &str, enabled: bool, origin: f32, area: Rect) {
-    let size = 44.0;
-    let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + size / 2.0), Vec2::splat(size));
-    let id = ui.scope_id().with(label);
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
-    response.widget_info(|| egui::WidgetInfo::slider(enabled, param.unmodulated_normalized_value() as f64, format!("{label}, {param}")));
-
-    // The keyboard (ADR 0021): a focused knob keeps the arrow keys and steps with them.
-    if response.has_focus() {
-        let arrows = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };
-        ui.memory_mut(|m| m.set_focus_lock_filter(id, arrows));
-        let delta = accessibility::key_step(ui);
-        if delta != 0.0 {
-            // A choice or a switch moves one step per press, whatever the key.
-            let delta = match param.step_count() {
-                Some(steps) if steps > 0 => delta.signum() / steps as f32,
-                _ => delta,
-            };
-            set_normalized(setter, param, (param.unmodulated_normalized_value() + delta).clamp(0.0, 1.0));
-        }
-    }
-
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    let painter = ui.painter();
-    let centre = knob_rect.center();
-    let radius = size / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * PI, 1.5 * PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32).map(|i| centre + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    let accent = if !enabled {
-        DISABLED
-    } else if value < origin {
-        NEGATIVE
-    } else {
-        ACCENT
-    };
-    painter.add(Path::line(arc(0.0, 1.0), Stroke::new(4.0, GRID)));
-    painter.add(Path::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0, accent)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(centre, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
-    if response.has_focus() {
-        painter.circle_stroke(centre, radius + 3.0, Stroke::new(2.0, TEXT));
-    }
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [centre + Vec2::angled(angle) * (radius - 14.0), centre + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0, if enabled { Color32::WHITE } else { DISABLED }),
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 5.0),
-        Align2::CENTER_TOP,
-        label,
-        FontId::proportional(12.0),
-        if enabled { Color32::from_gray(225) } else { DISABLED },
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 21.0),
-        Align2::CENTER_TOP,
-        param.to_string(),
-        FontId::proportional(12.0),
-        if enabled { LABEL } else { DISABLED },
-    );
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::accessibility::{contrast, delta_e, linear, simulate, smallest_grey_for};
+    use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
     }
 
-    const PANELS: [Color32; 3] = [BACKGROUND, PANEL, GRAPH];
+    const PANELS: [Color32; 3] = [THEME.background, THEME.panel, THEME.graph];
 
     #[test]
     fn text_passes_aa_on_every_panel() {
-        for (name, colour) in [("LABEL", LABEL), ("DIM", DIM), ("TEXT", TEXT), ("ACCENT", ACCENT), ("NEGATIVE", NEGATIVE), ("DRY", DRY)] {
+        for (name, colour) in [
+            ("LABEL", THEME.label),
+            ("DIM", THEME.dim),
+            ("TEXT", THEME.text),
+            ("ACCENT", THEME.accent),
+            ("NEGATIVE", THEME.negative),
+            ("DRY", DRY),
+        ] {
             for panel in PANELS {
                 let ratio = contrast(rgb(colour), rgb(panel));
                 assert!(ratio >= 4.5, "{name} on {panel:?}: {ratio:.2}");
@@ -744,21 +627,43 @@ mod tests {
     #[test]
     fn dim_is_the_darkest_grey_that_passes() {
         let panels = PANELS.map(rgb);
-        assert_eq!(smallest_grey_for(4.5, &panels), Some(DIM.r()));
+        assert_eq!(smallest_grey_for(4.5, &panels), Some(THEME.dim.r()));
     }
 
     #[test]
     fn a_disabled_knob_stays_darker_than_quiet_text() {
-        assert!(DISABLED.r() < DIM.r());
+        assert!(THEME.off.r() < THEME.dim.r());
     }
 
     #[test]
     fn the_two_sides_and_the_two_arc_colours_stay_apart_for_colour_blind_eyes() {
-        for (a, b) in [(SIDE[0], SIDE[1]), (ACCENT, NEGATIVE)] {
+        for (a, b) in [(SIDE[0], SIDE[1]), (THEME.accent, THEME.negative)] {
             assert!(delta_e(linear(rgb(a)), linear(rgb(b))) > 30.0);
             for kind in ["protan", "deutan", "tritan"] {
                 let d = delta_e(simulate(rgb(a), kind), simulate(rgb(b), kind));
                 assert!(d > 20.0, "{a:?} and {b:?} under {kind}: {d:.1}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, advanced, picture) in
+            [(MIN_SIZE, false, "delay-simple"), (MIN_SIZE, true, "delay-smallest"), (WINDOW_SIZE, true, "delay")]
+        {
+            let plugin = crate::OpenDelay::default();
+            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+            let mut editor = DelayEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            let hidden = ["WIDTH: "].into_iter().filter(|_| advanced);
+            for control in ["STEREO", "TIME: ", "FEEDBACK: ", "LOW CUT: ", "MIX: ", "OUTPUT: "].into_iter().chain(hidden) {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
     }

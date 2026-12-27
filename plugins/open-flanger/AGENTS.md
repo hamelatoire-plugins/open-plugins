@@ -19,11 +19,12 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/flanger.rs`: the engine: the sweep and feedback (ADR 0004), through-zero with its reference tap (ADR 0006), the mode and polarity crossfades, the mix and output gain, and `magnitude`, the response the editor draws.
 - `src/presets.rs`: the factory presets and how the editor applies and recognises them (ADR 0011).
 - `crates/update-notice`, at the root: the opt-in update notice (ADR 0015, and ADR 0017 at the root).
-- `src/accessibility.rs`: keyboard steps and the contrast checks (ADR 0018). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0016).
+- `src/accessibility.rs`: contrast checks (ADR 0018). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0016).
 - `au/`: the AUv2 and AUv3 wrappers (ADRs 0010 and 0019).
 - `crates/presets`: user presets as JSON files (ADR 0013). Its file access is GUI-thread only; don't call it from `process`.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0014).
 - `src/lib.rs`: parameters, the host transport and what the editor reads. `src/editor.rs`: the window.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 
 ## Rules the code depends on
 
