@@ -89,12 +89,7 @@ impl Plugin for OpenVocoder {
         self.params.clone()
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Placeholder: the vocoder isn't built yet, so only the output gain is applied. The mix
         // parameter exists for the engine to use (ADR 0001).
         for channel_samples in buffer.iter_samples() {

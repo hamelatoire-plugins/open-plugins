@@ -107,14 +107,10 @@ impl Default for CabinetParams {
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
-            level: FloatParam::new(
-                "Level",
-                0.0,
-                FloatRange::Linear { min: -24.0, max: 12.0 },
-            )
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_unit(" dB")
-            .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            level: FloatParam::new("Level", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -131,12 +127,7 @@ pub struct CabinetPlugin {
 
 impl Default for CabinetPlugin {
     fn default() -> Self {
-        let (coeffs, _) = cabinet::stages(
-            cabinet::DEFAULT_TYPE,
-            cabinet::DEFAULT_ENCLOSURE,
-            cabinet::DEFAULT_MIC,
-            48_000.0,
-        );
+        let (coeffs, _) = cabinet::stages(cabinet::DEFAULT_TYPE, cabinet::DEFAULT_ENCLOSURE, cabinet::DEFAULT_MIC, 48_000.0);
         let biquad = Biquad::new(pedal_blocks::Coeffs::PASS);
         let mut stages = [[biquad; cabinet::MAX_STAGES]; 2];
         for channel in stages.iter_mut() {
@@ -144,13 +135,7 @@ impl Default for CabinetPlugin {
                 stage.set(*c);
             }
         }
-        Self {
-            params: Arc::new(CabinetParams::default()),
-            sample_rate: 48_000.0,
-            stages,
-            stage_count: 0,
-            current: None,
-        }
+        Self { params: Arc::new(CabinetParams::default()), sample_rate: 48_000.0, stages, stage_count: 0, current: None }
     }
 }
 
@@ -225,12 +210,7 @@ impl Plugin for CabinetPlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         self.update_stages();
         let on = self.params.on.value();
         for mut samples in buffer.iter_samples() {
@@ -258,18 +238,15 @@ impl Plugin for CabinetPlugin {
 
 impl ClapPlugin for CabinetPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.cabinet-simulator";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A built-in bass cabinet: speaker, enclosure and mic, with no impulse response");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A built-in bass cabinet: speaker, enclosure and mic, with no impulse response");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] =
-        &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Utility];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Utility];
 }
 
 impl Vst3Plugin for CabinetPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireCabSm";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(CabinetPlugin);

@@ -37,15 +37,7 @@ pub struct Smoother {
 impl Smoother {
     /// Writes the level in dB at each of `freqs` into `out`, averaging the power over
     /// `octaves` around each frequency and tilting by `slope` dB per octave around 1 kHz.
-    pub fn curve(
-        &mut self,
-        power: &[f32],
-        bin_hz: f32,
-        freqs: &[f32],
-        octaves: f32,
-        slope: f32,
-        out: &mut Vec<f32>,
-    ) {
+    pub fn curve(&mut self, power: &[f32], bin_hz: f32, freqs: &[f32], octaves: f32, slope: f32, out: &mut Vec<f32>) {
         out.clear();
         if power.is_empty() || bin_hz <= 0.0 {
             out.resize(freqs.len(), -200.0);

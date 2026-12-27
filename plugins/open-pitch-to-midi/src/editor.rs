@@ -1,11 +1,9 @@
 use crate::analyzer::Range;
 use crate::{PitchToMidiParams, Shared, NO_NOTE};
+use egui::{self, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use look::{choice, panel, panel_title, set, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
-use nice_plug_egui::{
-    create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
-};
-use egui::{self, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
@@ -23,11 +21,7 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<PitchToMidiParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<PitchToMidiParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
@@ -66,11 +60,7 @@ impl NiceEguiApp for PitchToMidiEditor {
 
 impl PitchToMidiEditor {
     fn new(params: Arc<PitchToMidiParams>, shared: Arc<Shared>) -> Self {
-        Self {
-        params,
-        shared,
-        gui: None,
-    }
+        Self { params, shared, gui: None }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -88,21 +78,15 @@ impl PitchToMidiEditor {
         let level_db = shared.level_db.load(Ordering::Relaxed);
         let frame_ms = shared.frame_seconds.load(Ordering::Relaxed) * 1000.0;
 
-        egui::CentralPanel::default()
-            .frame(
-                egui::Frame::default()
-                    .fill(THEME.background)
-                    .inner_margin(14.0),
-            )
-            .show(ui, |ui| {
-                title(ui, &THEME, "OPEN PITCH TO MIDI");
-                ui.add_space(4.0);
-                notes_display(ui, (heard >= 0.0).then_some(heard), sending);
-                ui.add_space(8.0);
-                level_meter(ui, level_db, params.gate.value());
-                ui.add_space(8.0);
-                controls(ui, setter, params, frame_ms);
-            });
+        egui::CentralPanel::default().frame(egui::Frame::default().fill(THEME.background).inner_margin(14.0)).show(ui, |ui| {
+            title(ui, &THEME, "OPEN PITCH TO MIDI");
+            ui.add_space(4.0);
+            notes_display(ui, (heard >= 0.0).then_some(heard), sending);
+            ui.add_space(8.0);
+            level_meter(ui, level_db, params.gate.value());
+            ui.add_space(8.0);
+            controls(ui, setter, params, frame_ms);
+        });
     }
 }
 
@@ -113,13 +97,7 @@ fn notes_display(ui: &mut egui::Ui, heard: Option<f32>, sending: i32) {
     panel(&painter, rect, THEME.panel);
     let (left, right) = rect.split_left_right_at_fraction(0.5);
 
-    painter.text(
-        left.center_top() + Vec2::new(0.0, 8.0),
-        Align2::CENTER_TOP,
-        "Heard",
-        FontId::proportional(13.0),
-        THEME.label,
-    );
+    painter.text(left.center_top() + Vec2::new(0.0, 8.0), Align2::CENTER_TOP, "Heard", FontId::proportional(13.0), THEME.label);
     match heard {
         Some(midi) => {
             let note = midi.round() as i32;
@@ -139,37 +117,18 @@ fn notes_display(ui: &mut egui::Ui, heard: Option<f32>, sending: i32) {
             );
         }
         None => {
-            painter.text(
-                left.center() + Vec2::new(0.0, 6.0),
-                Align2::CENTER_CENTER,
-                "Play a note",
-                FontId::proportional(18.0),
-                THEME.dim,
-            );
+            painter.text(left.center() + Vec2::new(0.0, 6.0), Align2::CENTER_CENTER, "Play a note", FontId::proportional(18.0), THEME.dim);
         }
     }
 
     painter.line_segment(
-        [
-            right.left_top() + Vec2::new(0.0, 14.0),
-            right.left_bottom() - Vec2::new(0.0, 14.0),
-        ],
+        [right.left_top() + Vec2::new(0.0, 14.0), right.left_bottom() - Vec2::new(0.0, 14.0)],
         Stroke::new(1.0_f32, THEME.grid),
     );
 
     let live = sending != NO_NOTE;
-    painter.text(
-        right.center_top() + Vec2::new(0.0, 8.0),
-        Align2::CENTER_TOP,
-        "Sending",
-        FontId::proportional(13.0),
-        THEME.label,
-    );
-    painter.circle_filled(
-        right.right_top() + Vec2::new(-16.0, 16.0),
-        5.0,
-        if live { THEME.level } else { THEME.grid },
-    );
+    painter.text(right.center_top() + Vec2::new(0.0, 8.0), Align2::CENTER_TOP, "Sending", FontId::proportional(13.0), THEME.label);
+    painter.circle_filled(right.right_top() + Vec2::new(-16.0, 16.0), 5.0, if live { THEME.level } else { THEME.grid });
     if live {
         painter.text(
             right.center() + Vec2::new(0.0, 6.0),
@@ -186,13 +145,7 @@ fn notes_display(ui: &mut egui::Ui, heard: Option<f32>, sending: i32) {
             THEME.label,
         );
     } else {
-        painter.text(
-            right.center() + Vec2::new(0.0, 6.0),
-            Align2::CENTER_CENTER,
-            "-",
-            FontId::proportional(40.0),
-            THEME.dim,
-        );
+        painter.text(right.center() + Vec2::new(0.0, 6.0), Align2::CENTER_CENTER, "-", FontId::proportional(40.0), THEME.dim);
     }
 }
 
@@ -201,9 +154,7 @@ fn level_meter(ui: &mut egui::Ui, level_db: f32, gate_db: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 10.0), Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, THEME.graph);
-    let x_for = |db: f32| {
-        rect.left() + ((db - METER_FLOOR_DB) / -METER_FLOOR_DB).clamp(0.0, 1.0) * rect.width()
-    };
+    let x_for = |db: f32| rect.left() + ((db - METER_FLOOR_DB) / -METER_FLOOR_DB).clamp(0.0, 1.0) * rect.width();
     let color = if level_db > -3.0 {
         THEME.clip
     } else if level_db >= gate_db {
@@ -211,19 +162,9 @@ fn level_meter(ui: &mut egui::Ui, level_db: f32, gate_db: f32) {
     } else {
         THEME.off
     };
-    painter.rect_filled(
-        Rect::from_min_max(rect.min, Pos2::new(x_for(level_db), rect.bottom())),
-        3.0,
-        color,
-    );
+    painter.rect_filled(Rect::from_min_max(rect.min, Pos2::new(x_for(level_db), rect.bottom())), 3.0, color);
     let gate_x = x_for(gate_db);
-    painter.line_segment(
-        [
-            Pos2::new(gate_x, rect.top() - 2.0),
-            Pos2::new(gate_x, rect.bottom() + 2.0),
-        ],
-        Stroke::new(2.0_f32, THEME.level),
-    );
+    painter.line_segment([Pos2::new(gate_x, rect.top() - 2.0), Pos2::new(gate_x, rect.bottom() + 2.0)], Stroke::new(2.0_f32, THEME.level));
 }
 
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &PitchToMidiParams, frame_ms: f32) {
@@ -247,7 +188,9 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &PitchToMidiParams,
         child.horizontal(|ui| {
             for option in row {
                 let name = Range::variants()[option.to_index()];
-                if choice(ui, range == option, name, "The lowest note to listen for. A higher one answers sooner", width).clicked() && range != option {
+                if choice(ui, range == option, name, "The lowest note to listen for. A higher one answers sooner", width).clicked()
+                    && range != option
+                {
                     set(setter, &params.range, option);
                 }
             }

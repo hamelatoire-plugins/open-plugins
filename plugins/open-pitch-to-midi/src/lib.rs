@@ -78,31 +78,16 @@ impl Default for PitchToMidiParams {
     fn default() -> Self {
         Self {
             range: EnumParam::new("Range", Range::GuitarFromD2),
-            gate: FloatParam::new(
-                "Gate",
-                -50.0,
-                FloatRange::Linear {
-                    min: -80.0,
-                    max: -10.0,
-                },
-            )
-            .with_step_size(0.5)
-            .with_unit(" dB"),
-            transpose: IntParam::new("Transpose", 0, IntRange::Linear { min: -36, max: 36 })
-                .with_unit(" st"),
+            gate: FloatParam::new("Gate", -50.0, FloatRange::Linear { min: -80.0, max: -10.0 }).with_step_size(0.5).with_unit(" dB"),
+            transpose: IntParam::new("Transpose", 0, IntRange::Linear { min: -36, max: 36 }).with_unit(" st"),
             channel: IntParam::new("MIDI channel", 1, IntRange::Linear { min: 1, max: 16 }),
-            velocity_sensitivity: FloatParam::new(
-                "Velocity sensitivity",
-                1.0,
-                FloatRange::Linear { min: 0.0, max: 1.0 },
-            )
-            .with_unit("%")
-            .with_value_to_string(formatters::v2s_f32_percentage(0))
-            .with_string_to_value(formatters::s2v_f32_percentage()),
+            velocity_sensitivity: FloatParam::new("Velocity sensitivity", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
             retrigger: BoolParam::new("Retrigger", true),
             pitch_bend: BoolParam::new("Pitch bend", false),
-            bend_range: IntParam::new("Bend range", 2, IntRange::Linear { min: 1, max: 24 })
-                .with_unit(" st"),
+            bend_range: IntParam::new("Bend range", 2, IntRange::Linear { min: 1, max: 24 }).with_unit(" st"),
             mute: BoolParam::new("Mute guitar", false),
         }
     }
@@ -165,52 +150,22 @@ impl MidiOut {
         }
     }
 
-    fn send_bend(
-        &mut self,
-        value: f32,
-        channel: u8,
-        timing: u32,
-        context: &mut impl ProcessContext<PitchToMidi>,
-    ) {
+    fn send_bend(&mut self, value: f32, channel: u8, timing: u32, context: &mut impl ProcessContext<PitchToMidi>) {
         if let Some((_, old)) = self.bend.filter(|(_, c)| *c != channel) {
             // The channel changed: leave the old one centred.
-            send(
-                context,
-                NoteEvent::MidiPitchBend {
-                    timing,
-                    channel: old,
-                    value: BEND_CENTRE,
-                },
-            );
+            send(context, NoteEvent::MidiPitchBend { timing, channel: old, value: BEND_CENTRE });
             self.bend = None;
         }
         let current = self.bend.map_or(BEND_CENTRE, |(v, _)| v);
-        let unchanged = if value == BEND_CENTRE {
-            current == BEND_CENTRE
-        } else {
-            (current - value).abs() < BEND_EPSILON
-        };
+        let unchanged = if value == BEND_CENTRE { current == BEND_CENTRE } else { (current - value).abs() < BEND_EPSILON };
         if unchanged {
             return;
         }
-        send(
-            context,
-            NoteEvent::MidiPitchBend {
-                timing,
-                channel,
-                value,
-            },
-        );
+        send(context, NoteEvent::MidiPitchBend { timing, channel, value });
         self.bend = (value != BEND_CENTRE).then_some((value, channel));
     }
 
-    fn apply(
-        &mut self,
-        update: &Update,
-        timing: u32,
-        params: &PitchToMidiParams,
-        context: &mut impl ProcessContext<PitchToMidi>,
-    ) {
+    fn apply(&mut self, update: &Update, timing: u32, params: &PitchToMidiParams, context: &mut impl ProcessContext<PitchToMidi>) {
         let channel = (params.channel.value() - 1).clamp(0, 15) as u8;
         let bend_value = if params.pitch_bend.value() && update.note.is_some() {
             let range = params.bend_range.value().max(1) as f32;
@@ -249,11 +204,7 @@ impl MidiOut {
 
         // Follow the bend while the note sounds, and centre it once the note stops or bend is
         // turned off. A note that didn't sound (transposed out of range) has no bend.
-        let value = if self.sounding.is_some() {
-            bend_value
-        } else {
-            BEND_CENTRE
-        };
+        let value = if self.sounding.is_some() { bend_value } else { BEND_CENTRE };
         let channel = self.sounding.map_or(channel, |(_, c)| c);
         self.send_bend(value, channel, timing, context);
     }
@@ -312,17 +263,10 @@ impl Plugin for PitchToMidi {
         self.out.release_on_next_block = true;
         self.shared.heard.store(-1.0, Ordering::Relaxed);
         self.shared.sending.store(NO_NOTE, Ordering::Relaxed);
-        self.shared
-            .level_db
-            .store(util::MINUS_INFINITY_DB, Ordering::Relaxed);
+        self.shared.level_db.store(util::MINUS_INFINITY_DB, Ordering::Relaxed);
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(converter) = self.converter.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -339,14 +283,9 @@ impl Plugin for PitchToMidi {
         }
 
         let range = params.range.value();
-        let settings = Settings {
-            gate_db: params.gate.value(),
-            retrigger: params.retrigger.value(),
-        };
+        let settings = Settings { gate_db: params.gate.value(), retrigger: params.retrigger.value() };
         let mute = params.mute.value();
-        shared
-            .frame_seconds
-            .store(converter.analyzer().frame_seconds(range), Ordering::Relaxed);
+        shared.frame_seconds.store(converter.analyzer().frame_seconds(range), Ordering::Relaxed);
 
         for (i, mut samples) in buffer.iter_samples().enumerate() {
             let channels = samples.len() as f32;
@@ -363,18 +302,10 @@ impl Plugin for PitchToMidi {
 
             if let Some(update) = converter.push(mono, range, &settings) {
                 out.apply(&update, i as u32, params, context);
-                let heard = update
-                    .reading
-                    .midi
-                    .filter(|_| update.reading.level_db >= settings.gate_db);
+                let heard = update.reading.midi.filter(|_| update.reading.level_db >= settings.gate_db);
                 shared.heard.store(heard.unwrap_or(-1.0), Ordering::Relaxed);
-                shared.sending.store(
-                    out.sounding.map_or(NO_NOTE, |(n, _)| n as i32),
-                    Ordering::Relaxed,
-                );
-                shared
-                    .level_db
-                    .store(update.reading.level_db, Ordering::Relaxed);
+                shared.sending.store(out.sounding.map_or(NO_NOTE, |(n, _)| n as i32), Ordering::Relaxed);
+                shared.level_db.store(update.reading.level_db, Ordering::Relaxed);
             }
         }
 
@@ -384,22 +315,15 @@ impl Plugin for PitchToMidi {
 
 impl ClapPlugin for PitchToMidi {
     const CLAP_ID: &'static str = "com.hamelatoire.pitch-to-midi";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Turns a guitar or bass into a MIDI controller");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Turns a guitar or bass into a MIDI controller");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Utility,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Utility, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for PitchToMidi {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireP2Mid";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(PitchToMidi);

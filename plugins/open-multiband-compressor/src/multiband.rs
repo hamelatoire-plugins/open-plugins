@@ -8,11 +8,11 @@
 //!             └─ allpass (the crossover's phase shift) ─── dry ────────┘
 //! ```
 
-use crossover::{Crossover, BANDS, SPLITS};
 use crate::dynamics::detector::{self, Detection, LevelDetector};
 use crate::dynamics::envelope::Ballistics;
 use crate::dynamics::gain_computer::GainComputer;
 use crate::dynamics::{db_to_gain, FLOOR_DB};
+use crossover::{Crossover, BANDS, SPLITS};
 
 pub const MAX_CHANNELS: usize = 2;
 /// The loudest level the detectors report, in dB.
@@ -66,11 +66,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             crossovers: [120.0, 2_500.0],
-            bands: [
-                BandSettings::new(-18.0, 20.0, 200.0),
-                BandSettings::new(-18.0, 10.0, 150.0),
-                BandSettings::new(-18.0, 5.0, 100.0),
-            ],
+            bands: [BandSettings::new(-18.0, 20.0, 200.0), BandSettings::new(-18.0, 10.0, 150.0), BandSettings::new(-18.0, 5.0, 100.0)],
             detection: Detection::Peak,
             input_db: 0.0,
             output_db: 0.0,
@@ -321,11 +317,8 @@ mod tests {
         s.bands[2].curve = GainComputer { threshold_db: -30.0, ratio: 4.0, knee_db: 0.0 };
         let mut comp = MultibandCompressor::new(48_000.0);
         comp.set(&s);
-        let input: Vec<f32> = tone(60.0, 0.5, 48_000.0, 24_000)
-            .iter()
-            .zip(tone(9_000.0, 0.5, 48_000.0, 24_000))
-            .map(|(a, b)| a + b)
-            .collect();
+        let input: Vec<f32> =
+            tone(60.0, 0.5, 48_000.0, 24_000).iter().zip(tone(9_000.0, 0.5, 48_000.0, 24_000)).map(|(a, b)| a + b).collect();
         let mut last = Frame { gain_reduction_db: [0.0; BANDS] };
         for &x in &input {
             last = comp.process(&[x], &mut [0.0]);
