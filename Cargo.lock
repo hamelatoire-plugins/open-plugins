@@ -2316,6 +2316,7 @@ dependencies = [
  "conformance",
  "crusher",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -2521,6 +2522,7 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "look",
  "nam",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -3320,6 +3322,7 @@ dependencies = [
  "conformance",
  "dirs 6.0.0",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3738,6 +3741,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -3942,6 +3946,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
  "user_presets",
@@ -4216,6 +4221,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -4701,6 +4707,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
@@ -5007,6 +5014,7 @@ dependencies = [
  "conformance",
  "egui",
  "hound",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",

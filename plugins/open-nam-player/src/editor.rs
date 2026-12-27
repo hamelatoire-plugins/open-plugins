@@ -4,27 +4,17 @@ use crate::tuner::{nearest_note, note_name};
 use crate::{Meters, NamPlayer, NamPlayerParams, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
+use look::{choice, panel, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::f32::consts::PI;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-const BACKGROUND: Color32 = Color32::from_rgb(20, 19, 24);
-const PANEL: Color32 = Color32::from_rgb(33, 31, 39);
-const GRAPH: Color32 = Color32::from_rgb(14, 13, 18);
-const GRID: Color32 = Color32::from_rgb(52, 49, 60);
-const FAINT_GRID: Color32 = Color32::from_rgb(32, 30, 38);
-const LABEL: Color32 = Color32::from_rgb(146, 140, 156);
-const TEXT: Color32 = Color32::from_gray(222);
-const ACCENT: Color32 = Color32::from_rgb(240, 164, 64);
-const CAB: Color32 = Color32::from_rgb(110, 170, 230);
-const WARM: Color32 = Color32::from_rgb(236, 96, 80);
-const GOOD: Color32 = Color32::from_rgb(110, 200, 120);
-const DIM: Color32 = Color32::from_gray(84);
+/// The family's look, in the plugin's own accent (ADR 0018 at the root).
+const THEME: Theme = Theme::new(Color32::from_rgb(240, 164, 64)).with_negative(Color32::from_rgb(110, 170, 230));
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(820.0, 580.0);
@@ -46,16 +36,7 @@ pub fn create(
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        NamPlayerEditor {
-            params,
-            loader,
-            meters,
-            executor,
-            gui: None,
-            picked: Arc::new(Mutex::new(None)),
-            dialog_open: Arc::new(AtomicBool::new(false)),
-            shown: [0.0; 2],
-        },
+        NamPlayerEditor::new(params, loader, meters, executor),
     )
 }
 
@@ -178,11 +159,7 @@ impl NiceEguiApp for NamPlayerEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.55);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
         Ok(())
     }
@@ -193,6 +170,26 @@ impl NiceEguiApp for NamPlayerEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl NamPlayerEditor {
+    fn new(params: Arc<NamPlayerParams>, loader: Arc<Loader>, meters: Arc<Meters>, executor: AsyncExecutor<NamPlayer>) -> Self {
+        Self {
+            params,
+            loader,
+            meters,
+            executor,
+            gui: None,
+            picked: Arc::new(Mutex::new(None)),
+            dialog_open: Arc::new(AtomicBool::new(false)),
+            shown: [0.0; 2],
+        }
+    }
+
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.clone() else {
             return;
         };
@@ -219,10 +216,10 @@ impl NiceEguiApp for NamPlayerEditor {
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("OPEN NAM PLAYER").size(17.0).strong().color(Color32::from_gray(228)));
+                    title(ui, &THEME, "OPEN NAM PLAYER");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let (text, hover) = rate_note(&model, sample_rate);
-                        ui.label(RichText::new(text).color(LABEL)).on_hover_text(hover);
+                        ui.label(RichText::new(text).color(THEME.label)).on_hover_text(hover);
                     });
                 });
                 ui.add_space(6.0);
@@ -259,7 +256,7 @@ impl NamPlayerEditor {
     /// cabinet's bar also has the Cab switch.
     #[allow(clippy::too_many_arguments)]
     fn file_bar(&self, ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, kind: Kind, name: &str, error: Option<&str>, details: &str) {
-        ui.painter().rect_filled(rect, 6.0, PANEL);
+        panel(ui.painter(), rect, THEME.panel);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(12.0, 10.0))));
         let ui = &mut child;
         let loaded = !self.path(kind).is_empty();
@@ -283,7 +280,11 @@ impl NamPlayerEditor {
             ui.spacing_mut().item_spacing.x = 6.0;
             ui.add_sized(
                 [34.0, 30.0],
-                egui::Label::new(RichText::new(tag).size(12.0).strong().color(if kind == Kind::Model { ACCENT } else { CAB })),
+                egui::Label::new(RichText::new(tag).size(12.0).strong().color(if kind == Kind::Model {
+                    THEME.accent
+                } else {
+                    THEME.negative
+                })),
             );
             let dialog_open = self.dialog_open.load(Ordering::Acquire);
             if ui
@@ -312,17 +313,17 @@ impl NamPlayerEditor {
                 ui.set_max_width((ui.available_width() - 160.0).max(100.0));
                 ui.spacing_mut().item_spacing.y = 2.0;
                 if name.is_empty() {
-                    ui.label(RichText::new(empty).size(15.0).color(LABEL));
-                    ui.label(RichText::new(empty_hint).color(DIM));
+                    ui.label(RichText::new(empty).size(15.0).color(THEME.label));
+                    ui.label(RichText::new(empty_hint).color(THEME.dim));
                     return;
                 }
-                ui.add(egui::Label::new(RichText::new(name).size(15.0).color(TEXT)).truncate()).on_hover_text(self.path(kind));
+                ui.add(egui::Label::new(RichText::new(name).size(15.0).color(THEME.text)).truncate()).on_hover_text(self.path(kind));
                 match error {
                     Some(error) => {
-                        ui.add(egui::Label::new(RichText::new(format!("Couldn't load it: {error}")).color(WARM)).truncate());
+                        ui.add(egui::Label::new(RichText::new(format!("Couldn't load it: {error}")).color(THEME.clip)).truncate());
                     }
                     None => {
-                        ui.add(egui::Label::new(RichText::new(details).color(LABEL)).truncate()).on_hover_text(details);
+                        ui.add(egui::Label::new(RichText::new(details).color(THEME.label)).truncate()).on_hover_text(details);
                     }
                 }
             });
@@ -336,9 +337,7 @@ impl NamPlayerEditor {
                 }
                 if kind == Kind::Cab {
                     let on = self.params.cab.value();
-                    if ui
-                        .add_sized([60.0, 30.0], egui::Button::selectable(on, if on { "Cab on" } else { "Cab off" }))
-                        .on_hover_text("Play through the cabinet, or hear the model without it")
+                    if choice(ui, on, if on { "Cab on" } else { "Cab off" }, "Play through the cabinet, or hear the model without it", 60.0)
                         .clicked()
                     {
                         set(setter, &self.params.cab, !on);
@@ -411,13 +410,13 @@ fn cab_details(s: &CabStatus) -> String {
 }
 
 fn panel_title(painter: &egui::Painter, rect: Rect, title: &str) {
-    painter.text(rect.left_top() + Vec2::new(12.0, 10.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), LABEL);
+    painter.text(rect.left_top() + Vec2::new(12.0, 10.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
 }
 
 /// The tone stack's response, and the cabinet's when one is loaded and on.
 fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &CabStatus, sample_rate: f32) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, GRAPH);
+    panel(&painter, rect, THEME.graph);
     panel_title(&painter, rect, "TONE");
     let plot = Rect::from_min_max(rect.min + Vec2::new(36.0, 30.0), rect.max - Vec2::new(12.0, 26.0));
     let (top_db, bottom_db) = (15.0, -15.0);
@@ -427,19 +426,19 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
         let y = y_of(db);
         painter.line_segment(
             [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0, if db == 0.0 { GRID } else { FAINT_GRID }),
+            Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }),
         );
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), DIM);
+        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), THEME.dim);
     }
     for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")]
     {
         let x = x_of(hz);
         painter.line_segment(
             [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
-            Stroke::new(1.0, if label.is_empty() { FAINT_GRID } else { GRID }),
+            Stroke::new(1.0, if label.is_empty() { THEME.faint } else { THEME.grid }),
         );
         if !label.is_empty() {
-            painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), DIM);
+            painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.dim);
         }
     }
     let n = 160;
@@ -462,13 +461,13 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
             })
             .filter(|p| p.x <= plot.right())
             .collect();
-        painter.add(Shape::line(points, Stroke::new(1.5, CAB.gamma_multiply(0.8))));
+        painter.add(Shape::line(points, Stroke::new(1.5, THEME.negative.gamma_multiply(0.8))));
         painter.text(
             rect.right_top() + Vec2::new(-12.0, 10.0),
             Align2::RIGHT_TOP,
             "with the cabinet",
             FontId::proportional(11.0),
-            CAB.gamma_multiply(0.8),
+            THEME.negative.gamma_multiply(0.8),
         );
     }
 
@@ -481,16 +480,16 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
     let zero = y_of(0.0);
     for pair in points.windows(2) {
         let quad = vec![Pos2::new(pair[0].x, zero), pair[0], pair[1], Pos2::new(pair[1].x, zero)];
-        painter.add(Shape::convex_polygon(quad, ACCENT.gamma_multiply(0.1), Stroke::NONE));
+        painter.add(Shape::convex_polygon(quad, THEME.accent.gamma_multiply(0.1), Stroke::NONE));
     }
-    painter.add(Shape::line(points, Stroke::new(2.0, ACCENT)));
+    painter.add(Shape::line(points, Stroke::new(2.0, THEME.accent)));
 }
 
 /// The tuner: the nearest note to the input, how many cents it is off, and a needle from flat
 /// to sharp. `hz` is 0 when no clear note is playing (ADR 0014).
 fn tuner_strip(ui: &mut egui::Ui, rect: Rect, hz: f32) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let mid_y = rect.center().y;
     let left = rect.left() + 14.0;
     let track = Rect::from_min_max(Pos2::new(rect.left() + 200.0, mid_y - 1.0), Pos2::new(rect.right() - 24.0, mid_y + 1.0));
@@ -499,24 +498,36 @@ fn tuner_strip(ui: &mut egui::Ui, rect: Rect, hz: f32) {
     if hz > 0.0 {
         let (midi, cents) = nearest_note(hz);
         let color = if cents.abs() < 5.0 {
-            GOOD
+            THEME.level
         } else if cents.abs() < 20.0 {
-            ACCENT
+            THEME.accent
         } else {
-            WARM
+            THEME.clip
         };
         painter.text(Pos2::new(left, mid_y), Align2::LEFT_CENTER, note_name(midi), FontId::proportional(28.0), color);
-        painter.text(Pos2::new(left + 80.0, mid_y - 9.0), Align2::LEFT_CENTER, format!("{cents:+.0} ¢"), FontId::proportional(14.0), TEXT);
-        painter.text(Pos2::new(left + 80.0, mid_y + 10.0), Align2::LEFT_CENTER, format!("{hz:.1} Hz"), FontId::proportional(11.0), LABEL);
+        painter.text(
+            Pos2::new(left + 80.0, mid_y - 9.0),
+            Align2::LEFT_CENTER,
+            format!("{cents:+.0} ¢"),
+            FontId::proportional(14.0),
+            THEME.text,
+        );
+        painter.text(
+            Pos2::new(left + 80.0, mid_y + 10.0),
+            Align2::LEFT_CENTER,
+            format!("{hz:.1} Hz"),
+            FontId::proportional(11.0),
+            THEME.label,
+        );
         painter.circle_filled(Pos2::new(x_of(cents), mid_y), 6.0, color);
     } else {
-        painter.text(Pos2::new(left, mid_y), Align2::LEFT_CENTER, "Play a note", FontId::proportional(15.0), DIM);
+        painter.text(Pos2::new(left, mid_y), Align2::LEFT_CENTER, "Play a note", FontId::proportional(15.0), THEME.dim);
     }
 
-    painter.line_segment([track.left_center(), track.right_center()], Stroke::new(2.0, GRID));
+    painter.line_segment([track.left_center(), track.right_center()], Stroke::new(2.0, THEME.grid));
     for cents in [-50.0f32, -25.0, 0.0, 25.0, 50.0] {
         let x = x_of(cents);
-        let tick = if cents == 0.0 { TEXT } else { LABEL };
+        let tick = if cents == 0.0 { THEME.text } else { THEME.label };
         painter.line_segment([Pos2::new(x, mid_y - 9.0), Pos2::new(x, mid_y + 9.0)], Stroke::new(1.0, tick));
         let label = match cents as i32 {
             -50 => "−50",
@@ -525,16 +536,16 @@ fn tuner_strip(ui: &mut egui::Ui, rect: Rect, hz: f32) {
             _ => "",
         };
         if !label.is_empty() {
-            painter.text(Pos2::new(x, rect.bottom() - 6.0), Align2::CENTER_BOTTOM, label, FontId::proportional(10.0), DIM);
+            painter.text(Pos2::new(x, rect.bottom() - 6.0), Align2::CENTER_BOTTOM, label, FontId::proportional(10.0), THEME.dim);
         }
     }
-    painter.text(Pos2::new(rect.right() - 14.0, rect.top() + 8.0), Align2::RIGHT_TOP, "TUNER", FontId::proportional(11.0), LABEL);
+    painter.text(Pos2::new(rect.right() - 14.0, rect.top() + 8.0), Align2::RIGHT_TOP, "TUNER", FontId::proportional(11.0), THEME.label);
 }
 
 /// Input and output peak meters, and a light for the gate.
 fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bool) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     panel_title(&painter, rect, "LEVELS");
     let floor = -60.0;
     let top = rect.top() + 32.0;
@@ -542,77 +553,66 @@ fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bo
     let y_of = |db: f32| bottom - (db.clamp(floor, 0.0) - floor) / -floor * (bottom - top);
     for db in [0.0f32, -12.0, -24.0, -36.0, -48.0] {
         let y = y_of(db);
-        painter.text(Pos2::new(rect.center().x, y), Align2::CENTER_CENTER, format!("{db:.0}"), FontId::proportional(10.0), DIM);
+        painter.text(Pos2::new(rect.center().x, y), Align2::CENTER_CENTER, format!("{db:.0}"), FontId::proportional(10.0), THEME.dim);
     }
     for (i, (value, label)) in shown.into_iter().zip(["IN", "OUT"]).enumerate() {
         let x = if i == 0 { rect.left() + 34.0 } else { rect.right() - 34.0 };
         let bar = Rect::from_min_max(Pos2::new(x - 9.0, top), Pos2::new(x + 9.0, bottom));
-        painter.rect_filled(bar, 2.0, GRAPH);
+        painter.rect_filled(bar, 2.0, THEME.graph);
         let db = 20.0 * value.max(1e-6).log10();
         let color = if db > -1.0 {
-            WARM
+            THEME.clip
         } else if db > -12.0 {
-            ACCENT
+            THEME.accent
         } else {
-            GOOD
+            THEME.level
         };
         if db > floor {
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
-        painter.text(Pos2::new(x, rect.bottom() - 16.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), LABEL);
+        painter.text(Pos2::new(x, rect.bottom() - 16.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.label);
     }
     if gate_on {
         let centre = Pos2::new(rect.center().x, rect.top() + 16.0);
         let closed = 1.0 - gate.clamp(0.0, 1.0);
-        painter.circle_filled(centre + Vec2::new(30.0, 0.0), 4.0, if closed > 0.5 { WARM } else { DIM });
-        painter.text(centre + Vec2::new(26.0, 0.0), Align2::RIGHT_CENTER, "gate", FontId::proportional(11.0), LABEL);
+        painter.circle_filled(centre + Vec2::new(30.0, 0.0), 4.0, if closed > 0.5 { THEME.clip } else { THEME.dim });
+        painter.text(centre + Vec2::new(26.0, 0.0), Align2::RIGHT_CENTER, "gate", FontId::proportional(11.0), THEME.label);
     }
 }
 
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
-}
-
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
-    let knobs: [(&FloatParam, &str, &str, Centre); 6] = [
-        (&params.input, "INPUT", "How hard the model is driven. Captures are made for a DI guitar around -18 dBFS", Centre::Unity),
-        (&params.gate, "GATE", "Silences the input while it's below this level, so the amp doesn't amplify hiss and hum", Centre::Min),
-        (&params.bass, "BASS", "A shelf below about 120 Hz, after the model", Centre::Middle),
-        (&params.middle, "MIDDLE", "A wide peak or dip around 650 Hz, after the model", Centre::Middle),
-        (&params.treble, "TREBLE", "A shelf above about 2.8 kHz, after the model", Centre::Middle),
-        (&params.output, "OUTPUT", "The level after everything else", Centre::Unity),
+    panel(ui.painter(), rect, THEME.panel);
+    // Each arc fills from the plain value at the end.
+    let knobs: [(&FloatParam, &str, &str, f32); 6] = [
+        (&params.input, "INPUT", "How hard the model is driven. Captures are made for a DI guitar around -18 dBFS", 1.0),
+        (&params.gate, "GATE", "Silences the input while it's below this level, so the amp doesn't amplify hiss and hum", GATE_OFF_DB),
+        (&params.bass, "BASS", "A shelf below about 120 Hz, after the model", 0.0),
+        (&params.middle, "MIDDLE", "A wide peak or dip around 650 Hz, after the model", 0.0),
+        (&params.treble, "TREBLE", "A shelf above about 2.8 kHz, after the model", 0.0),
+        (&params.output, "OUTPUT", "The level after everything else", 1.0),
     ];
     let cell = rect.width() / knobs.len() as f32;
     for (i, (param, label, hover, centre)) in knobs.into_iter().enumerate() {
         let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        knob(ui, setter, param, label, hover, centre, area);
+        Knob::new(param, label).hover(hover).origin(centre).show(ui, setter, &THEME, area);
     }
 }
 
 fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams, available: bool) {
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
     let hover = if available {
         "Brings every model to the same loudness, from the loudness its file records, so switching models doesn't jump in volume"
     } else {
         "This model's file doesn't record its loudness, so it plays at its own level"
     };
-    ui.painter().text(
-        rect.center_top() + Vec2::new(0.0, 16.0),
-        Align2::CENTER_CENTER,
-        "NORMALIZE",
-        FontId::proportional(13.0),
-        Color32::from_gray(225),
-    );
+    ui.painter().text(rect.center_top() + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, "NORMALIZE", FontId::proportional(13.0), THEME.text);
     let mut child =
         ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
     child.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         let on = params.normalize.value();
         for (text, value) in [("ON", true), ("OFF", false)] {
-            if ui.add_sized([60.0, 26.0], egui::Button::selectable(on == value, text)).on_hover_text(hover).clicked() && on != value {
+            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
                 set(setter, &params.normalize, value);
             }
         }
@@ -623,89 +623,15 @@ fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
             Align2::CENTER_CENTER,
             "no loudness in file",
             FontId::proportional(11.0),
-            DIM,
+            THEME.dim,
         );
     }
-}
-
-/// Where a knob's arc fills from.
-#[derive(Clone, Copy)]
-enum Centre {
-    Min,
-    Middle,
-    /// 0 dB on a gain knob.
-    Unity,
-}
-
-/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it.
-fn knob(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, hover: &str, centre: Centre, area: Rect) {
-    let size = 44.0;
-    let knob_rect = Rect::from_center_size(Pos2::new(area.center().x, area.top() + size / 2.0), Vec2::splat(size));
-    let id = ui.scope_id().with(label);
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
-
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    let painter = ui.painter();
-    let c = knob_rect.center();
-    let radius = size / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * PI, 1.5 * PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32).map(|i| c + Vec2::angled(start + sweep * (from + (to - from) * i as f32 / 32.0)) * radius).collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    let origin = match centre {
-        Centre::Min => 0.0,
-        Centre::Middle => 0.5,
-        Centre::Unity => param.preview_normalized(1.0),
-    };
-    painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0, GRID)));
-    painter.add(Shape::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0, ACCENT)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(c, radius - 6.0, Color32::from_gray(if hovered { 72 } else { 56 }));
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [c + Vec2::angled(angle) * (radius - 14.0), c + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0, Color32::WHITE),
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 6.0),
-        Align2::CENTER_TOP,
-        label,
-        FontId::proportional(13.0),
-        Color32::from_gray(225),
-    );
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 23.0),
-        Align2::CENTER_TOP,
-        param.to_string(),
-        FontId::proportional(12.0),
-        LABEL,
-    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use look::headless::Headless;
     use nam::Metadata;
 
     #[test]
@@ -729,5 +655,28 @@ mod tests {
         assert_eq!(cab_details(&cab), "Mono · 44.1 kHz · 200 ms");
         let (note, _) = rate_note(&ModelStatus { latency: 40, ..model }, 44_100.0);
         assert_eq!(note, "resampled to 48 kHz · 0.9 ms latency");
+    }
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "nam-player-smallest"), (WINDOW_SIZE, "nam-player")] {
+            let plugin = crate::NamPlayer::default();
+            let mut editor = NamPlayerEditor::new(
+                plugin.params.clone(),
+                plugin.loader.clone(),
+                plugin.meters.clone(),
+                AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())),
+            );
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["Load model", "Load IR", "Cab o", "INPUT: ", "GATE: ", "OUTPUT: ", "ON", "OFF"] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
 }

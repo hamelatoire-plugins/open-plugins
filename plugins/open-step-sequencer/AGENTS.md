@@ -18,6 +18,7 @@ Check changes to the editor in a host or the standalone (`--backend dummy` plays
 - `src/pattern.rs`: lanes, `PatternData`, the atomic `PatternBank` and its saved format (ADR 0004), and the Randomize, Clear and Shift tools.
 - `src/lib.rs`: parameters, MIDI in (transpose and thru, ADR 0009), MIDI out, the plugin type (ADR 0006) and what the editor reads. `src/editor.rs`: the window.
 - `src/scale.rs`: scales and quantizing. `crates/notes`, at the root: note names.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows wizard (`windows/`, ADR 0012), the macOS package (`macos/`, ADR 0014) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 
 ## Rules the code depends on
