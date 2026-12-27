@@ -67,13 +67,8 @@ impl Coefs {
     pub fn design(settings: &FilterSettings, sample_rate: f32) -> Self {
         let g = warp(settings.freq, sample_rate);
         let a = 10f64.powf(settings.gain_db as f64 / 40.0);
-        let stage = |g: f64, k: f64, m0: f64, m1: f64, m2: f64| Coefs {
-            g: g as f32,
-            k: k as f32,
-            m0: m0 as f32,
-            m1: m1 as f32,
-            m2: m2 as f32,
-        };
+        let stage =
+            |g: f64, k: f64, m0: f64, m1: f64, m2: f64| Coefs { g: g as f32, k: k as f32, m0: m0 as f32, m1: m1 as f32, m2: m2 as f32 };
         let k_butterworth = 1.0 / FRAC_1_SQRT_2;
         let k_shelf = 1.0 / (settings.q as f64).max(0.3);
         match settings.shape {
@@ -128,12 +123,7 @@ pub struct Filter {
 
 impl Default for Filter {
     fn default() -> Self {
-        Self {
-            settings: None,
-            coefs: Coefs { g: 0.1, k: 1.0, m0: 1.0, m1: 0.0, m2: 0.0 },
-            ic1: [0.0; 2],
-            ic2: [0.0; 2],
-        }
+        Self { settings: None, coefs: Coefs { g: 0.1, k: 1.0, m0: 1.0, m1: 0.0, m2: 0.0 }, ic1: [0.0; 2], ic2: [0.0; 2] }
     }
 }
 

@@ -36,9 +36,9 @@ Done: `crates/nam` (open-nam-player, open-bass-pedalboard), `crates/pitch-detect
 
 ## 5. After the move
 
-Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; 66 plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 74 plugins, with block size as a rule and one exception, open-ab-comparator's (ADR 0014); `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006).
+Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; 73 plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 74 plugins, with block size as a rule and one exception, open-ab-comparator's (ADR 0014); `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006).
 
-- [ ] The other plugins formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`, one group of plugins at a time.
+- [ ] Open Fuzz, the last plugin, formatted and Clippy-clean, and added to `LINTED_PLUGINS` in `scripts/lint.py`, once its latency change has merged.
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012). The design and the order of work are in ADR 0015.
 - [ ] After the shared scripts, as ADR 0015 settled: Linux packages for Open Guitar Tuner and Open Wave Editor, the tuner's AUv3 in its macOS installer, and no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
 - [ ] Generate installers again without a release. A merge to `main` builds the changed plugins but makes installers and Linux packages only for the ones it releases, and a pull request makes none for Windows and rarely one for macOS (ADR 0009, ADR 0012). So a change can't be installed and tried before its release, and a broken installer is found late. Make them for the plugins a merge changed, as downloads on the run, and publish nothing. To settle: every merge or on demand, since the Mac builds are the slow part and `main` builds wait in line.
@@ -76,6 +76,12 @@ New features for plugins already here. They aren't part of the move and can be d
   5. Many more factory presets, built around the four targets, and a default sound that shows what the plugin does.
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
+- [ ] Turn the window parts that plugins still copy from each other into shared components in `crates/look`, one component at a time, each with before and after screenshots.
+  - Knobs, toggles, choices and panels are there already, and the update notice is `crates/update-notice`.
+  - Start with the top bar, which 30 plugins each define. Then the level meters, the LFO view of the six modulation effects, and the row that loads a file. Compare the copies first: some share only a name.
+  - Look at the knobs that Open Bass Pedalboard and Open Ring Modulator draw themselves, and move them to the shared one if nothing is lost.
+  - A display that only one plugin uses stays in that plugin.
+  - A component comes before the windows that use it are refined (next item), so each window is reworked once.
 - [ ] Refine the window of every plugin, one group of similar plugins at a time, each judged on screen with before and after screenshots.
   - The shared look is agreed: ADR 0018 and `crates/look`. Every window has it now. This work goes further, to what is particular to each plugin.
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.

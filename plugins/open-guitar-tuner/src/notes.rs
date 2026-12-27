@@ -2,9 +2,7 @@
 
 use nice_plug::prelude::Enum;
 
-const NAMES: [&str; 12] = [
-    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
-];
+const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 
 /// The MIDI note number of `freq` as a fraction: 69.0 is A4 at `a4` Hz.
 pub fn midi_from_freq(freq: f32, a4: f32) -> f32 {
@@ -107,10 +105,7 @@ pub struct Reading {
 pub fn reading(freq: f32, a4: f32, tuning: Tuning) -> Reading {
     let midi = midi_from_freq(freq, a4);
     let target = tuning.target(midi);
-    Reading {
-        target,
-        cents: (midi - target as f32) * 100.0,
-    }
+    Reading { target, cents: (midi - target as f32) * 100.0 }
 }
 
 #[cfg(test)]

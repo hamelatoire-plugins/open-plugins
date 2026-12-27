@@ -3,10 +3,10 @@
 //! through the `Engines` mailboxes. A new engine crossfades with the old one, and the old one
 //! goes back to the loader to be freed, so the audio thread never allocates or frees.
 
-use pedal_blocks::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
-use nam::engine::{CabEngine, Mailbox, ModelEngine};
 use crate::loading::Engines;
 use crate::pedals::{Frame, MAX_CHANNELS};
+use nam::engine::{CabEngine, Mailbox, ModelEngine};
+use pedal_blocks::{db_to_gain, flush, Biquad, Coeffs, DelayLine, Fade};
 
 /// How many samples the board hands a pedal at once. The NAM network runs on blocks this big.
 pub const CHUNK: usize = nam::layers::BLOCK;
@@ -298,13 +298,23 @@ impl CabPedal {
             built,
             built_stages: count,
             ir_share: 0.0,
-            s: CabSettings { on: false, mix: 1.0, level_db: 0.0, low_cut: 0.0, high_cut: 1.0, cab_type: cabinet::DEFAULT_TYPE, enclosure: cabinet::DEFAULT_ENCLOSURE, mic: cabinet::DEFAULT_MIC },
+            s: CabSettings {
+                on: false,
+                mix: 1.0,
+                level_db: 0.0,
+                low_cut: 0.0,
+                high_cut: 1.0,
+                cab_type: cabinet::DEFAULT_TYPE,
+                enclosure: cabinet::DEFAULT_ENCLOSURE,
+                mic: cabinet::DEFAULT_MIC,
+            },
         }
     }
 
     pub fn set(&mut self, s: &CabSettings) {
         self.fade.set(s.on);
-        let (lo, hi) = (Coeffs::highpass(self.sr, cab_low_cut_hz(s.low_cut), 0.707), Coeffs::lowpass(self.sr, cab_high_cut_hz(s.high_cut), 0.707));
+        let (lo, hi) =
+            (Coeffs::highpass(self.sr, cab_low_cut_hz(s.low_cut), 0.707), Coeffs::lowpass(self.sr, cab_high_cut_hz(s.high_cut), 0.707));
         for c in 0..MAX_CHANNELS {
             self.low[c].set(lo);
             self.high[c].set(hi);
@@ -352,7 +362,8 @@ impl CabPedal {
             let mut ir = built;
             if has_ir {
                 // A mono IR plays the channels' average once; a stereo one plays each channel.
-                let stereo = self.slot.current.as_ref().is_some_and(|c| c.is_stereo()) || self.slot.fading.as_ref().is_some_and(|o| o.is_stereo());
+                let stereo =
+                    self.slot.current.as_ref().is_some_and(|c| c.is_stereo()) || self.slot.fading.as_ref().is_some_and(|o| o.is_stereo());
                 let mono = frame[..n].iter().sum::<f32>() / n.max(1) as f32;
                 if let Some(cab) = self.slot.current.as_mut() {
                     for c in 0..if stereo { n } else { 1 } {
@@ -402,9 +413,9 @@ impl CabPedal {
 mod tests {
     use super::*;
     use crate::chain::{Layout, Pedal as P, DEFAULT_ORDER};
+    use crate::pedals::{Board, Settings};
     use nam::engine::{block_for, CabEngine, ModelEngine};
     use nam::NamFile;
-    use crate::pedals::{Board, Settings};
     use serde_json::json;
     use std::f32::consts::TAU;
 
@@ -474,8 +485,8 @@ mod tests {
         assert!(board.has_model());
         assert_eq!(board.latency(), 0, "the same rate needs no resampling");
         // Past the footswitch's fade, the model halves a tone well above the crossover.
-        for i in 2_000..4_800 {
-            assert!((out[i] - 0.5 * sine(i, 1_000.0)).abs() < 1e-3, "{i}: {}", out[i]);
+        for (i, y) in out.iter().enumerate().take(4_800).skip(2_000) {
+            assert!((y - 0.5 * sine(i, 1_000.0)).abs() < 1e-3, "{i}: {y}");
         }
     }
 
@@ -659,11 +670,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("bass-pedalboard-nam-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let good = dir.join("Clean DI.nam");
-        std::fs::write(&good, json!({
-            "version": "0.5.4", "architecture": "Linear", "sample_rate": 48000,
-            "config": {"receptive_field": 1, "bias": false}, "weights": [0.7],
-            "metadata": {"gear_make": "Acme", "gear_model": "B-100"}
-        }).to_string()).unwrap();
+        std::fs::write(
+            &good,
+            json!({
+                "version": "0.5.4", "architecture": "Linear", "sample_rate": 48000,
+                "config": {"receptive_field": 1, "bias": false}, "weights": [0.7],
+                "metadata": {"gear_make": "Acme", "gear_model": "B-100"}
+            })
+            .to_string(),
+        )
+        .unwrap();
         let bad = dir.join("Broken.nam");
         std::fs::write(&bad, "{ not json").unwrap();
 

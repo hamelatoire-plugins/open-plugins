@@ -2,9 +2,9 @@
 //! the audio thread. Runs on the background thread, or on the host's thread in `activate()`
 //! (ADR 0004).
 
+use crate::IrLoaderParams;
 use convolution::engine::{block_for, Engine, Mailbox};
 use convolution::ir::{self, Ir, MAX_LENGTH_MS, MAX_START_MS};
-use crate::IrLoaderParams;
 use nice_plug::prelude::AtomicF32;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
