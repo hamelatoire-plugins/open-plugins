@@ -4,7 +4,7 @@ use crate::scale::{Key, NoteSet, Scale};
 use crate::tracker::Range;
 use crate::{AutoPitch, AutoPitchParams, Shared, GRAPH_LENGTH, NO_NOTE};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Vec2};
-use look::{choice, keep_arrows, panel, set, title, Knob, Theme, BLUE};
+use look::{at_right, choice, header, keep_arrows, panel, set, title, together, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
@@ -174,7 +174,7 @@ fn top_bar(
     advanced: bool,
     presets: &mut PresetMenu,
 ) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN AUTO PITCH");
         ui.add_space(20.0);
         for (text, value, hover) in [
@@ -186,15 +186,17 @@ fn top_bar(
             }
         }
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(THEME.label))
-            .on_hover_text("Sets how the voice is corrected. The range, key, scale, reference and mix stay as they are.");
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label))
+                .on_hover_text("Sets how the voice is corrected. The range, key, scale, reference and mix stay as they are.");
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
             ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
                 .on_hover_text("Your host delays the other tracks to match. The same for every range.");
@@ -438,10 +440,11 @@ fn scale_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Aut
     ui.horizontal(|ui| {
         ui.add_sized([44.0, 20.0], egui::Label::new(RichText::new("Key").color(THEME.label)));
         ui.spacing_mut().item_spacing.x = 3.0;
+        let width = button_width(ui, Key::variants().len(), 34.0);
         for option in Key::variants().iter().enumerate().map(|(i, _)| Key::from_index(i)) {
             let name = Key::variants()[option.to_index()];
             let text = if scale == Scale::Custom { RichText::new(name).color(THEME.dim) } else { RichText::new(name) };
-            let response = ui.add_sized([34.0, 24.0], egui::Button::selectable(key == option, text));
+            let response = ui.add_sized([width, 24.0], egui::Button::selectable(key == option, text));
             if response
                 .on_hover_text(if scale == Scale::Custom { "A custom scale ignores the key" } else { "The scale's root" })
                 .clicked()
@@ -450,7 +453,7 @@ fn scale_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Aut
             }
         }
     });
-    // The scales in two rows of four, each button as wide as the widest name in its column.
+    // The scales in two rows of four.
     ui.add_space(6.0);
     let count = Scale::variants().len();
     for row in 0..2 {
@@ -458,10 +461,11 @@ fn scale_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Aut
             let label = if row == 0 { "Scale" } else { "" };
             ui.add_sized([44.0, 20.0], egui::Label::new(RichText::new(label).color(THEME.label)));
             ui.spacing_mut().item_spacing.x = 3.0;
+            let width = button_width(ui, count / 2, 128.0);
             for i in (row * count / 2)..((row + 1) * count / 2) {
                 let option = Scale::from_index(i);
                 let name = Scale::variants()[i];
-                if choice(ui, scale == option, name, "", 128.0).clicked() {
+                if choice(ui, scale == option, name, "", width).clicked() {
                     set(setter, &params.scale, option);
                 }
             }
@@ -474,6 +478,12 @@ fn scale_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Aut
         _ => "Click a key to add or remove a note, which makes the scale custom.",
     };
     ui.label(RichText::new(hint).color(THEME.dim).size(12.0));
+}
+
+/// How wide each of a row's `count` buttons is: `widest`, or less when the row has no room.
+fn button_width(ui: &egui::Ui, count: usize, widest: f32) -> f32 {
+    let gaps = (count - 1) as f32 * ui.spacing().item_spacing.x;
+    ((ui.available_width() - gaps) / count as f32).min(widest)
 }
 
 /// One octave, with the scale's notes lit and the note being corrected to outlined.

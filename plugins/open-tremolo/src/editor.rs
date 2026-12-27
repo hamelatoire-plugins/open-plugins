@@ -3,7 +3,7 @@ use crate::presets::{current, KEPT, PRESETS};
 use crate::tremolo::tremolo_gain;
 use crate::{ModeParam, OpenTremolo, ShapeParam, Shared, TremoloParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme};
+use look::{at_right, choice, header, panel, set, title, together, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -156,7 +156,7 @@ fn panning(params: &TremoloParams, shared: &Shared) -> bool {
 }
 
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &TremoloParams, shared: &Shared, presets: &mut PresetMenu) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN TREMOLO");
         ui.add_space(20.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
@@ -194,13 +194,15 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &T
             }
         }
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+        });
+        at_right(ui, |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };

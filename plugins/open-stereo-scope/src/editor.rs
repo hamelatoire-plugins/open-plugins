@@ -2,7 +2,7 @@ use crate::scope::{self, Trail};
 use crate::stereo::Monitor;
 use crate::{ScopeParams, Shared, View};
 use egui::{self, Align2, Color32, ColorImage, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, TextureHandle, TextureOptions, Vec2};
-use look::{choice, lit_choice, panel, set, title, Knob, Theme, BLUE};
+use look::{at_right, choice, header, lit_choice, panel, set, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -264,7 +264,7 @@ impl ScopeEditor {
 }
 
 fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state: &mut State) {
-    ui.horizontal(|ui| {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN STEREO SCOPE");
         ui.add_space(16.0);
 
@@ -287,7 +287,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state:
             state.clear();
         }
 
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        at_right(ui, |ui| {
             let monitor = params.monitor.value();
             // Right to left, so add them in reverse.
             for option in [Monitor::Side, Monitor::Mid, Monitor::Right, Monitor::Left, Monitor::Stereo] {
