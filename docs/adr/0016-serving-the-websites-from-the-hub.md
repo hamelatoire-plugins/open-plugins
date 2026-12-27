@@ -33,7 +33,7 @@ The hub's Pages source is a GitHub Actions workflow in the hub, in place of its 
 
 - **A list in `scripts/publish_site.py`, `HUB_SITES`, names the moved plugins.** `pages.yml` here publishes the others to `gh-pages` as now, and for those on the list starts the hub's workflow.
 - **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from both `main` branches as they are then.
-- **It uses GitHub's runners,** free for public repositories. The sites' own workflows wait for the self-hosted one: half of 251 runs finished within 29 seconds, but one in ten took 20 minutes or more, and one took eight hours.
+- **It uses GitHub's runners,** free for public repositories, as publishing to `gh-pages` does.
 - **The release App only starts the workflow.** It needs contents write access to the hub for that ([`repository_dispatch`](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)). The hub's ruleset still keeps it off `main`.
 
 ### One broken build must not take every site down
@@ -65,7 +65,7 @@ None is close. The hourly limit is a reason for a workflow and not a branch: pub
 
 ## What depends on this: `latest.json` and the update check
 
-**What installed plugins read.** 13 plugins have an update check, the same `src/update_check.rs` with their own names. It is off until the user turns it on, then runs at most once a day:
+**What installed plugins read.** The 36 released plugins with a window have the same update check, now the shared crate `update_notice` ([ADR 0017](0017-one-update-notice-for-every-plugin.md)); 13 of them had it before that, each as a copy. It is off until the user turns it on, then runs at most once a day:
 
 1. It reads `https://github.com/hamelatoire-plugins/<repo>/releases/latest/download/latest.json`.
 2. If that is a 404, it reads `https://api.github.com/repos/hamelatoire-plugins/<repo>/releases/latest`. 12 of the 37 released repositories have `latest.json` in their latest release. Open Guitar Tuner's doesn't, so its check would use this address.
@@ -105,7 +105,7 @@ Done on 26 December 2026 with a repository made for it, `pages-trial`, and a fol
 
 ### Step 2: Open Pitch to MIDI
 
-It has the smallest site, four files and 37 KB, and the live files match the ones here today.
+It has the smallest site, four files and 37 KB, and on 27 December 2026 the live files matched the ones here. Like every plugin's site now, it's published from here to its release home's `gh-pages` branch, which Pages deploys (ADR 0007).
 
 1. **Before.** Save what is served, in an empty folder:
 
@@ -115,32 +115,28 @@ It has the smallest site, four files and 37 KB, and the live files match the one
    done | tee before.txt
    ```
 
-2. **Publish the hub's folder.** Add `open-pitch-to-midi` to `HUB_SITES` and merge. Its address still serves the release home's site. Compare the files in the run's artifact with `before.txt`.
-3. **Stop the old workflow,** so it can't deploy again:
-
-   ```sh
-   gh workflow disable pages.yml -R hamelatoire-plugins/open-pitch-to-midi
-   ```
-
-4. **Turn its Pages off.** In the repository's Pages settings, choose "Deploy from a branch", then `None`, and save.
-5. **After.** Run the first command again into `after.txt` every minute until it equals `before.txt`, and note any gap. Then check:
+2. **Publish the hub's folder.** Add `open-pitch-to-midi` to `HUB_SITES` and merge. From then on `pages.yml` here starts the hub's workflow for it and no longer pushes to its `gh-pages`. Its address still serves the release home's site. Compare the files in the hub run's artifact with `before.txt`.
+3. **Turn its Pages off.** In the release home's Pages settings, change the branch from `gh-pages` to `None` and save. Leave the `gh-pages` branch itself: the undo needs it.
+4. **After.** Run the first command again into `after.txt` every minute until it equals `before.txt`, and note any gap. Then check:
    - `/open-pitch-to-midi`, with no slash at the end, still redirects;
    - the download button gets the release's files;
    - the hub's card still opens the site;
    - a visible change to the site, merged here, appears. Only this shows that the hub is serving it.
-6. **Leave it a week** before moving another.
+5. **Leave it a week** before moving another.
 
-**To undo it:** set the release home's Pages source back to "GitHub Actions", then
+**To undo it:**
 
-```sh
-gh workflow enable pages.yml -R hamelatoire-plugins/open-pitch-to-midi
-```
+1. In the release home's Pages settings, choose "Deploy from a branch", `gh-pages`, `/ (root)`, and save. The project's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It's the site as it was before the move.
+2. Take the plugin off `HUB_SITES` and merge.
+3. Publish what has changed since, because taking it off the list doesn't:
 
-```sh
-gh workflow run pages.yml -R hamelatoire-plugins/open-pitch-to-midi
-```
+   ```sh
+   gh workflow run pages.yml -R hamelatoire-plugins/open-plugins -f plugin=open-pitch-to-midi
+   ```
 
-The project's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). That workflow waits for the self-hosted runner, so check that it's running before step 4. Take the plugin off `HUB_SITES` afterwards.
+4. If it was the last one on the list, run the hub's Pages workflow by hand too, which removes its folder there.
+
+None of this needs the self-hosted runner.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
@@ -150,9 +146,8 @@ Only you can answer or do these:
 
 1. **Is one point of failure acceptable?** The checks cover bad content, not the hub's settings or a suspended account.
 2. **How long may an address be down while it switches?** Step 1 saw no gap going to the hub, and 26 seconds of 404 when a project's Pages was first turned on.
-3. **Does the release App cover the hub?** If it's installed on chosen repositories, the hub has to be added. That lets it write to the hub's branches other than `main`.
-4. **Skip ADR 0007's Pages settings for the other release homes?** Only Open Lofi deploys from `gh-pages` so far; the other 35 still use their own workflows. Going straight to the hub means changing each one's settings once and not twice. The recommendation is yes, if the trial can come before their next site change.
-5. **Who turns Pages off in 36 repositories?** It needs admin or maintainer rights, which the App doesn't have and shouldn't get. By hand, or by a script you run as yourself.
+3. **Does the release App cover the hub?** It's installed on chosen repositories only, so the hub has to be one of them. That lets it write to the hub's branches other than `main`.
+4. **Who turns Pages off in 37 repositories?** It needs admin or maintainer rights, which the App doesn't have and shouldn't get. By hand, or by a script you run as yourself.
 
 ## Considered Options
 
