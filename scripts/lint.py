@@ -44,6 +44,7 @@ LINTED_PLUGINS = [
     "open-formant-shifter",
     "open-freeze",
     "open-frequency-shifter",
+    "open-fuzz",
     "open-gate",
     "open-granular-delay",
     "open-guitar-tuner",
