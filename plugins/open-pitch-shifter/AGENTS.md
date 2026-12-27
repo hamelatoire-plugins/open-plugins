@@ -17,6 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/shifter.rs`: the granular shifter (ADR 0003), Correlate and Jitter (ADR 0004) and the latency (ADR 0005).
 - `src/lib.rs`: parameters, MIDI control (ADR 0006), latency reporting and what the editor reads. `src/editor.rs`: the window. `src/presets.rs`: the factory presets (ADR 0011). `crates/presets`: user presets as JSON files (ADR 0013).
 - `crates/notes`, at the root: note names. `src/pitch.rs`: the McLeod pitch detector from Open Auto Pitch, built only for the tests.
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0014).
 

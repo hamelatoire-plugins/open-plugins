@@ -11,10 +11,13 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-parametric-eq", name: "OpenParametricEQ", version: env!("CARGO_PKG_VERSION") };
 const CURVE: Color32 = Color32::from_rgb(255, 214, 120);
 const PRE: Color32 = Color32::from_rgb(110, 120, 135);
 
@@ -106,6 +109,8 @@ pub struct EqEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
     /// The preset menu, with the user presets (ADR 0016).
     presets: PresetMenu,
@@ -120,6 +125,8 @@ impl NiceEguiApp for EqEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -141,6 +148,7 @@ impl EqEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             state: State::default(),
         }
     }
@@ -164,7 +172,7 @@ impl EqEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, state, presets);
+                top_bar(ui, gui, setter, params, state, presets, &mut self.updates);
                 ui.add_space(8.0);
                 let full = ui.available_rect_before_wrap();
                 let graph_rect = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - strip_height - 8.0));
@@ -201,7 +209,15 @@ fn combo<E: Enum + PartialEq + Copy + 'static>(
     );
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &EqParams, state: &mut State, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &EqParams,
+    state: &mut State,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     let advanced = params.advanced_view.load(Ordering::Relaxed);
     header(ui, |ui| {
         title(ui, &THEME, "OPEN PARAMETRIC EQ");
@@ -227,6 +243,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &E
             if let Some(preset) = presets.ui(ui, params, gui, &factory, selected_index).and_then(|i| PRESETS.get(i)) {
                 preset.apply(params, gui);
             }
+            updates.menu(ui);
         });
         at_right(ui, |ui| {
             let (meter, _) = ui.allocate_exact_size(Vec2::new(70.0, 22.0), Sense::hover());

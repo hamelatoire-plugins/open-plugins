@@ -6,10 +6,13 @@ use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-limiter", name: "OpenLimiter", version: env!("CARGO_PKG_VERSION") };
 const INPUT: Color32 = Color32::from_rgb(92, 104, 122);
 
 /// The level scale of the graph and the bars, in dBFS.
@@ -54,6 +57,8 @@ pub struct LimiterEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     view: View,
     /// The preset menu, with the user presets (ADR 0016).
     presets: PresetMenu,
@@ -92,6 +97,8 @@ impl NiceEguiApp for LimiterEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -112,6 +119,7 @@ impl LimiterEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             view: View::default(),
         }
     }
@@ -137,7 +145,7 @@ impl LimiterEditor {
         }
 
         egui::CentralPanel::default().frame(egui::Frame::default().fill(THEME.background).inner_margin(14.0)).show(ui, |ui| {
-            header(ui, gui, setter, params, shared, presets);
+            header(ui, gui, setter, params, shared, presets, &mut self.updates);
             ui.add_space(8.0);
             let body = ui.available_rect_before_wrap();
             let knobs_h = 104.0;
@@ -153,11 +161,20 @@ impl LimiterEditor {
     }
 }
 
-fn header(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &LimiterParams, shared: &Shared, presets: &mut PresetMenu) {
+fn header(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &LimiterParams,
+    shared: &Shared,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN LIMITER");
         ui.add_space(12.0);
         top_bar_presets(ui, gui, params, presets);
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             toggle(
                 ui,
@@ -182,8 +199,8 @@ fn header(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &Li
             let latency = shared.latency_samples.load(Ordering::Relaxed);
             let rate = shared.sample_rate.load(Ordering::Relaxed).max(1.0);
             if latency != u32::MAX {
-                ui.label(RichText::new(format!("{:.1} ms latency ({latency} samples)", latency as f32 * 1000.0 / rate)).color(THEME.label))
-                    .on_hover_text("Reported to the host, which delays the other tracks to match");
+                ui.label(RichText::new(format!("{:.1} ms latency", latency as f32 * 1000.0 / rate)).color(THEME.label))
+                    .on_hover_text(format!("{latency} samples, reported to the host, which delays the other tracks to match"));
             }
         });
     });
@@ -192,7 +209,6 @@ fn header(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &Li
 /// The preset menu (ADR 0016): the user presets and the factory presets (ADR 0012). Shows the
 /// name of the preset the settings match, or "Custom".
 fn top_bar_presets(ui: &mut egui::Ui, gui: &GuiContext, params: &LimiterParams, presets: &mut PresetMenu) {
-    ui.label(RichText::new("PRESET").size(12.0).color(THEME.label));
     let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
     let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
     if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {

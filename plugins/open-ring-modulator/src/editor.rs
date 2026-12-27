@@ -14,10 +14,13 @@ use std::f32::consts::TAU;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(235, 150, 80)).with_negative(Color32::from_rgb(110, 200, 220));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-ring-modulator", name: "OpenRingModulator", version: env!("CARGO_PKG_VERSION") };
 const SECOND: Color32 = Color32::from_rgb(110, 200, 220);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
@@ -114,6 +117,8 @@ pub struct RingModEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     spectrum: Spectrum,
     /// The preset menu, with the user presets (ADR 0015).
     presets: PresetMenu,
@@ -128,6 +133,8 @@ impl NiceEguiApp for RingModEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -148,6 +155,7 @@ impl RingModEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             spectrum: Spectrum::new(),
         }
     }
@@ -166,7 +174,7 @@ impl RingModEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, &mut self.presets);
+                top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -205,7 +213,15 @@ fn options<T: Enum + PartialEq + Copy + 'static>(
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &RingModParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &RingModParams,
+    shared: &Shared,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN RING MODULATOR");
         ui.add_space(20.0);
@@ -241,6 +257,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &R
             if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
                 preset.apply(params, gui);
             }
+            updates.menu(ui);
         });
         at_right(ui, |ui| {
             let text = match params.mode.value() {

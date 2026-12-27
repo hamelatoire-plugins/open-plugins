@@ -12,9 +12,12 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-spectrum-analyzer", name: "OpenSpectrumAnalyzer", version: env!("CARGO_PKG_VERSION") };
 const HOLD: Color32 = Color32::from_rgb(255, 196, 70);
 
 /// How fast the level meters fall, in dB per second.
@@ -229,6 +232,8 @@ pub struct AnalyzerEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
 }
 
@@ -241,6 +246,8 @@ impl NiceEguiApp for AnalyzerEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -257,7 +264,7 @@ impl NiceEguiApp for AnalyzerEditor {
 
 impl AnalyzerEditor {
     fn new(params: Arc<AnalyzerParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, state: State::default() }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), state: State::default() }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -276,7 +283,7 @@ impl AnalyzerEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, setter, params, state);
+                top_bar(ui, setter, params, state, &mut self.updates);
                 ui.add_space(6.0);
                 knobs(ui, setter, params, params.view.value());
                 ui.add_space(8.0);
@@ -309,7 +316,7 @@ fn update_meters(state: &mut State, shared: &Shared, dt: f32) {
     state.width += (width - state.width) * (1.0 - (-dt * 8.0).exp());
 }
 
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, state: &mut State) {
+fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, state: &mut State, updates: &mut Updates) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN SPECTRUM ANALYZER");
         ui.add_space(16.0);
@@ -364,6 +371,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, sta
         }
 
         at_right(ui, |ui| {
+            updates.menu(ui);
             let channel = params.channel.value();
             egui::ComboBox::from_id_salt("channel").selected_text(Channel::variants()[channel.to_index()]).width(110.0).show_ui(ui, |ui| {
                 for (i, name) in Channel::variants().iter().enumerate() {

@@ -1,17 +1,20 @@
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{Column, ShaperParams, Shared, TransientShaperPlugin, COLUMNS_PER_SECOND, HISTORY_COLUMNS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme, BLUE};
+use look::{at_right, choice, header, panel, set, title, together, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE).with_negative(CUT);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-transient-shaper", name: "OpenTransientShaper", version: env!("CARGO_PKG_VERSION") };
 const INPUT: Color32 = Color32::from_rgb(70, 80, 94);
 const BOOST: Color32 = Color32::from_rgb(90, 200, 120);
 const CUT: Color32 = Color32::from_rgb(235, 120, 90);
@@ -53,6 +56,8 @@ pub struct ShaperEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     /// A copy of the history, oldest first.
     columns: Vec<Column>,
     written: u64,
@@ -87,6 +92,8 @@ impl NiceEguiApp for ShaperEditor {
         THEME.apply(&ctx);
         self.presets.refresh();
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -106,6 +113,7 @@ impl ShaperEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             columns: vec![Column::default(); HISTORY_COLUMNS],
             written: 0,
             paused: false,
@@ -125,7 +133,7 @@ impl ShaperEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, &gui, setter, params, &mut self.paused, &mut self.presets);
+                top_bar(ui, &gui, setter, params, &mut self.paused, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
                 knob_row(
                     ui,
@@ -170,8 +178,16 @@ impl ShaperEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &ShaperParams, paused: &mut bool, presets: &mut PresetMenu) {
-    ui.horizontal(|ui| {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &ShaperParams,
+    paused: &mut bool,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN TRANSIENT SHAPER");
         ui.add_space(16.0);
         let clip = params.clip.value();
@@ -179,13 +195,16 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &S
             set(setter, &params.clip, !clip);
         }
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
+            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
+            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
+                preset.apply(params, gui);
+            }
+            updates.menu(ui);
+        });
+        at_right(ui, |ui| {
             if choice(
                 ui,
                 *paused,

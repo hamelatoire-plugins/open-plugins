@@ -23,6 +23,8 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 - **Randomize**, **Clear** and **Shift** tools for the selected lane or every lane.
 - No note is ever left hanging: stopping, jumping, switching pattern, bypassing or resetting
   sends a note-off for every note still sounding.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## Using it in a DAW
 

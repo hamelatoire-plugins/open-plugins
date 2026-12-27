@@ -2187,6 +2187,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "realfft",
+ "update_notice",
 ]
 
 [[package]]
@@ -2284,6 +2285,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -2331,6 +2333,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -2368,6 +2371,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
 ]
 
 [[package]]
@@ -2470,6 +2474,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "realfft",
+ "update_notice",
  "user_presets",
 ]
 
@@ -2541,6 +2546,7 @@ dependencies = [
  "pitch-detect",
  "rfd",
  "serde_json",
+ "update_notice",
 ]
 
 [[package]]
@@ -3297,6 +3303,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3342,6 +3349,7 @@ dependencies = [
  "serde",
  "serde_json",
  "symphonia",
+ "update_notice",
 ]
 
 [[package]]
@@ -3354,6 +3362,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "realfft",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3437,6 +3446,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3486,6 +3496,7 @@ dependencies = [
  "nice-plug-egui",
  "notes",
  "realfft",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3501,6 +3512,7 @@ dependencies = [
  "nice-plug-egui",
  "notes",
  "realfft",
+ "update_notice",
 ]
 
 [[package]]
@@ -3757,6 +3769,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3811,6 +3824,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "realfft",
+ "update_notice",
  "user_presets",
 ]
 
@@ -3961,6 +3975,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -4210,6 +4225,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "realfft",
+ "update_notice",
 ]
 
 [[package]]
@@ -4239,6 +4255,7 @@ dependencies = [
  "nice-plug-egui",
  "notes",
  "serde",
+ "update_notice",
 ]
 
 [[package]]
@@ -4250,6 +4267,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -4262,6 +4280,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
 ]
 
 [[package]]
@@ -4689,6 +4708,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -4723,6 +4743,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -4927,6 +4948,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
  "user_presets",
 ]
 
@@ -5034,6 +5056,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "update_notice",
 ]
 
 [[package]]

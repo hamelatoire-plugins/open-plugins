@@ -11,11 +11,14 @@ use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the vibrato's coral (ADR 0018 at the root). A cool blue marks the values
 /// below a knob's origin, since the family's amber is too close to coral.
 const THEME: Theme = Theme::new(Color32::from_rgb(240, 150, 110)).with_negative(Color32::from_rgb(110, 170, 230));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-vibrato", name: "OpenVibrato", version: env!("CARGO_PKG_VERSION") };
 /// The right channel, beside the accent for the left.
 const RIGHT: Color32 = Color32::from_rgb(120, 190, 235);
 
@@ -44,6 +47,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<VibratoParams>, sh
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             meters: Meters::default(),
             history: VecDeque::with_capacity(HISTORY),
         },
@@ -92,6 +96,8 @@ pub struct VibratoEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     meters: Meters,
     /// The newest snapshot is at the back.
     history: VecDeque<Snapshot>,
@@ -108,6 +114,8 @@ impl NiceEguiApp for VibratoEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -140,7 +148,7 @@ impl VibratoEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, &mut self.presets);
+                top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -168,7 +176,15 @@ impl VibratoEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &VibratoParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &VibratoParams,
+    shared: &Shared,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN VIBRATO");
         ui.add_space(14.0);
@@ -199,6 +215,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &V
             if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
                 preset.apply(params, gui);
             }
+            updates.menu(ui);
         });
         at_right(ui, |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
@@ -445,6 +462,7 @@ mod tests {
                 params: params.clone(),
                 shared: shared.clone(),
                 gui: Some(window.gui()),
+                updates: Updates::new(PRODUCT),
                 meters: Meters::default(),
                 history: VecDeque::new(),
             };

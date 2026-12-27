@@ -32,7 +32,7 @@ Done: `crates/dynamics` (open-compressor, open-multiband-compressor, open-channe
 
 ## 4. The pedalboard and what it copies from
 
-Done: `crates/nam` (open-nam-player, open-bass-pedalboard), `crates/pitch-detect` (open-guitar-tuner, open-bass-pedalboard, open-nam-player), `crates/crusher` (open-bitcrusher, open-bass-pedalboard, open-lofi), `crates/pedal-blocks` (open-bass-pedalboard, open-amp-drive, open-octaver, open-cabinet-simulator; the four copies were identical, so it needed no listening check), `crates/cabinet` (open-cabinet-simulator, open-bass-pedalboard), `crates/update-notice` (open-bass-pedalboard and the 12 plugins that copied its update notice, ADR 0017).
+Done: `crates/nam` (open-nam-player, open-bass-pedalboard), `crates/pitch-detect` (open-guitar-tuner, open-bass-pedalboard, open-nam-player), `crates/crusher` (open-bitcrusher, open-bass-pedalboard, open-lofi), `crates/pedal-blocks` (open-bass-pedalboard, open-amp-drive, open-octaver, open-cabinet-simulator; the four copies were identical, so it needed no listening check), `crates/cabinet` (open-cabinet-simulator, open-bass-pedalboard), `crates/update-notice` (open-bass-pedalboard, the 12 plugins that copied its update notice, and the 23 other released plugins with a window, ADR 0017).
 
 ## 5. After the move
 

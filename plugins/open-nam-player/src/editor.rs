@@ -12,9 +12,12 @@ use nice_plug_egui::{
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use update_notice::{Product, Updates};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(240, 164, 64)).with_negative(Color32::from_rgb(110, 170, 230));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-nam-player", name: "OpenNAMPlayer", version: env!("CARGO_PKG_VERSION") };
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(820.0, 580.0);
@@ -67,6 +70,8 @@ pub struct NamPlayerEditor {
     executor: AsyncExecutor<NamPlayer>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     /// The file the dialog returned, picked up on the next frame.
     picked: Arc<Mutex<Option<(Kind, PathBuf)>>>,
     dialog_open: Arc<AtomicBool>,
@@ -161,6 +166,8 @@ impl NiceEguiApp for NamPlayerEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -182,6 +189,7 @@ impl NamPlayerEditor {
             meters,
             executor,
             gui: None,
+            updates: Updates::new(PRODUCT),
             picked: Arc::new(Mutex::new(None)),
             dialog_open: Arc::new(AtomicBool::new(false)),
             shown: [0.0; 2],
@@ -218,6 +226,7 @@ impl NamPlayerEditor {
                 ui.horizontal(|ui| {
                     title(ui, &THEME, "OPEN NAM PLAYER");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        self.updates.menu(ui);
                         let (text, hover) = rate_note(&model, sample_rate);
                         ui.label(RichText::new(text).color(THEME.label)).on_hover_text(hover);
                     });

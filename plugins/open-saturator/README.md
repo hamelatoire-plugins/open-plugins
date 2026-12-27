@@ -43,6 +43,8 @@ the bias, the emphasis and its frequency, the DC filter and the oversampling:
   saved with the session ([ADR 0013](docs/adr/0013-simple-and-advanced-views.md)).
 - Every control is smoothed. Drag the corner to resize the window. Drag a value field up or
   right to raise it, hold Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

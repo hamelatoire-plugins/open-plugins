@@ -29,6 +29,8 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
   which keeps the shifted sound in time with the other tracks.
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
   Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

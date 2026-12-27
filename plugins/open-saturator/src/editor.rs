@@ -10,10 +10,13 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(245, 140, 60)).with_negative(Color32::from_rgb(72, 176, 235));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-saturator", name: "OpenSaturator", version: env!("CARGO_PKG_VERSION") };
 const CURVE: Color32 = Color32::from_rgb(255, 196, 110);
 const EVEN: Color32 = Color32::from_rgb(110, 200, 170);
 
@@ -67,6 +70,8 @@ pub struct SaturatorEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
     /// The preset menu, with the factory presets and the user presets (ADR 0014).
     presets: PresetMenu,
@@ -81,6 +86,8 @@ impl NiceEguiApp for SaturatorEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -101,6 +108,7 @@ impl SaturatorEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             state: State::default(),
         }
     }
@@ -127,7 +135,7 @@ impl SaturatorEditor {
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                 let advanced = params.advanced_view.load(Ordering::Relaxed);
-                top_bar(ui, gui, setter, params, advanced, presets);
+                top_bar(ui, gui, setter, params, advanced, presets, &mut self.updates);
                 ui.add_space(8.0);
                 let full = ui.available_rect_before_wrap();
                 let strip_height = if advanced { ADVANCED_STRIP_HEIGHT } else { SIMPLE_STRIP_HEIGHT };
@@ -149,7 +157,15 @@ impl SaturatorEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &SaturatorParams, advanced: bool, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &SaturatorParams,
+    advanced: bool,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN SATURATOR");
         ui.add_space(16.0);
@@ -169,6 +185,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &S
             if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
                 preset.apply(params, gui);
             }
+            updates.menu(ui);
         });
 
         at_right(ui, |ui| {

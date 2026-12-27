@@ -11,10 +11,13 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(150, 140, 240));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-reverb", name: "OpenReverb", version: env!("CARGO_PKG_VERSION") };
 /// The highs' decay, drawn beside the lows'.
 const HIGH: Color32 = Color32::from_rgb(240, 180, 110);
 const EARLY: Color32 = Color32::from_rgb(110, 210, 220);
@@ -83,6 +86,8 @@ pub struct ReverbEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     meters: Meters,
     /// The preset menu, with the user presets (ADR 0018).
     presets: PresetMenu,
@@ -97,6 +102,8 @@ impl NiceEguiApp for ReverbEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -117,6 +124,7 @@ impl ReverbEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             meters: Meters::default(),
         }
     }
@@ -135,7 +143,7 @@ impl ReverbEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, presets);
+                top_bar(ui, gui, setter, params, shared, presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -161,7 +169,15 @@ fn host_tempo(shared: &Shared) -> Option<f64> {
     (tempo > 0.0).then_some(tempo as f64)
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &ReverbParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &ReverbParams,
+    shared: &Shared,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN REVERB");
         ui.add_space(20.0);
@@ -182,39 +198,42 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &R
             if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
                 preset.apply(params, gui);
             }
+            updates.menu(ui);
         });
         ui.add_space(20.0);
-        ui.label(RichText::new("MODE").color(THEME.label));
         let current = params.algorithm.value();
         let count = Space::variants().len();
         let step = |delta: usize| Space::from_index((current.to_index() + delta) % count);
-        if ui.add_sized([24.0, 22.0], egui::Button::new("<")).on_hover_text("The previous mode").clicked() {
-            set(setter, &params.algorithm, step(count - 1));
-        }
-        egui::ComboBox::from_id_salt("mode")
-            .width(170.0)
-            .height(600.0)
-            .selected_text(RichText::new(current.name()).strong())
-            .show_ui(ui, |ui| {
-                for (g, group) in GROUPS.iter().enumerate() {
-                    if g > 0 {
-                        ui.separator();
-                    }
-                    ui.label(RichText::new(group.to_uppercase()).size(10.0).color(THEME.label));
-                    for space in Space::all().filter(|m| m.group() == g) {
-                        if ui.selectable_label(space == current, space.name()).on_hover_text(space.description()).clicked()
-                            && space != current
-                        {
-                            set(setter, &params.algorithm, space);
+        together(ui, "mode", |ui| {
+            ui.label(RichText::new("MODE").color(THEME.label));
+            if ui.add_sized([24.0, 22.0], egui::Button::new("<")).on_hover_text("The previous mode").clicked() {
+                set(setter, &params.algorithm, step(count - 1));
+            }
+            egui::ComboBox::from_id_salt("mode")
+                .width(170.0)
+                .height(600.0)
+                .selected_text(RichText::new(current.name()).strong())
+                .show_ui(ui, |ui| {
+                    for (g, group) in GROUPS.iter().enumerate() {
+                        if g > 0 {
+                            ui.separator();
+                        }
+                        ui.label(RichText::new(group.to_uppercase()).size(10.0).color(THEME.label));
+                        for space in Space::all().filter(|m| m.group() == g) {
+                            if ui.selectable_label(space == current, space.name()).on_hover_text(space.description()).clicked()
+                                && space != current
+                            {
+                                set(setter, &params.algorithm, space);
+                            }
                         }
                     }
-                }
-            })
-            .response
-            .on_hover_text(format!("The reverb mode. {}", current.description()));
-        if ui.add_sized([24.0, 22.0], egui::Button::new(">")).on_hover_text("The next mode").clicked() {
-            set(setter, &params.algorithm, step(1));
-        }
+                })
+                .response
+                .on_hover_text(format!("The reverb mode. {}", current.description()));
+            if ui.add_sized([24.0, 22.0], egui::Button::new(">")).on_hover_text("The next mode").clicked() {
+                set(setter, &params.algorithm, step(1));
+            }
+        });
         ui.add_space(10.0);
         // The tempo takes the right: a long description is cut short, and the menu shows it in
         // full on hover. In a narrow window both go to a row of their own.

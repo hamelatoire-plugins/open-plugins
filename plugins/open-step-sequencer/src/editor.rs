@@ -8,9 +8,12 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-step-sequencer", name: "OpenStepSequencer", version: env!("CARGO_PKG_VERSION") };
 const CELL: Color32 = Color32::from_rgb(38, 46, 58);
 const CELL_BEAT: Color32 = Color32::from_rgb(46, 56, 70);
 const OUTSIDE: Color32 = Color32::from_rgb(22, 27, 34);
@@ -46,6 +49,8 @@ pub struct StepSequencerEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     /// The lane in the large editor, and the one the tools change.
     selected: Lane,
     /// The tools change every lane instead.
@@ -62,6 +67,8 @@ impl NiceEguiApp for StepSequencerEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -76,7 +83,15 @@ impl NiceEguiApp for StepSequencerEditor {
 
 impl StepSequencerEditor {
     fn new(params: Arc<StepSequencerParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, selected: Lane::Pitch, all_lanes: false, rng: tools::Rng::new(seed_from_clock()) }
+        Self {
+            params,
+            shared,
+            gui: None,
+            updates: Updates::new(PRODUCT),
+            selected: Lane::Pitch,
+            all_lanes: false,
+            rng: tools::Rng::new(seed_from_clock()),
+        }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -91,7 +106,7 @@ impl StepSequencerEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, &params, &shared);
+                top_bar(ui, &params, &shared, &mut self.updates);
                 ui.add_space(6.0);
                 controls(ui, setter, &params);
                 ui.add_space(8.0);
@@ -116,10 +131,11 @@ impl StepSequencerEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, params: &StepSequencerParams, shared: &Shared) {
+fn top_bar(ui: &mut egui::Ui, params: &StepSequencerParams, shared: &Shared, updates: &mut Updates) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN STEP SEQUENCER");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            updates.menu(ui);
             let playing = shared.playing.load(Ordering::Relaxed);
             let (text, color) = if params.bypass.value() {
                 ("BYPASSED", THEME.negative)

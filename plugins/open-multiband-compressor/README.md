@@ -37,6 +37,8 @@ with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
   <img src="docs/screenshots/advanced.png" alt="The advanced view: each band strip has a second row of knobs for Knee, Attack and Release, and the global panel has Input, Output, Mix, Stereo link and Peak or RMS detection" width="760">
 - No latency. Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to
   turn it, hold Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

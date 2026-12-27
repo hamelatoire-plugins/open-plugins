@@ -55,6 +55,8 @@ a decay that follows its knob, a lossless freeze, ducking, and a display that dr
 - Mono or stereo, with no latency. Drag the corner to resize the window. Drag a knob up or down
   to turn it, hold Shift for fine steps, and double-click to reset it. Values can be typed in
   the host, such as `30 ms` or `2.5 s`.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 
