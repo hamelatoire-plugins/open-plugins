@@ -33,7 +33,7 @@ The hub's Pages source is a GitHub Actions workflow in the hub, in place of its 
 
 - **A list in `scripts/publish_site.py`, `HUB_SITES`, names the moved plugins.** `pages.yml` here publishes the others to `gh-pages` as now, and for those on the list starts the hub's workflow.
 - **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from both `main` branches as they are then.
-- **It uses GitHub's runners,** free for public repositories. The sites' own workflows wait for the self-hosted one: half of 251 runs finished within 29 seconds, but one in ten took 20 minutes or more, and one took eight hours.
+- **It uses GitHub's runners,** free for public repositories, as publishing to `gh-pages` does.
 - **The release App only starts the workflow.** It needs contents write access to the hub for that ([`repository_dispatch`](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)). The hub's ruleset still keeps it off `main`.
 
 ### One broken build must not take every site down
@@ -65,7 +65,7 @@ None is close. The hourly limit is a reason for a workflow and not a branch: pub
 
 ## What depends on this: `latest.json` and the update check
 
-**What installed plugins read.** 13 plugins have an update check, the same `src/update_check.rs` with their own names. It is off until the user turns it on, then runs at most once a day:
+**What installed plugins read.** The 36 released plugins with a window have the same update check, now the shared crate `update_notice` ([ADR 0017](0017-one-update-notice-for-every-plugin.md)); 13 of them had it before that, each as a copy. It is off until the user turns it on, then runs at most once a day:
 
 1. It reads `https://github.com/hamelatoire-plugins/<repo>/releases/latest/download/latest.json`.
 2. If that is a 404, it reads `https://api.github.com/repos/hamelatoire-plugins/<repo>/releases/latest`. 12 of the 37 released repositories have `latest.json` in their latest release. Open Guitar Tuner's doesn't, so its check would use this address.
@@ -124,7 +124,13 @@ It has the smallest site, four files and 37 KB, and the live files match the one
    - a visible change to the site, merged here, appears. Only this shows that the hub is serving it.
 5. **Leave it a week** before moving another.
 
-**To undo it:** in the release home's Pages settings, set the branch back to `gh-pages`, `/ (root)`. Its files are still there. The release home's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It needs no self-hosted runner. Then take the plugin off `HUB_SITES`, so `pages.yml` publishes its site to `gh-pages` again.
+**To undo it:** in the release home's Pages settings, set the branch back to `gh-pages`, `/ (root)`. Its files are still there. The release home's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It needs no self-hosted runner. Then take the plugin off `HUB_SITES`, so `pages.yml` publishes later changes to `gh-pages` again. That doesn't publish what changed while the hub served it, so do that by hand:
+
+```sh
+gh workflow run pages.yml -R hamelatoire-plugins/open-plugins -f plugin=open-pitch-to-midi
+```
+
+If it was the last one on the list, run the hub's Pages workflow by hand too, which removes its folder there.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
