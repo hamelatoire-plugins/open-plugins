@@ -43,6 +43,7 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 - [ ] After the shared scripts, as ADR 0015 settled: Linux packages for Open Guitar Tuner and Open Wave Editor, the tuner's AUv3 in its macOS installer, and no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
 - [ ] Generate installers again without a release. A merge to `main` builds the changed plugins but makes installers and Linux packages only for the ones it releases, and a pull request makes none for Windows and rarely one for macOS (ADR 0009, ADR 0012). So a change can't be installed and tried before its release, and a broken installer is found late. Make them for the plugins a merge changed, as downloads on the run, and publish nothing. To settle: every merge or on demand, since the Mac builds are the slow part and `main` builds wait in line.
 - [ ] Try Open Pitch Shifter's MIDI in Logic, and the main-thread patch on an AUv2 without an AUv3 (ADR 0015).
+- [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
 - [ ] Move the family rules and the identity registry here from the bundle (ADR 0011).

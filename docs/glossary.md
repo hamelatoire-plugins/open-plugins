@@ -27,7 +27,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 
 ## Formats and tools
 
-- **nice-plug:** the RustAudio fork of nih-plug every plugin is built on, pinned once in the root `Cargo.toml` (ADR 0001).
+- **nice-plug:** the RustAudio fork of nih-plug every plugin is built on, pinned once in the root `Cargo.toml`, for now on our own fork with two fixes (ADR 0001).
 - **VST3, CLAP:** the two plugin formats nice-plug builds. **AU** is the Audio Unit, the CLAP wrapped by **clap-wrapper**; **AUv3** is its app-extension form.
 - **Standalone:** the plugin as its own app, with an audio device in place of a host.
 - **xtask:** `cargo xtask bundle -p <crate> --release`, which builds the `.vst3` and `.clap` bundles into `target/bundled/`.
