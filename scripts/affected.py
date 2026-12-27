@@ -5,7 +5,8 @@ A package is affected when a changed file is in its directory, or when it depend
 path dependency, on an affected package. A crate inside a plugin's directory, such as
 open-guitar-tuner's desktop app, counts as its plugin. A change to Cargo.lock affects the packages whose
 dependencies it changed, direct or not, and one to bundler.toml the plugins whose entries it
-changed; if either can't be compared, it affects everything. Any other change outside every
+changed; if either can't be compared, it affects everything. One to the shared packaging scripts
+affects the plugins that use them, those with a packaging.toml (ADR 0015). Any other change outside every
 package (the root Cargo.toml, xtask/, the build workflow, this script) affects everything. A
 change only to documentation, a website or a script no build runs affects nothing.
 Runs on Python 3.10, so without tomllib.
@@ -24,7 +25,9 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
 
 # Files that change nothing a build or a test can see.
 IGNORED = [
@@ -32,14 +35,14 @@ IGNORED = [
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint)\.yml$"),
+    re.compile(r"^\.github/workflows/(pages|auto-author-assign|compare-packages|lint)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
     re.compile(r"^scripts/lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
     # and those for moves, websites and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
-    re.compile(r"^scripts/(check_assets|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
+    re.compile(r"^scripts/(check_assets|compare_packages|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
     # The record of the packaging identities: only scripts/identities.py reads it.
     re.compile(r"^packaging/identities\.json$"),
@@ -51,6 +54,7 @@ IGNORED = [
 # itself. A pull request that changes one of these builds macOS; any other leaves it to main.
 NEEDS_MAC = [
     re.compile(r"^plugins/[^/]+/(au|installer/(macos|app))/"),
+    re.compile(r"^plugins/[^/]+/packaging\.toml$"),
     re.compile(r"^(packaging|scripts|xtask)/"),
     re.compile(r"^\.github/workflows/build\.yml$"),
 ]
@@ -200,6 +204,11 @@ def versions_since(base):
     return versions
 
 
+def packaged_here(directory):
+    """Whether the plugin in `directory` is packaged by the shared scripts in packaging/ (ADR 0015)."""
+    return (ROOT / directory / "packaging.toml").is_file()
+
+
 def owners(packages, changed, versions, ignored):
     """Returns (everything, set of packages a changed path belongs to or changes the entries of)."""
     direct = set()
@@ -216,6 +225,9 @@ def owners(packages, changed, versions, ignored):
             if any(not packages[n][0].startswith(("plugins/", "crates/")) for n in names):
                 return True, set(packages)
             direct |= names
+            continue
+        if path.startswith("packaging/"):
+            direct |= {name for name, (directory, _) in packages.items() if packaged_here(directory)}
             continue
         owner = None
         for name, (directory, _) in packages.items():
