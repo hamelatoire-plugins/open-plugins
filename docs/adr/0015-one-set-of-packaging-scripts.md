@@ -88,7 +88,7 @@ auv3_file_access = "yes"
 - **An unknown key, or half of a format's keys, is an error.**
 - The bundle name stays in the root `bundler.toml`, and the version in `Cargo.toml`.
 
-**`packaging/`** holds the only copy of each script: `au/` (with the clap-wrapper pin and `patches/`), `macos/`, `windows/` and `linux/`. `scripts/plugin_installers.py` reads the data file and passes the values in. The patches are applied only for a plugin with an AUv3, as today.
+**`packaging/`** holds the only copy of each script: `au/` (with the clap-wrapper pin and `patches/`), `macos/`, `windows/` and `linux/`. `scripts/plugin_packaging.py` reads the data file and `scripts/plugin_installers.py` passes the values in, as `PLUGIN_*` environment variables. The patches are applied only for a plugin with an AUv3, as today.
 
 **What stays with the plugin:** Open Guitar Tuner's `installer/app/`, and the `aax/` folders of the two plugins that have one, which CI doesn't build.
 
@@ -123,19 +123,19 @@ A plugin's own scripts are deleted in the pull request that switches it, so goin
 
 ### Proving each switch
 
-A workflow started by hand builds a plugin's bundles once, then packages them twice: with the scripts on `main` and with the branch's. `scripts/compare_packages.py` compares the two results:
+`compare-packages.yml` builds a plugin's bundles once, then packages them twice: with the scripts on `main` and with the branch's. It runs on every pull request that gives a plugin a `packaging.toml`, for that plugin, and by hand for any. `scripts/compare_packages.py` compares the two results:
 
 | Package | Compared |
 |---|---|
-| Audio Units | `Info.plist`, entitlements, minimum macOS version, file list, embedded CLAP; `auval` on the new one |
+| Audio Units | Every file, the executable and `Info.plist` included, and the entitlements; `auval` on the new one |
 | macOS `.pkg` | Package identifiers, versions, install folders, file lists, component settings, choices |
-| Windows installer | The script after Inno Setup fills it in; then, once installed, the files and the uninstall entry |
+| Windows installer | The script as Inno Setup compiled it, from the installer's header; then, once installed, the files and the uninstall entry |
 | Linux packages | All metadata, file list, permissions, file contents |
 
 - **The files won't match byte for byte,** because of timestamps, signatures and build paths. The comparison ignores only a named list of those.
 - **Any other difference fails,** unless the pull request lists it as expected. Two are expected: ARM64 packages for Open Lo-fi and Open Convolution Reverb, and the list of file types the Windows installer watches in the two AAX plugins.
-- **Updates are tried for real** for Open Limiter and Open Gate: install the last public release, then the new package, and check that there is one receipt, one uninstall entry or one package.
-- **Windows needs this workflow,** since a pull request doesn't build it (ADR 0009).
+- **Updates are tried for real** for every plugin that switches and has a release: install the last public release, then the new package, and check that there is one receipt, one uninstall entry or one package.
+- **Windows needs this workflow,** since `build.yml` doesn't build it on a pull request (ADR 0009).
 
 ## Considered Options
 

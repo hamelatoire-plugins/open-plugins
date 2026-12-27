@@ -1,7 +1,9 @@
 """Tests for affected.py: python3 -m unittest discover -s scripts"""
 
 import unittest
+from unittest.mock import patch
 
+import affected as module
 from affected import affected, needs_mac, packages_from_metadata, split
 
 
@@ -57,10 +59,15 @@ class Affected(unittest.TestCase):
     def test_scripts_no_build_runs_affect_nothing(self):
         self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
-                    "scripts/wire_manifest.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
+                    "scripts/wire_manifest.py", "scripts/move-plugin.sh", "packaging/identities.json",
+                    "scripts/compare_packages.py", ".github/workflows/compare-packages.yml"], False, [])
+
+    def test_the_shared_packaging_scripts_affect_the_plugins_that_use_them(self):
+        with patch.object(module, "packaged_here", lambda directory: directory == "plugins/open-chorus"):
+            self.check(["packaging/macos/build.sh"], False, ["chorus"])
 
     def test_scripts_the_build_runs_and_new_ones_affect_everything(self):
-        for name in ["affected", "package", "plugin_installers", "plugin_root", "set_version", "something_new"]:
+        for name in ["affected", "package", "plugin_installers", "plugin_packaging", "plugin_root", "set_version", "something_new"]:
             with self.subTest(name=name):
                 self.assertTrue(affected(PACKAGES, [f"scripts/{name}.py"])[0])
 
@@ -95,7 +102,7 @@ class Affected(unittest.TestCase):
     def test_a_pull_request_builds_macos_only_for_what_a_mac_checks(self):
         for path in ["plugins/open-gate/au/build.sh", "plugins/open-gate/installer/macos/build.sh",
                      "plugins/open-guitar-tuner/installer/app/package.sh", "packaging/au/build.sh",
-                     "scripts/plugin_installers.py", "scripts/something_new.py", "xtask/src/main.rs",
+                     "plugins/open-limiter/packaging.toml", "scripts/plugin_installers.py", "scripts/something_new.py", "xtask/src/main.rs",
                      ".github/workflows/build.yml"]:
             with self.subTest(path=path):
                 self.assertTrue(needs_mac(["docs/roadmap.md", path]))

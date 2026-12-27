@@ -6,12 +6,12 @@
     scripts/identities.py --record    # first adds what's new to packaging/identities.json
 
 Reads each plugin's identities from its own source: its CLAP ID and VST3 class ID from src/,
-its Audio Unit codes (type, manufacturer and subtype) and bundle identifiers, AUv2 and AUv3, from
-au/CMakeLists.txt, its AppId and package names from installer/, and its bundle name from the root
-bundler.toml. One that should be there and can't be found fails too, so a change in how they're
+its bundle name from the root bundler.toml, and its Audio Unit codes (type, manufacturer and
+subtype), Audio Unit bundle identifiers, AppId and package names from its packaging.toml, or from
+its own au/ and installer/ scripts if it has none. One that should be there and can't be found fails too, so a change in how they're
 written can't turn the check off.
 
-packaging/identities.json records the ones in au/ and installer/. They must equal the record, and
+packaging/identities.json records the ones of the packages. They must equal the record, and
 the record must keep what it had where this branch left origin/main. Only a plugin that was never
 released may change its entry: one with no checked_release (the release its entry was compared
 with) and no <repo>/vX.Y.Z tag. --record adds new identities, and updates unreleased plugins.
@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 from package import ROOT
+from plugin_packaging import AU_MANUFACTURER, read
 
 RECORD = "packaging/identities.json"
 
@@ -97,11 +98,19 @@ def linux_package(script):
     return names.pop() if len(names) == 1 else None
 
 
-def packaging(folder):
-    """{key: value} of the identities in one plugin's au/ and installer/, and the problems reading them."""
-    def text(path):
-        return (folder / path).read_text(encoding="utf-8") if (folder / path).is_file() else None
+def shared_packaging(values):
+    """The identities the scripts in packaging/ give a plugin with these packaging.toml values (ADR 0015)."""
+    found = {k: values[k] for k in ("au_identifier", "windows_app_id", "linux_package") if k in values}
+    if "au_type" in values:
+        found["au_code"] = f'{values["au_type"]} {AU_MANUFACTURER} {values["au_subtype"]}'
+    if "macos_package" in values:
+        for f in ("vst3", "clap", *(["au"] if "au_type" in values else [])):
+            found[f"macos_package_{f}"] = f'{values["macos_package"]}.{f}'
+    return found
 
+
+def own_packaging(folder, text):
+    """The identities in a plugin's own au/ and installer/ scripts (ADR 0012). One that can't be read is None."""
     found = {}
     if cmake := text("au/CMakeLists.txt"):
         found.update(audio_unit(cmake))
@@ -114,13 +123,36 @@ def packaging(folder):
         found.update({k: v for k, v in macos_packages(script).items() if k not in missing})
     if script := text("installer/linux/build.sh"):
         found["linux_package"] = linux_package(script)
+    return found
+
+
+def packaging(folder):
+    """{key: value} of one plugin's packaging identities, and the problems reading them.
+
+    They're in its packaging.toml if it has one, and otherwise in its own au/ and installer/.
+    """
+    def text(path):
+        return (folder / path).read_text(encoding="utf-8") if (folder / path).is_file() else None
+
+    problems = []
+    try:
+        values = read(folder)
+    except ValueError as error:
+        return {}, [str(error)]
+    if values:
+        found = shared_packaging(values)
+        problems += [f"{folder.name}: {own}/ isn't used beside a packaging.toml: delete it"
+                     for own in ("au", "installer/macos", "installer/windows", "installer/linux") if (folder / own).exists()]
+    else:
+        found = own_packaging(folder, text)
+    # The desktop app's script stays with its plugin.
     if script := text("installer/app/package.sh"):
         ids = re.findall(r"<key>CFBundleIdentifier</key><string>([^<]+)</string>", script)
         found["macos_app_identifier"] = ids[0] if len(ids) == 1 else None
     # A `$` is a variable this didn't fill in.
     unread = [k for k, v in found.items() if not v or "$" in v]
-    return ({k: v for k, v in found.items() if k not in unread},
-            [f"{folder.name}: no {k} found in au/ or installer/" for k in unread])
+    problems += [f"{folder.name}: no {k} found in au/ or installer/" for k in unread]
+    return {k: v for k, v in found.items() if k not in unread}, problems
 
 
 def identities(folder, bundle_names):

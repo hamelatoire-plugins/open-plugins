@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds and checks each plugin's Audio Units, installers and Linux packages with its own scripts (ADR 0012).
+"""Builds and checks each plugin's Audio Units, installers and Linux packages.
 
     scripts/plugin_installers.py macos   --crates "lofi gate" --out installers [--releases JSON] [--check]
     scripts/plugin_installers.py windows --crates "lofi gate" --out installers
@@ -7,11 +7,13 @@
     scripts/plugin_installers.py app     --crates "tuner" --out installers
 
 Run it after `cargo xtask bundle` (bundle-universal on macOS). For each plugin it prepares the
-plugin's folder (scripts/plugin_root.py), runs whichever of its scripts the platform needs, and
-copies what they made to <out>/<repo>/. On macOS the Audio Units also go back into the
-workspace's bundled folder, so they're in the plugin's macOS zip as before. A plugin without a
-script is skipped for it. `app` builds the desktop app of a plugin that has one, for the platform
-it runs on. So each plugin builds the kinds of asset its last release had.
+plugin's folder (scripts/plugin_root.py), runs whichever scripts the platform needs, and copies
+what they made to <out>/<repo>/. The scripts are the shared ones in packaging/ for a plugin with a
+packaging.toml (ADR 0015), and the plugin's own for the others (ADR 0012). On macOS the Audio Units
+also go back into the workspace's bundled folder, so they're in the plugin's macOS zip as before. A
+plugin without a format is skipped for it. `app` builds the desktop app of a plugin that has one,
+with the plugin's own script, for the platform it runs on. So each plugin builds the kinds of asset
+its last release had.
 
 With --check it runs what each plugin's own workflow checked: auval on the Audio Units, one
 bundle in each macOS component package, and installing then removing each Linux package. These
@@ -27,7 +29,8 @@ import sys
 import time
 from pathlib import Path
 
-from package import ROOT
+from package import ROOT, crate_version
+import plugin_packaging
 from plugin_root import describe, prepare
 
 
@@ -78,11 +81,18 @@ def check_component_packages(packages):
         print(f"{component.name}: {bundles[0]}")
 
 
+def script(info, folder, path):
+    """The shared script packaging/<path> for a plugin with a packaging.toml, or else its own."""
+    if info["packaging"]:
+        return ROOT / "packaging" / path
+    return folder / path if path.startswith("au/") else folder / "installer" / path
+
+
 def macos(info, folder, env, version, bundled, out, check):
     target = folder / "target"
     name = info["name"]
     if info["au"]:
-        run(["./au/build.sh"], cwd=folder, env={**env, "MACOSX_DEPLOYMENT_TARGET": "11.0"})
+        run([script(info, folder, "au/build.sh")], cwd=folder, env={**env, "MACOSX_DEPLOYMENT_TARGET": "11.0"})
         if check:
             components = Path.home() / "Library/Audio/Plug-Ins/Components"
             components.mkdir(parents=True, exist_ok=True)
@@ -118,7 +128,8 @@ def macos(info, folder, env, version, bundled, out, check):
             shutil.rmtree(bundled / part, ignore_errors=True)
             shutil.copytree(target / "bundled" / part, bundled / part, symlinks=True)
     if info["macos_installer"]:
-        run(["./installer/macos/build.sh", *(["--version", version] if version else [])], cwd=folder, env=env)
+        own_version = ["--version", version] if version and not info["packaging"] else []
+        run([script(info, folder, "macos/build.sh"), *own_version], cwd=folder, env=env)
         if check:
             check_component_packages(target / "macos/packages")
         collect(target / "installer", "*-macos.pkg", out)
@@ -126,7 +137,7 @@ def macos(info, folder, env, version, bundled, out, check):
 
 def windows(info, folder, env, out):
     if info["windows_installer"]:
-        run(["pwsh", "-NoProfile", "-File", folder / "installer/windows/build.ps1"], cwd=folder, env=env)
+        run(["pwsh", "-NoProfile", "-File", script(info, folder, "windows/build.ps1")], cwd=folder, env=env)
         collect(folder / "target/installer", "*-windows-setup.exe", out)
 
 
@@ -149,14 +160,18 @@ def linux(info, folder, env, version, out, form, arch, check):
     if arch != "x86_64" and not info["linux_arch"]:
         print(f"{info['repo']}: its Linux script builds x86_64 only, so no {arch} {form} package")
         return
-    command = ["bash", "installer/linux/build.sh", "--format", form, *(["--version", version] if version else []),
-               *(["--arch", arch] if arch != "x86_64" else [])]
+    if info["packaging"]:
+        command = ["bash", script(info, folder, "linux/build.sh"), form, arch]
+    else:
+        command = ["bash", script(info, folder, "linux/build.sh"), "--format", form, *(["--version", version] if version else []),
+                   *(["--arch", arch] if arch != "x86_64" else [])]
     if form == "arch" and os.geteuid() == 0:
         # makepkg refuses to run as root, so the container builds the Arch package as a normal user.
         if subprocess.run(["id", "builder"], capture_output=True).returncode != 0:
             run(["useradd", "--create-home", "builder"])
         run(["chown", "-R", "builder", folder, (folder / "target").resolve()])
-        command = ["runuser", "-u", "builder", "--", "env", f"CARGO_TARGET_DIR={env['CARGO_TARGET_DIR']}", *command]
+        passed = [f"{key}={value}" for key, value in env.items() if key == "CARGO_TARGET_DIR" or key.startswith("PLUGIN_")]
+        command = ["runuser", "-u", "builder", "--", "env", *passed, *command]
     installer = folder / "target/installer"
     run(command, cwd=folder, env=env)
     install, remove, pattern = INSTALL[form]
@@ -169,7 +184,7 @@ def linux(info, folder, env, version, out, form, arch, check):
         for path in (f"/usr/lib/clap/{name}.clap", f"/usr/lib/vst3/{name}.vst3/Contents"):
             if not Path(path).exists():
                 raise SystemExit(f"Installing {package} left no {path}")
-        run(as_root(remove(info["repo"])))
+        run(as_root(remove((info["packaging"] or {}).get("linux_package", info["repo"]))))
         for path in (f"/usr/lib/clap/{name}.clap", f"/usr/lib/vst3/{name}.vst3"):
             if Path(path).exists():
                 raise SystemExit(f"Removing {info['repo']} left {path}")
@@ -210,6 +225,9 @@ def main(argv=None):
         # The plugin's scripts read and write its own target/, never the workspace's.
         env = {**os.environ, "CARGO_TARGET_DIR": str(folder / "target")}
         version = versions.get(crate)
+        if info["packaging"]:
+            env.update(plugin_packaging.environment(
+                info["packaging"], folder, info["repo"], crate, info["name"], version or crate_version(folder)))
         out = args.out / info["repo"]
         if args.platform == "macos":
             macos(info, folder, env, version, bundled, out, args.check)
