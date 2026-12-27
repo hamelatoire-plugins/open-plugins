@@ -6,9 +6,12 @@ use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-pitch-to-midi", name: "OpenPitchToMIDI", version: env!("CARGO_PKG_VERSION") };
 
 /// The lowest level the meter shows.
 const METER_FLOOR_DB: f32 = -80.0;
@@ -35,6 +38,8 @@ pub struct PitchToMidiEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 impl NiceEguiApp for PitchToMidiEditor {
@@ -46,6 +51,8 @@ impl NiceEguiApp for PitchToMidiEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -60,7 +67,7 @@ impl NiceEguiApp for PitchToMidiEditor {
 
 impl PitchToMidiEditor {
     fn new(params: Arc<PitchToMidiParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT) }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -79,7 +86,12 @@ impl PitchToMidiEditor {
         let frame_ms = shared.frame_seconds.load(Ordering::Relaxed) * 1000.0;
 
         egui::CentralPanel::default().frame(egui::Frame::default().fill(THEME.background).inner_margin(14.0)).show(ui, |ui| {
-            title(ui, &THEME, "OPEN PITCH TO MIDI");
+            ui.horizontal(|ui| {
+                title(ui, &THEME, "OPEN PITCH TO MIDI");
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.updates.menu(ui);
+                });
+            });
             ui.add_space(4.0);
             notes_display(ui, (heard >= 0.0).then_some(heard), sending);
             ui.add_space(8.0);

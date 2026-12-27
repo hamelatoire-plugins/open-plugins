@@ -23,6 +23,8 @@ egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 notes = { workspace = true }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
+# The opt-in update notice, shared with the other plugins (ADR 0017).
+update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
 

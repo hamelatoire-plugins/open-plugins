@@ -19,6 +19,8 @@ nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone
 nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# The opt-in update notice, shared with the other plugins (ADR 0017).
+update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
 

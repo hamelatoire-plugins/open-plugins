@@ -22,6 +22,8 @@ egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # Note names, shared with the other pitch and MIDI plugins.
 notes = { workspace = true }
 realfft = "3"
+# The opt-in update notice, shared with the other plugins (ADR 0017).
+update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
 

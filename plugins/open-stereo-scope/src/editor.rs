@@ -10,9 +10,12 @@ use nice_plug_egui::{
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-stereo-scope", name: "OpenStereoScope", version: env!("CARGO_PKG_VERSION") };
 
 /// The scope's resolution, in cells per side.
 const TRAIL_SIZE: usize = 360;
@@ -197,6 +200,8 @@ pub struct ScopeEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
 }
 
@@ -209,6 +214,8 @@ impl NiceEguiApp for ScopeEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -225,7 +232,7 @@ impl NiceEguiApp for ScopeEditor {
 
 impl ScopeEditor {
     fn new(params: Arc<ScopeParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, state: State::default() }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), state: State::default() }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -243,7 +250,7 @@ impl ScopeEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, setter, params, state);
+                top_bar(ui, setter, params, state, &mut self.updates);
                 ui.add_space(6.0);
                 knobs(ui, setter, params);
                 ui.add_space(8.0);
@@ -263,7 +270,7 @@ impl ScopeEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state: &mut State) {
+fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state: &mut State, updates: &mut Updates) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN STEREO SCOPE");
         ui.add_space(16.0);
@@ -288,6 +295,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state:
         }
 
         at_right(ui, |ui| {
+            updates.menu(ui);
             let monitor = params.monitor.value();
             // Right to left, so add them in reverse.
             for option in [Monitor::Side, Monitor::Mid, Monitor::Right, Monitor::Left, Monitor::Stereo] {

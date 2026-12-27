@@ -19,6 +19,7 @@ Check changes to the editor in the standalone or a host, since the tests only co
 - `src/files.rs`: WAV files in and out, and `Store`/`SavedProject`, the sample saved with the session (ADR 0006).
 - `src/spectro.rs`: the FFT and the spectrogram (ADR 0007).
 - `src/lib.rs`: parameters and the plugin. `src/editor.rs`: the window, laid out as rows (ADR 0014), the commands (`Cmd`) that menus, buttons and keys all send (ADR 0013), and the helpers for markers and regions (ADR 0015).
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 
 ## Rules the code depends on

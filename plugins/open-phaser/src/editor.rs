@@ -12,10 +12,13 @@ use std::collections::VecDeque;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(200, 140, 245));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-phaser", name: "OpenPhaser", version: env!("CARGO_PKG_VERSION") };
 const RIGHT: Color32 = Color32::from_rgb(110, 200, 220);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 640.0);
@@ -78,6 +81,8 @@ pub struct PhaserEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     meters: Meters,
     /// Each channel's corner frequency at each editor frame, the newest at the back.
     history: VecDeque<[f32; 2]>,
@@ -94,6 +99,8 @@ impl NiceEguiApp for PhaserEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -115,6 +122,7 @@ impl PhaserEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             meters: Meters::default(),
             history: VecDeque::with_capacity(HISTORY),
         }
@@ -138,7 +146,7 @@ impl PhaserEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, params, shared, presets);
+                top_bar(ui, gui, params, shared, presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -162,10 +170,10 @@ impl PhaserEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PhaserParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PhaserParams, shared: &Shared, presets: &mut PresetMenu, updates: &mut Updates) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN PHASER");
-        ui.add_space(20.0);
+        ui.add_space(12.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [
             ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
@@ -175,13 +183,13 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PhaserParams, shared: &
                 params.advanced_view.store(value, Ordering::Relaxed);
             }
         }
-        ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
+        ui.add_space(12.0);
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);

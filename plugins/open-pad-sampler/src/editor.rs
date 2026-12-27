@@ -16,9 +16,12 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(240, 150, 60)).with_negative(Color32::from_rgb(72, 176, 235));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-pad-sampler", name: "OpenPadSampler", version: env!("CARGO_PKG_VERSION") };
 const PAD: Color32 = Color32::from_rgb(38, 46, 58);
 const PAD_LOADED: Color32 = Color32::from_rgb(48, 60, 76);
 const WAVE: Color32 = Color32::from_rgb(110, 200, 220);
@@ -59,6 +62,8 @@ pub struct PadSamplerEditor {
     params: Arc<PadSamplerParams>,
     shared: Arc<Shared>,
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     /// The bank the grid shows, from 0 (A) to 3 (D).
     bank: usize,
     /// The pad the right-hand side edits.
@@ -270,6 +275,8 @@ impl NiceEguiApp for PadSamplerEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         apply_style(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -289,6 +296,7 @@ impl PadSamplerEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             bank: 0,
             selected: 0,
             pressed: None,
@@ -396,6 +404,7 @@ impl PadSamplerEditor {
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.updates.menu(ui);
                 if ui.button("Save kit…").on_hover_text("Save the kit as a folder: kit.json and the samples").clicked() {
                     self.save_kit_dialog();
                 }

@@ -21,6 +21,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/presets.rs`: the factory presets and the parameters they keep (ADR 0011). A new parameter goes back to its default whenever a preset is applied: give it a value in the presets that need one, or add it to `KEPT`.
 - `crates/presets`: user presets as JSON files (ADR 0014, from Open Lo-fi's ADR 0016). The `user-preset` field in `src/lib.rs` is the menu's saved selection.
 - `src/spectrum.rs`, `src/display.rs`: taken from Open Parametric EQ (and before that Open Spectrum Analyzer).
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows installer (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
 

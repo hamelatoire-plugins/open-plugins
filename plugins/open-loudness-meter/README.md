@@ -18,6 +18,8 @@ Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust wit
 - An output gain, and auto-gain, which sets it so the integrated loudness meets the target.
 - Resets when the host starts playing, or with the Reset button.
 - Passes audio through with no added latency.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

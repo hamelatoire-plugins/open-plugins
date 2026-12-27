@@ -28,6 +28,8 @@ into the side, so it works on mono sources too, and it never changes the mono fo
 - Takes a stereo or a mono input, with a stereo output.
 - Drag the corner to resize the window. Drag a knob up or down to turn it, hold Shift for fine
   steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 

@@ -5,7 +5,7 @@ use crate::presets::{current, KEPT, PRESETS};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme, BLUE};
+use look::{at_right, choice, header, panel, set, title, together, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -13,10 +13,13 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-multiband-compressor", name: "OpenMultibandCompressor", version: env!("CARGO_PKG_VERSION") };
 const REDUCTION: Color32 = Color32::from_rgb(240, 130, 70);
 const PRE: Color32 = Color32::from_rgb(110, 120, 135);
 const BAND_COLORS: [Color32; BANDS] =
@@ -124,6 +127,8 @@ pub struct MultibandEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     meters: Meters,
     spectrum: SpectrumView,
     /// The preset menu, with the user presets (ADR 0016).
@@ -139,6 +144,8 @@ impl NiceEguiApp for MultibandEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -159,6 +166,7 @@ impl MultibandEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             meters: Meters::default(),
             spectrum: SpectrumView::default(),
         }
@@ -179,13 +187,16 @@ impl MultibandEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                ui.horizontal(|ui| {
+                header(ui, |ui| {
                     title(ui, &THEME, "OPEN MULTIBAND COMPRESSOR");
-                    ui.add_space(20.0);
+                    ui.add_space(12.0);
                     view_switch(ui, params);
-                    ui.add_space(20.0);
-                    preset_menu(ui, gui, params, &mut self.presets);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.add_space(12.0);
+                    together(ui, "preset", |ui| {
+                        preset_menu(ui, gui, params, &mut self.presets);
+                        self.updates.menu(ui);
+                    });
+                    at_right(ui, |ui| {
                         ui.label(RichText::new("no latency").color(THEME.label))
                             .on_hover_text("The crossovers are minimum-phase filters, so nothing is delayed");
                     });
@@ -237,7 +248,6 @@ fn view_switch(ui: &mut egui::Ui, params: &MultibandParams) {
 /// shows the matching preset, or "Custom" once a knob moves. A factory preset is applied through
 /// the host like any knob move.
 fn preset_menu(ui: &mut egui::Ui, gui: &GuiContext, params: &MultibandParams, presets: &mut PresetMenu) {
-    ui.label(RichText::new("PRESET").color(THEME.label));
     let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
     let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
     if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {

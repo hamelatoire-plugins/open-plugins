@@ -38,6 +38,8 @@ spectrogram, slice it and play it back. Free software under the GPL-3.0-or-later
 - **Load and save WAV files** (16-bit, 24-bit, 32-bit float; the whole sample or the selection).
 - **The audio is saved with the session** (up to 64 MB of audio, about 5.8 minutes of stereo)
   along with the markers ([ADR 0006](docs/adr/0006-the-session-carries-the-audio.md)).
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 What it isn't (yet): Edison's time-stretching, convolution, spectral and denoise tools, scripting,
 the tune-loop tool, MP3, Ogg and FLAC export, and sending audio to the host's playlist. Undo is

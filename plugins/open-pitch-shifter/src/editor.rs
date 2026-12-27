@@ -9,10 +9,13 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-pitch-shifter", name: "OpenPitchShifter", version: env!("CARGO_PKG_VERSION") };
 const WAVE: Color32 = Color32::from_rgb(120, 132, 148);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 520.0);
@@ -38,6 +41,8 @@ pub struct PitchShifterEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     /// The preset menu, with the user presets (ADR 0016).
     presets: PresetMenu,
 }
@@ -51,6 +56,8 @@ impl NiceEguiApp for PitchShifterEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -71,6 +78,7 @@ impl PitchShifterEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
         }
     }
 
@@ -85,7 +93,7 @@ impl PitchShifterEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, params, shared, presets);
+                top_bar(ui, gui, params, shared, presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -108,7 +116,14 @@ impl PitchShifterEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PitchShifterParams, shared: &Shared, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    params: &PitchShifterParams,
+    shared: &Shared,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN PITCH SHIFTER");
         ui.add_space(20.0);
@@ -118,6 +133,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &PitchShifterParams, sha
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
             ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))

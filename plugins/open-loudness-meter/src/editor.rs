@@ -6,9 +6,12 @@ use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-loudness-meter", name: "OpenLoudnessMeter", version: env!("CARGO_PKG_VERSION") };
 /// The peak bars, lighter than the marks over them.
 const PEAK: Color32 = Color32::from_rgb(150, 166, 186);
 
@@ -123,6 +126,8 @@ pub struct LoudnessEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     view: View,
 }
 
@@ -135,6 +140,8 @@ impl NiceEguiApp for LoudnessEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -149,7 +156,7 @@ impl NiceEguiApp for LoudnessEditor {
 
 impl LoudnessEditor {
     fn new(params: Arc<LoudnessParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, view: View::default() }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), view: View::default() }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -191,7 +198,7 @@ impl LoudnessEditor {
         }
 
         egui::CentralPanel::default().frame(egui::Frame::default().fill(THEME.background).inner_margin(14.0)).show(ui, |ui| {
-            header(ui, setter, params, shared, &readings);
+            header(ui, setter, params, shared, &readings, &mut self.updates);
             ui.add_space(10.0);
             let body = ui.available_rect_before_wrap();
             let left = Rect::from_min_size(body.min, Vec2::new(470.0, body.height()));
@@ -238,11 +245,12 @@ fn enum_combo<T: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &
     });
 }
 
-fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shared: &Shared, readings: &Readings) {
+fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shared: &Shared, readings: &Readings, updates: &mut Updates) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN LOUDNESS METER");
         ui.label(egui::RichText::new("BS.1770-4 · EBU R128").size(12.0).color(THEME.label));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            updates.menu(ui);
             toggle(
                 ui,
                 setter,

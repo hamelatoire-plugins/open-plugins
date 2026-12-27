@@ -13,9 +13,12 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use update_notice::{Product, Updates};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(240, 150, 110)).with_negative(Color32::from_rgb(110, 170, 230));
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-wave-editor", name: "OpenWaveEditor", version: env!("CARGO_PKG_VERSION") };
 const PANEL_HI: Color32 = Color32::from_rgb(42, 52, 66);
 const GUTTER: f32 = 46.0;
 const WAVE: Color32 = Color32::from_rgb(120, 200, 150);
@@ -130,6 +133,8 @@ pub struct WaveEditor {
     params: Arc<WaveEditorParams>,
     shared: Arc<Shared>,
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     mode: ViewMode,
     /// The visible part: start frame and length. `None` is the whole sample.
     view: Option<(f64, f64)>,
@@ -161,6 +166,7 @@ impl WaveEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             mode: ViewMode::Wave,
             view: None,
             natural: true,
@@ -828,6 +834,8 @@ impl NiceEguiApp for WaveEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         apply_style(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -974,6 +982,8 @@ impl WaveEditor {
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.updates.menu(ui);
+                ui.add_space(6.0);
                 ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
                 card_frame().show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);

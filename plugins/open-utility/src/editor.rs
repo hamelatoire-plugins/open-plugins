@@ -1,7 +1,7 @@
 use crate::presets::{current, KEPT, PRESETS};
 use crate::utility::{ChannelMode, PanLaw};
 use crate::{Shared, UtilityParams, UtilityPlugin};
-use egui::{self, Align2, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use egui::{self, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
 use look::{choice, level_bar, panel, section, set, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
@@ -9,10 +9,13 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-utility", name: "OpenUtility", version: env!("CARGO_PKG_VERSION") };
 
 /// How fast the level meter falls, in dB per second.
 const METER_FALL_DB: f32 = 24.0;
@@ -65,6 +68,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<UtilityParams>, sh
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             state: State::default(),
         },
     )
@@ -75,6 +79,8 @@ pub struct UtilityEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
     presets: PresetMenu,
 }
@@ -88,6 +94,8 @@ impl NiceEguiApp for UtilityEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -116,7 +124,7 @@ impl UtilityEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, presets);
+                top_bar(ui, gui, setter, params, presets, &mut self.updates);
                 ui.add_space(8.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -131,16 +139,23 @@ impl UtilityEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &UtilityParams, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &UtilityParams,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN UTILITY");
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(THEME.label));
         let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
         let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
         if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
             preset.apply(params, gui);
         }
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             toggle(ui, setter, &THEME, &params.mute, "Mute", "Silences the output", THEME.clip);
         });
@@ -303,6 +318,7 @@ mod tests {
                 params,
                 shared,
                 gui: Some(window.gui()),
+                updates: Updates::new(PRODUCT),
                 state: State::default(),
             };
             window.frame(vec![], |ui| editor.draw(ui));

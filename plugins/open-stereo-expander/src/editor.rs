@@ -9,10 +9,13 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::{Factory, PresetMenu};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-stereo-expander", name: "OpenStereoExpander", version: env!("CARGO_PKG_VERSION") };
 
 /// How fast the level meters fall, in dB per second.
 const METER_FALL_DB: f32 = 24.0;
@@ -80,6 +83,8 @@ pub struct ExpanderEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
     /// The preset menu, with the user presets (ADR 0016).
     presets: PresetMenu,
@@ -94,6 +99,8 @@ impl NiceEguiApp for ExpanderEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -114,6 +121,7 @@ impl ExpanderEditor {
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             state: State::default(),
         }
     }
@@ -132,7 +140,7 @@ impl ExpanderEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, state, presets);
+                top_bar(ui, gui, setter, params, state, presets, &mut self.updates);
                 ui.add_space(6.0);
                 knobs(ui, setter, params);
                 ui.add_space(8.0);
@@ -155,6 +163,7 @@ fn top_bar(
     params: &ExpanderParams,
     state: &mut State,
     presets: &mut PresetMenu,
+    updates: &mut Updates,
 ) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN STEREO EXPANDER");
@@ -166,8 +175,9 @@ fn top_bar(
             if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
                 preset.apply(params, gui);
             }
+            updates.menu(ui);
         });
-        ui.add_space(12.0);
+        ui.add_space(4.0);
         if ui.button("⟲ Reset").on_hover_text("Clears the highest levels").clicked() {
             state.max_db = [f32::NEG_INFINITY; 4];
         }

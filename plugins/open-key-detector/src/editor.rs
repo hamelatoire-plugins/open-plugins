@@ -9,9 +9,12 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-key-detector", name: "OpenKeyDetector", version: env!("CARGO_PKG_VERSION") };
 const SEGMENT: Color32 = Color32::from_rgb(36, 44, 55);
 const TONIC: Color32 = Color32::from_rgb(255, 196, 70);
 
@@ -142,6 +145,8 @@ pub struct DetectorEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
 }
 
@@ -154,6 +159,8 @@ impl NiceEguiApp for DetectorEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -168,7 +175,7 @@ impl NiceEguiApp for DetectorEditor {
 
 impl DetectorEditor {
     fn new(params: Arc<DetectorParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, state: State::default() }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), state: State::default() }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -187,7 +194,7 @@ impl DetectorEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, setter, params, shared, state);
+                top_bar(ui, setter, params, shared, state, &mut self.updates);
                 ui.add_space(6.0);
                 strip(ui, setter, params, state);
                 ui.add_space(8.0);
@@ -211,7 +218,7 @@ impl DetectorEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, shared: &Shared, state: &mut State) {
+fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, shared: &Shared, state: &mut State, updates: &mut Updates) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN KEY DETECTOR");
         ui.add_space(16.0);
@@ -238,6 +245,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &DetectorParams, sha
         }
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            updates.menu(ui);
             let profile = params.profile.value();
             egui::ComboBox::from_id_salt("profile")
                 .selected_text(Profile::variants()[profile.to_index()])
