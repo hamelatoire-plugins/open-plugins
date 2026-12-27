@@ -30,6 +30,17 @@ pub fn keep_arrows(ui: &Ui, id: Id) {
 /// Turns a parameter from the keyboard while its control has the focus: the arrow keys and Page Up
 /// and Down turn it, and Delete resets it.
 pub fn turn_with_keys<P: Param>(ui: &Ui, setter: &ParamSetter, param: &P, response: &Response) {
+    turn_with_rounded_keys(ui, setter, param, response, None);
+}
+
+/// [`turn_with_keys`], with `round` given the new normalized value and the step that led to it.
+pub(crate) fn turn_with_rounded_keys<P: Param>(
+    ui: &Ui,
+    setter: &ParamSetter,
+    param: &P,
+    response: &Response,
+    round: Option<fn(&P, f32, f32) -> f32>,
+) {
     if !response.has_focus() {
         return;
     }
@@ -44,7 +55,9 @@ pub fn turn_with_keys<P: Param>(ui: &Ui, setter: &ParamSetter, param: &P, respon
     }
     let from = param.unmodulated_normalized_value();
     let mut to = (from + step).clamp(0.0, 1.0);
-    if param.preview_plain(to) == param.unmodulated_plain_value() {
+    if let Some(round) = round {
+        to = round(param, to, step);
+    } else if param.preview_plain(to) == param.unmodulated_plain_value() {
         // The parameter's own steps are wider, so take one of those.
         to = if step > 0.0 { param.next_normalized_step(from, false) } else { param.previous_normalized_step(from, false) };
     }

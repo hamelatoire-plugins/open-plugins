@@ -1,6 +1,7 @@
 //! The family's knob.
 
-use crate::{set, turn_with_keys, Theme};
+use crate::keyboard::turn_with_rounded_keys;
+use crate::{set, Theme};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
 use nice_plug::prelude::*;
 use std::f32::consts::PI;
@@ -23,12 +24,14 @@ pub struct Knob<'a, P: Param> {
     beside: bool,
     color: Option<Color32>,
     value: Option<&'a str>,
+    /// Rounds a normalized value, given the keyboard's step to it or 0 from the mouse.
+    round: Option<fn(&P, f32, f32) -> f32>,
 }
 
 impl<'a, P: Param> Knob<'a, P> {
     /// `name` is what's shown and what a screen reader says.
     pub fn new(param: &'a P, name: &'a str) -> Self {
-        Self { param, name, hover: "", origin: 0.0, active: true, beside: false, color: None, value: None }
+        Self { param, name, hover: "", origin: 0.0, active: true, beside: false, color: None, value: None, round: None }
     }
 
     /// What the parameter does, shown over the knob.
@@ -81,7 +84,7 @@ impl<'a, P: Param> Knob<'a, P> {
             response = response.on_hover_text(self.hover);
         }
         self.turn_with_the_mouse(ui, setter, &response);
-        turn_with_keys(ui, setter, self.param, &response);
+        turn_with_rounded_keys(ui, setter, self.param, &response, self.round);
         response.widget_info(|| WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.name, self.value_text())));
         self.paint(ui, theme, area, rect, &response);
         response
@@ -107,7 +110,7 @@ impl<'a, P: Param> Knob<'a, P> {
                 *value = (*value + delta).clamp(0.0, 1.0);
                 *value
             });
-            setter.set_parameter_normalized(param, normalized);
+            setter.set_parameter_normalized(param, self.round.map_or(normalized, |round| round(param, normalized, 0.0)));
         }
         if response.drag_stopped() {
             setter.end_set_parameter(param);
@@ -162,6 +165,19 @@ impl Knob<'_, FloatParam> {
         let zero = self.param.preview_normalized(0.0);
         let inside = zero > 0.0 && zero < 1.0 && self.param.preview_plain(zero) == 0.0;
         self.origin = if inside { zero } else { 0.0 };
+        self
+    }
+
+    /// Turns in whole units while `whole`, for a parameter that has fractions only in some modes.
+    /// Each key press moves it by at least one.
+    pub fn whole_units(mut self, whole: bool) -> Self {
+        self.round = whole.then_some(|param, normalized, step| {
+            let mut value = param.preview_plain(normalized).round();
+            if step != 0.0 && value == param.value().round() {
+                value += step.signum();
+            }
+            param.preview_normalized(value)
+        });
         self
     }
 }
@@ -299,5 +315,29 @@ mod tests {
         let time = FloatParam::new("Time", 5.0, FloatRange::Linear { min: 1.0, max: 9.0 });
         assert_eq!(Knob::new(&gain, "GAIN").from_zero().origin, 0.5);
         assert_eq!(Knob::new(&time, "TIME").from_zero().origin, 0.0);
+    }
+
+    #[test]
+    fn a_knob_in_whole_units_skips_the_fractions() {
+        let param = FloatParam::new("Bits", 8.0, FloatRange::Linear { min: 1.0, max: 24.0 });
+        let mut window = Headless::new(80.0, 84.0);
+        let gui = window.gui();
+        let area = Rect::from_min_size(Pos2::ZERO, Vec2::new(80.0, 84.0));
+        let mut draw = |ui: &mut Ui| {
+            Knob::new(&param, "BITS").whole_units(true).show(ui, &gui.param_setter(), &Theme::new(BLUE), area);
+        };
+        window.frame(vec![], &mut draw);
+        window.press(Key::Tab, Modifiers::NONE, &mut draw);
+        window.press(Key::ArrowUp, Modifiers::NONE, &mut draw);
+        assert!((param.value() - 9.0).abs() < 1e-4, "an arrow gave {}", param.value());
+        window.press(Key::PageDown, Modifiers::NONE, &mut draw);
+        assert!((param.value() - 7.0).abs() < 1e-4, "Page Down gave {}", param.value());
+        let at = Pos2::new(40.0, 22.0);
+        window.frame(vec![Event::PointerMoved(at)], &mut draw);
+        window.frame(vec![button(at, true)], &mut draw);
+        window.frame(vec![Event::PointerMoved(at - Vec2::new(0.0, 10.0))], &mut draw);
+        window.frame(vec![Event::PointerMoved(at - Vec2::new(0.0, 33.0))], &mut draw);
+        window.frame(vec![button(at - Vec2::new(0.0, 33.0), false)], &mut draw);
+        assert!(param.value() > 8.0 && (param.value() - param.value().round()).abs() < 1e-4, "a drag gave {}", param.value());
     }
 }
