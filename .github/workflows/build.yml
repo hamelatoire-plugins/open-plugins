@@ -441,7 +441,16 @@ jobs:
             [[ "$crate" == -p ]] && continue
             name=$("$py" scripts/plugin_root.py "$crate" --describe | "$py" -c 'import json, sys; print(json.load(sys.stdin)["name"])')
             echo "::group::$name"
-            "$validator" validate "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
+            skip=()
+            if [[ "$name" == OpenCorrelationMeter ]]; then
+              # The validator divides by the number of parameters in this test, and this plugin has
+              # none. Any other result still counts.
+              if conversions=$("$validator" validate --include '^param-conversions$' "target/bundled/$name.clap" 2>&1) ||
+                [[ "$conversions" == *"attempt to divide by zero. This is a bug in the validator"* ]]; then
+                skip=(--exclude '^param-conversions$')
+              fi
+            fi
+            "$validator" validate ${skip[@]+"${skip[@]}"} "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
             if [[ -n "$pluginval" ]]; then
               "$pluginval" --strictness-level 5 "target/bundled/$name.vst3" || failed+=("$name (pluginval)")
             fi

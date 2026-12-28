@@ -177,7 +177,7 @@ impl Engine {
         }
         self.wear.reset(settings.wear.linked);
         self.degrade.reset();
-        self.noise.reset();
+        self.noise.reset(settings.noise.kind);
         self.tone.reset();
         self.space.reset();
         self.saturate_wander.reset();
@@ -226,9 +226,9 @@ impl Engine {
         self.space_wander.values()
     }
 
-    /// The gain the noise follower gives the noise now.
-    pub fn noise_follow_gain(&self) -> f32 {
-        self.noise.follow_gain()
+    /// The gain the input's level gives the noise now, through follow and duck.
+    pub fn noise_input_gain(&self) -> f32 {
+        self.noise.input_gain()
     }
 
     /// Processes one frame: `input` and `output` have one sample per channel, one or two.
@@ -279,7 +279,7 @@ impl Engine {
         for c in 0..n {
             dry[c] = self.dry[c].process(clean[c]);
         }
-        self.noise.track(&dry[..n], s.noise.follow);
+        self.noise.track(&dry[..n], s.noise.follow, s.noise.duck);
 
         if w[2] > 0.0 {
             a = x;

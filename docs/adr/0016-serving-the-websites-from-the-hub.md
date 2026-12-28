@@ -6,7 +6,7 @@ status: accepted
 
 Each plugin's website is served by the hub repository, `hamelatoire-plugins.github.io`, as a folder named after the plugin, once the plugin's release home has its own GitHub Pages turned off. The address stays `https://hamelatoire-plugins.github.io/<repo>/`. The source stays here, in `plugins/<repo>/site/`.
 
-This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and both steps of [the trial](#the-trial) are done. The owner accepted this on 28 December 2026 without waiting out the trial's last week, and all 37 live sites are moved together: see [Moving the rest](#moving-the-rest).
+This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and both steps of [the trial](#the-trial) are done. The owner accepted this on 28 December 2026 without waiting out the trial's last week, and all 37 live sites moved that day: see [Moving the rest](#moving-the-rest).
 
 **The move isn't needed to keep the addresses alive.** An archived repository goes on serving its site. It's needed to go on *editing* the sites, because an archived repository can't be pushed to. So if the trial fails, the sites can stay where they are.
 
@@ -145,7 +145,7 @@ If it was the last one on the list, run the hub's Pages workflow by hand too, wh
 - **Turning Pages off takes the settings page.** The API refused: "Deactivating GitHub pages for this repository is not allowed" (422). Turning it on again through the API worked. So each move needs the owner in the browser, not a script.
 - **GitHub's cache delays the change.** It can keep serving the old copy for up to 10 minutes, by its `max-age`, which is why there is no gap.
 - **The `github-pages` environment stays.** Its rule allowing only `gh-pages` keeps the old workflow from deploying.
-- **Not done yet:** a visible change to the site, merged here, appearing at the address. The next change to the site will show it.
+- **Not done in the trial:** a visible change to the site, merged here, appearing at the address. [Moving the rest](#moving-the-rest) showed it.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
@@ -154,8 +154,10 @@ If it was the last one on the list, run the hub's Pages workflow by hand too, wh
 On 28 December 2026 the owner chose to end the trial early and move the other 36 sites at once, not in batches. That day all 243 files of the sites were fetched: every file of the 37 live ones was the same as here, so the hub's copies change nothing a visitor sees.
 
 1. **All 37 are in `HUB_SITES`.** Merging that publishes the hub's copies, which nobody sees while a release home's own Pages is on.
-2. **The owner turns Pages off in each of the 36 release homes,** in its Pages settings (the API refuses, as in the trial). Until then that release home goes on serving its last copy, and a change to the site merged here doesn't show, so this follows the merge closely.
-3. **Every file is fetched and compared again.** The release home's copy has a `.published-files` and the hub's doesn't, so that shows which one is serving.
+2. **Pages was turned off in each of the 36 release homes,** in its Pages settings with the owner's login, Open Vibrato's first and the others in four groups.
+3. **Every file was fetched and compared again,** after each group and until the hub served all 37. The release home's copy has a `.published-files` and the hub's doesn't, which shows who is serving. No fetch found a missing or wrong file, and every address without its slash still redirected.
+
+The last addresses were on the hub within about 10 minutes, the life of GitHub's cache. A visible change merged here then appeared, which the trial hadn't shown yet: Open Gate's patch notes page.
 
 Any one site can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
 
