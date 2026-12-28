@@ -17,7 +17,7 @@ Runs on Python 3.10, so without tomllib.
 
 Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins`,
 `test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`) and `mac`: whether a pull
-request with this change builds macOS, which most don't.
+request with this change builds macOS, and bundles and packages at all, which most don't.
 """
 
 import argparse
@@ -52,7 +52,8 @@ IGNORED = [
 ]
 
 # What only a Mac can check: the Audio Units, the macOS packages and the desktop app, and the build
-# itself. A pull request that changes one of these builds macOS; any other leaves it to main.
+# itself. A pull request that changes one of these builds and packages Linux, ARM64 and macOS; any
+# other only runs the tests on Linux and leaves the builds to main.
 NEEDS_MAC = [
     re.compile(r"^plugins/[^/]+/installer/app/"),
     re.compile(r"^plugins/[^/]+/packaging\.toml$"),
