@@ -18,6 +18,6 @@ What a new plugin needs, beyond what the [coding standards](coding-standards.md)
 ## Before and at its first release
 
 1. **Its release home,** created by hand ([ADR 0013](adr/0013-releasing-every-plugin-from-here.md)).
-2. **Its website,** `site/` with a `download.js`, and its screenshots in `docs/screenshots/`. It goes live once the plugin is in `HUB_SITES` in `scripts/publish_site.py` ([ADR 0016](adr/0016-serving-the-websites-from-the-hub.md)).
+2. **Its website,** `site/` with a `download.js` and a header link to `patch-notes.html`, which is made when the site is published ([ADR 0021](adr/0021-a-patch-notes-page-for-every-plugin.md)), and its screenshots in `docs/screenshots/`. It goes live once the plugin is in `HUB_SITES` in `scripts/publish_site.py` ([ADR 0016](adr/0016-serving-the-websites-from-the-hub.md)).
 3. **Its card on the hub,** by a pull request to `hamelatoire-plugins/hamelatoire-plugins.github.io`.
 4. **Its row in the bundle's `plugins.json`,** by a pull request to `hamelatoire-plugins/open-plugins-bundle`. The bundle's next daily run then includes it.

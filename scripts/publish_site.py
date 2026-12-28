@@ -2,12 +2,15 @@
 """Publishes a plugin's website to its release home's gh-pages branch (ADR 0007, ADR 0011).
 
     scripts/publish_site.py plan --base <rev>        # the sites a merge changed
+    scripts/publish_site.py plan --stale             # the sites whose patch notes page is out of date
     scripts/publish_site.py plan --plugin open-lofi  # one named plugin
+    scripts/publish_site.py preview open-lofi <new folder>  # the site as it would be published
     scripts/publish_site.py push open-lofi           # commit the site to gh-pages, if it differs
     scripts/publish_site.py wait open-lofi <commit>  # until GitHub Pages has deployed that commit
 
 A site is plugins/<repo>/site/ plus the plugin's docs/screenshots images under screenshots/, as
-the plugins' own Pages workflows assembled it. `push` adds one ordinary commit, never a forced
+the plugins' own Pages workflows assembled it. If its index.html links to patch-notes.html, that page
+is made from the plugin's releases (patch_notes.py, ADR 0021). `push` adds one ordinary commit, never a forced
 one. It lists the files it published in .published-files on the branch, and only ever replaces or
 removes files on that list: anything else there stays, and a clash with one is an error. With
 --github-output, `plan` writes `sites` (JSON), `any` and `hub`, and `push` writes `commit` (empty when
@@ -23,10 +26,17 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
+from functools import lru_cache
 from pathlib import Path
+
+import patch_notes
 
 ROOT = Path(__file__).resolve().parent.parent
 OWNER = "hamelatoire-plugins"
+HERE = f"{OWNER}/open-plugins"
+ADDRESS = f"https://{OWNER}.github.io"
 BRANCH = "gh-pages"
 MANIFEST = ".published-files"
 # The plugins whose site the hub serves, from its own workflow (ADR 0016): every one that's live. A
@@ -112,6 +122,43 @@ def gh_api(path):
     return json.loads(result.stdout)
 
 
+def fetch(path):
+    """The bytes served at a path of the hub's address, or None if there's nothing there. Any other failure is an error."""
+    try:
+        with urllib.request.urlopen(f"{ADDRESS}/{path}", timeout=30) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
+@lru_cache(maxsize=None)
+def releases_in(repository):
+    """Every release of a repository, or none if the repository doesn't exist. A failed lookup is an error."""
+    releases = []
+    for number in range(1, 1000):
+        found = gh_api(f"repos/{repository}/releases?per_page=100&page={number}") or []
+        releases += found
+        if len(found) < 100:
+            return releases
+
+
+def releases_of(repo):
+    """A plugin's releases for its patch notes: those in its release home and those here (ADR 0020)."""
+    return patch_notes.versions(repo, releases_in(f"{OWNER}/{repo}"), releases_in(HERE))
+
+
+def stale(root=ROOT, releases=releases_of, served=fetch):
+    """The plugins whose patch notes page, made now, isn't what their website serves."""
+    repos = []
+    for index in sorted((root / "plugins").glob("*/site/index.html")):
+        repo, text = index.parent.parent.name, index.read_text(encoding="utf-8")
+        if patch_notes.wanted(text) and served(f"{repo}/{patch_notes.PAGE}") != patch_notes.page(text, repo, releases(repo), OWNER).encode():
+            repos.append(repo)
+    return repos
+
+
 def has_home(repo):
     return gh_api(f"repos/{OWNER}/{repo}") is not None
 
@@ -133,20 +180,31 @@ def plan(repos, app, root=ROOT, home=has_home):
     return sites, notices
 
 
-def assemble(folder):
-    """{path on the website: source file} for a plugin's folder."""
+def assemble(folder, releases=releases_of):
+    """{path on the website: its bytes} for a plugin's folder."""
     site, shots = folder / "site", folder / "docs/screenshots"
-    files = {p.relative_to(site).as_posix(): p for p in site.rglob("*") if p.is_symlink() or p.is_file()}
+    sources = {p.relative_to(site).as_posix(): p for p in site.rglob("*") if p.is_symlink() or p.is_file()}
     if shots.is_dir():
-        files.update({f"screenshots/{p.name}": p for p in shots.iterdir() if p.suffix.lower() in IMAGES})
-    for path, source in files.items():
+        sources.update({f"screenshots/{p.name}": p for p in shots.iterdir() if p.suffix.lower() in IMAGES})
+    for path, source in sources.items():
         if source.is_symlink():
             raise SystemExit(f"{source} is a symbolic link, which a website can't have")
-        if path in (MANIFEST, ".nojekyll"):
+        if path in (MANIFEST, ".nojekyll", patch_notes.PAGE):
             raise SystemExit(f"{source} has a name this script writes itself")
-    if "index.html" not in files:
+    if "index.html" not in sources:
         raise SystemExit(f"{site} has no index.html")
+    files = {path: source.read_bytes() for path, source in sources.items()}
+    index = files["index.html"].decode("utf-8")
+    if patch_notes.wanted(index):
+        files[patch_notes.PAGE] = patch_notes.page(index, folder.name, releases(folder.name), OWNER).encode()
     return files
+
+
+def write_site(files, out):
+    """Writes what assemble() gives to a folder."""
+    for path, content in files.items():
+        (out / path).parent.mkdir(parents=True, exist_ok=True)
+        (out / path).write_bytes(content)
 
 
 def push(files, remote, message):
@@ -180,7 +238,7 @@ def push(files, remote, message):
                 ours = {MANIFEST, *git("cat-file", "blob", there[MANIFEST]).splitlines()} & set(there)
 
         # .nojekyll: Pages serves the files as they are, as the old workflows did.
-        blobs = {path: git("hash-object", "-w", "--no-filters", "--", str(source.resolve())).strip() for path, source in files.items()}
+        blobs = {path: git("hash-object", "-w", "--stdin", stdin=content).strip() for path, content in files.items()}
         blobs[".nojekyll"] = git("hash-object", "-w", "--stdin", stdin=b"").strip()
         blobs[MANIFEST] = git("hash-object", "-w", "--stdin", stdin="".join(f"{p}\n" for p in sorted(blobs)).encode()).strip()
         clashes = sorted(p for p, blob in blobs.items() if p in there and p not in ours and there[p] != blob)
@@ -236,7 +294,11 @@ def main(argv=None):
     group = p.add_mutually_exclusive_group(required=True)
     group.add_argument("--base", help="the commit before the merge")
     group.add_argument("--plugin", help="one plugin's repository name")
+    group.add_argument("--stale", action="store_true", help="the sites whose patch notes page is out of date")
     p.add_argument("--github-output", action="store_true")
+    p = commands.add_parser("preview", help="write one site to a new folder, to look at it")
+    p.add_argument("repo")
+    p.add_argument("out", type=Path)
     p = commands.add_parser("push", help="publish one site; reads GH_TOKEN")
     p.add_argument("repo")
     p.add_argument("--remote", help="push here instead of the release home, to try it out")
@@ -251,11 +313,16 @@ def main(argv=None):
         app, changed = os.environ.get("RELEASE_APP_CLIENT_ID"), []
         if args.plugin is not None:
             repos = [check_name(args.plugin)]
+        elif args.stale:
+            repos = stale()
         else:
             # --no-renames, so a file moved out of a site still counts as a change to it.
             changed = git("diff", "--name-only", "--no-renames", "-z", args.base, "HEAD", "--").split("\0")
             # A plugin's folder that has gone altogether has no site to publish.
             repos = [r for r in changed_repos(changed) if (ROOT / "plugins" / r).is_dir()]
+            # It makes a page on many sites, none of which is among the changed paths.
+            if "scripts/patch_notes.py" in changed:
+                repos = sorted({*repos, *stale()})
         hub = hub_changed(repos, changed)
         sites, notices = plan([check_name(r) for r in repos if r not in HUB_SITES], app)
         if hub and not app:
@@ -272,6 +339,11 @@ def main(argv=None):
     if args.command == "wait":
         return wait(repo, args.commit)
     folder = ROOT / "plugins" / repo
+    if args.command == "preview":
+        args.out.mkdir(parents=True)
+        write_site(assemble(folder), args.out)
+        print(f"Wrote {repo}'s site to {args.out}")
+        return 0
     commit = None
     if not (folder / "site").is_dir():
         print(f"::notice::{repo} has no site/ folder, so there's nothing to publish")
