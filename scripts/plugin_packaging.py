@@ -77,7 +77,7 @@ def parse(text):
 
 
 def read(folder):
-    """The values in a plugin's packaging.toml, or None if it has none, and so its own scripts."""
+    """The values in a plugin's packaging.toml, or None if it has none, and so no packages."""
     path = Path(folder) / "packaging.toml"
     if not path.is_file():
         return None

@@ -14,8 +14,8 @@ foreach ($var in 'PACE_ACCOUNT', 'PACE_PASSWORD', 'PACE_WCGUID', 'AAX_KEYFILE', 
 }
 $wraptool = if ($env:WRAPTOOL) { $env:WRAPTOOL } else { 'wraptool' }
 
-$bundler = Get-Content "$root\bundler.toml" -Raw
-if ($bundler -notmatch '(?m)^\s*name\s*=\s*"([^"]+)"') { throw 'No name in bundler.toml' }
+$bundler = Get-Content "$root\..\..\bundler.toml" -Raw
+if ($bundler -notmatch '(?ms)^\[tuner\][^\[]*?^name\s*=\s*"([^"]+)"') { throw 'No name in bundler.toml' }
 $name = $Matches[1]
 $in = "$root\target\aax\unsigned\$name.aaxplugin"
 $out = "$root\target\bundled\$name.aaxplugin"
