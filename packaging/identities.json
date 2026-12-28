@@ -363,6 +363,10 @@
     "linux_package": "open-loudness-meter",
     "checked_release": "0.4.0"
   },
+  "open-metronome": {
+    "clap_id": "com.hamelatoire.metronome",
+    "vst3_class_id": "HamelatoireMetro"
+  },
   "open-midi-humanizer": {
     "clap_id": "com.hamelatoire.open-midi-humanizer",
     "vst3_class_id": "HamelatoireMidHu",

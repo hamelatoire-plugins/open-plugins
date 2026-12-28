@@ -54,6 +54,7 @@ LINTED_PLUGINS = [
     "open-lofi",
     "open-looper",
     "open-loudness-meter",
+    "open-metronome",
     "open-midi-humanizer",
     "open-multiband-compressor",
     "open-nam-player",
