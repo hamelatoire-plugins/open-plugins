@@ -60,7 +60,7 @@ The goal: this repository is the only one with code, and the release homes are a
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
-Done: whether a sample finder is worth building: not yet (ADR 0019).
+Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005).
 
 - [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (proposed, agreed with the owner). Next: its step 1, `crates/samples`.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
@@ -71,14 +71,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019).
   5. Many more factory presets, built around the four targets, and a default sound that shows what the plugin does.
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
-- [ ] Turn the window parts that plugins still copy from each other into shared components in `crates/look`, one component at a time, each with before and after screenshots.
-  - Knobs, toggles, choices and panels are there already, and the update notice is `crates/update-notice`. So are the input and output meters, the ducking meter and the dry/wet bar, in the eleven windows that drew them alike: open-auto-filter, open-chorus, open-compressor, open-delay, open-flanger, open-lofi, open-multiband-compressor, open-phaser, open-reverb, open-tremolo and open-vibrato.
-  - Compared, and left in the plugins: the top bars, which hold different things (ADR 0018), and the LFO views, which mostly share only a name.
-  - The row that loads a file is there too, for open-ir-loader, open-convolution-reverb and open-nam-player. The dialog and the stepping through a folder behind it are `crates/file-picker`, which open-bass-pedalboard uses as well, and open-pad-sampler for the stepping.
-  - The factory presets' type, and how one is applied and recognised, moved from 25 plugins' `presets.rs` into `crates/presets`, so the lines around the preset menu are one call.
-  - Look at the knobs that Open Bass Pedalboard and Open Ring Modulator draw themselves, and move them to the shared one if nothing is lost.
-  - A display that only one plugin uses stays in that plugin.
-  - A component comes before the windows that use it are refined (next item), so each window is reworked once.
 - [ ] Refine the window of every plugin, one group of similar plugins at a time, each judged on screen with before and after screenshots.
   - The shared look is agreed: ADR 0018 and `crates/look`. Every window has it now. This work goes further, to what is particular to each plugin.
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.

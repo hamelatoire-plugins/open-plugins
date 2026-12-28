@@ -24,7 +24,7 @@ use convolution::ir::response_frequency;
 use crusher::quantize::{quantize, QuantizeMode};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as Path, Stroke, StrokeKind, Vec2};
 use file_picker::{neighbour, Dialog, FilePicker};
-use look::{mix, set, turn_with_keys, Theme, BLUE};
+use look::{mix, set, turn_with_drag, turn_with_keys, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -3177,24 +3177,7 @@ fn slider(
     let response = ui.interact(column, id, Sense::click_and_drag()).on_hover_text(format!("{hover}: {param}"));
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{hover}: {param}")));
     turn_with_keys(ui, setter, param, &response);
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        ui.data_mut(|d| d.insert_temp(id, param.unmodulated_normalized_value()));
-    } else if response.dragged() {
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / column.height() / if fine { 5.0 } else { 1.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
+    turn_with_drag(ui, setter, param, &response, -response.drag_delta().y / column.height());
 
     let painter = ui.painter();
     let x = column.center().x;
@@ -4061,26 +4044,7 @@ fn knob<P: Param>(
     let response = ui.interact(knob_rect, id, Sense::click_and_drag()).on_hover_text(hover);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Slider, true, format!("{hover}: {label}")));
 
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
+    turn_with_drag(ui, setter, param, &response, -response.drag_delta().y / 200.0);
     // With focus, the arrow keys and Page Up and Down turn the knob (ADR 0068).
     turn_with_keys(ui, setter, param, &response);
 
