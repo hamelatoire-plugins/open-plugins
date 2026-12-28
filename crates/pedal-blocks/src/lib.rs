@@ -1,10 +1,11 @@
-//! The small building blocks the pedals share: filters, a delay line, a note tracker, a bypass fade
-//! and the tail that rings on after it. Used by Open Bass Pedalboard, the plugins that began as its
-//! pedals (Open Amp Drive, Open Octaver and Open Cabinet Simulator) and Open Low-End Tools. ADR numbers in this crate are Open
-//! Bass Pedalboard's.
+//! The small building blocks the pedals share: filters, a delay line, anti-aliased clipping, a note
+//! tracker, a bypass fade and the tail that rings on after it. Used by Open Bass Pedalboard, the
+//! plugins that began as its pedals (Open Amp Drive, Open Octaver and Open Cabinet Simulator), Open
+//! Low-End Tools and `crates/di-preamp`. ADR numbers in this crate are Open Bass Pedalboard's.
 //!
 //! Nothing here allocates after construction.
 
+use std::f32::consts::LN_2;
 use std::f64::consts::PI;
 
 /// Flushes values too small to matter, so filters never run on denormals.
@@ -336,6 +337,58 @@ impl Fade {
     }
 }
 
+/// The gain into a drive pedal's clipper for a Drive setting from 0 to 1: 1 to 60 times.
+pub fn drive_gain(drive: f32) -> f32 {
+    60f32.powf(drive)
+}
+
+/// Below this change in input between two samples, the antiderivative's slope is undefined, so
+/// the clipper is evaluated at the midpoint instead.
+const ADAA_EPS: f32 = 1e-3;
+
+/// `ln(cosh(v))`, computed without overflow: `|v| + ln(1 + e^(-2|v|)) - ln 2`.
+#[inline]
+pub fn ln_cosh(v: f32) -> f32 {
+    let a = v.abs();
+    a + (-2.0 * a).exp().ln_1p() - LN_2
+}
+
+/// First-order antiderivative anti-aliasing for a memoryless clipper `y = curve(x)`, where
+/// `anti` is an antiderivative of `curve` with `anti(0) = 0` (ADR 0025). The output is the clipper's
+/// average over the step from the previous input to this one, which removes most of the harmonics
+/// that would otherwise fold back below the Nyquist frequency as harsh, inharmonic grit. There's no
+/// oversampling, so there's no delay.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Adaa {
+    x1: f32,
+    f1: f32,
+}
+
+impl Adaa {
+    /// Clips one sample.
+    #[inline]
+    pub fn process(&mut self, x: f32, curve: impl Fn(f32) -> f32, anti: impl Fn(f32) -> f32) -> f32 {
+        let dx = x - self.x1;
+        let f0 = anti(x);
+        let y = if dx.abs() < ADAA_EPS { curve(0.5 * (x + self.x1)) } else { (f0 - self.f1) / dx };
+        self.x1 = x;
+        self.f1 = f0;
+        y
+    }
+
+    /// Moves on to another clipper, whose antiderivative is `anti`. Without this, the next sample
+    /// divides the gap between the two antiderivatives by one step of the input, which can be a
+    /// spike.
+    pub fn change_curve(&mut self, anti: impl Fn(f32) -> f32) {
+        self.f1 = anti(self.x1);
+    }
+
+    /// Clears the memory, as if the input had always been silent.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
 /// The octaver's note tracker (ADR 0030): where each cycle of a bass note begins. It listens below
 /// 260 Hz for upward crossings, and ignores one that comes within 0.6 of the tracked period of the
 /// last, so a pick click or a second harmonic isn't a cycle, and a chord is its lowest note.
@@ -467,6 +520,30 @@ static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::Al
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ln_cosh_matches_the_direct_formula_and_stays_finite() {
+        for v in [-3.0f32, -0.4, 0.0, 0.7, 2.5] {
+            assert!((ln_cosh(v) - v.cosh().ln()).abs() < 1e-5, "{v}");
+        }
+        assert!(ln_cosh(500.0).is_finite());
+        assert!((ln_cosh(500.0) - (500.0 - LN_2)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn adaa_of_a_straight_line_is_the_curve_itself() {
+        // For a clipper that is linear over the step, ADAA returns the clipper's value.
+        let curve = |x: f32| 0.5 * x;
+        let anti = |x: f32| 0.25 * x * x;
+        let mut a = Adaa::default();
+        for i in 0..50 {
+            let x = 0.1 * i as f32;
+            let y = a.process(x, curve, anti);
+            if i > 0 {
+                assert!((y - curve(x - 0.05)).abs() < 1e-4, "{i} {y}");
+            }
+        }
+    }
 
     #[test]
     fn processing_never_allocates() {
