@@ -9,7 +9,7 @@ pub mod presets;
 
 use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ};
 use dsp::engine::{Engine, Settings, MAX_CHANNELS, MODULES};
-use dsp::noise::{Mains, NoiseSettings};
+use dsp::noise::{Mains, NoiseKind, NoiseSettings};
 use dsp::oversampling::Factor;
 use dsp::saturate::{SaturateSettings, MAX_DRIVE_DB};
 use dsp::space::{SpaceSettings, MAX_DECAY_S, MAX_TONE_HZ, MIN_DECAY_S, MIN_TONE_HZ};
@@ -100,6 +100,26 @@ impl MainsParam {
         match self {
             Self::Hz50 => Mains::Hz50,
             Self::Hz60 => Mains::Hz60,
+        }
+    }
+}
+
+/// What the noise comes from. New kinds go at the end (ADR 0020).
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoiseKindParam {
+    #[id = "original"]
+    #[name = "Original"]
+    Original,
+    #[id = "record"]
+    #[name = "Record"]
+    Record,
+}
+
+impl NoiseKindParam {
+    pub fn kind(self) -> NoiseKind {
+        match self {
+            Self::Original => NoiseKind::Original,
+            Self::Record => NoiseKind::Record,
         }
     }
 }
@@ -241,9 +261,16 @@ pub struct LofiParams {
     #[id = "space_drift"]
     pub space_drift: FloatParam,
 
-    /// How far the input turns the noise down (ADR 0020).
+    // The noise settings that came after the first ones (ADR 0020).
+    /// How far the input turns the noise down.
     #[id = "noise_duck"]
     pub noise_duck: FloatParam,
+    #[id = "noise_kind"]
+    pub noise_kind: EnumParam<NoiseKindParam>,
+    #[id = "rumble"]
+    pub rumble: FloatParam,
+    #[id = "scratches"]
+    pub scratches: FloatParam,
 
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
@@ -363,8 +390,11 @@ impl Default for LofiParams {
             tone_drift: percent("Tone drift", 0.0),
             space_drift: percent("Space drift", 0.0),
 
-            // Zero for the same reason (ADR 0020).
+            // Off for the same reason (ADR 0020).
             noise_duck: percent("Noise duck", 0.0),
+            noise_kind: EnumParam::new("Noise kind", NoiseKindParam::Original),
+            rumble: percent("Rumble", 0.0),
+            scratches: percent("Scratches", 0.0),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -428,11 +458,14 @@ impl LofiParams {
                 drift: get(&self.degrade_drift),
             },
             noise: NoiseSettings {
+                kind: self.noise_kind.value().kind(),
                 amount: noise_amount,
                 density: get(&self.density),
                 crackle: get(&self.crackle),
                 hiss: get(&self.hiss),
                 hum: get(&self.hum),
+                rumble: get(&self.rumble),
+                scratches: get(&self.scratches),
                 mains: self.mains.value().mains(),
                 follow: self.follow.value(),
                 duck: get(&self.noise_duck),

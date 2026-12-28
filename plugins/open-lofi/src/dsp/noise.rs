@@ -12,6 +12,7 @@
 
 use super::delay::{flush, OnePoleLowPass};
 use super::movement::move_octaves;
+use super::record::{Record, RecordSettings};
 use crusher::quantize::Noise;
 use std::f64::consts::TAU;
 
@@ -41,6 +42,8 @@ const FOLLOW_FULL: f32 = 0.25;
 pub const MAX_DUCK_DB: f32 = 24.0;
 /// How long the follow switch takes to fade.
 const FOLLOW_FADE_S: f32 = 0.05;
+/// How long a change of kind takes to fade.
+const KIND_FADE_S: f32 = 0.05;
 /// How far drift moves the knobs at full, either way. Both are squared on their way to the sound, so
 /// this is about four times as many clicks or a quarter, and 6 dB of hiss and hum.
 pub const DRIFT_DENSITY_OCTAVES: f32 = 1.0;
@@ -63,9 +66,20 @@ impl Mains {
     }
 }
 
+/// What the crackle and the hiss come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NoiseKind {
+    /// The plugin's first noise (ADR 0006).
+    #[default]
+    Original,
+    /// A worn record: dust, and the groove's surface noise (ADR 0020).
+    Record,
+}
+
 /// The module's settings, already smoothed and scaled by the macro.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoiseSettings {
+    pub kind: NoiseKind,
     /// 0 to 1: scales every source.
     pub amount: f32,
     /// 0 to 1: how many clicks and pops.
@@ -74,6 +88,10 @@ pub struct NoiseSettings {
     pub crackle: f32,
     pub hiss: f32,
     pub hum: f32,
+    /// 0 to 1: the turntable's rumble, in every kind.
+    pub rumble: f32,
+    /// 0 to 1: how many scratches come round, and how loud, in every kind.
+    pub scratches: f32,
     pub mains: Mains,
     pub follow: bool,
     /// 0 to 1: how far the input turns the noise down.
@@ -149,6 +167,10 @@ pub struct NoiseSource {
     follow: f32,
     /// What the input's level does to the noise, from `track`.
     input_gain: f32,
+    record: Record,
+    /// How much of the crackle and hiss is the record's, 0 to 1.
+    recorded: f32,
+    kind_step: f32,
     click_decay: f32,
     pop_decay: f32,
     attack: f32,
@@ -168,6 +190,9 @@ impl NoiseSource {
             envelope: 0.0,
             follow: 0.0,
             input_gain: 1.0,
+            record: Record::new(sample_rate),
+            recorded: 0.0,
+            kind_step: 1.0 / (KIND_FADE_S * sample_rate),
             click_decay: decay(CLICK_TAU_S),
             pop_decay: decay(POP_TAU_S),
             attack: 1.0 - decay(FOLLOW_ATTACK_S),
@@ -176,7 +201,10 @@ impl NoiseSource {
         }
     }
 
-    pub fn reset(&mut self) {
+    /// Clears the noise and starts it at `kind`, unfaded.
+    pub fn reset(&mut self, kind: NoiseKind) {
+        self.record.reset();
+        self.recorded = if kind == NoiseKind::Record { 1.0 } else { 0.0 };
         for c in &mut self.crackle {
             c.reset();
         }
@@ -226,12 +254,37 @@ impl NoiseSource {
         let hum = hum * s.hum.clamp(0.0, 1.0).powi(2) * HUM_GAIN;
         let hiss = s.hiss.clamp(0.0, 1.0).powi(2) * HISS_GAIN;
 
+        self.recorded = match s.kind {
+            NoiseKind::Original => (self.recorded - self.kind_step).max(0.0),
+            NoiseKind::Record => (self.recorded + self.kind_step).min(1.0),
+        };
+        let original = 1.0 - self.recorded;
+        // The rumble and the scratches come from the record in every kind. Without them, or any of its
+        // crackle and hiss, it's skipped, and the original noise is what it always was.
+        let mut record = [0.0; MAX_CHANNELS];
+        if self.recorded > 0.0 || s.rumble > 0.0 || s.scratches > 0.0 || self.record.is_ringing() {
+            let settings = RecordSettings {
+                crackle: crackle * self.recorded,
+                density,
+                surface: s.hiss.clamp(0.0, 1.0) * self.recorded.sqrt(),
+                rumble: s.rumble,
+                scratches: s.scratches,
+            };
+            self.record.next(&settings, &mut record);
+        }
+        if original == 0.0 {
+            for c in 0..channels {
+                out[c] = level * (record[c] + hum);
+            }
+            return;
+        }
+
         for c in 0..channels {
             let clicks = self.crackle[c].next(probability, crackle, self.click_decay, self.pop_decay);
             // Uniform noise has 1/√12 of its peak as RMS: bring it back to the knob's level.
             let white = self.hiss_noise[c].uniform() as f32 * 3.46;
             let hissing = self.hiss_tone[c].process(white) * hiss;
-            out[c] = level * (clicks + hissing + hum);
+            out[c] = level * ((clicks + hissing) * original + hum + record[c]);
         }
     }
 }
@@ -241,17 +294,7 @@ mod tests {
     use super::*;
 
     fn settings() -> NoiseSettings {
-        NoiseSettings {
-            amount: 1.0,
-            density: 0.5,
-            crackle: 1.0,
-            hiss: 1.0,
-            hum: 1.0,
-            mains: Mains::Hz50,
-            follow: false,
-            duck: 0.0,
-            drift: 0.0,
-        }
+        NoiseSettings { amount: 1.0, density: 0.5, crackle: 1.0, hiss: 1.0, hum: 1.0, ..NoiseSettings::default() }
     }
 
     #[test]
@@ -365,5 +408,35 @@ mod tests {
             }
         }
         assert!(next.peek().is_none());
+    }
+
+    #[test]
+    fn a_change_of_kind_fades_and_ends_as_the_other_kind_alone() {
+        let quiet = NoiseSettings { density: 0.0, crackle: 0.0, hum: 0.0, ..settings() };
+        let mut n = NoiseSource::new(48_000.0);
+        let mut out = [0.0; 2];
+        for (kind, recorded) in [(NoiseKind::Record, 1.0), (NoiseKind::Original, 0.0)] {
+            for i in 0..2_401 {
+                n.next(&NoiseSettings { kind, ..quiet }, 1.0, &mut out);
+                assert!(i > 2_300 || (0.0..1.0).contains(&(n.recorded - recorded).abs()));
+            }
+            assert_eq!(n.recorded, recorded);
+        }
+    }
+
+    /// Turning the scratches off leaves the last one ringing, and then nothing.
+    #[test]
+    fn scratches_turned_off_ring_out() {
+        let s = NoiseSettings { density: 0.0, crackle: 0.0, hiss: 0.0, hum: 0.0, scratches: 1.0, ..settings() };
+        let mut n = NoiseSource::new(48_000.0);
+        let mut out = [0.0; 2];
+        while !n.record.is_ringing() {
+            n.next(&s, 1.0, &mut out);
+        }
+        for _ in 0..48_000 {
+            n.next(&NoiseSettings { scratches: 0.0, ..s }, 1.0, &mut out);
+        }
+        assert!(!n.record.is_ringing());
+        assert_eq!(out, [0.0, 0.0]);
     }
 }

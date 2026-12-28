@@ -1,5 +1,5 @@
 ---
-status: accepted (Duck built)
+status: accepted (Duck and Record built)
 ---
 
 # The noises get kinds, starting with a record, and stay synthesised
@@ -11,7 +11,7 @@ The noise is still made on the fly, as [ADR 0006](0006-noise-sources-and-follow.
 | Kind | Crackle and density | Hiss | Built |
 | --- | --- | --- | --- |
 | **Original**, the default | as today, bit for bit | as today | now |
-| **Record** | dust: many tiny ticks, a few big ones, more on the dirty parts of the turn | the groove's surface noise | first |
+| **Record** | dust: many tiny ticks, a few big ones, more on the dirty parts of the turn | the groove's surface noise | now |
 | **Radio** | static crashes: lightning, in strokes | hiss in a receiver's narrow band, swelling slowly as reception fades | second |
 | **Tape** | sparse, dull ticks | tape hiss, brighter than white | third, if it earns its place |
 
@@ -40,9 +40,11 @@ One check on the balance: a very good LP's noise measures -46 dB flat and -61 dB
 
 The playback curve goes with the surface noise only. The ticks are shaped directly.
 
-At the Vinyl preset's amount, the dusty setting is about 5 dB louder than today's noise, A-weighted, and its largest ticks 10 dB higher. The prototype runs at under 1% of one core, with fixed pools of voices and no allocation.
+At the Vinyl preset's amount, the dusty setting is about 5 dB louder than today's noise, A-weighted, and its largest ticks 10 dB higher. Built in the plugin (`src/dsp/record.rs`), it measures within 1 dB of the prototype in every band, and takes 0.7% of one core at that setting and 1.6% with every knob at 100%.
 
-**Its peaks need a ceiling.** With every knob and the amount at 100%, the prototype peaks at 4.5 dB over full scale.
+Rumble and Scratches come from the same code in every kind. Turned to zero, the last scratch rings out before it stops.
+
+**Its peaks have a ceiling.** With every knob and the amount at 100%, the prototype peaked at 4.5 dB over full scale. The plugin bends anything above 0.6 so it never passes 0.9. The dusty setting stays almost entirely below that.
 
 ## How the others are made
 
@@ -140,7 +142,7 @@ The licences are what each page showed on 28 December 2026. None has been downlo
 - With Original the module costs what it does now.
 - The noise still comes after Degrade ([ADR 0003](0003-module-chain-and-fixed-latency.md)), so a dusty sampler's crackle isn't crushed with the music.
 - The Drift knob from the roadmap's step 2 moves the density, hiss and hum of every kind. It doesn't move the new knobs.
-- The Noise panel is full: Kind and three knobs need a new layout, settled on screen with screenshots.
+- The Noise panel is wider than the others in its row, which give up a little width. The window keeps its size. The kinds are buttons beside the module's switch, and a third or a fourth needs a menu there.
 
 ## Order of work
 
@@ -148,7 +150,7 @@ After the movement step has merged, each a pull request:
 
 1. Done: the owner heard the prototypes and answered the questions below.
 2. Done: **Duck,** in every kind.
-3. **Record,** with Rumble and Scratches and the new panel. Tests: Original gives the same samples as before, zero is silent, marks return after 1.8 s, peaks stay below full scale at full amount, nothing allocates, and it's the same at every block size.
+3. Done: **Record,** with Rumble and Scratches and the new panel.
 4. **Radio,** then **Tape** if it's wanted.
 
 The factory presets use the new noises in the roadmap's step 5.
