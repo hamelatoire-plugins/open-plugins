@@ -72,8 +72,9 @@ Done: whether a sample finder is worth building: not yet (ADR 0019).
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
 - [ ] Turn the window parts that plugins still copy from each other into shared components in `crates/look`, one component at a time, each with before and after screenshots.
-  - Knobs, toggles, choices and panels are there already, and the update notice is `crates/update-notice`.
-  - Start with the top bar, which 30 plugins each define. Then the level meters, the LFO view of the six modulation effects, and the row that loads a file. Compare the copies first: some share only a name.
+  - Knobs, toggles, choices and panels are there already, and the update notice is `crates/update-notice`. So are the input and output meters, the ducking meter and the dry/wet bar, in the nine windows that drew them alike: open-auto-filter, open-chorus, open-delay, open-flanger, open-lofi, open-phaser, open-reverb, open-tremolo and open-vibrato.
+  - Compared, and left in the plugins: the top bars, which hold different things (ADR 0018), and the LFO views, which mostly share only a name.
+  - Next, the level meters of open-compressor and open-multiband-compressor, which are nearly the nine's but spaced differently, then the row that loads a file. In the top bars, the few lines around the preset menu are the same in most plugins with factory presets.
   - Look at the knobs that Open Bass Pedalboard and Open Ring Modulator draw themselves, and move them to the shared one if nothing is lost.
   - A display that only one plugin uses stays in that plugin.
   - A component comes before the windows that use it are refined (next item), so each window is reworked once.
