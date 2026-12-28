@@ -49,9 +49,8 @@ Done: `identities_are_unique`, with the identity registry, now `packaging/identi
 
 The goal: this repository is the only one with code, and the release homes are archived, read-only, never deleted (ADR 0013). Each step starts with one plugin.
 
-Done: ADR 0016 accepted, with every live website in the hub's build.
+Done: the websites, all 37 live ones, served from the hub at the same addresses (ADR 0016).
 
-- [ ] Turn Pages off in the 36 release homes that still have it on, so the hub serves their websites, and compare every file before and after ([ADR 0016](adr/0016-serving-the-websites-from-the-hub.md)).
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is built. Next: the owner turns on this repository's Pages, source "GitHub Actions", and the served files are checked. Then its step 2, the new update check.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
 - [ ] Archive each release home, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
