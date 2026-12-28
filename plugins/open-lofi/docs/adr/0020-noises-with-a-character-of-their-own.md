@@ -12,8 +12,8 @@ The noise is still made on the fly, as [ADR 0006](0006-noise-sources-and-follow.
 | --- | --- | --- | --- |
 | **Original**, the default | as today, bit for bit | as today | now |
 | **Record** | dust: many tiny ticks, a few big ones, more on the dirty parts of the turn | the groove's surface noise | first |
-| **Tape** | sparse, dull ticks | tape hiss, brighter than white | second |
-| **Radio** | static crashes: bursts of ticks | hiss that fades slowly, as reception does | third |
+| **Radio** | static crashes: lightning, in strokes | hiss in a receiver's narrow band, swelling slowly as reception fades | second |
+| **Tape** | sparse, dull ticks | tape hiss, brighter than white | third, if it earns its place |
 
 **Three new knobs** work in every kind, and are 0% by default:
 
@@ -42,11 +42,49 @@ The playback curve goes with the surface noise only. The ticks are shaped direct
 
 At the Vinyl preset's amount, the dusty setting is about 5 dB louder than today's noise, A-weighted, and its largest ticks 10 dB higher. The prototype runs at under 1% of one core, with fixed pools of voices and no allocation.
 
-## How the others would be made
+**Its peaks need a ceiling.** With every knob and the amount at 100%, the prototype peaks at 4.5 dB over full scale.
 
-- **Tape hiss:** a Type I cassette is replayed with 120 and 3180 µs. Hiss is 4 dB lower at 70 µs than at 120 µs [6], so most of it is above the 1.3 kHz corner of 120 µs. White noise is lifted above 1.3 kHz, then cut near 12 kHz for a cheap deck. Measured Type I tapes have 54 to 60 dBA between signal and noise [6]; Hiss at 100% goes well past that.
-- **Radio:** static is white noise plus impulses from storms [7]. Crackle draws bursts of ticks 50 to 300 ms long, and the hiss swells over several seconds. No source gave numbers for either, so they are set by ear. American AM stations stop at 10.2 kHz, and stations are 9 or 10 kHz apart [8], so the whistle between two of them falls above what a cheap radio plays. It's left out.
-- **Hum:** the second harmonic, 100 or 120 Hz, is usually the strongest from a supply [9]. Today's hum is strongest at 50 or 60 Hz. That suits a record or a tape, and changing it would change saved projects. Radio can have its own mix.
+## How the others are made
+
+Both are prototyped too. **Guess** means no source was found: the number was picked, not measured from a real tape or radio.
+
+| Tape | Published | Guess |
+| --- | --- | --- |
+| Hiss | the replay curve's 120 and 3180 µs, so a lift above 1.3 kHz and a cut below 50 Hz; hiss 4 dB lower at 70 µs than at 120 µs [6] | the lift stops at 5 dB, where the curve alone would reach 17 dB at 10 kHz; the 12 kHz cut; each channel's level wandering by about 1 dB, 4 times a second |
+| Ticks | none found | all of it: 0.2 to 20 a second, 1 to 4 ms long, 300 to 1,500 Hz |
+| Rumble | none found | the record's, unchanged |
+
+| Radio | Published | Guess |
+| --- | --- | --- |
+| Band | the average of the AM receivers in a 2006 study: -3 dB at 2,450 Hz and -10 dB at 4,100 Hz [8], which a 12 dB per octave low-pass fits | the 150 Hz low cut |
+| Crashes | static is white noise with impulses from nearby storms [7]; most lightning flashes to the ground are 3 or 4 strokes, 40 to 50 ms apart [11] | 0.1 to 6 flashes a second; each stroke dying away in 12 ms; its rough, spiky sound; the spread of sizes |
+| Hiss | none found | swells of up to 6 dB either way, a new place every 3 s |
+| Hum | the second harmonic, 100 or 120 Hz, is usually the strongest from a supply [9] | how strong the others are |
+
+The Radio's noise is the same on both channels, as from one speaker. Its hum has a mix of its own, with 100 or 120 Hz on top. Today's is strongest at 50 or 60 Hz, which stays for the other kinds, since changing it would change saved projects. Stations are 9 or 10 kHz apart [12], so the whistle between two of them falls above what these receivers play. It's left out.
+
+The old sampler gets no kind. Its dust comes from the records it sampled, so it uses Record with Follow on.
+
+## What the prototypes measure
+
+At an amount of 70%. "Today" is the plugin's own noise at the Cassette and Old Radio presets' settings, turned down by about 6 dB to match the new noise's A-weighted level, so that the character is compared and not the volume. Today's Old Radio is measured through that preset's Tone, which it can't do without.
+
+| Noise | A-weighted | Peak | 200 Hz to 1 kHz | 1 to 4 kHz | 4 to 10 kHz | 10 to 20 kHz |
+| --- | --- | --- | --- | --- | --- | --- |
+| Record, dusty | -47 dB | -7 dBFS | -48 | -51 | -57 | -60 |
+| Tape today | -43 dB | -34 dBFS | -53 | -48 | -46 | -47 |
+| Tape, hiss only | -46 dB | -31 dBFS | -61 | -51 | -48 | -51 |
+| Tape, worn | -43 dB | -15 dBFS | -55 | -49 | -45 | -49 |
+| Radio today | -46 dB | -33 dBFS | -54 | -47 | -62 | -97 |
+| Radio, calm | -46 dB | -21 dBFS | -51 | -48 | -58 | -74 |
+| Radio, stormy | -39 dB | -7 dBFS | -44 | -41 | -51 | -67 |
+
+- **The Radio does what its sources say:** its hiss is -2.7 dB at 2,450 Hz and -9.4 dB at 4,100 Hz, and its strokes come 46 ms apart (median).
+- **The Tape's hiss is close to today's.** Under music, through the Cassette preset's Tone, and at the same level, every band of the mix is within 1 dB. What it adds is the ticks, the rumble and the wander, and those are all guesses.
+- **At 100% on every knob** the Tape peaks at -3 dBFS and the Radio at -2 dBFS.
+- Each kind runs at about 1% of one core or less.
+
+These are measurements of the prototypes, not a listening check.
 
 The old sampler gets no kind. Its dust comes from the records it sampled, so it uses Record with Follow on.
 
@@ -98,6 +136,7 @@ The licences are what each page showed on 28 December 2026. None has been downlo
 
 - **The main risk is the ticks.** The study behind most of these numbers found that clicks drawn at random from statistics sound like static, because their timbre changes all the time [1]. Tying length and pitch to size, and bringing marks back every turn, is the answer here. Only listening shows whether it's enough.
 - The rumble needs speakers that reach 60 Hz. On small ones it's mostly missing.
+- **Most of Tape's and half of Radio's numbers are guesses.** They need recordings of the real thing beside them before they're built.
 - With Original the module costs what it does now.
 - The noise still comes after Degrade ([ADR 0003](0003-module-chain-and-fixed-latency.md)), so a dusty sampler's crackle isn't crushed with the music.
 - The Drift knob from the roadmap's step 2 moves the density, hiss and hum of every kind. It doesn't move the new knobs.
@@ -107,10 +146,10 @@ The licences are what each page showed on 28 December 2026. None has been downlo
 
 After the movement step has merged, each a pull request:
 
-1. Listen to the prototype beside real records, and agree the questions below.
+1. Listen to the prototypes beside the real things, and agree the questions below.
 2. **Duck,** in every kind.
 3. **Record,** with Rumble and Scratches and the new panel. Tests: Original gives the same samples as before, zero is silent, marks return after 1.8 s, peaks stay below full scale at full amount, nothing allocates, and it's the same at every block size.
-4. **Tape,** then **Radio.**
+4. **Radio,** then **Tape** if it's wanted.
 
 The factory presets use the new noises in the roadmap's step 5.
 
@@ -118,9 +157,10 @@ The factory presets use the new noises in the roadmap's step 5.
 
 1. **Synthesise, or use recordings?** Recommended: synthesise, if the prototype's dusty record passes by ear. If only the ticks fail, use short recorded ticks.
 2. **What is wrong with the prototype by ear?** The ticks' tone and number, the rumble's level and the scratches' strength are quick to change now.
-3. **Are Record, Tape and Radio the right kinds?** Recommended: yes, in that order.
+3. **Are Record, Radio and Tape the right kinds?** Recommended: Record, then Radio. Build Tape only if its worn clip sounds better by ear than today's hiss, because it measures much the same.
 4. **May the CC0 recordings be downloaded to compare with?** Recommended: the first two and the first cassette, 43 MB, kept out of the repository.
 5. **Should the Vinyl preset change?** Its description promises rumble it doesn't have. Recommended: leave it until step 5, and give the new noises presets of their own. Changing it wouldn't touch saved projects, but would change what the name loads.
+6. **Should Radio's noise be the same on both channels?** The music stays stereo. Recommended: yes, because a cheap radio has one speaker.
 
 ## Sources
 
@@ -131,6 +171,8 @@ The factory presets use the new noises in the roadmap's step 5.
 5. [Good Resolutions](https://audiomisc.co.uk/HFN/goodresolutions/page2.html), from CBS and RCA test pressings.
 6. [Compact Cassette tape types and formulations](https://en.wikipedia.org/wiki/Compact_Cassette_tape_types_and_formulations).
 7. [Atmospheric noise](https://en.wikipedia.org/wiki/Atmospheric_noise).
-8. [AM broadcasting](https://en.wikipedia.org/wiki/AM_broadcasting).
+8. National Radio Systems Committee, [AMSTG report summary](https://www.nrscstandards.org/standards-and-guidelines/documents/references/amstg-report-summary.pdf), 2006.
 9. [Mains hum](https://en.wikipedia.org/wiki/Mains_hum).
 10. GNU's [list of licences](https://www.gnu.org/licenses/license-list.html).
+11. [Lightning](https://en.wikipedia.org/wiki/Lightning).
+12. [AM broadcasting](https://en.wikipedia.org/wiki/AM_broadcasting).
