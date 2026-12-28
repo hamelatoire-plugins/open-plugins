@@ -194,8 +194,13 @@ fn top_bar(
         at_right(ui, |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);
-            let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };
-            ui.label(RichText::new(text).color(if playing { THEME.accent } else { THEME.label }));
+            let color = if playing { THEME.accent } else { THEME.label };
+            if tempo > 0.0 {
+                ui.label(RichText::new(format!("{tempo:.1} BPM")).color(color));
+            } else {
+                // Short enough to stay on the header's one row at the smallest size.
+                ui.label(RichText::new("120 BPM (no host)").color(color)).on_hover_text("The host gives no tempo, so SYNC runs at 120 BPM");
+            }
         });
     });
 }
