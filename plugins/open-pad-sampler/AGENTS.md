@@ -15,8 +15,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 ## Where things are
 
 - `src/pad.rs`: a pad's settings as atomics (`pad_fields!`), their ranges and the velocity law (ADR 0003).
-- `src/sample.rs`: decoding WAV, AIFF and FLAC with symphonia, keeping the original bytes (ADR 0004).
-- `src/kit.rs`: the 64 pads, the sample table the audio thread copies (ADR 0005), 16 levels, the saved state and kit folders (ADR 0007).
+- `crates/samples`, at the root: decoding WAV, AIFF and FLAC with symphonia, keeping the original bytes (ADR 0004), and the sample table the audio thread copies (ADR 0005).
+- `src/kit.rs`: the 64 pads and their samples, 16 levels, the saved state and kit folders (ADR 0007).
 - `src/voice.rs`: one voice: ADSR, filter, Hermite playback, trim, reverse and the fade-out. `src/engine.rs`: voice allocation, choke, stealing, buses (ADR 0006, ADR 0009).
 - `src/chop.rs`: slicing (ADR 0008). `src/lib.rs`: parameters, MIDI and the audio layouts. `src/editor.rs`: the window; samples load from file dialogs (ADR 0014).
 - `src/presets.rs`: the factory pad presets. `src/user_presets.rs`: user presets as JSON files and the menu (ADR 0015), a version of this plugin's own, not the family's shared copy. A preset never changes a pad's note, trim or output.
@@ -26,6 +26,6 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Rules the code depends on
 
-- **Real-time safe `process`:** allocate nothing and never wait for a lock on the audio thread. Samples are decoded elsewhere and handed over through `Kit::sync`; a sample taken off a pad stays on the kit's retired list until nobody else holds it, so the audio thread never frees one (ADR 0005).
+- **Real-time safe `process`:** allocate nothing and never wait for a lock on the audio thread. Samples are decoded elsewhere and handed over through `Kit::sync`; a sample taken off a pad stays on the table's retired list until nobody else holds it, so the audio thread never frees one (ADR 0005).
 - **Choke and steal fade out:** a voice never stops dead while it's sounding (`a_choke_group_cuts_the_others_smoothly`, `steals_the_oldest_voice_with_a_fade`).
 - **Saved identities are permanent:** hosts and projects save the parameter `#[id]`s, the `kit` persist key and the field names of `PadValues`, `SavedKit` and `SavedSample`, the user presets' `format` and file layout (ADR 0015), the enum variant names serde writes (`PlayMode`, `FilterMode`, `LevelsMode`), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0013), the installer's `AppId` (ADR 0012), the macOS package identifier (ADR 0016) and the Linux package name (ADR 0017). A new saved field needs a serde default.

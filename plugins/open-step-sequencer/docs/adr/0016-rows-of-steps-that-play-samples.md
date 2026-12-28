@@ -16,7 +16,7 @@ Open Step Sequencer gets up to 16 rows of steps, each playing a sample of its ow
 
 *A mock-up, not a screenshot. It shows what goes where; sizes and colours are settled when it's built.*
 
-The design is agreed and none of it is built. Building it amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): the plugin is still a MIDI effect in every format, but its stereo output is no longer always silent, and "a built-in sound" is no longer turned down. Until then ADR 0006 stands.
+The design is agreed. Only step 1 of the [order of work](#order-of-work) is built, which changes nothing here. Building it amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): the plugin is still a MIDI effect in every format, but its stereo output is no longer always silent, and "a built-in sound" is no longer turned down. Until then ADR 0006 stands.
 
 ## Words used here
 
@@ -116,7 +116,7 @@ Decoded audio takes more memory than the files: twice the size of a 16-bit stere
 
 **Loading and playback become shared crates (root [ADR 0005](../../../../docs/adr/0005-shared-crates-instead-of-copied-files.md)), in two steps.** Copying them is what that ADR exists to stop.
 
-1. **`crates/samples`:** decoding a file (`sample.rs`), and handing samples to the audio thread without locking or freeing memory there: the table, its generation counter and the retired list, now in `kit.rs`.
+1. **`crates/samples` (built):** decoding a file (`Sample`), and handing samples to the audio thread without locking or freeing memory there (`Table`): the slots, a generation counter and the retired list.
 2. **`crates/sample-voice`:** one playing sample (`voice.rs`): pitch, envelope, filter and the short fades. It takes `PadValues` today, whose field names are saved in kits, and would take a plain settings struct instead.
 
 These stay in each plugin: what is saved and its field names, since a shared crate holds no saved identity; which voice plays a hit; and the file dialogs. The sequencer needs only a small voice list, 32 voices for 16 rows, so that a row can start a hit while its last one fades.
@@ -146,7 +146,7 @@ Like the patterns, the rows' steps are atomics that the window writes and the au
 
 Each step is one pull request, and each passes the plugin's tests, including the conformance test. Nothing from steps 3 to 5 is released before step 6, because a release makes the saved format permanent.
 
-1. **`crates/samples`, used by Open Pad Sampler.** Tested by the pad sampler's own tests, a `*_never_allocates` test in the crate, and a kit saved before the change that loads the same after it.
+1. **Done: `crates/samples`, used by Open Pad Sampler.** Tested by the pad sampler's own tests, a `*_never_allocates` test in the crate, and a kit saved before the change that loads the same after it.
 2. **`crates/sample-voice`, used by Open Pad Sampler.** Tested by rendering the same notes before and after and comparing every sample, at several pitches, filters and sample rates. Then a listening check with real drum hits and loops.
 3. **The rows and their saved format:** the `rows` key, the 32 MB limit and `filter_state`, with nothing playing them yet. Tested with a session saved by v0.3.0, which must restore the same patterns and parameters, and be able to replace one that has rows.
 4. **The rows' timing and MIDI.** Tested for: the exact sample of each hit at several tempos, rates and block sizes; rows of different lengths; no hanging notes; and the note line's MIDI staying the same with and without rows.

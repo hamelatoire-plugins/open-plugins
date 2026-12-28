@@ -4,9 +4,9 @@ status: accepted (built)
 
 # Samples reach the audio thread through a copied table and a retired list
 
-Decoding allocates and takes milliseconds, so it happens on the editor's or the host's thread. A decoded `Sample` is an `Arc` placed in the kit's table of 64 slots (`Kit::set_samples`), which bumps a generation counter. The audio thread keeps its own copy of the table. When it sees a new generation it tries the lock (`try_lock`, never waiting) and copies the `Arc`s that changed. Voices hold their own `Arc`.
+Decoding allocates and takes milliseconds, so it happens on the editor's or the host's thread. A decoded `Sample` is an `Arc` placed in the kit's table of 64 slots (`Kit::set_samples`, and `Table` in the root `crates/samples`), which bumps a generation counter. The audio thread keeps its own copy of the table. When it sees a new generation it tries the lock (`try_lock`, never waiting) and copies the `Arc`s that changed. Voices hold their own `Arc`.
 
-The danger is dropping the last reference on the audio thread, which frees memory there. So a sample taken off a pad goes onto the kit's **retired** list first, and `Kit::collect` (called by the editor every frame and after every change) drops those nobody else holds. While the audio thread's table or a voice still has it, the count stays above one and it's kept.
+The danger is dropping the last reference on the audio thread, which frees memory there. So a sample taken off a pad goes onto the table's **retired** list first, once however many pads it was on, and `Kit::collect` (called by the editor every frame and after every change) drops those nobody else holds. While the audio thread's table or a voice still has it, the count stays above one and it's kept.
 
 ## Considered Options
 

@@ -3,8 +3,8 @@
 
 use crate::kit::Kit;
 use crate::pad::{PadValues, AUX_OUTPUTS, PADS};
-use crate::sample::Sample;
 use crate::voice::{Trigger, Voice};
+use samples::Sample;
 use std::sync::Arc;
 
 /// The most voices the Voices setting allows.

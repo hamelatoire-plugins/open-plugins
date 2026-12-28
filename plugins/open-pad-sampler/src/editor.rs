@@ -2,7 +2,6 @@ use crate::chop;
 use crate::kit::{LevelsMode, LevelsValues};
 use crate::pad::{note_name, pad_name, FilterMode, PadValues, PlayMode, AUX_OUTPUTS, BANKS, BANK_PADS, CHOKE_GROUPS, PADS};
 use crate::presets::PRESETS;
-use crate::sample::{Sample, EXTENSIONS};
 use crate::user_presets::{Choice, PresetMenu};
 use crate::{PadSamplerParams, Shared};
 use egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Role, Sense, Stroke, StrokeKind, Vec2, WidgetInfo};
@@ -13,6 +12,7 @@ use nice_plug_egui::widgets::ParamSlider;
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
+use samples::{Sample, EXTENSIONS};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
