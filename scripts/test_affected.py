@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import affected as module
-from affected import affected, needs_mac, packages_from_metadata, split
+from affected import affected, named, needs_mac, packages_from_metadata, split
 
 
 def metadata(*packages):
@@ -213,6 +213,28 @@ class Compared(unittest.TestCase):
         def versions(path):
             raise ValueError(f"no {path}")
         self.assertTrue(affected(PACKAGES, ["Cargo.lock"], versions)[0])
+
+
+class Named(unittest.TestCase):
+    """The plugins a manual run makes installers of."""
+
+    def setUp(self):
+        packaged = patch.object(module, "packaged_here", lambda directory: directory != "plugins/open-chorus")
+        packaged.start()
+        self.addCleanup(packaged.stop)
+
+    def test_a_plugin_is_named_by_its_repository_or_its_crate(self):
+        self.assertEqual(named(PACKAGES, "open-compressor"), {"compressor"})
+        self.assertEqual(named(PACKAGES, "compressor, open-guitar-tuner  open-compressor"), {"compressor", "tuner"})
+
+    def test_a_name_that_isnt_a_plugin_is_refused(self):
+        for text in ["open-nothing", "open-compressor open-nothing", "presets", "xtask", "--all", "", " , "]:
+            with self.subTest(text), self.assertRaises(ValueError):
+                named(PACKAGES, text)
+
+    def test_a_plugin_with_no_installers_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "chorus"):
+            named(PACKAGES, "open-compressor open-chorus")
 
 
 if __name__ == "__main__":
