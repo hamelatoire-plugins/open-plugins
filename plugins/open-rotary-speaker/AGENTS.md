@@ -26,4 +26,4 @@ The tests check levels, speeds and stability, not the sound: listen to a change 
 - The lows below the crossover are never delayed; the bass stays solid.
 - Mix 0 is a bit-exact bypass, and nothing adds latency.
 - Parameter ids, enum ids, the CLAP and VST3 ids, and the identities in `packaging.toml` are permanent from the first release: never change them.
-- A new control goes into `Settings`, the engine, `RotaryParams` and `defaults_match_the_engine_defaults`.
+- A new control goes into `Settings`, the engine, `RotaryParams` and `defaults_match_the_engine_defaults`. If it's a knob, it's read through its smoother in `next_settings` and added to `turning_a_knob_glides_instead_of_clicking`.
