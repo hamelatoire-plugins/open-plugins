@@ -1,0 +1,138 @@
+name: Update files
+
+# Serves the files that say which release of each plugin is the newest, as this repository's GitHub
+# Pages (ADR 0020): https://hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json.
+# scripts/update_files.py makes them from the releases and checks them. A build that fails a check
+# deploys nothing, so the old files stay.
+# - build.yml starts it after its release jobs.
+# - A release edited by hand, such as one marked as a pre-release to withdraw it, starts it again on main.
+# - Once a day, for a release made in a plugin's own repository.
+# - A pull request that changes the script or this file only builds.
+# - By hand. `allow` names plugins that may lose their file or go down a version:
+#   gh workflow run updates.yml -f allow="open-gate"
+# Nothing is deployed until this repository's Pages source is "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      # RELEASED is in it.
+      - scripts/update_files.py
+      - .github/workflows/updates.yml
+  pull_request:
+    paths: *paths
+  release:
+    types: [published, unpublished, edited, deleted, prereleased, released]
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+    inputs:
+      allow:
+        description: Plugins that may lose their file or go down a version, such as "open-gate". Usually empty.
+        type: string
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+# One deployment at a time. GitHub drops all but the newest waiting run, which reads the releases
+# itself and so has what the dropped ones would have.
+concurrency:
+  group: updates-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'release' && github.run_id || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  # A release's run is on its tag, and Pages deploys only from main.
+  restart:
+    name: Start again on main
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run updates.yml -R "$GITHUB_REPOSITORY" --ref main
+
+  build:
+    name: Build and check
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      deploy: ${{ steps.source.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name != 'pull_request' && 'main' || '' }}
+          persist-credentials: false
+
+      - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW: ${{ inputs.allow }}
+        run: scripts/update_files.py build updates --allow="$ALLOW"
+
+      - id: source
+        name: Check that Pages takes its files from here
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source=none
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" == true ]]; then
+            source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          fi
+          if [[ "$source" == workflow ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deployed: the Pages source of this repository isn't GitHub Actions yet (ADR 0020)"
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: updates
+
+  deploy:
+    name: Deploy
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  check:
+    name: Check the addresses
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+
+      - name: Wait until every file is served as built
+        run: |
+          mkdir updates
+          tar -xf artifact.tar -C updates
+          scripts/update_files.py check updates

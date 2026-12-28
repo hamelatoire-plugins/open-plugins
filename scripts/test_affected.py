@@ -50,6 +50,7 @@ class Affected(unittest.TestCase):
         self.check(["README.md", "docs/adr/0001-x.md", "plugins/open-chorus/site/index.html",
                     "plugins/open-chorus/docs/screenshots/a.png", "plugins/open-chorus/AGENTS.md",
                     ".github/workflows/pages.yml", ".github/workflows/auto-author-assign.yml",
+                    ".github/workflows/updates.yml",
                     "plugins/.gitkeep"], False, [])
 
     def test_the_linters_affect_nothing(self):
@@ -57,7 +58,7 @@ class Affected(unittest.TestCase):
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])
 
     def test_scripts_no_build_runs_affect_nothing(self):
-        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
+        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/update_files.py", "scripts/publish_release.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
                     "scripts/wire_manifest.py", "scripts/retire_home.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
 
