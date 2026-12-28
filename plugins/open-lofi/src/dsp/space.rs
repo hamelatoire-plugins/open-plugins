@@ -7,6 +7,7 @@
 //! but a mono input still gives a centred room. It's added on top of the signal.
 
 use super::delay::{flush, HighPass, OnePoleLowPass};
+use super::movement::move_octaves;
 
 pub const MAX_CHANNELS: usize = 2;
 pub const MIN_DECAY_S: f32 = 0.2;
@@ -20,6 +21,10 @@ const DIFFUSION: f32 = 0.6;
 const INPUT_HIGH_PASS_HZ: f32 = 180.0;
 /// Brings the room's level near the input's.
 const OUTPUT_GAIN: f32 = 0.6;
+/// How far drift moves the room at full, either way: its level, its decay with it, and its tone.
+pub const DRIFT_LEVEL_DB: f32 = 4.0;
+pub const DRIFT_DECAY_OCTAVES: f32 = 0.8;
+pub const DRIFT_TONE_OCTAVES: f32 = 1.0;
 
 /// The module's settings, already smoothed and scaled by the macro.
 #[derive(Debug, Clone, Copy, Default)]
@@ -28,6 +33,26 @@ pub struct SpaceSettings {
     pub amount: f32,
     pub decay_s: f32,
     pub tone_hz: f32,
+    /// 0 to 1: how far the module's settings wander, see `drifted`.
+    pub drift: f32,
+}
+
+impl SpaceSettings {
+    /// The settings with the room moved to where `wander` (each -1 to 1) has it, within the knobs'
+    /// ranges: its size, which is its level and decay together, and its tone (ADR 0019).
+    #[inline]
+    pub fn drifted(&self, [size, tone]: [f32; 2]) -> Self {
+        if self.drift <= 0.0 {
+            return *self;
+        }
+        let gain = 10f32.powf(self.drift * size * DRIFT_LEVEL_DB / 20.0);
+        Self {
+            amount: (self.amount * gain).clamp(0.0, 1.0),
+            decay_s: move_octaves(self.decay_s, self.drift * size * DRIFT_DECAY_OCTAVES, MIN_DECAY_S, MAX_DECAY_S),
+            tone_hz: move_octaves(self.tone_hz, self.drift * tone * DRIFT_TONE_OCTAVES, MIN_TONE_HZ, MAX_TONE_HZ),
+            ..*self
+        }
+    }
 }
 
 /// A plain circular buffer read at a whole delay.
@@ -180,7 +205,7 @@ mod tests {
     fn the_tail_decays_and_stays_finite() {
         let sr = 48_000.0;
         let mut room = Space::new(sr);
-        let s = SpaceSettings { amount: 1.0, decay_s: MAX_DECAY_S, tone_hz: MAX_TONE_HZ };
+        let s = SpaceSettings { amount: 1.0, decay_s: MAX_DECAY_S, tone_hz: MAX_TONE_HZ, drift: 0.0 };
         let mut out = [0.0; 2];
         let mut early: f32 = 0.0;
         room.process(&s, &[1.0, 1.0], &mut out);

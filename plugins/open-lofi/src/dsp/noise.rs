@@ -10,6 +10,7 @@
 //! the music and sinks away in the gaps, the way a noisy channel only shows while it plays.
 
 use super::delay::{flush, OnePoleLowPass};
+use super::movement::move_octaves;
 use crusher::quantize::Noise;
 use std::f64::consts::TAU;
 
@@ -37,6 +38,10 @@ const FOLLOW_RELEASE_S: f32 = 0.25;
 const FOLLOW_FULL: f32 = 0.25;
 /// How long the follow switch takes to fade.
 const FOLLOW_FADE_S: f32 = 0.05;
+/// How far drift moves the knobs at full, either way. Both are squared on their way to the sound, so
+/// this is about four times as many clicks or a quarter, and 6 dB of hiss and hum.
+pub const DRIFT_DENSITY_OCTAVES: f32 = 1.0;
+pub const DRIFT_LEVEL_OCTAVES: f32 = 0.5;
 
 /// The mains frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -68,6 +73,25 @@ pub struct NoiseSettings {
     pub hum: f32,
     pub mains: Mains,
     pub follow: bool,
+    /// 0 to 1: how far the module's settings wander, see `drifted`.
+    pub drift: f32,
+}
+
+impl NoiseSettings {
+    /// The settings with the density, the hiss and the hum moved to where `wander` (each -1 to 1) has
+    /// them, within the knobs' ranges (ADR 0019). What's at zero stays silent.
+    #[inline]
+    pub fn drifted(&self, [density, hiss, hum]: [f32; 3]) -> Self {
+        if self.drift <= 0.0 {
+            return *self;
+        }
+        Self {
+            density: move_octaves(self.density, self.drift * density * DRIFT_DENSITY_OCTAVES, 0.0, 1.0),
+            hiss: move_octaves(self.hiss, self.drift * hiss * DRIFT_LEVEL_OCTAVES, 0.0, 1.0),
+            hum: move_octaves(self.hum, self.drift * hum * DRIFT_LEVEL_OCTAVES, 0.0, 1.0),
+            ..*self
+        }
+    }
 }
 
 /// One channel's crackle: clicks and pops.
@@ -204,7 +228,7 @@ mod tests {
     use super::*;
 
     fn settings() -> NoiseSettings {
-        NoiseSettings { amount: 1.0, density: 0.5, crackle: 1.0, hiss: 1.0, hum: 1.0, mains: Mains::Hz50, follow: false }
+        NoiseSettings { amount: 1.0, density: 0.5, crackle: 1.0, hiss: 1.0, hum: 1.0, mains: Mains::Hz50, follow: false, drift: 0.0 }
     }
 
     #[test]

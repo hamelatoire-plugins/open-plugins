@@ -10,6 +10,8 @@ use super::oversampling::{Factor, Oversampler};
 
 pub const MAX_CHANNELS: usize = 2;
 pub const MAX_DRIVE_DB: f32 = 24.0;
+/// How far drift moves the drive at full, either way.
+pub const DRIFT_DRIVE_DB: f32 = 9.0;
 
 /// The tape curve: the gentlest knee, which starts compressing early and never quite
 /// flattens. Unity slope at 0.
@@ -24,6 +26,20 @@ pub struct SaturateSettings {
     /// 0 to 1: how much of the shaped signal.
     pub amount: f32,
     pub drive_db: f32,
+    /// 0 to 1: how far the module's settings wander, see `drifted`.
+    pub drift: f32,
+}
+
+impl SaturateSettings {
+    /// The settings with the drive moved to where `wander` (-1 to 1) has it, within the knob's range
+    /// (ADR 0019).
+    #[inline]
+    pub fn drifted(&self, [drive]: [f32; 1]) -> Self {
+        if self.drift <= 0.0 {
+            return *self;
+        }
+        Self { drive_db: (self.drive_db + self.drift * drive * DRIFT_DRIVE_DB).clamp(0.0, MAX_DRIVE_DB), ..*self }
+    }
 }
 
 /// The shaped sample at `drive` (a gain), level-compensated.
@@ -103,7 +119,7 @@ mod tests {
     #[test]
     fn zero_amount_is_the_oversampler_round_trip() {
         let mut sat = Saturate::new(Factor::X1);
-        let s = SaturateSettings { amount: 0.0, drive_db: 24.0 };
+        let s = SaturateSettings { amount: 0.0, drive_db: 24.0, drift: 0.0 };
         for i in 0..100 {
             let x = (i as f32 * 0.1).sin();
             let mut f = [x, -x];
