@@ -36,7 +36,7 @@ Accepting this amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): th
 - **Stopping silences the samples** with a 4 ms fade, and so do bypass and a reset. After a loop, a jump or a change of pattern, what is sounding rings on, so a cymbal isn't cut at every loop.
 - **The keyboard doesn't move the rows.** MIDI transpose, Root and Scale are for the note line.
 
-A pattern can use the note line, the rows or both. The window switches between them, and the switch changes only what is shown.
+**The note line stays, and plays along with the rows.** The owner chose this too, on the same day. A pattern can use either or both, so one plugin can play a beat and a bass line. The window switches between them, and the switch changes only what is shown.
 
 ### Considered Options
 
@@ -158,11 +158,10 @@ Step 6 deletes the roadmap item and marks this ADR `accepted (built)`.
 
 ## Questions for the owner
 
-1. **Should the note line stay and play along with the rows?** Recommended: yes. Existing sessions need it, and it gives one plugin a beat and a bass line.
-2. **Should the rows send MIDI from the start?** Recommended: yes, on channel 10. It is what makes them useful in Logic.
-3. **Is Open Pad Sampler enough for samples in Logic, or should there be a second Audio Unit?** Recommended: Open Pad Sampler for now. A second one can be added at any time, but never taken back.
-4. **Is 32 MB of files per instance enough?** Recommended: yes. It can be raised later, but not lowered without refusing files that used to load.
-5. **Should a drum kit come with the plugin?** Recommended: not in the first version. It would need sounds with a GPL-compatible licence, and make the plugin bigger.
+1. **Should the rows send MIDI from the start?** Recommended: yes, on channel 10. It is what makes them useful in Logic.
+2. **Is Open Pad Sampler enough for samples in Logic, or should there be a second Audio Unit?** Recommended: Open Pad Sampler for now. A second one can be added at any time, but never taken back.
+3. **Is 32 MB of files per instance enough?** Recommended: yes. It can be raised later, but not lowered without refusing files that used to load.
+4. **Should a drum kit come with the plugin?** Recommended: not in the first version. It would need sounds with a GPL-compatible licence, and make the plugin bigger.
 
 ## Consequences
 
