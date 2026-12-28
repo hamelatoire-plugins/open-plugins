@@ -74,7 +74,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019).
 - [ ] Turn the window parts that plugins still copy from each other into shared components in `crates/look`, one component at a time, each with before and after screenshots.
   - Knobs, toggles, choices and panels are there already, and the update notice is `crates/update-notice`. So are the input and output meters, the ducking meter and the dry/wet bar, in the eleven windows that drew them alike: open-auto-filter, open-chorus, open-compressor, open-delay, open-flanger, open-lofi, open-multiband-compressor, open-phaser, open-reverb, open-tremolo and open-vibrato.
   - Compared, and left in the plugins: the top bars, which hold different things (ADR 0018), and the LFO views, which mostly share only a name.
-  - Next, the row that loads a file. In the top bars, the few lines around the preset menu are the same in most plugins with factory presets.
+  - The row that loads a file is there too, for open-ir-loader, open-convolution-reverb and open-nam-player. The dialog and the stepping through a folder behind it are `crates/file-picker`, which open-bass-pedalboard uses as well, and open-pad-sampler for the stepping.
+  - Next, in the top bars, the few lines around the preset menu, which are the same in most plugins with factory presets.
   - Look at the knobs that Open Bass Pedalboard and Open Ring Modulator draw themselves, and move them to the shared one if nothing is lost.
   - A display that only one plugin uses stays in that plugin.
   - A component comes before the windows that use it are refined (next item), so each window is reworked once.

@@ -23,6 +23,7 @@ use crate::{
 use convolution::ir::response_frequency;
 use crusher::quantize::{quantize, QuantizeMode};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as Path, Stroke, StrokeKind, Vec2};
+use file_picker::{neighbour, Dialog, FilePicker};
 use look::{mix, set, turn_with_keys, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
@@ -30,9 +31,8 @@ use nice_plug_egui::{
 };
 use pedal_blocks::Coeffs;
 use std::f32::consts::{PI, TAU};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
 
@@ -133,10 +133,10 @@ enum FileKind {
 }
 
 impl FileKind {
-    fn extensions(self) -> &'static [&'static str] {
+    fn dialog(self) -> Dialog {
         match self {
-            FileKind::Model => &["nam"],
-            FileKind::Ir => &["wav"],
+            FileKind::Model => Dialog { title: "Load a NAM model", filter: "NAM models", extensions: &["nam"] },
+            FileKind::Ir => Dialog { title: "Load a cabinet IR", filter: "WAV impulse responses", extensions: &["wav"] },
         }
     }
 }
@@ -146,14 +146,12 @@ impl FileKind {
 struct Files {
     loader: Arc<Loader>,
     executor: AsyncExecutor<OpenBassPedalboard>,
-    dialog_open: Arc<AtomicBool>,
-    /// A file the dialog picked, for the next frame to load.
-    picked: Arc<Mutex<Option<(FileKind, PathBuf)>>>,
+    picker: FilePicker<FileKind>,
 }
 
 impl Files {
     fn new(loader: Arc<Loader>, executor: AsyncExecutor<OpenBassPedalboard>) -> Self {
-        Self { loader, executor, dialog_open: Arc::new(AtomicBool::new(false)), picked: Arc::new(Mutex::new(None)) }
+        Self { loader, executor, picker: FilePicker::default() }
     }
 
     fn path(&self, kind: FileKind) -> String {
@@ -181,61 +179,21 @@ impl Files {
 
     /// Loads what the dialog picked, if anything. Once a frame.
     fn poll(&self) {
-        let picked = self.picked.lock().ok().and_then(|mut p| p.take());
-        if let Some((kind, path)) = picked {
+        if let Some((kind, path)) = self.picker.take() {
             self.load(kind, path.to_string_lossy().into_owned());
         }
     }
 
-    /// Opens the file dialog. It blocks, so on Windows and Linux it runs on its own thread and
-    /// the host stays responsive; macOS only allows dialogs on the main thread.
     fn open_dialog(&self, kind: FileKind) {
-        if self.dialog_open.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let current = self.path(kind);
-        let folder = std::path::Path::new(&current).parent().filter(|p| p.is_dir()).map(std::path::Path::to_owned);
-        let picked = self.picked.clone();
-        let open = self.dialog_open.clone();
-        let pick = move || {
-            let (title, filter) = match kind {
-                FileKind::Model => ("Load a NAM model", "NAM models"),
-                FileKind::Ir => ("Load a cabinet IR", "WAV impulse responses"),
-            };
-            let mut dialog = rfd::FileDialog::new().set_title(title).add_filter(filter, kind.extensions());
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
-            }
-            if let Some(path) = dialog.pick_file() {
-                if let Ok(mut p) = picked.lock() {
-                    *p = Some((kind, path));
-                }
-            }
-            open.store(false, Ordering::Release);
-        };
-        if cfg!(target_os = "macos") {
-            pick();
-        } else {
-            std::thread::spawn(pick);
-        }
+        self.picker.open(kind, kind.dialog(), &self.path(kind));
     }
 
     /// Loads the previous or next file of the same kind in the same folder, wrapping around, so
     /// a folder of captures can be tried one after another.
     fn step(&self, kind: FileKind, direction: isize) {
-        let current = PathBuf::from(self.path(kind));
-        let Some(folder) = current.parent() else { return };
-        let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| kind.extensions().iter().any(|x| x.eq_ignore_ascii_case(e))))
-            .collect();
-        files.sort();
-        if files.is_empty() {
-            return;
+        if let Some(path) = neighbour(std::path::Path::new(&self.path(kind)), kind.dialog().extensions, direction) {
+            self.load(kind, path.to_string_lossy().into_owned());
         }
-        let at = files.iter().position(|p| *p == current).map_or(0, |i| (i as isize + direction).rem_euclid(files.len() as isize) as usize);
-        self.load(kind, files[at].to_string_lossy().into_owned());
     }
 }
 
