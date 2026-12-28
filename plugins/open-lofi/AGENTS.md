@@ -16,7 +16,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `src/dsp/`: the processing, free of nice-plug's plugin API.
   - `engine.rs`: the chain, the module fades, the dry delay and the latency (ADR 0003).
-  - `wobble.rs` (ADR 0005), `saturate.rs` (ADR 0008), `wear.rs` (ADR 0018), `degrade.rs` (ADR 0007), `noise.rs` (ADR 0006), `tone.rs` and `space.rs` (ADR 0009): one module each.
+  - `wobble.rs` (ADR 0005), `saturate.rs` (ADR 0008), `wear.rs` (ADR 0018), `degrade.rs` (ADR 0007), `noise.rs` (ADR 0006, ADR 0020), `tone.rs` and `space.rs` (ADR 0009): one module each.
   - `movement.rs`: the random movement behind the Drift knobs of Saturate, Degrade, Noise, Tone and Space (ADR 0019). How far it moves each setting is in the `drifted` function of the module's settings.
   - `delay.rs` (Open Chorus's Hermite delay line, plus a whole-sample delay), `oversampling.rs` (Open Saturator's), `filters.rs` (state-variable cuts and the tilt).
   - Degrade's quantizer and the noise source are `crates/crusher`, at the root, shared with Open Bitcrusher (ADR 0007).
