@@ -4,7 +4,7 @@ status: accepted
 
 # Releases are published here, and one address per plugin says which is newest
 
-This is the design of the two release items in stage 6 of the [roadmap](../roadmap.md), steps 2 and 3 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Step 1 of the [order of work](#order-of-work) is built. It starts serving the files once the owner turns this repository's Pages on. The rest isn't built.
+This is the design of the two release items in stage 6 of the [roadmap](../roadmap.md), steps 2 and 3 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Step 1 of the [order of work](#order-of-work) is built. The files have been served since 28 December 2026. Step 2, the new check, is built too, but no plugin is released with it yet. The rest isn't built.
 
 - **Releases:** each plugin's releases are published in this repository, tagged `<repo>/vX.Y.Z`, with the same asset names as now.
 - **The newest one:** `https://hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json` says which release is a plugin's newest. This repository's own GitHub Pages serves it.
@@ -22,7 +22,7 @@ This is the design of the two release items in stage 6 of the [roadmap](../roadm
 | Accepted | No change | Served by the hub, reading the same file |
 | Turned down | No change | They stay in the release homes and read the same file. Each needs its new `download.js` and links before its home is archived, because it can't be edited after that |
 
-- **This repository is never archived**, and its workflow can publish its own Pages with no App and no second repository. Its Pages is off today.
+- **This repository is never archived**, and its workflow can publish its own Pages with no App and no second repository. Its Pages has been on since 28 December 2026.
 - **The two websites can't break each other.** A bad build of the hub leaves update checks working.
 - **The hub is a spare.** If this repository's Pages ever has to go, a folder named `open-plugins` in the hub can serve the same addresses, by the rule ADR 0016 observed.
 - **Every plugin's site can read it.** They share one origin, `hamelatoire-plugins.github.io`, and Pages also sends `access-control-allow-origin: *` (observed).
@@ -73,10 +73,13 @@ One change in `crates/update-notice`, which every plugin with a notice uses ([AD
   - `https://github.com/hamelatoire-plugins/<repo>/releases/tag/v<version>`
 
   Any other address means no notice. The second one lets us send copies back to the release home by changing the file alone.
-- **Why whole:** today it only checks how the address starts. `https://github.com/hamelatoire-plugins/open-gate/../../atom/atom` passes that check, and opened another project's page (observed).
+- **Why whole:** the old check looks only at how the address starts. `https://github.com/hamelatoire-plugins/open-gate/../../atom/atom` passes it, and opened another project's page (observed).
 - **It refuses anything but HTTPS,** redirects included (`https_only` in ureq 3.6, off by default).
 - **It still never downloads or installs anything.** It opens the release page. What it sends doesn't change, so its note stays true: GitHub serves Pages and [logs the visitor's IP address](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection).
 - **`update.json` keeps its place and its shape.** Old and new copies share it. An old copy that finds `found` without its `tag` or `url` can't read the file, and falls back to the check being off. So both stay, with `tag` as `vX.Y.Z`, which is also what "Skip this version" compares. An address read from the file gets the same check.
+- **A missing or bad file, no network and a server that doesn't answer** are all quiet: no notice, or the last one found. The request has 5 seconds in a thread of its own, and the window never waits for it.
+
+**No plugin is released with the new check while this repository's Pages is off.** Its file would be a 404, so a copy with the new check would hear of no release, and nothing would tell the user. Such copies start working by themselves once the file is there. Pages went on, serving all 36 files, on 28 December 2026.
 
 ## Copies that only know the old address
 
@@ -153,8 +156,8 @@ Each step is one small pull request, or one for each batch of plugins.
 
 | | Step | Check | To undo it |
 |---|---|---|---|
-| 1, built | `update_files.py`, its tests and `updates.yml`, with every plugin at `home`. The owner turns on this repository's Pages, source "GitHub Actions". | Every file matches its release home's latest release. Nothing reads them yet. | Turn Pages off |
-| 2 | The new check in `crates/update-notice`. **Open De-Esser is released with it first,** and no other plugin until it's checked. | A build stamped with an older version shows the notice and opens the right page. An installed v0.7.1 is offered the release. | Revert, and release Open De-Esser again. Copies that have the new check keep working, because the file stays |
+| 1, done | `update_files.py`, its tests and `updates.yml`, with every plugin at `home`. The owner turns on this repository's Pages, source "GitHub Actions". | Every file matches its release home's latest release. Nothing reads them yet. | Turn Pages off |
+| 2, built, not released | The new check in `crates/update-notice`. **Open De-Esser is released with it first,** and no other plugin until it's checked. | A build stamped with an older version shows the notice and opens the right page. An installed v0.7.1 is offered the release. | Revert, and release Open De-Esser again. Copies that have the new check keep working, because the file stays |
 | 3 | The release job can publish here too. Open De-Esser goes to `both`, for its next release. | Both releases have the same files. The notice opens the page here. Running the job again changes nothing. A trial withdrawal, and back. | Set it back to `home`. The file points to the release home again |
 | 4 | Open De-Esser's site reads the file, then the others in batches. | Every download button, with and without JavaScript | Revert |
 | 5 | The bundle and the hub's bot read the files. | Before the switch, the new way gives the same `manifest.json` as the old | Revert |
