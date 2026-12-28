@@ -3,18 +3,16 @@
 A compressor in the style of a stock DAW compressor, in VST3 and CLAP formats (plus Audio Unit
 and AUv3 on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="Open Compressor's simple view compressing a drum loop: the transfer curve with a 4:1 soft knee and the level dot on it, four seconds of gain reduction under the input level, input, gain reduction and output meters, and one row of knobs (threshold, ratio, attack, release, makeup, mix) with the auto release and auto makeup switches" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Compressor on a drum loop with the Drum Bus Glue preset: the transfer curve with the level dot on it, four seconds of gain reduction over the input level, and input, gain reduction and output meters. Under them, a row of knobs from threshold to mix with AUTO switches beside release and makeup, then a slim row with the detector and the sidechain" width="760">
 
-- **Simple and advanced views.** The simple view shows the six knobs most mixes need. The
-  advanced view adds knee, detection, stereo link, lookahead and the sidechain. Hidden controls
-  keep working, and the simple view names any that are changed, so nothing shapes the sound
-  out of sight. The view is saved with the session.
+The picture shows the next release, which has every control in one window. The last one has a simple
+and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
-<img src="docs/screenshots/advanced.png" alt="Open Compressor's advanced view: two rows of knobs adding knee, stereo link, lookahead and the sidechain filter, and the detection, auto and sidechain switches" width="760">
-
-- **Factory presets** in the header, in both views: Vocal Leveler, Drum Bus Glue, Punchy Snare,
+- **Every control in one window:** the curve, the timing and the level in one row, and what the
+  compressor listens to in a slimmer one under it.
+- **Factory presets** in the header: Vocal Leveler, Drum Bus Glue, Punchy Snare,
   Parallel Smash, Bass Control, Gentle Master and Peak Catcher. A preset sets every control
-  except the external sidechain and SC listen, goes through the host so it can be undone, and
+  except the external sidechain and Listen, goes through the host so it can be undone, and
   the menu shows "Custom" once you move a knob.
 - **User presets** in the same menu: Save the current settings under a name, load them later
   and delete them. They're JSON files in `Documents\Hamelatoire\Open Compressor\Presets` on
@@ -30,7 +28,7 @@ and AUv3 on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAu
 - **Mix** of the compressed sound with the dry one, for parallel compression.
 - **Stereo link** from 0 % (each side on its own) to 100 % (the same gain reduction on both).
 - An **external sidechain** input (route a track to it in your host), with a **sidechain
-  high-pass filter** from 20 Hz to 1 kHz and **SC listen** to hear it.
+  high-pass filter** from 20 Hz to 1 kHz and **Listen** to hear it.
 - **Lookahead** up to 10 ms, reported to the host as latency. A new value takes effect when the host
   restarts the plugin, which it is asked to do ([ADR 0017](docs/adr/0017-latency-changes-only-in-activate.md)).
 - An **update notice**, off until you turn it on in the Updates menu
