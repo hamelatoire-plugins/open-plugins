@@ -51,6 +51,10 @@
     "clap_id": "com.hamelatoire.band-splitter",
     "vst3_class_id": "HamelatoireBndSp"
   },
+  "open-bass-di-preamp": {
+    "clap_id": "com.hamelatoire.bass-di-preamp",
+    "vst3_class_id": "HamelatoireBDiP_"
+  },
   "open-bass-overdrive": {
     "clap_id": "com.hamelatoire.open-bass-overdrive",
     "vst3_class_id": "HamelatoireBOvd_"

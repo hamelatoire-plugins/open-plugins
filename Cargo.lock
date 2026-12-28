@@ -3253,6 +3253,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "open_bass_di_preamp"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "di-preamp",
+ "egui",
+ "look",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "pedal-blocks",
+ "user_presets",
+]
+
+[[package]]
 name = "open_bass_overdrive"
 version = "0.1.0"
 dependencies = [

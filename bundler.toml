@@ -56,6 +56,8 @@ name = "OpenRotarySpeaker"
 name = "Wah"
 [open_amp_drive]
 name = "OpenAmpDrive"
+[open_bass_di_preamp]
+name = "OpenBassDIPreamp"
 [octaver]
 name = "OpenOctaver"
 [correlation]
