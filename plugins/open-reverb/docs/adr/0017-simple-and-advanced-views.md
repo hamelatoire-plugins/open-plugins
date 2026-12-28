@@ -1,5 +1,5 @@
 ---
-status: superseded by the root's ADR 0022
+status: superseded by ADR 0022 at the root
 ---
 
 # Simple and advanced views

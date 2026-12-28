@@ -3,7 +3,9 @@
 A real-time spectrum analyzer plugin, in VST3 and CLAP formats (plus Audio Unit on macOS),
 written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin-analyzer.png" alt="The analyzer showing a bass-heavy spectrum, with input meters and stereo width" width="720">
+<img src="docs/screenshots/plugin-analyzer.png" alt="The analyzer showing the spectrum of a bass line with its peak hold, with input meters and stereo width" width="720">
+
+The pictures show the next release, with its controls rearranged.
 
 - A filled spectrum curve from 20 Hz to 20 kHz on a log scale, or a sonogram that scrolls
   right to left with frequency up the side.
@@ -25,7 +27,7 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 - Peak hold, pause (or middle-click the graph) and a readout under the mouse of the frequency,
   nearest note and level, plus how long ago in the sonogram.
 - Peak meters for both channels with the highest level so far, and a stereo width meter from
-  mono through 100% (unrelated channels) to inverted.
+  mono through 100% (unrelated channels) to 200% (one channel inverted).
 - Drag the corner to resize the window. Drag a knob up or down to turn it, hold Shift for fine
   steps, and double-click to reset it.
 - Passes audio through untouched.

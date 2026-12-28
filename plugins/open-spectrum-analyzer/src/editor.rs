@@ -1,11 +1,11 @@
 use crate::display::{self, FreqAxis, Smoother};
 use crate::spectrum::ANALYSES_PER_SECOND;
-use crate::{AnalyzerParams, Channel, Resolution, Shared, View};
+use crate::{AnalyzerParams, Shared, View};
 use egui::{
-    self, Align2, Color32, ColorImage, FontId, Mesh, PointerButton, Pos2, Rect, RichText, Sense, Shape, Stroke, TextureHandle,
-    TextureOptions, Vec2,
+    self, Align, Align2, Color32, ColorImage, FontId, Layout, Mesh, PointerButton, Pos2, Rect, RichText, Sense, Shape, Stroke,
+    TextureHandle, TextureOptions, Vec2,
 };
-use look::{at_right, choice, header, panel, set, title, Knob, Theme, BLUE};
+use look::{choice, panel, set, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -308,19 +308,36 @@ impl AnalyzerEditor {
 
 fn update_meters(state: &mut State, shared: &Shared, dt: f32) {
     for (meter, peak) in state.meters_db.iter_mut().zip(&shared.peak) {
-        let db = util::gain_to_db(peak.swap(0.0, Ordering::Relaxed)).max(METER_FLOOR_DB);
+        let gain = peak.swap(0.0, Ordering::Relaxed);
+        let db = util::gain_to_db(gain).max(METER_FLOOR_DB);
         *meter = db.max(*meter - METER_FALL_DB * dt);
-        state.max_db = state.max_db.max(db);
+        // Silence has no highest level.
+        if gain > 0.0 {
+            state.max_db = state.max_db.max(db);
+        }
     }
     let width = 1.0 - shared.correlation.load(Ordering::Relaxed);
     state.width += (width - state.width) * (1.0 - (-dt * 8.0).exp());
 }
 
+/// Two rows at any width: the window's own controls beside the title, then what the graph shows and
+/// how at the left, and what it listens to at the right.
 fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, state: &mut State, updates: &mut Updates) {
-    header(ui, |ui| {
+    ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN SPECTRUM ANALYZER");
-        ui.add_space(16.0);
-
+        // Right to left, so in reverse.
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            updates.menu(ui);
+            if ui.button("⟲ Reset").on_hover_text("Clears the peak hold and the sonogram").clicked() {
+                state.clear();
+            }
+            let pause = if state.paused { "▶ Resume" } else { "⏸ Pause" };
+            if choice(ui, state.paused, pause, "Freezes the display. Middle-click the graph to do the same.", 0.0).clicked() {
+                state.paused = !state.paused;
+            }
+        });
+    });
+    ui.horizontal(|ui| {
         let view = params.view.value();
         for option in [View::Spectrum, View::Sonogram] {
             let name = View::variants()[option.to_index()];
@@ -330,78 +347,57 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, sta
         }
         ui.separator();
         if view == View::Spectrum {
-            let fill = params.fill.value();
-            if choice(ui, fill, "Fill", "", 0.0).clicked() {
-                set(setter, &params.fill, !fill);
-            }
-            let hold = params.hold.value();
-            if choice(ui, hold, "Peak hold", "", 0.0).clicked() {
-                set(setter, &params.hold, !hold);
+            toggle(ui, setter, &THEME, &params.fill, "Fill", "Fills in the area under the curve", THEME.accent);
+            // Lit in the colour of its line.
+            let hold = toggle(ui, setter, &THEME, &params.hold, "Peak hold", "Keeps the highest level at each frequency", HOLD);
+            if hold.clicked() {
                 state.hold.clear();
             }
         } else {
-            let natural = params.natural.value();
-            if choice(
+            toggle(
                 ui,
-                natural,
+                setter,
+                &THEME,
+                &params.natural,
                 "Natural",
                 "Tilts the colours by 3 dB per octave, so pink noise looks even and the highs \
                      don't outshine what you hear",
-                0.0,
-            )
-            .clicked()
-            {
-                set(setter, &params.natural, !natural);
-            }
-        }
-        ui.separator();
-        if choice(
-            ui,
-            state.paused,
-            if state.paused { "▶ Resume" } else { "⏸ Pause" },
-            "Freezes the display. Middle-click the graph to do the same.",
-            0.0,
-        )
-        .clicked()
-        {
-            state.paused = !state.paused;
-        }
-        if ui.button("⟲ Reset").on_hover_text("Clears the peak hold and the sonogram").clicked() {
-            state.clear();
+                THEME.accent,
+            );
         }
 
-        at_right(ui, |ui| {
-            updates.menu(ui);
-            let channel = params.channel.value();
-            egui::ComboBox::from_id_salt("channel").selected_text(Channel::variants()[channel.to_index()]).width(110.0).show_ui(ui, |ui| {
-                for (i, name) in Channel::variants().iter().enumerate() {
-                    let option = Channel::from_index(i);
-                    if ui.selectable_label(option == channel, *name).clicked() {
-                        set(setter, &params.channel, option);
-                    }
-                }
-            });
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            enum_combo(ui, setter, &params.channel, "channel", 100.0);
             ui.label(RichText::new("Channel").color(THEME.label));
             ui.add_space(8.0);
-            let resolution = params.resolution.value();
-            egui::ComboBox::from_id_salt("resolution")
-                .selected_text(format!("Res: {}", Resolution::variants()[resolution.to_index()]))
-                .width(96.0)
-                .show_ui(ui, |ui| {
-                    for (i, name) in Resolution::variants().iter().enumerate() {
-                        let option = Resolution::from_index(i);
-                        if ui.selectable_label(option == resolution, *name).clicked() {
-                            set(setter, &params.resolution, option);
-                        }
-                    }
-                })
-                .response
-                .on_hover_text(
-                    "The FFT size. High and Max separate low notes better, but blur fast changes \
-                     and use more CPU.",
-                );
+            enum_combo(ui, setter, &params.resolution, "resolution", 80.0).on_hover_text(
+                "The FFT size. High and Max separate low notes better, but blur fast changes \
+                 and use more CPU.",
+            );
+            ui.label(RichText::new("Resolution").color(THEME.label));
         });
     });
+}
+
+fn enum_combo<T: Enum + PartialEq + Copy + 'static>(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    param: &EnumParam<T>,
+    id: &str,
+    width: f32,
+) -> egui::Response {
+    let current = param.value();
+    let combo = egui::ComboBox::from_id_salt(id).selected_text(T::variants()[current.to_index()]).width(width);
+    combo
+        .show_ui(ui, |ui| {
+            for (i, name) in T::variants().iter().enumerate() {
+                let option = T::from_index(i);
+                if ui.selectable_label(option == current, *name).clicked() {
+                    set(setter, param, option);
+                }
+            }
+        })
+        .response
 }
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, view: View) {
@@ -422,7 +418,7 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &AnalyzerParams, view:
     let cell = rect.width() / knobs.len() as f32;
     for (i, &(param, label)) in knobs.iter().enumerate() {
         let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 48.0));
-        Knob::new(param, label).beside().show(ui, setter, &THEME, area);
+        Knob::new(param, label).from_zero().beside().show(ui, setter, &THEME, area);
     }
 }
 
@@ -451,7 +447,9 @@ fn frequency_grid(painter: &egui::Painter, plot: Rect, labels: Rect) {
             );
             if matches!(m, 1 | 2 | 5) {
                 let text = if freq >= 1000.0 { format!("{}k", freq / 1000.0) } else { format!("{freq}") };
-                painter.text(Pos2::new(x, labels.bottom() - 2.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), THEME.label);
+                // The last one would run off the panel.
+                let align = if freq < display::MAX_HZ { Align2::CENTER_BOTTOM } else { Align2::RIGHT_BOTTOM };
+                painter.text(Pos2::new(x, labels.bottom() - 2.0), align, text, FontId::proportional(12.0), THEME.label);
             }
         }
     }
@@ -540,7 +538,7 @@ fn spectrum(ui: &mut egui::Ui, rect: Rect, params: &AnalyzerParams, state: &mut 
         let text = format!("{hz}   {}   {level:.1} dB", display::note_name(freq));
         let anchor = if t > 0.7 { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
         let offset = if t > 0.7 { -8.0 } else { 8.0 };
-        painter.text(Pos2::new(pointer.x + offset, plot.top() + 6.0), anchor, text, FontId::monospace(13.0), Color32::WHITE);
+        readout(&painter, Pos2::new(pointer.x + offset, plot.top() + 6.0), anchor, text);
     }
 }
 
@@ -589,11 +587,16 @@ fn sonogram(ui: &mut egui::Ui, rect: Rect, params: &AnalyzerParams, state: &mut 
         let text = format!("{hz}   {}   {level}   -{ago:.1} s", display::note_name(freq));
         let (anchor, dx) = if pointer.x > plot.center().x { (Align2::RIGHT_BOTTOM, -10.0) } else { (Align2::LEFT_BOTTOM, 10.0) };
         let pos = Pos2::new(pointer.x + dx, (pointer.y - 6.0).max(plot.top() + 18.0));
-        let galley = painter.layout_no_wrap(text, FontId::monospace(13.0), Color32::WHITE);
-        let text_rect = anchor.anchor_size(pos, galley.size());
-        painter.rect_filled(text_rect.expand(3.0), 3.0, Color32::from_black_alpha(160));
-        painter.galley(text_rect.min, galley, Color32::WHITE);
+        readout(&painter, pos, anchor, text);
     }
+}
+
+/// What's under the mouse, on a backing that keeps it readable over the graph.
+fn readout(painter: &egui::Painter, pos: Pos2, anchor: Align2, text: String) {
+    let galley = painter.layout_no_wrap(text, FontId::monospace(13.0), Color32::WHITE);
+    let text_rect = anchor.anchor_size(pos, galley.size());
+    painter.rect_filled(text_rect.expand(3.0), 3.0, Color32::from_black_alpha(160));
+    painter.galley(text_rect.min, galley, Color32::WHITE);
 }
 
 /// Frequency labels down the left of the sonogram, skipping any that would crowd the last.
@@ -644,7 +647,8 @@ fn keyboard(painter: &egui::Painter, plot: Rect, axis: &FreqAxis) {
             .line_segment([Pos2::new(keys.left(), bottom), Pos2::new(keys.right(), bottom)], Stroke::new(1.0_f32, Color32::from_gray(150)));
         if note % 12 == 0 {
             painter.text(
-                Pos2::new(keys.right() - 2.0, (top + bottom) / 2.0),
+                // C8's key is cut short by the top of the graph.
+                Pos2::new(keys.right() - 2.0, ((top + bottom) / 2.0).max(keys.top() + 5.0)),
                 Align2::RIGHT_CENTER,
                 format!("C{}", note / 12 - 1),
                 FontId::proportional(9.0),
@@ -709,8 +713,8 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     let bottom = inner.bottom() - 26.0;
 
     // Levels.
-    let level_area = Rect::from_min_max(Pos2::new(inner.left() + 30.0, top), Pos2::new(inner.left() + 86.0, bottom));
-    painter.text(Pos2::new(level_area.center().x, inner.top()), Align2::CENTER_TOP, "In", FontId::proportional(15.0), THEME.text);
+    let level_area = Rect::from_min_max(Pos2::new(inner.left() + 30.0, top), Pos2::new(inner.left() + 80.0, bottom));
+    painter.text(Pos2::new(level_area.center().x, inner.top()), Align2::CENTER_TOP, "Input", FontId::proportional(15.0), THEME.text);
     let y_for = |db: f32| top + (db / METER_FLOOR_DB).clamp(0.0, 1.0) * (bottom - top);
     for db in (0..=80).step_by(10) {
         let db = -(db as f32);
@@ -729,8 +733,8 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
             Stroke::new(1.0_f32, THEME.clip.gamma_multiply(0.7)),
         );
     }
-    let max_text = if state.max_db.is_finite() { format!("{:.1}", state.max_db) } else { "-inf".to_owned() };
-    let max_rect = Rect::from_center_size(Pos2::new(level_area.center().x, inner.bottom() - 10.0), Vec2::new(70.0, 20.0));
+    let max_text = if state.max_db.is_finite() { format!("{:.1} dB", state.max_db) } else { "-inf dB".to_owned() };
+    let max_rect = Rect::from_center_size(Pos2::new(level_area.center().x, inner.bottom() - 10.0), Vec2::new(76.0, 20.0));
     let max_response = ui.interact(max_rect, ui.scope_id().with("max"), Sense::click());
     painter.text(
         max_rect.center(),
@@ -744,14 +748,14 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     }
 
     // Width: 0 for mono, 1 for unrelated channels, 2 for one channel inverted.
-    let width_area = Rect::from_min_max(Pos2::new(inner.right() - 52.0, top), Pos2::new(inner.right(), bottom));
+    let width_area = Rect::from_min_max(Pos2::new(inner.right() - 46.0, top), Pos2::new(inner.right(), bottom));
     painter.text(Pos2::new(width_area.center().x, inner.top()), Align2::CENTER_TOP, "Width", FontId::proportional(15.0), THEME.text);
     painter.rect_filled(width_area, 2.0, THEME.graph);
     let y_width = |w: f32| bottom - (w / 2.0).clamp(0.0, 1.0) * (bottom - top);
     let width = state.width.clamp(0.0, 2.0);
     let color = if width > 1.0 { THEME.clip } else { THEME.level };
     painter.rect_filled(Rect::from_min_max(Pos2::new(width_area.left(), y_width(width)), width_area.max), 2.0, color.gamma_multiply(0.85));
-    for (w, label) in [(2.0, "inv"), (1.0, "100%"), (0.0, "mono")] {
+    for (w, label) in [(2.0, "200%"), (1.0, "100%"), (0.0, "mono")] {
         let y = y_width(w);
         painter.line_segment(
             [Pos2::new(width_area.left(), y), Pos2::new(width_area.right(), y)],
@@ -771,21 +775,83 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spectrum::SpectrumAnalyzer;
     use look::headless::Headless;
+    use std::f32::consts::TAU;
+
+    const RATE: f32 = 48_000.0;
+
+    /// Draws frames while a bass line with its harmonics plays over quiet noise.
+    fn play_a_bass_line(plugin: &mut crate::SpectrumPlugin, frames: usize, mut draw: impl FnMut()) {
+        const NOTES_HZ: [f32; 8] = [82.4, 98.0, 110.0, 123.5, 146.8, 123.5, 110.0, 98.0];
+        // As `activate` does.
+        let analyzer = SpectrumAnalyzer::new(RATE);
+        if let Ok(mut frame) = plugin.shared.spectrum.lock() {
+            frame.raw = vec![0.0; analyzer.max_bins()];
+            frame.averaged = frame.raw.clone();
+        }
+        plugin.analyzer = Some(analyzer);
+        let (mut seed, mut low, mut phase) = (1_u32, [0.0_f32; 2], 0.0_f32);
+        for frame in 0..frames {
+            let mut energy = [0.0_f32; 3];
+            for n in frame * 800..(frame + 1) * 800 {
+                let t = n as f32 / RATE;
+                phase = (phase + NOTES_HZ[(t / 0.6) as usize % NOTES_HZ.len()] / RATE).fract();
+                let decay = (-2.5 * (t % 0.6)).exp();
+                let note: f32 = (1..=12).map(|k| (TAU * phase * k as f32).sin() * decay.powf(0.6 + 0.12 * k as f32) / (k * k) as f32).sum();
+                for low in &mut low {
+                    seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    *low += 0.15 * (seed as f32 / u32::MAX as f32 * 2.0 - 1.0 - *low);
+                }
+                let (left, right) = (0.36 * note + 0.09 * low[0], 0.33 * note + 0.09 * low[1]);
+                plugin.peak[0] = plugin.peak[0].max(left.abs());
+                plugin.peak[1] = plugin.peak[1].max(right.abs());
+                for (sum, product) in energy.iter_mut().zip([left * left, right * right, left * right]) {
+                    *sum += product / 800.0;
+                }
+                if plugin.analyzer.as_mut().is_some_and(|analyzer| analyzer.push(0.5 * (left + right), 0.4)) {
+                    plugin.stereo = energy;
+                    plugin.publish();
+                }
+            }
+            draw();
+        }
+    }
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "spectrum-analyzer-smallest"), (WINDOW_SIZE, "spectrum-analyzer")] {
-            let plugin = crate::SpectrumPlugin::default();
+        // Long enough to fill the sonogram, which the test needn't wait for without a picture.
+        let pictures = std::env::var_os("LOOK_PICTURES").is_some();
+        for (size, view, picture) in [
+            (MIN_SIZE, View::Spectrum, "spectrum-analyzer-smallest"),
+            (MIN_SIZE, View::Sonogram, "spectrum-analyzer-sonogram-smallest"),
+            (WINDOW_SIZE, View::Spectrum, "spectrum-analyzer"),
+            (WINDOW_SIZE, View::Sonogram, "spectrum-analyzer-sonogram"),
+        ] {
+            let mut plugin = crate::SpectrumPlugin::default();
             let mut editor = AnalyzerEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
-            editor.gui = Some(window.gui());
-            window.frame(vec![], |ui| editor.draw(ui));
-            window.frame(vec![], |ui| editor.draw(ui));
+            let gui = window.gui();
+            let (setter, params) = (gui.param_setter(), plugin.params.clone());
+            set(&setter, &params.view, view);
+            set(&setter, &params.hold, true);
+            set(&setter, &params.sonogram_scale, 1.0);
+            set(&setter, &params.sonogram_span, 5.0);
+            editor.gui = Some(gui.clone());
+            let frames = match view {
+                _ if !pictures => 3,
+                View::Spectrum => 45,
+                View::Sonogram => 320,
+            };
+            play_a_bass_line(&mut plugin, frames, || window.frame(vec![], |ui| editor.draw(ui)));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["AVERAGING: ", "SMOOTHING: ", "SLOPE: ", "RANGE: ", "GAIN: "] {
+            let own: &[&str] = match view {
+                View::Spectrum => &["AVERAGING: ", "SMOOTHING: ", "SLOPE: ", "Peak hold"],
+                View::Sonogram => &["TIME: ", "SCALE: ", "Natural"],
+            };
+            for control in own.iter().chain(&["RANGE: ", "GAIN: ", "⏸ Pause"]) {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

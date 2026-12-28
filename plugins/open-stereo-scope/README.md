@@ -5,6 +5,8 @@ macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plu
 
 <img src="docs/screenshots/plugin-scope.png" alt="The scope showing a mostly mono mix, with correlation, balance, level and width meters" width="720">
 
+The pictures show the next release, with a larger scope and the meters beside it.
+
 - A **scope** (goniometer) with mid up and side across, so mono is a vertical line, a wide mix
   is a round cloud and out-of-phase content lies flat. Or a **polar** view that folds it into a
   half circle.
