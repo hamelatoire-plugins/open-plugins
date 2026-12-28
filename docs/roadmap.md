@@ -74,6 +74,13 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
+- [ ] Use the new parts of `crates/look` in the windows that still draw their own copies (ADR 0018, `docs/new-plugin.md`). Do it when a plugin's window is changed anyway, and compare pictures before and after.
+  - `Plot` with its grids, and `fill_to`: open-auto-filter, open-channel-strip, open-chorus, open-compressor, open-flanger, open-multiband-compressor, open-phaser, open-reverb, open-ring-modulator, open-stereo-expander, open-vibrato.
+  - `waveform`: open-gate, open-transient-shaper. `trace`: open-auto-pitch, open-chorus.
+  - `choices`: open-bitcrusher, open-stereo-scope. `on_off`: open-compressor. `stepper`: open-step-sequencer.
+  - `knob_row`, which also takes knobs with their names beside them: open-auto-pitch, open-rotary-speaker, open-spectrum-analyzer, open-stereo-expander, open-stereo-scope.
+  - `focus_outline`: open-auto-filter, open-channel-strip, open-compressor, open-lofi, open-parametric-eq.
+  - Then share what waited for those windows, with its first two users: a graph's title line, the host tempo in a header, a round step for a time axis, and the analyzers' finer frequency grid and spectrum curve.
 - [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Eleven plugins still have both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
   - Done: the seven whose simple view left out only two to four settings.
   - Next, judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
