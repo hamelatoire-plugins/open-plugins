@@ -3,18 +3,14 @@
 A free noise gate and downward expander plugin, in VST3 and CLAP formats (plus Audio Unit on
 macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/simple.png" alt="Open Gate's simple view in Gate mode: drum hits open the gate and the noise between them is cut, with one row of knobs (threshold, range, ratio, attack, release), the open and close thresholds and the gain envelope over the waveform" width="720">
+<img src="docs/screenshots/plugin-gate.png" alt="Open Gate with the Snare with Room preset: a row of knobs from threshold to lookahead, a slimmer row for the sidechain, and under them drum hits opening the gate, with the open and close thresholds and the gain envelope over the waveform" width="720">
 
-- **Simple and advanced views.** The simple view shows the mode and the five knobs most
-  sounds need: Threshold, Range, Ratio, Attack and Release. The advanced view adds Hysteresis,
-  Hold, Lookahead, the sidechain filters, Stereo Link, Flip and the sidechain switches. Hidden
-  controls keep working, and the simple view names any that are changed, so nothing shapes the
-  sound out of sight. The view is saved with the session.
+The pictures show the next release, which has every control in one window. The last one has a simple
+and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
-<img src="docs/screenshots/advanced.png" alt="Open Gate's advanced view: two rows of knobs adding hysteresis, lookahead, hold, the sidechain high-pass and low-pass filters and stereo link, and the Flip, External and Listen switches" width="720">
-
-
-- **Factory presets** in the header, in both views: Tight Kick, Snare with Room, Tom Bleed
+- **Every control in one window:** the levels and the timing in one row, and what the gate listens
+  to in a slimmer one under it.
+- **Factory presets** in the header: Tight Kick, Snare with Room, Tom Bleed
   Cleanup, Vocal Noise Floor, Gentle Expander, Guitar Amp Hiss, Gated Reverb Chop and Duck
   Under Kick. A preset sets every control except External, Listen and Hum, goes through the host so
   it can be undone, and the menu shows "Custom" once you move a knob.
@@ -36,8 +32,8 @@ macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plu
   always reports 10 ms of latency to the host, whatever the knob says, so the track stays in
   time and the latency never changes under a session.
 - **Sidechain**: switch to **External** to key the gate from another track routed to the
-  plugin's sidechain input. The key goes through a high-pass and a low-pass filter (**SC HPF**,
-  **SC LPF**), and **Listen** plays the filtered key so you can set them by ear.
+  plugin's sidechain input. The key goes through a high-pass and a low-pass filter (**High-pass**,
+  **Low-pass**), and **Listen** plays the filtered key so you can set them by ear.
 - **Hum** (Off, 50 Hz, 60 Hz) notches mains hum out of what the gate hears, so hum can't hold
   it open. The audio is untouched.
 - **Flip** turns it into a ducker: the signal drops by the range while the key is above the
@@ -53,7 +49,7 @@ macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plu
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a
   day, it asks GitHub for the latest release, and never downloads anything.
 
-<img src="docs/screenshots/plugin-expander.png" alt="Open Gate in Expander mode at 1:2 with a -40 dB range and 5 ms of lookahead" width="720">
+<img src="docs/screenshots/plugin-expander.png" alt="Open Gate in Expander mode at 1:1.5 with a -15 dB threshold and a -10 dB range" width="720">
 
 ### Using the sidechain
 

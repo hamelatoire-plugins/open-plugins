@@ -17,7 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/crossover`, shared with Open Band Splitter: the Linkwitz-Riley crossovers, the allpass compensation and the dry path's matching allpasses (ADR 0003, 0004), the crossover spacing, and `band_response_db`, which the editor draws.
 - `src/multiband.rs`: the bands' compressors, solo/mute/bypass (ADR 0005), mix, link and the global gains.
 - `src/dynamics/`: Open Compressor's blocks (ADR 0006). The detector and gain computer are from `crates/dynamics`; `envelope.rs` is this plugin's own version, so keep it in step with Open Compressor's.
-- `src/lib.rs`: parameters, the audio path and what the editor reads. `src/editor.rs`: the spectrum with the crossover handles, the band strips and the meters.
+- `src/lib.rs`: parameters, the audio path and what the editor reads. `src/editor.rs`: the spectrum with the crossover handles, the band strips and the meters, with every control in one view (the root's ADR 0022).
 - `src/presets.rs`: the factory presets and the parameters they keep (ADR 0011). A new parameter goes back to its default whenever a preset is applied: give it a value in the presets that need one, or add it to `KEPT`.
 - `crates/presets`: user presets as JSON files (ADR 0014, from Open Lo-fi's ADR 0016). The `user-preset` field in `src/lib.rs` is the menu's saved selection.
 - `src/spectrum.rs`, `src/display.rs`: taken from Open Parametric EQ (and before that Open Spectrum Analyzer).
@@ -30,7 +30,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **The bands sum flat:** every band must go through the allpasses of the splits it doesn't pass through, and the dry path through all of them. `bands_sum_to_the_allpassed_input` and `neutral_settings_are_flat_at_every_sample_rate` guard this; keep them passing.
 - **Real-time safe `process`:** allocate every buffer in `activate()` or `MultibandCompressor::new`, and only ever `try_lock` the shared spectrum on the audio thread. `assert_process_allocs` fails debug builds that allocate in `process`, and `processing_never_allocates` makes the same check in the tests.
 - **No latency:** the crossovers are IIR, so the plugin reports none. Anything that delays the audio must be reported with `set_latency_samples` and the dry path delayed to match.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s (each band's get `_1` … `_3` appended), the `DetectionParam` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s (each band's get `_1` … `_3` appended), the `DetectionParam` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones. Old sessions hold a persist key `advanced_view`, which is never used again (the root's ADR 0022).
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests
