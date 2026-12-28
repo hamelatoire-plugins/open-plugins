@@ -30,7 +30,7 @@ realfft = "3"
 # The NAM and cabinet pedals (ADR 0021), as in Open NAM Player: WAV reading and file dialogs.
 # MIT or Apache-2.0.
 hound = "3"
-rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+file_picker = { workspace = true }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
 # The pedals' and boards' files.

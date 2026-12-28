@@ -6,6 +6,7 @@ use crate::sample::{Sample, EXTENSIONS};
 use crate::user_presets::{Choice, PresetMenu};
 use crate::{PadSamplerParams, Shared};
 use egui::{self, Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Role, Sense, Stroke, StrokeKind, Vec2, WidgetInfo};
+use file_picker::neighbour;
 use look::{choice, section, title, toggle, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::widgets::ParamSlider;
@@ -115,10 +116,6 @@ where
     }
 }
 
-fn is_audio_file(path: &Path) -> bool {
-    path.extension().is_some_and(|e| EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
-}
-
 impl PadSamplerEditor {
     fn say(&mut self, text: impl Into<String>, error: bool) {
         self.message = Some((text.into(), error, Instant::now()));
@@ -170,21 +167,7 @@ impl PadSamplerEditor {
     /// Loads the previous or next audio file in the selected sample's folder.
     fn step_sample(&mut self, direction: isize) {
         let Some(sample) = self.params.kit.sample(self.selected) else { return };
-        let current = PathBuf::from(&sample.path);
-        let Some(folder) = current.parent() else { return };
-        let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> =
-            entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && is_audio_file(p)).collect();
-        if files.is_empty() {
-            return;
-        }
-        files.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-        let n = files.len() as isize;
-        let next = match files.iter().position(|p| *p == current) {
-            Some(i) => (i as isize + direction).rem_euclid(n),
-            None => 0,
-        };
-        let path = files[next as usize].clone();
+        let Some(path) = neighbour(Path::new(&sample.path), EXTENSIONS, direction) else { return };
         let pad = self.selected;
         match Sample::load(&path) {
             Ok(sample) => self.put_sample(pad, sample),

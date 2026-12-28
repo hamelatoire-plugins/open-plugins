@@ -389,6 +389,7 @@ dependencies = [
  "crusher",
  "dirs 7.0.0",
  "egui",
+ "file_picker",
  "hound",
  "look",
  "nam",
@@ -398,7 +399,6 @@ dependencies = [
  "pedal-blocks",
  "pitch-detect",
  "realfft",
- "rfd",
  "serde",
  "serde_json",
  "sha2",
@@ -816,11 +816,11 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "rfd",
 ]
 
 [[package]]
@@ -1521,6 +1521,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
+name = "file_picker"
+version = "0.1.0"
+dependencies = [
+ "rfd",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1999,11 +2006,11 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
- "rfd",
  "update_notice",
 ]
 
@@ -2539,13 +2546,13 @@ dependencies = [
  "conformance",
  "convolution",
  "egui",
+ "file_picker",
  "look",
  "nam",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "pitch-detect",
- "rfd",
  "serde_json",
  "update_notice",
 ]
@@ -3342,6 +3349,7 @@ dependencies = [
  "conformance",
  "dirs 6.0.0",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",

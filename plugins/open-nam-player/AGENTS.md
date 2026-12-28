@@ -20,7 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/tone.rs`: the tone stack, the DC high-pass and the noise gate (ADR 0005).
 - `src/loader.rs`: reads, caches and builds the engines and fills the editor's statuses.
 - `crates/convolution`, at the root and shared with Open IR Loader: the cabinet's zero-latency convolution and WAV reading (ADR 0008).
-- `src/lib.rs`: parameters, the saved file paths (ADR 0007), the engine swaps and crossfades, latency reporting and `process`. `src/editor.rs`: the window, the file dialogs and the tuner strip.
+- `src/lib.rs`: parameters, the saved file paths (ADR 0007), the engine swaps and crossfades, latency reporting and `process`. `src/editor.rs`: the window and the tuner strip; its file dialogs are `crates/file-picker`, at the root.
 - `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0012), the Windows wizard (ADR 0011), the macOS package (ADR 0013) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 - `src/tuner/mod.rs`: the tuner's note names. Its pitch detector and analyzer are `crates/pitch-detect`, at the root and shared with Open Guitar Tuner (ADR 0014). `listen_to_tuner` in `src/lib.rs` feeds it the raw input before the model, and only while the editor shows it.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).

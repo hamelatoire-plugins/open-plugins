@@ -33,6 +33,8 @@ dirs = "6"
 # only parents dialogs to Wayland windows, and plugin windows are X11, so it's off: it would need
 # libwayland-dev to build.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# Stepping through a folder.
+file_picker = { workspace = true }
 # The opt-in update notice, shared with the other plugins (ADR 0017).
 update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).

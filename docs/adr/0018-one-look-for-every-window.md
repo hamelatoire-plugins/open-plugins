@@ -28,7 +28,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 ## What is shared
 
 - **Colours:** `Theme`. The backgrounds, text, grid, meter and warning colours are the same in every window. Every text colour reads at 4.5:1 on every background, and white reads on every lit switch, for every accent in use today. The crate's tests hold that.
-- **Controls:** the knob, the switch, a row of choices, the title, a panel and its title, a meter's bar, and the input, output, ducking and mix meters that eleven windows drew alike.
+- **Controls:** the knob, the switch, a row of choices, the title, a panel and its title, a meter's bar, and the input, output, ducking and mix meters that eleven windows drew alike, and the row that loads a file.
 - **The header's row:** `header` goes on to a second row when the window is too narrow, with related controls kept together. A plugin's test of its window fails if two texts overlap or one runs off the window.
 - **Behaviour:** what most knobs do today, plus the keyboard control the 13 accessible windows have: Tab reaches a knob, the arrows turn it by 1%, Page Up and Down by 10%, Shift a tenth as far, and Delete resets it.
 - **A click doesn't take the keyboard focus.** The host loses its space bar while anything in the window has it, so only Tab gives it.
