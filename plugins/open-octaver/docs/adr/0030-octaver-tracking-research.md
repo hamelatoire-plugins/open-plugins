@@ -126,3 +126,15 @@ Accepted, with two changes to the recommendation and the fast-passage question a
 **Tests moved into `pedals.rs`:** the chord test (sub stays at E1/2 on 90% of cycles) and the gate test (the classic flip rings on at 1.5 s after a 0.3 s pluck; Tracked is silent). The plucks test (0% off cycles) is in the measurements above, not in the code.
 
 **Not done:** the listening test on a real bass (DI and amped, low B and E, a chord, a decay). The sound claim is still unjudged by ear.
+
+## Fixed later: leaps and rests
+
+The tracker locked itself out after more than two periods without an accepted crossing. It cleared its period, then took the gap itself as the new one, so every cycle of the next note fell in the dead time. The octaves down stayed silent after a leap up of about ten semitones or more, and after a rest of true silence, as short as 0.1 s.
+
+A gap now starts the tracker afresh (`NoteTracker` in `crates/pedal-blocks`, at the root). `octaver_follows_a_leap_up_or_down` and `octaver_comes_back_after_a_rest` hold it.
+
+**This changes the sound,** measured against the old renders:
+
+- A single note, and a fifth from E1, G1, A1 or C2: unchanged.
+- Two notes a third or a fourth apart: the sub used to lock out and stop. Now it goes on, but wanders rather than holding the lowest note.
+- Not judged by ear yet.

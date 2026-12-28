@@ -44,6 +44,6 @@ The sub needs two cycles to be sure of a note: it's at half its level 46 ms afte
 ## Consequences
 
 - The pedalboard's and Open Octaver's octavers now use `NoteTracker` from the shared crate. Both render what they rendered before, bit for bit.
-- `NoteTracker::restart` is new and used only here. Without it, a leap up of about ten semitones or more, with no gap, stops the tracker: this plugin restarts it, and the octavers still have the fault.
+- `NoteTracker` starts again by itself after two periods with no cycle. This plugin calls `restart` after one and a half, so the sub finds a new note sooner.
 - The mono crossover turns the phase around its frequency, as any without latency does. The levels don't change.
 - Everything above is measured on made-up signals. Nobody has listened to it yet.
