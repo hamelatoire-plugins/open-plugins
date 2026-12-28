@@ -195,12 +195,13 @@ impl ClapPlugin for OpenBassSynth {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A bass synth that follows the note's pitch");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::Instrument, ClapFeature::Synthesizer, ClapFeature::Mono];
+    // An effect, not an instrument: it plays from the audio it gets, and hosts may give an instrument none.
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Synthesizer, ClapFeature::Mono];
 }
 
 impl Vst3Plugin for OpenBassSynth {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireBSyn1";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Instrument, Vst3SubCategory::Synth];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Synth];
 }
 
 nice_export_clap!(OpenBassSynth);
@@ -208,3 +209,18 @@ nice_export_vst3!(OpenBassSynth);
 
 #[cfg(test)]
 conformance::conforms!(OpenBassSynth);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_registers_as_an_effect_because_it_plays_from_audio() {
+        assert_eq!(OpenBassSynth::MIDI_INPUT, MidiConfig::None, "an instrument would take notes");
+        assert!(OpenBassSynth::AUDIO_IO_LAYOUTS.iter().all(|layout| layout.main_input_channels.is_some()));
+        assert!(OpenBassSynth::CLAP_FEATURES.contains(&ClapFeature::AudioEffect));
+        assert!(!OpenBassSynth::CLAP_FEATURES.contains(&ClapFeature::Instrument));
+        assert!(OpenBassSynth::VST3_SUBCATEGORIES.contains(&Vst3SubCategory::Fx));
+        assert!(!OpenBassSynth::VST3_SUBCATEGORIES.contains(&Vst3SubCategory::Instrument));
+    }
+}

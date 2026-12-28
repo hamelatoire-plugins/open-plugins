@@ -18,7 +18,7 @@ for var in PACE_ACCOUNT PACE_PASSWORD PACE_WCGUID AAX_SIGN_ID; do
 done
 wraptool=${WRAPTOOL:-wraptool}
 
-name=$(sed -nE 's/^name = "(.*)"/\1/p' "$root/bundler.toml" | head -n 1)
+name=$(sed -nE '/^\[tuner\]/,/^name = / s/^name = "(.*)"/\1/p' "$root/../../bundler.toml")
 in="$root/target/aax/unsigned/$name.aaxplugin"
 out="$root/target/bundled/$name.aaxplugin"
 if [[ ! -d "$in" ]]; then

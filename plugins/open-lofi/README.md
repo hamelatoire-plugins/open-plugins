@@ -13,9 +13,14 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
 - **Wear**: worn tape's uneven level: **drift** (slow, random changes), **flutter** (a faster
   tremble) and **dropouts** (short, sudden losses). **Link** wears both channels together; off,
   each wears its own way. It only ever turns the sound down, and it's off until you switch it on.
+- **Drift** in every module: Wobble and Wear have their own, above. In the other five it makes the
+  module's settings wander slowly, at random, around where you put them: Saturate's drive,
+  Degrade's bits and rate, how much Noise crackles, hisses and hums, Tone's two cuts, and Space's
+  level, decay and tone. It's at 0% until you turn it up.
 - **Noise**: vinyl **crackle and pops** (density and level), tape **hiss** and mains **hum**
   at 50 or 60 Hz. **Follow** makes the noise rise and fall with the input and stop in the
-  gaps; off, it plays all the time.
+  gaps; off, it plays all the time. **Duck** does the opposite: the noise drops by up to 24 dB
+  while the input plays, and comes back in the gaps.
 - **Degrade**: a lower **sample rate** (1 to 48 kHz, aliasing on purpose) and **bit depth**
   (2 to 16 bits).
 - **Saturate**: soft tape saturation with **drive** up to 24 dB, level-compensated, and
@@ -53,7 +58,8 @@ around 6 ms; Saturate runs Open Saturator's tape curve inside Open Saturator's h
 oversampler; Wear turns each channel down by random amounts, which start again from the same
 point whenever the host resets the plugin; Degrade is a sample and hold with Open Bitcrusher's quantizer; Noise adds
 synthesised crackle, pops, hiss and hum; Tone is a pair of Butterworth cuts and a tilt; Space
-is a four-line feedback delay network with damping. Switching a module fades it over 10 ms, and
+is a four-line feedback delay network with damping. Drift moves a module's settings before the module
+uses them, never past the knobs' ranges, and starts again from the same point too. Switching a module fades it over 10 ms, and
 a module that's off or at zero amount is skipped, so with everything off the output is the
 input, delayed by the plugin's latency, bit for bit.
 
@@ -188,7 +194,9 @@ macro at zero each leave the input delayed by the latency bit for bit, and so do
 that the wobble's delay never leaves its bounds at any sample rate and a still line is an exact
 delay; that the wear only turns down, by a bounded amount, the same way after every
 reset, with the channels together when linked and apart when not, and changes nothing while
-it's off; that the noise is exactly silent when off, at zero amount, or following a silent input;
+it's off; that a drift at zero changes no setting, and turned up moves each by a bounded amount,
+smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input,
+and sounds as it did before the newer settings came while they're at zero;
 that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
 rate; the Butterworth cuts' slopes, the telephone band and the tilt; that the room's tail
 decays; that nothing produces NaNs or denormals at extreme settings, from NaN and infinite

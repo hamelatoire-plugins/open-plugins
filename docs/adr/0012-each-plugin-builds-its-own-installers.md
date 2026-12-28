@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: superseded by ADR 0015
 ---
 
 # Each plugin's own scripts build its Audio Unit and installers, for now
 
-The plugins move one group at a time to shared scripts, and this holds for the ones that haven't yet ([ADR 0015](0015-one-set-of-packaging-scripts.md)).
+Every plugin with packages now uses the shared scripts of [ADR 0015](0015-one-set-of-packaging-scripts.md). This is how it worked until then.
 
 A plugin keeps its `au/` and `installer/` folders when it moves in, unchanged, and `build.yml` runs them. These folders hold `au/build.sh`, `au/build-auv3.sh`, `installer/macos/build.sh`, `installer/windows/build.ps1` and `installer/linux/build.sh`. The scripts were written for a repository of their own: they read the bundle name from `$root/bundler.toml` and the bundles from `$root/target/bundled`. So before running them, `scripts/plugin_root.py` gives each plugin's folder what they expect:
 

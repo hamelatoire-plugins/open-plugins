@@ -106,6 +106,7 @@ cargo xtask bundle loudness --release
 
 ```sh
 cargo xtask bundle-universal loudness --release   # macOS
+../../scripts/plugin_root.py open-loudness-meter
 ./aax/build.sh
 ```
 
