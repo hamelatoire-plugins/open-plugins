@@ -1,5 +1,19 @@
 {
+  "open-ab-comparator": {
+    "clap_id": "com.hamelatoire.open-ab-comparator",
+    "vst3_class_id": "HamelatoireABCmp"
+  },
+  "open-amp-drive": {
+    "clap_id": "com.hamelatoire.amp-drive",
+    "vst3_class_id": "HamelatoireAmpD_"
+  },
+  "open-arpeggiator": {
+    "clap_id": "com.hamelatoire.open-arpeggiator",
+    "vst3_class_id": "HamelatoireArpeg"
+  },
   "open-auto-filter": {
+    "clap_id": "com.hamelatoire.auto-filter",
+    "vst3_class_id": "HamelatoireAflt_",
     "au_code": "aufx Hmlt Aflt",
     "au_identifier": "com.hamelatoire.auto-filter",
     "auv3_code": "aufx Hmlt Afl3",
@@ -13,7 +27,13 @@
     "linux_package": "open-auto-filter",
     "checked_release": "0.7.0"
   },
+  "open-auto-gain": {
+    "clap_id": "com.hamelatoire.auto-gain",
+    "vst3_class_id": "HamelatoireAGan_"
+  },
   "open-auto-pitch": {
+    "clap_id": "com.hamelatoire.auto-pitch",
+    "vst3_class_id": "HamelatoireAPtch",
     "au_code": "aufx Hmlt Atpt",
     "au_identifier": "com.hamelatoire.auto-pitch",
     "auv3_code": "aufx Hmlt Atp3",
@@ -27,7 +47,17 @@
     "linux_package": "open-auto-pitch",
     "checked_release": "0.6.0"
   },
+  "open-band-splitter": {
+    "clap_id": "com.hamelatoire.band-splitter",
+    "vst3_class_id": "HamelatoireBndSp"
+  },
+  "open-bass-overdrive": {
+    "clap_id": "com.hamelatoire.open-bass-overdrive",
+    "vst3_class_id": "HamelatoireBOvd_"
+  },
   "open-bass-pedalboard": {
+    "clap_id": "com.hamelatoire.bass-pedalboard",
+    "vst3_class_id": "HamelatoireBpdl_",
     "au_code": "aufx Hmlt Bpdl",
     "au_identifier": "com.hamelatoire.bass-pedalboard",
     "auv3_code": "aufx Hmlt Bpd3",
@@ -41,7 +71,13 @@
     "linux_package": "open-bass-pedalboard",
     "checked_release": "0.7.0"
   },
+  "open-bass-synth": {
+    "clap_id": "com.hamelatoire.bass-synth",
+    "vst3_class_id": "HamelatoireBSyn1"
+  },
   "open-bitcrusher": {
+    "clap_id": "com.hamelatoire.bitcrusher",
+    "vst3_class_id": "HamelatoireBcrs_",
     "au_code": "aufx Hmlt Bcrs",
     "au_identifier": "com.hamelatoire.bitcrusher",
     "auv3_code": "aufx Hmlt Bcr3",
@@ -55,7 +91,13 @@
     "linux_package": "open-bitcrusher",
     "checked_release": "0.6.0"
   },
+  "open-cabinet-simulator": {
+    "clap_id": "com.hamelatoire.cabinet-simulator",
+    "vst3_class_id": "HamelatoireCabSm"
+  },
   "open-channel-strip": {
+    "clap_id": "com.hamelatoire.channel-strip",
+    "vst3_class_id": "HamelatoireChst_",
     "au_code": "aufx Hmlt Chst",
     "au_identifier": "com.hamelatoire.channel-strip",
     "auv3_code": "aufx Hmlt Chs3",
@@ -70,6 +112,8 @@
     "checked_release": "0.6.0"
   },
   "open-chord-generator": {
+    "clap_id": "com.hamelatoire.chord-generator",
+    "vst3_class_id": "HamelatoireChGen",
     "au_code": "aumi Hmlt Cgen",
     "au_identifier": "com.hamelatoire.chord-generator",
     "windows_app_id": "0DED7D12-EFAF-4777-80B4-F9A36AF892D6",
@@ -79,6 +123,8 @@
     "linux_package": "open-chord-generator"
   },
   "open-chorus": {
+    "clap_id": "com.hamelatoire.chorus",
+    "vst3_class_id": "HamelatoireChrs_",
     "au_code": "aufx Hmlt Chrs",
     "au_identifier": "com.hamelatoire.chorus",
     "auv3_code": "aufx Hmlt Chr3",
@@ -92,7 +138,17 @@
     "linux_package": "open-chorus",
     "checked_release": "0.7.0"
   },
+  "open-clipper": {
+    "clap_id": "com.hamelatoire.clipper",
+    "vst3_class_id": "HamelatoireClipr"
+  },
+  "open-comb-filter": {
+    "clap_id": "com.hamelatoire.comb-filter",
+    "vst3_class_id": "HamelatoireCombF"
+  },
   "open-compressor": {
+    "clap_id": "com.hamelatoire.compressor",
+    "vst3_class_id": "HamelatoireCompr",
     "au_code": "aufx Hmlt Comp",
     "au_identifier": "com.hamelatoire.compressor",
     "auv3_code": "aufx Hmlt Cmp3",
@@ -107,6 +163,8 @@
     "checked_release": "0.7.0"
   },
   "open-convolution-reverb": {
+    "clap_id": "com.hamelatoire.convolution-reverb",
+    "vst3_class_id": "HamelatoireCnvRv",
     "au_code": "aufx Hmlt Cvrb",
     "au_identifier": "com.hamelatoire.convolution-reverb",
     "windows_app_id": "FEA60AB2-D040-41C3-B81A-70176EC2E3EF",
@@ -115,7 +173,13 @@
     "macos_package_au": "com.hamelatoire.open-convolution-reverb.au",
     "linux_package": "open-convolution-reverb"
   },
+  "open-correlation-meter": {
+    "clap_id": "com.hamelatoire.correlation",
+    "vst3_class_id": "HamelatoireCorrl"
+  },
   "open-de-esser": {
+    "clap_id": "com.hamelatoire.de-esser",
+    "vst3_class_id": "HamelatoireDeEss",
     "au_code": "aufx Hmlt Dess",
     "au_identifier": "com.hamelatoire.de-esser",
     "auv3_code": "aufx Hmlt Des3",
@@ -130,6 +194,8 @@
     "checked_release": "0.7.1"
   },
   "open-delay": {
+    "clap_id": "com.hamelatoire.delay",
+    "vst3_class_id": "HamelatoireDlay_",
     "au_code": "aufx Hmlt Dlay",
     "au_identifier": "com.hamelatoire.delay",
     "auv3_code": "aufx Hmlt Dly3",
@@ -143,7 +209,21 @@
     "linux_package": "open-delay",
     "checked_release": "0.7.0"
   },
+  "open-drum-synth": {
+    "clap_id": "com.hamelatoire.drum-synth",
+    "vst3_class_id": "HamelatoireDrms_"
+  },
+  "open-dynamic-eq": {
+    "clap_id": "com.hamelatoire.dynamic-eq",
+    "vst3_class_id": "HamelatoireDynEq"
+  },
+  "open-exciter": {
+    "clap_id": "com.hamelatoire.exciter",
+    "vst3_class_id": "HamelatoireExcit"
+  },
   "open-flanger": {
+    "clap_id": "com.hamelatoire.flanger",
+    "vst3_class_id": "HamelatoireFlngr",
     "au_code": "aufx Hmlt Flng",
     "au_identifier": "com.hamelatoire.flanger",
     "auv3_code": "aufx Hmlt Fln3",
@@ -158,6 +238,8 @@
     "checked_release": "0.6.0"
   },
   "open-formant-shifter": {
+    "clap_id": "com.hamelatoire.formant-shifter",
+    "vst3_class_id": "HamelatoireFShft",
     "au_code": "aufx Hmlt Fmnt",
     "au_identifier": "com.hamelatoire.formant-shifter",
     "windows_app_id": "F902DFEE-3A0C-4ADC-B01A-903662542906",
@@ -166,7 +248,21 @@
     "macos_package_au": "com.hamelatoire.open-formant-shifter.au",
     "linux_package": "open-formant-shifter"
   },
+  "open-freeze": {
+    "clap_id": "com.hamelatoire.freeze",
+    "vst3_class_id": "HamelatoireFreez"
+  },
+  "open-frequency-shifter": {
+    "clap_id": "com.hamelatoire.frequency-shifter",
+    "vst3_class_id": "HamelatoireFrqsh"
+  },
+  "open-fuzz": {
+    "clap_id": "com.hamelatoire.fuzz",
+    "vst3_class_id": "HamelatoireFzz__"
+  },
   "open-gate": {
+    "clap_id": "com.hamelatoire.gate",
+    "vst3_class_id": "HamelatoireGate1",
     "au_code": "aufx Hmlt Gate",
     "au_identifier": "com.hamelatoire.gate",
     "auv3_code": "aufx Hmlt Gat3",
@@ -180,7 +276,13 @@
     "linux_package": "open-gate",
     "checked_release": "0.7.0"
   },
+  "open-granular-delay": {
+    "clap_id": "com.hamelatoire.granular-delay",
+    "vst3_class_id": "HamelatoireGrnD_"
+  },
   "open-guitar-tuner": {
+    "clap_id": "com.hamelatoire.tuner",
+    "vst3_class_id": "HamelatoireTuner",
     "au_code": "aufx Hmlt Tunr",
     "au_identifier": "com.hamelatoire.tuner",
     "auv3_code": "aufx Hmlt Tun3",
@@ -196,6 +298,8 @@
     "macos_package_auv3": "com.hamelatoire.open-guitar-tuner.auv3"
   },
   "open-ir-loader": {
+    "clap_id": "com.hamelatoire.ir-loader",
+    "vst3_class_id": "HamelatoireIRLdr",
     "au_code": "aufx Hmlt Irld",
     "au_identifier": "com.hamelatoire.ir-loader",
     "auv3_code": "aufx Hmlt Irl3",
@@ -210,6 +314,8 @@
     "checked_release": "0.4.0"
   },
   "open-key-detector": {
+    "clap_id": "com.hamelatoire.key-detector",
+    "vst3_class_id": "HamelatoireKeyDt",
     "au_code": "aufx Hmlt Keyd",
     "au_identifier": "com.hamelatoire.key-detector",
     "windows_app_id": "5B0A7C0B-0DE7-43D2-A2E2-5F8B8603D5CC",
@@ -220,6 +326,8 @@
     "checked_release": "0.3.0"
   },
   "open-limiter": {
+    "clap_id": "com.hamelatoire.limiter",
+    "vst3_class_id": "HamelatoireLimtr",
     "au_code": "aufx Hmlt Limt",
     "au_identifier": "com.hamelatoire.limiter",
     "windows_app_id": "E3AA8F5D-B56E-4928-917F-B1F88C9EBEBD",
@@ -230,6 +338,8 @@
     "checked_release": "0.5.0"
   },
   "open-lofi": {
+    "clap_id": "com.hamelatoire.lofi",
+    "vst3_class_id": "HamelatoireLofi_",
     "au_code": "aufx Hmlt Lofi",
     "au_identifier": "com.hamelatoire.lofi",
     "windows_app_id": "28F3A03D-D012-4DC9-89D8-0850EABC454B",
@@ -239,7 +349,13 @@
     "linux_package": "open-lofi",
     "checked_release": "0.4.0"
   },
+  "open-looper": {
+    "clap_id": "com.hamelatoire.looper",
+    "vst3_class_id": "HamelatoireLoop_"
+  },
   "open-loudness-meter": {
+    "clap_id": "com.hamelatoire.loudness",
+    "vst3_class_id": "HamelatoireLoudn",
     "au_code": "aufx Hmlt Ldns",
     "au_identifier": "com.hamelatoire.loudness",
     "windows_app_id": "462AFF7A-1AE6-4BEE-8569-E08F7353D5D1",
@@ -250,10 +366,14 @@
     "checked_release": "0.4.0"
   },
   "open-midi-humanizer": {
+    "clap_id": "com.hamelatoire.open-midi-humanizer",
+    "vst3_class_id": "HamelatoireMidHu",
     "au_code": "aumi Hmlt Hmnz",
     "au_identifier": "com.hamelatoire.open-midi-humanizer"
   },
   "open-multiband-compressor": {
+    "clap_id": "com.hamelatoire.multiband-compressor",
+    "vst3_class_id": "HamelatoireMbcmp",
     "au_code": "aufx Hmlt Mbcp",
     "au_identifier": "com.hamelatoire.multiband-compressor",
     "windows_app_id": "338FE402-D344-4B77-9F85-A4D5074068CE",
@@ -264,6 +384,8 @@
     "checked_release": "0.5.0"
   },
   "open-nam-player": {
+    "clap_id": "com.hamelatoire.nam-player",
+    "vst3_class_id": "HamelatoireNAMPl",
     "au_code": "aufx Hmlt Namp",
     "au_identifier": "com.hamelatoire.nam-player",
     "windows_app_id": "B5D6CAAE-6770-4588-8BEC-F5390C482052",
@@ -273,7 +395,13 @@
     "linux_package": "open-nam-player",
     "checked_release": "0.4.0"
   },
+  "open-octaver": {
+    "clap_id": "com.hamelatoire.octaver",
+    "vst3_class_id": "HamelatoireOctav"
+  },
   "open-pad-sampler": {
+    "clap_id": "com.hamelatoire.pad-sampler",
+    "vst3_class_id": "HamelatoirePads_",
     "au_code": "aumu Hmlt Pads",
     "au_identifier": "com.hamelatoire.pad-sampler",
     "windows_app_id": "CDBEE942-32F0-4B29-A3AE-859CCF364EBB",
@@ -284,6 +412,8 @@
     "checked_release": "0.2.0"
   },
   "open-parametric-eq": {
+    "clap_id": "com.hamelatoire.parametric-eq",
+    "vst3_class_id": "HamelatoirePeqz_",
     "au_code": "aufx Hmlt Peqz",
     "au_identifier": "com.hamelatoire.parametric-eq",
     "windows_app_id": "49F2A7D5-5860-4748-AD30-08DAD090F990",
@@ -293,7 +423,13 @@
     "linux_package": "open-parametric-eq",
     "checked_release": "0.6.0"
   },
+  "open-phase-alignment": {
+    "clap_id": "com.hamelatoire.phase-alignment",
+    "vst3_class_id": "HamelatoirePhAl_"
+  },
   "open-phaser": {
+    "clap_id": "com.hamelatoire.phaser",
+    "vst3_class_id": "HamelatoirePhsr_",
     "au_code": "aufx Hmlt Phsr",
     "au_identifier": "com.hamelatoire.phaser",
     "windows_app_id": "25BBD543-D5DC-4ECC-BC68-178077E274E1",
@@ -304,6 +440,8 @@
     "checked_release": "0.5.1"
   },
   "open-pitch-shifter": {
+    "clap_id": "com.hamelatoire.pitch-shifter",
+    "vst3_class_id": "HamelatoirePShft",
     "au_code": "aufx Hmlt Pshf",
     "au_identifier": "com.hamelatoire.pitch-shifter",
     "windows_app_id": "01EC98E8-2517-42EA-8AC2-1C640BB1EDE4",
@@ -314,13 +452,26 @@
     "checked_release": "0.5.0"
   },
   "open-pitch-to-midi": {
+    "clap_id": "com.hamelatoire.pitch-to-midi",
+    "vst3_class_id": "HamelatoireP2Mid",
     "windows_app_id": "BA953A9D-C33B-470F-A540-13169C241C5B",
     "macos_package_vst3": "com.hamelatoire.open-pitch-to-midi.vst3",
     "macos_package_clap": "com.hamelatoire.open-pitch-to-midi.clap",
     "linux_package": "open-pitch-to-midi",
     "checked_release": "0.4.0"
   },
+  "open-plugins-bundle": {
+    "windows_app_id": "D8C729D1-8721-4CC0-9869-6D0FD86DD088",
+    "linux_package": "open-plugins-bundle",
+    "checked_release": "0.3.12"
+  },
+  "open-polysynth": {
+    "clap_id": "com.hamelatoire.polysynth",
+    "vst3_class_id": "HamelatoirePolyS"
+  },
   "open-reverb": {
+    "clap_id": "com.hamelatoire.reverb",
+    "vst3_class_id": "HamelatoireRvrb_",
     "au_code": "aufx Hmlt Rvrb",
     "au_identifier": "com.hamelatoire.reverb",
     "windows_app_id": "F7A0228E-D05E-4B8B-BC35-BF11469EF4E7",
@@ -331,6 +482,8 @@
     "checked_release": "0.6.0"
   },
   "open-ring-modulator": {
+    "clap_id": "com.hamelatoire.ring-modulator",
+    "vst3_class_id": "HamelatoireRmfs_",
     "au_code": "aufx Hmlt Rmfs",
     "au_identifier": "com.hamelatoire.ring-modulator",
     "windows_app_id": "74ECB29D-A9A9-4623-9D92-1D4564B8A8DC",
@@ -340,7 +493,13 @@
     "linux_package": "open-ring-modulator",
     "checked_release": "0.6.0"
   },
+  "open-rotary-speaker": {
+    "clap_id": "com.hamelatoire.rotary-speaker",
+    "vst3_class_id": "HamelatoireRotry"
+  },
   "open-saturator": {
+    "clap_id": "com.hamelatoire.saturator",
+    "vst3_class_id": "HamelatoireSatr_",
     "au_code": "aufx Hmlt Satr",
     "au_identifier": "com.hamelatoire.saturator",
     "windows_app_id": "AF327257-83FF-4C07-9E25-2BB4167ADF2F",
@@ -350,7 +509,17 @@
     "linux_package": "open-saturator",
     "checked_release": "0.6.1"
   },
+  "open-shimmer-reverb": {
+    "clap_id": "com.hamelatoire.shimmer",
+    "vst3_class_id": "HamelatoireShmr_"
+  },
+  "open-sidechain-ducker": {
+    "clap_id": "com.hamelatoire.sidechain-ducker",
+    "vst3_class_id": "HamelatoireSdck_"
+  },
   "open-spectrum-analyzer": {
+    "clap_id": "com.hamelatoire.spectrum-analyzer",
+    "vst3_class_id": "HamelatoireSpctr",
     "au_code": "aufx Hmlt Spct",
     "au_identifier": "com.hamelatoire.spectrum-analyzer",
     "windows_app_id": "591BD9C8-2E46-484E-BD1F-F9A9774A8235",
@@ -360,7 +529,13 @@
     "linux_package": "open-spectrum-analyzer",
     "checked_release": "0.4.0"
   },
+  "open-spring-reverb": {
+    "clap_id": "com.hamelatoire.spring-reverb",
+    "vst3_class_id": "HamelatoireSprng"
+  },
   "open-step-sequencer": {
+    "clap_id": "com.hamelatoire.step-sequencer",
+    "vst3_class_id": "HamelatoireStSeq",
     "au_code": "aumi Hmlt Sseq",
     "au_identifier": "com.hamelatoire.step-sequencer",
     "windows_app_id": "384CE045-32A8-446A-80AE-A042A3AFCC07",
@@ -371,6 +546,8 @@
     "checked_release": "0.3.0"
   },
   "open-stereo-expander": {
+    "clap_id": "com.hamelatoire.stereo-expander",
+    "vst3_class_id": "HamelatoireStrEx",
     "au_code": "aufx Hmlt Sexp",
     "au_identifier": "com.hamelatoire.stereo-expander",
     "windows_app_id": "E2F0D637-CA4E-498E-9C5C-A74957577AF6",
@@ -381,6 +558,8 @@
     "checked_release": "0.5.0"
   },
   "open-stereo-scope": {
+    "clap_id": "com.hamelatoire.stereo-scope",
+    "vst3_class_id": "HamelatoireStrSc",
     "au_code": "aufx Hmlt Ster",
     "au_identifier": "com.hamelatoire.stereo-scope",
     "windows_app_id": "84654C08-FCCA-4CEE-BD02-96CB980CA77F",
@@ -390,7 +569,33 @@
     "linux_package": "open-stereo-scope",
     "checked_release": "0.3.0"
   },
+  "open-stutter": {
+    "clap_id": "com.hamelatoire.stutter",
+    "vst3_class_id": "HamelatoireStut_"
+  },
+  "open-tap-tempo-midi-clock": {
+    "clap_id": "com.hamelatoire.tap-tempo-clock",
+    "vst3_class_id": "HamelatoireTapCk"
+  },
+  "open-tape-stop": {
+    "clap_id": "com.hamelatoire.tape-stop",
+    "vst3_class_id": "HamelatoireTapeS"
+  },
+  "open-test-tone": {
+    "clap_id": "com.hamelatoire.test-tone",
+    "vst3_class_id": "HamelatoireTnTn_"
+  },
+  "open-tilt-eq": {
+    "clap_id": "com.hamelatoire.tilt-eq",
+    "vst3_class_id": "HamelatoirTiltEq"
+  },
+  "open-trance-gate": {
+    "clap_id": "com.hamelatoire.trance-gate",
+    "vst3_class_id": "HamelatoireTGate"
+  },
   "open-transient-shaper": {
+    "clap_id": "com.hamelatoire.transient-shaper",
+    "vst3_class_id": "HamelatoireTrns1",
     "au_code": "aufx Hmlt Trns",
     "au_identifier": "com.hamelatoire.transient-shaper",
     "windows_app_id": "12DB94C0-DC66-4E2D-8801-048EF78FB1C0",
@@ -401,6 +606,8 @@
     "checked_release": "0.5.0"
   },
   "open-tremolo": {
+    "clap_id": "com.hamelatoire.tremolo",
+    "vst3_class_id": "HamelatoireTrem_",
     "au_code": "aufx Hmlt Trem",
     "au_identifier": "com.hamelatoire.tremolo",
     "windows_app_id": "91437320-1AB2-4FC6-8AB2-4B8D204B638D",
@@ -411,6 +618,8 @@
     "checked_release": "0.6.0"
   },
   "open-utility": {
+    "clap_id": "com.hamelatoire.utility",
+    "vst3_class_id": "HamelatoireUtily",
     "au_code": "aufx Hmlt Util",
     "au_identifier": "com.hamelatoire.utility",
     "windows_app_id": "EDAA980F-E90D-4CE9-8B77-E3F16906A2DE",
@@ -421,6 +630,8 @@
     "checked_release": "0.5.0"
   },
   "open-vibrato": {
+    "clap_id": "com.hamelatoire.vibrato",
+    "vst3_class_id": "HamelatoireVibr_",
     "au_code": "aufx Hmlt Vibr",
     "au_identifier": "com.hamelatoire.vibrato",
     "windows_app_id": "D13566D9-CCDC-4060-9D85-E19603E6B2DE",
@@ -430,7 +641,17 @@
     "linux_package": "open-vibrato",
     "checked_release": "0.2.0"
   },
+  "open-vocoder": {
+    "clap_id": "com.hamelatoire.open-vocoder",
+    "vst3_class_id": "HamelatoireVocod"
+  },
+  "open-wah": {
+    "clap_id": "com.hamelatoire.wah",
+    "vst3_class_id": "HamelatoireWah__"
+  },
   "open-wave-editor": {
+    "clap_id": "com.hamelatoire.wave-editor",
+    "vst3_class_id": "HamelatoireWved_",
     "au_code": "aufx Hmlt Wved",
     "au_identifier": "com.hamelatoire.wave-editor",
     "windows_app_id": "194877E2-C6D7-4142-9A06-48E1587E0E64",

@@ -1,9 +1,9 @@
 use crate::dsp::wear::DROPOUT_DB;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape as Path, Stroke, Vec2, WidgetInfo};
-use look::{choice, mix, panel, set, title, Knob, Theme};
+use look::{choice, in_out_meters, mix, panel, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -13,7 +13,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(232, 168, 92)).with_negative(Color32::from_rgb(120, 180, 200));
@@ -160,11 +160,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Sh
         title(ui, &THEME, "OPEN LO-FI");
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
         updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency = shared.latency.load(Ordering::Relaxed);
@@ -604,33 +600,8 @@ fn global_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lo
 }
 
 fn level_meters(ui: &mut egui::Ui, bars: Rect, meters: &Meters, shared: &Shared) {
-    let painter = ui.painter();
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
-    let column = bars.width() / 2.0;
-    let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
-    for (index, (title, values)) in [("IN", &meters.input), ("OUT", &meters.output)].into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(bars.left() + column * index as f32, bars.top()), Vec2::new(column, bars.height()));
-        let width = (column - 14.0) / channels as f32;
-        for (c, &db) in values[..channels].iter().enumerate() {
-            let left = area.left() + 5.0 + c as f32 * (width + 3.0);
-            let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, THEME.graph);
-            let color = if db > 0.0 {
-                THEME.clip
-            } else if db > -6.0 {
-                Color32::from_rgb(230, 200, 80)
-            } else {
-                THEME.level
-            };
-            painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
-        }
-        let y0 = y_of(0.0);
-        painter.line_segment([Pos2::new(area.left() + 3.0, y0), Pos2::new(area.right() - 3.0, y0)], Stroke::new(1.0, THEME.label));
-        painter.text(Pos2::new(area.center().x, bars.top() - 4.0), Align2::CENTER_BOTTOM, title, FontId::proportional(11.0), THEME.label);
-        let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
-        let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(Pos2::new(area.center().x, bars.bottom() + 4.0), Align2::CENTER_TOP, text, FontId::proportional(11.0), THEME.text);
-    }
+    in_out_meters(ui.painter(), &THEME, bars, METER_MIN..=METER_MAX, &meters.input[..channels], &meters.output[..channels]);
 }
 
 #[cfg(test)]

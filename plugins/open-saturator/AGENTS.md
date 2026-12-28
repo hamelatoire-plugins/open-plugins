@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/dsp/oversampling.rs`: the half-band FIR cascade and its exact latency (ADR 0004).
 - `src/dsp/filters.rs`: the emphasis tilt (ADR 0005) and the DC blocker.
 - `src/dsp/saturator.rs`: the whole signal path, the curve crossfade, the auto gain and the harmonics the editor shows (ADR 0006). It has no dependency on nice-plug, so the tests drive it directly.
-- `src/presets.rs`: the factory presets, what they keep and how the editor applies and recognises them (ADR 0011).
+- `src/presets.rs`: the factory presets and what they keep (ADR 0011).
 - `crates/presets`: user presets, shared by the family (ADR 0014).
 - `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0012) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 - `src/lib.rs`: parameters, smoothing, latency reporting and the preset tests. `src/editor.rs`: the transfer curve, harmonics view, meters and controls, with the simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `SaturatorParams::hidden_changes`.

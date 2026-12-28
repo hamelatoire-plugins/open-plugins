@@ -1,6 +1,6 @@
 //! Chopping a loop into slices: an even grid, or cuts at the transients (ADR 0008).
 
-use crate::sample::Sample;
+use samples::Sample;
 
 /// The analysis hop, in frames.
 const HOP: usize = 256;

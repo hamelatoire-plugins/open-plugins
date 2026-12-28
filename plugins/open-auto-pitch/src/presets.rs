@@ -7,14 +7,7 @@
 //! applies presets through the host like any other knob move, so they're undoable and
 //! automatable, and it shows a preset's name for as long as every parameter still matches it.
 
-use nice_plug::context::gui::GuiContext;
-use nice_plug::prelude::*;
-
-pub struct Preset {
-    pub name: &'static str,
-    pub description: &'static str,
-    pub values: &'static [(&'static str, f32)],
-}
+use user_presets::Preset;
 
 pub const PRESETS: [Preset; 10] = [
     Preset {
@@ -91,65 +84,18 @@ pub const KEPT: [&str; 17] = [
     "mix",
 ];
 
-impl Preset {
-    /// The normalized value this preset gives the parameter, or `None` for one it keeps.
-    ///
-    /// # Safety
-    ///
-    /// `param` must point into parameters that are still alive.
-    pub unsafe fn target(&self, id: &str, param: ParamPtr) -> Option<f32> {
-        if KEPT.contains(&id) {
-            return None;
-        }
-        unsafe {
-            Some(match self.values.iter().find(|(i, _)| *i == id) {
-                Some(&(_, plain)) => param.preview_normalized(plain),
-                None => param.default_normalized_value(),
-            })
-        }
-    }
-
-    /// Whether every parameter matches this preset.
-    pub fn matches(&self, params: &dyn Params) -> bool {
-        params
-            .param_map()
-            .into_iter()
-            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
-    }
-
-    /// Sets every parameter through the host, as one gesture per parameter.
-    pub fn apply(&self, params: &dyn Params, gui: &GuiContext) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = self.target(&id, ptr) {
-                    gui.raw_begin_set_parameter(ptr);
-                    gui.raw_set_parameter_normalized(ptr, t);
-                    gui.raw_end_set_parameter(ptr);
-                }
-            }
-        }
-    }
-}
-
-/// The preset the parameters match, if any.
-pub fn current(params: &dyn Params) -> Option<&'static Preset> {
-    PRESETS.iter().find(|p| p.matches(params))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::corrector::Corrector;
     use crate::AutoPitchParams;
+    use nice_plug::prelude::*;
     use std::f32::consts::TAU;
+    use user_presets::current;
 
     fn load(params: &AutoPitchParams, preset: &Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -177,22 +123,22 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = AutoPitchParams::default();
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
         let mut names = std::collections::BTreeSet::new();
         for preset in &PRESETS {
             assert!(names.insert(preset.name), "{} twice", preset.name);
             load(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
             // The per-song settings don't count.
             set_plain(&params.reference, 442.0);
             set_plain(&params.mix, 0.5);
             unsafe {
                 params.custom[1].on.as_ptr()._internal_set_normalized_value(0.0);
             }
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.speed, 123.0);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 
     #[test]

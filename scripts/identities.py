@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fails if two plugins share a saved identity (ADR 0010), or a packaging one changed (ADR 0015).
+"""Fails if two plugins share a saved identity, or one differs from the registry (ADR 0010, ADR 0015).
 
     scripts/identities.py             # lists what's wrong, exit 1 if anything is
     scripts/identities.py --list      # every plugin's identities, as JSON
@@ -10,7 +10,7 @@ its bundle name from the root bundler.toml, and its Audio Unit codes (type, manu
 subtype), Audio Unit bundle identifiers, AppId and package names from its packaging.toml. One that should
 be there and can't be found fails too, so a change in how they're written can't turn the check off.
 
-packaging/identities.json records the ones of the packages. They must equal the record, and
+packaging/identities.json, the registry, records them all but the bundle names. They must equal the record, and
 the record must keep what it had where this branch left origin/main. Only a plugin that was never
 released may change its entry: one with no checked_release (the release its entry was compared
 with) and no <repo>/vX.Y.Z tag. --record adds new identities, and updates unreleased plugins.
@@ -31,6 +31,12 @@ RECORD = "packaging/identities.json"
 
 CLAP_ID = re.compile(r'''const\s+CLAP_ID\s*:\s*&\s*(?:'static\s+)?str\s*=\s*"([^"]+)"''')
 VST3_CLASS_ID = re.compile(r'const\s+VST3_CLASS_ID\s*:\s*\[\s*u8\s*;\s*16\s*\]\s*=\s*\*b"([^"]+)"')
+
+# The identities in src/, and their keys in the record.
+SOURCE_KINDS = {"CLAP ID": "clap_id", "VST3 class ID": "vst3_class_id"}
+
+# In the record, with no source here to compare it with until the bundle moves in (ADR 0011).
+NOT_HERE = {"open-plugins-bundle"}
 
 # The kinds in --list, and the packaging identities each holds.
 PACKAGING_KINDS = {
@@ -83,25 +89,32 @@ def packaging(folder):
     return found, problems
 
 
+def by_kind(entry):
+    """{kind: [values]} of the packaging identities in a plugin's entry."""
+    return {kind: sorted({entry[k] for k in keys if k in entry}) for kind, keys in PACKAGING_KINDS.items()}
+
+
 def identities(folder, bundle_names):
-    """For one plugin folder: {kind: [values]}, its packaging identities, and the problems reading them."""
+    """For one plugin folder: {kind: [values]}, its entry for the record, and the problems reading them."""
     found, problems = {}, []
     sources = "\n".join(p.read_text(encoding="utf-8") for p in sorted((folder / "src").rglob("*.rs")))
     for kind, pattern in (("CLAP ID", CLAP_ID), ("VST3 class ID", VST3_CLASS_ID)):
         values = sorted(set(pattern.findall(sources)))
         if not values:
             problems.append(f"{folder.name}: no {kind} found in src/")
+        elif len(values) > 1:
+            problems.append(f"{folder.name}: more than one {kind} in src/: {', '.join(values)}")
         found[kind] = values
     packaged, unread = packaging(folder)
-    for kind, keys in PACKAGING_KINDS.items():
-        found[kind] = sorted({packaged[k] for k in keys if k in packaged})
+    found.update(by_kind(packaged))
+    packaged = {**{key: found[kind][0] for kind, key in SOURCE_KINDS.items() if found[kind]}, **packaged}
     crate = crate_name(folder / "Cargo.toml")
     found["bundle name"] = [bundle_names.get(crate, crate)] if crate else []
     return found, packaged, problems + unread
 
 
 def collect(root=ROOT):
-    """For every plugin under plugins/: {repo: {kind: [values]}}, {repo: packaging identities}, and the problems."""
+    """For every plugin under plugins/: {repo: {kind: [values]}}, {repo: its entry for the record}, and the problems."""
     text = (root / "bundler.toml").read_text(encoding="utf-8")
     bundle_names = dict(re.findall(r'^\[([^\]]+)\]\s*\nname = "([^"]+)"', text, re.M))
     plugins, packaged, problems = {}, {}, []
@@ -149,9 +162,9 @@ def updated(record, packaged, frozen):
 
 
 def differences(packaged, record):
-    """What differs between the plugins' packaging identities and the record, as messages."""
+    """What differs between the plugins' identities and the record, as messages."""
     problems = []
-    for repo in sorted(packaged.keys() | record.keys()):
+    for repo in sorted((packaged.keys() | record.keys()) - NOT_HERE):
         now, recorded = packaged.get(repo, {}), record.get(repo, {})
         for key in sorted((now.keys() | recorded.keys()) - {"checked_release"}):
             if key not in recorded:
@@ -192,12 +205,14 @@ def main(argv=None, root=ROOT):
     problems += differences(packaged, record) + rewritten(before, record, frozen)
     if args.list:
         print(json.dumps(plugins, indent=2))
-    for kind, value, repos in clashes(plugins):
+    elsewhere = {repo: by_kind(record[repo]) for repo in NOT_HERE & record.keys()}
+    for kind, value, repos in clashes({**plugins, **elsewhere}):
         problems.append(f"{' and '.join(repos)} share the {kind} {value}")
     for problem in problems:
         print(f"::error::{problem}")
     if not problems and not args.list:
-        print(f"{len(plugins)} plugins, no shared identities. {len(packaged)} are packaged, all as recorded.")
+        packages = sum(1 for entry in packaged.values() if entry.keys() - SOURCE_KINDS.values())
+        print(f"{len(plugins)} plugins, no shared identities. {packages} are packaged, all as recorded.")
     return 1 if problems else 0
 
 

@@ -4,13 +4,14 @@ use crate::loader::{Loader, Status};
 use crate::{CabinetParam, IrLoader, IrLoaderParams, MicParam, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, panel_title, set, title, Knob, Theme, BLUE};
+use file_picker::{neighbour, Dialog, FilePicker};
+use look::{choice, panel, panel_title, set, title, FileAction, FileRow, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use update_notice::{Product, Updates};
 
@@ -21,6 +22,9 @@ const THEME: Theme = Theme::new(BLUE);
 const PRODUCT: Product = Product { repo: "open-ir-loader", name: "OpenIRLoader", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 540.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 500.0);
+
+/// The files the plugin loads.
+const DIALOG: Dialog = Dialog { title: "Load an impulse response", filter: "WAV impulse responses", extensions: &["wav", "wave", "WAV"] };
 
 pub type Editor = EguiEditor<IrLoaderEditor>;
 
@@ -48,9 +52,7 @@ pub struct IrLoaderEditor {
     executor: AsyncExecutor<IrLoader>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
-    /// The file the dialog returned, picked up on the next frame.
-    picked: Arc<Mutex<Option<PathBuf>>>,
-    dialog_open: Arc<AtomicBool>,
+    picker: FilePicker,
     /// The opt-in update check (ADR 0012). Only the editor's thread uses it.
     updates: Mutex<Updates>,
 }
@@ -69,58 +71,19 @@ impl IrLoaderEditor {
         self.loader.request(|| executor.execute_background(Task::Load));
     }
 
-    /// Opens the file dialog. It blocks, so on Windows and Linux it runs on its own thread and
-    /// the host stays responsive. macOS only allows dialogs on the main thread, which is where
-    /// the editor runs there.
-    fn open_dialog(&self) {
-        if self.dialog_open.swap(true, Ordering::AcqRel) {
-            return;
-        }
+    /// What a click in the file's row asks for.
+    fn act(&self, action: FileAction) {
         let current = self.current_path();
-        let folder = Path::new(&current).parent().filter(|p| p.is_dir()).map(Path::to_owned);
-        let picked = self.picked.clone();
-        let open = self.dialog_open.clone();
-        let pick = move || {
-            let mut dialog =
-                rfd::FileDialog::new().set_title("Load an impulse response").add_filter("WAV impulse responses", &["wav", "wave", "WAV"]);
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
-            }
-            if let Some(path) = dialog.pick_file() {
-                if let Ok(mut p) = picked.lock() {
-                    *p = Some(path);
+        match action {
+            FileAction::Open => self.picker.open((), DIALOG, &current),
+            FileAction::Step(direction) => {
+                if let Some(path) = neighbour(Path::new(&current), DIALOG.extensions, direction) {
+                    self.load(path.to_string_lossy().into_owned());
                 }
             }
-            open.store(false, Ordering::Release);
-        };
-        if cfg!(target_os = "macos") {
-            pick();
-        } else {
-            std::thread::spawn(pick);
+            FileAction::Clear => self.load(String::new()),
         }
     }
-
-    /// Loads the previous or next WAV file in the same folder, wrapping around.
-    fn step(&self, direction: isize) {
-        let current = PathBuf::from(self.current_path());
-        let Some(folder) = current.parent() else { return };
-        let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && is_wav(p)).collect();
-        if files.is_empty() {
-            return;
-        }
-        files.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-        let n = files.len() as isize;
-        let next = match files.iter().position(|p| *p == current) {
-            Some(i) => (i as isize + direction).rem_euclid(n),
-            None => 0,
-        };
-        self.load(files[next as usize].to_string_lossy().into_owned());
-    }
-}
-
-fn is_wav(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav") || e.eq_ignore_ascii_case("wave"))
 }
 
 impl NiceEguiApp for IrLoaderEditor {
@@ -150,15 +113,7 @@ impl NiceEguiApp for IrLoaderEditor {
 
 impl IrLoaderEditor {
     fn new(params: Arc<IrLoaderParams>, loader: Arc<Loader>, executor: AsyncExecutor<IrLoader>) -> Self {
-        Self {
-            params,
-            loader,
-            executor,
-            gui: None,
-            picked: Arc::new(Mutex::new(None)),
-            dialog_open: Arc::new(AtomicBool::new(false)),
-            updates: Mutex::new(Updates::new(PRODUCT)),
-        }
+        Self { params, loader, executor, gui: None, picker: FilePicker::default(), updates: Mutex::new(Updates::new(PRODUCT)) }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -170,7 +125,7 @@ impl IrLoaderEditor {
         ui.ctx().request_repaint();
         // Free the engine the audio thread last replaced.
         self.loader.mailbox.collect();
-        if let Some(path) = self.picked.lock().ok().and_then(|mut p| p.take()) {
+        if let Some(((), path)) = self.picker.take() {
             self.load(path.to_string_lossy().into_owned());
         }
         let status = self.loader.status.lock().map(|s| s.clone()).unwrap_or_default();
@@ -205,74 +160,24 @@ impl IrLoaderEditor {
                 let cabinet_rect = Rect::from_min_max(Pos2::new(switch_rect.left(), normalize_rect.bottom() + gap / 2.0), switch_rect.max);
                 let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
 
-                self.file_bar(ui, file_rect, &status);
+                let row = FileRow {
+                    load: ("Load IR…", "Choose a WAV file: a cabinet, a room or a short reverb"),
+                    clear: "Unload the response, so the sound passes through",
+                    empty: ("No impulse response loaded", "Load one, or pick a built-in cabinet. Otherwise the sound passes through"),
+                    path: &self.current_path(),
+                    name: &status.name,
+                    details: &details(&status),
+                    error: status.error.as_deref(),
+                    dialog_open: self.picker.is_open(),
+                };
+                if let Some(action) = row.show(ui, &THEME, file_rect, |_| (), |_| ()) {
+                    self.act(action);
+                }
                 waveform(ui, wave_rect, &params, &status);
                 response(ui, response_rect, &params, &status, sample_rate);
                 knobs(ui, setter, knobs_rect, &params);
                 normalize_switch(ui, setter, normalize_rect, &params);
                 cabinet_controls(ui, setter, cabinet_rect, &params);
-            });
-        });
-    }
-}
-
-impl IrLoaderEditor {
-    /// The buttons to load, step through and clear, and the file's name and details.
-    fn file_bar(&self, ui: &mut egui::Ui, rect: Rect, status: &Status) {
-        panel(ui.painter(), rect, THEME.panel);
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(12.0, 10.0))));
-        let ui = &mut child;
-        let loaded = !self.current_path().is_empty();
-        ui.horizontal_centered(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            let dialog_open = self.dialog_open.load(Ordering::Acquire);
-            if ui
-                .add_enabled(!dialog_open, egui::Button::new(RichText::new("Load IR…").size(14.0)).min_size(Vec2::new(92.0, 30.0)))
-                .on_hover_text("Choose a WAV file: a cabinet, a room or a short reverb")
-                .clicked()
-            {
-                self.open_dialog();
-            }
-            if ui
-                .add_enabled(loaded, egui::Button::new("◀").min_size(Vec2::new(30.0, 30.0)))
-                .on_hover_text("The previous WAV file in this folder")
-                .clicked()
-            {
-                self.step(-1);
-            }
-            if ui
-                .add_enabled(loaded, egui::Button::new("▶").min_size(Vec2::new(30.0, 30.0)))
-                .on_hover_text("The next WAV file in this folder")
-                .clicked()
-            {
-                self.step(1);
-            }
-            ui.add_space(8.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                if status.name.is_empty() {
-                    ui.label(RichText::new("No impulse response loaded").size(15.0).color(THEME.label));
-                    ui.label(RichText::new("Load one, or pick a built-in cabinet. Otherwise the sound passes through").color(THEME.dim));
-                    return;
-                }
-                ui.label(RichText::new(&status.name).size(15.0).color(THEME.text)).on_hover_text(self.current_path());
-                match &status.error {
-                    Some(error) => {
-                        ui.label(RichText::new(format!("Couldn't load it: {error}")).color(THEME.clip));
-                    }
-                    None => {
-                        ui.label(RichText::new(details(status)).color(THEME.label));
-                    }
-                }
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(loaded, egui::Button::new("Clear").min_size(Vec2::new(60.0, 30.0)))
-                    .on_hover_text("Unload the response, so the sound passes through")
-                    .clicked()
-                {
-                    self.load(String::new());
-                }
             });
         });
     }

@@ -482,7 +482,8 @@ conformance::conforms!(OpenRingModulator);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use presets::{current, Preset, PRESETS};
+    use presets::{KEPT, PRESETS};
+    use user_presets::{current, Preset};
 
     #[test]
     fn hz_text_round_trips() {
@@ -552,12 +553,8 @@ mod tests {
 
     /// Sets every parameter a preset sets, the way applying it through the host does.
     fn load(params: &RingModParams, preset: &Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -645,17 +642,17 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = RingModParams::default();
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
         for preset in &PRESETS {
             load(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
             // The global controls don't count.
             set_plain(&params.mix, 0.3);
             set_plain(&params.output, -3.0);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.fine, 1.5);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! `deesser.rs`.
 
 use crate::deesser::DeEsser;
-use crate::presets::{self, Preset};
+use crate::presets;
 use crate::{DeEsserParams, Filter};
 use nice_plug::prelude::*;
 use std::f32::consts::TAU;
@@ -11,14 +11,10 @@ use std::sync::atomic::Ordering;
 const SR: f32 = 48_000.0;
 
 /// Sets every parameter a preset sets, the way a host does.
-fn load(params: &DeEsserParams, preset: &Preset) {
-    for (id, ptr, _) in params.param_map() {
+fn load(params: &DeEsserParams, preset: &user_presets::Preset) {
+    for (ptr, t) in preset.targets(params, &presets::KEPT) {
         // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
-        unsafe {
-            if let Some(t) = preset.target(&id, ptr) {
-                ptr._internal_set_normalized_value(t);
-            }
-        }
+        unsafe { ptr._internal_set_normalized_value(t) };
     }
 }
 
@@ -74,17 +70,17 @@ fn presets_name_real_parameters_in_range() {
 #[test]
 fn an_applied_preset_is_recognised_until_a_knob_moves() {
     let params = DeEsserParams::default();
-    assert!(presets::current(&params).is_none());
+    assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     for preset in &presets::PRESETS {
         load(&params, preset);
-        assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+        assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         // The kept control doesn't count.
         set_plain(&params.listen, true);
-        assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+        assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         set_plain(&params.listen, false);
     }
     set_plain(&params.depth, 21.3);
-    assert!(presets::current(&params).is_none());
+    assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
 }
 
 #[test]

@@ -121,6 +121,70 @@ class Identities(Case):
         self.assertIn("open-a: no CLAP ID found", out)
 
 
+class Registry(Case):
+    """The CLAP and VST3 IDs in the record, and its entry for the bundle (ADR 0010)."""
+
+    BUNDLE = {"windows_app_id": "99999999-9999-9999-9999-999999999999", "linux_package": "open-plugins-bundle", "checked_release": "0.3.12"}
+
+    def setUp(self):
+        super().setUp()
+        plugin(self.root, "open-a", "a", "com.h.a", "HamelatoireOpenA")
+        self.write_record({"open-plugins-bundle": self.BUNDLE})
+        self.assertEqual(self.run_main("--record")[0], 0)
+        self.merge_to_main()
+
+    def record(self):
+        return json.loads((self.root / RECORD).read_text())
+
+    def write_record(self, record):
+        (self.root / RECORD).parent.mkdir(exist_ok=True)
+        (self.root / RECORD).write_text(json.dumps(record))
+
+    def rename(self, old, new):
+        source = self.root / "plugins/open-a/src/lib.rs"
+        self.assertIn(old, source.read_text())
+        source.write_text(source.read_text().replace(old, new))
+
+    def test_a_plugin_without_packages_is_recorded_too(self):
+        self.assertEqual(self.record(), {
+            "open-a": {"clap_id": "com.h.a", "vst3_class_id": "HamelatoireOpenA"}, "open-plugins-bundle": self.BUNDLE})
+
+    def test_a_plugin_with_no_entry_fails(self):
+        self.write_record({"open-plugins-bundle": self.BUNDLE})
+        self.assertIn("open-a: clap_id com.h.a isn't in packaging/identities.json", self.run_main()[1])
+
+    def test_a_changed_id_fails_with_the_old_and_new_values(self):
+        for old, new, key in ("com.h.a", "com.h.x", "clap_id"), ("HamelatoireOpenA", "HamelatoireOpenX", "vst3_class_id"):
+            with self.subTest(key):
+                self.rename(old, new)
+                code, out = self.run_main()
+                self.assertEqual(code, 1)
+                self.assertIn(f"open-a: {key} changed from {old} to {new}", out)
+                self.rename(new, old)
+
+    def test_recording_never_changes_a_released_plugins_ids(self):
+        self.git("tag", "open-a/v0.1.0")
+        self.rename("com.h.a", "com.h.x")
+        self.assertEqual(self.run_main("--record")[0], 1)
+        self.assertEqual(self.record()["open-a"]["clap_id"], "com.h.a")
+
+    def test_two_clap_ids_in_one_plugin_fail(self):
+        (self.root / "plugins/open-a/src/other.rs").write_text('const CLAP_ID: &str = "com.h.other";\n')
+        self.assertIn("open-a: more than one CLAP ID in src/: com.h.a, com.h.other", self.run_main()[1])
+
+    def test_a_plugin_that_takes_the_bundles_app_id_fails(self):
+        plugin(self.root, "open-b", "b", "com.h.b", "HamelatoireOpenB", app_id=self.BUNDLE["windows_app_id"])
+        code, out = self.run_main("--record")
+        self.assertEqual(code, 1)
+        self.assertIn("open-b and open-plugins-bundle share the installer AppId 99999999-", out)
+
+    def test_the_bundles_entry_never_changes(self):
+        self.write_record({**self.record(), "open-plugins-bundle": {**self.BUNDLE, "linux_package": "x"}})
+        code, out = self.run_main("--record")
+        self.assertEqual(code, 1)
+        self.assertIn("open-plugins-bundle: packaging/identities.json has x for linux_package", out)
+
+
 class Record(Case):
     """The packaging identities against packaging/identities.json."""
 
@@ -162,13 +226,15 @@ class Record(Case):
 
     def test_every_kind_is_recorded(self):
         self.assertEqual(self.record()["open-a"], {
+            "clap_id": "com.h.a", "vst3_class_id": "HamelatoireOpenA",
             "au_code": "aufx Hmlt Aaaa", "au_identifier": "com.h.a", "auv3_code": "aufx Hmlt Aaa3",
             "auv3_identifier": "com.h.a-auv3", "auv3_extension_identifier": "com.h.a-auv3.extension",
             "windows_app_id": "11111111-1111-1111-1111-111111111111",
             "macos_package_vst3": "com.h.open-a.vst3", "macos_package_clap": "com.h.open-a.clap",
             "macos_package_au": "com.h.open-a.au", "macos_package_auv3": "com.h.open-a.auv3",
             "linux_package": "open-a", "macos_app_identifier": "com.h.open-a.app"})
-        self.assertEqual(self.record()["open-a"].keys(), {key for *_, keys in self.CHANGES for key in keys})
+        self.assertEqual(self.record()["open-a"].keys(),
+                         {"clap_id", "vst3_class_id", *(key for *_, keys in self.CHANGES for key in keys)})
 
     def test_a_change_to_any_kind_fails_with_the_old_and_new_values(self):
         for path, old, new, keys in self.CHANGES:

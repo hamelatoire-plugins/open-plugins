@@ -28,7 +28,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 ## What is shared
 
 - **Colours:** `Theme`. The backgrounds, text, grid, meter and warning colours are the same in every window. Every text colour reads at 4.5:1 on every background, and white reads on every lit switch, for every accent in use today. The crate's tests hold that.
-- **Controls:** the knob, the switch, a row of choices, the title, a panel and its title, and a meter's bar.
+- **Controls:** the knob, the number field, the switch, a row of choices, the title, a panel and its title, a meter's bar, the input, output, ducking and mix meters that eleven windows drew alike, and the row that loads a file.
 - **The header's row:** `header` goes on to a second row when the window is too narrow, with related controls kept together. A plugin's test of its window fails if two texts overlap or one runs off the window.
 - **Behaviour:** what most knobs do today, plus the keyboard control the 13 accessible windows have: Tab reaches a knob, the arrows turn it by 1%, Page Up and Down by 10%, Shift a tenth as far, and Delete resets it.
 - **A click doesn't take the keyboard focus.** The host loses its space bar while anything in the window has it, so only Tab gives it.
@@ -41,7 +41,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 
 ## Which stay different
 
-- **Open Bass Pedalboard** keeps its board, its pedals and their colours, and takes the bright text grey and the keyboard code. Its two dimmer greys stay lighter than the family's, which fall below 4.5:1 on its pedals and their buttons.
+- **Open Bass Pedalboard** keeps its board, its pedals and their colours, and takes the bright text grey and the code that turns a knob from the mouse or the keyboard. Its two dimmer greys stay lighter than the family's, which fall below 4.5:1 on its pedals and their buttons.
 - **Open Wave Editor** keeps its small type and dense rows, **Open Guitar Tuner** its large note display, and **Open Step Sequencer** and **Open Pad Sampler** their grids. All four take the colours, switches and title.
 - **The tinted five** take the shared backgrounds and keep their accents. Their tints had no recorded reason, and they are the most visible change here.
 
@@ -56,6 +56,7 @@ Each plugin's test draws its whole window at its smallest size and checks that T
 - **Write the look down and leave the copies:** they'd drift again, as the 13 copies of the update check's menu did.
 - **Put it in `crates/presets`:** Open Bass Pedalboard and the plugins without user presets need one and not the other.
 - **Share the whole window, with its header and layout:** the headers hold different things, and a layout is what makes a plugin quick to use.
+- **Share the modulation effects' LFO views:** compared, they mostly share only a name.
 - **One accent for all:** the accent is how you tell two open windows apart.
 
 ## Consequences
