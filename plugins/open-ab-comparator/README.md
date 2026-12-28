@@ -25,8 +25,9 @@ Stereo only. No latency.
 
 ## Good to know
 
-- **Play both states before you judge.** Until B has been heard, the plugin takes it for silence and
-  turns A down by 24 dB. Turn **Level Match** off to hear the input as it is.
+- **Play both states before you judge.** Nothing is matched until A and B have both been heard: until
+  then, the sound passes at its own level.
+- A pause doesn't count: each state keeps the loudness it last had.
 - The loudness is a plain average (RMS) of each block the host sends, so the gain moves from block
   to block.
 

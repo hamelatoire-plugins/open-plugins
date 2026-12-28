@@ -26,8 +26,9 @@ Mono or stereo. No latency: it repeats what has already played.
 ## Good to know
 
 - The effect is **off** when you load it. Turn on **On** first.
-- **It follows the tempo, not the bar.** The steps start when the plugin does, so they may not fall
-  on the song's beats.
+- **The steps fall on the song's beats** while the host plays. When it's stopped, or doesn't say where
+  the song is, they run on at its tempo.
+- After you start playback or jump to another place, the stutter waits for the next step.
 - A slice is never shorter than 20 ms. At fast settings, a smaller **Slice** makes no difference.
 
 ## Building

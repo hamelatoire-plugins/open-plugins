@@ -164,7 +164,7 @@ impl Plugin for SidechainDucker {
             return ProcessStatus::Normal;
         };
         let settings = self.params.settings();
-        // The sidechain when the host feeds one, otherwise the main input (ADR 0001).
+        // The ducker keys from the main input until this carries a sound (ADR 0001).
         let sidechain_buffer = aux.inputs.first().map(|b| b.as_slice_immutable()).filter(|s| !s.is_empty());
         // Re-borrow the sidechain as immutable slices in a fixed array, so nothing allocates.
         let mut key: [&[f32]; 2] = [&[], &[]];
