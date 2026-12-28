@@ -61,12 +61,7 @@ The goal: this repository is the only one with code, and the release homes are a
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
-- [ ] Open Step Sequencer can load samples and play them from its steps, so a pattern makes sound without a synth after it. Its ADR 0006 turned down a built-in sound, so that ADR changes first. To settle there:
-  - What a sample belongs to: the whole plugin, a pattern, a step or a note. The lanes are settings of one line of notes (pitch, velocity, gate), not separate drums.
-  - Whether the MIDI output keeps playing alongside the samples.
-  - What the Audio Unit does. The VST3 and CLAP already have a stereo output, silent today, but the AU is a MIDI processor (`aumi`), and its type can't change. Samples in Logic may need a second AU beside it.
-  - Whether samples are embedded in the session, as in Open Pad Sampler (its ADR 0004), and whether the two share its loading and playback code as a crate (ADR 0005).
-  - Whatever is chosen, saved sessions open and play as before, and the plugin IDs, the `patterns` format and the audio layouts still work (ADR 0010).
+- [ ] Open Step Sequencer can load samples and play them from its steps, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-samples-played-from-the-steps.md) (proposed). Next: answer that ADR's five questions and accept it or not, before any code.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
   1. Volume wear and dropouts, as on worn tape: slow random level changes, a faster flutter, and short drops, the same or different in each channel. Nothing in the plugin does this today.
   2. Random movement in every module, with one control each. Only the wobble has it, as drift.
