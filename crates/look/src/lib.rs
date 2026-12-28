@@ -5,13 +5,19 @@
 //! thread, and nothing here is saved: parameters, IDs and window sizes belong to the plugins.
 
 mod controls;
+mod drag;
+mod file_row;
 #[cfg(feature = "headless")]
 pub mod headless;
 mod keyboard;
 mod knob;
+mod meters;
 mod theme;
 
 pub use controls::{at_right, choice, header, level_bar, lit_choice, panel, panel_title, section, set, title, together, toggle};
+pub use drag::{drag_field, turn_with_drag};
+pub use file_row::{FileAction, FileRow};
 pub use keyboard::{keep_arrows, key_step, turn_with_keys};
 pub use knob::{Knob, KNOB_SIZE};
+pub use meters::{duck_meter, in_out_meters, level_meter, mix_bar};
 pub use theme::{contrast, mix, Theme, AMBER, BLUE};

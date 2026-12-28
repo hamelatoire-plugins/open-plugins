@@ -1,0 +1,16 @@
+[package]
+name = "samples"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "Decoding WAV, AIFF and FLAC samples, and handing them to the audio thread without locking or freeing memory there (ADR 0005)."
+
+[dependencies]
+# Decodes WAV, AIFF and FLAC samples (MPL-2.0).
+symphonia = { version = "0.5", default-features = false, features = ["wav", "aiff", "flac", "pcm"] }
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }

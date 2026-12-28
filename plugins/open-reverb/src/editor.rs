@@ -1,9 +1,9 @@
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::reverb::{balance_gains, high_decay_s, mix_gains, MAX_DECAY_S};
 use crate::space::{early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, GROUPS};
 use crate::{ms_to_string, seconds_to_string, OpenReverb, ReverbParams, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{at_right, choice, header, panel, set, title, together, Knob, Theme};
+use look::{at_right, choice, duck_meter, header, in_out_meters, mix_bar, panel, set, title, together, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -12,7 +12,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(150, 140, 240));
@@ -193,11 +193,7 @@ fn top_bar(
         ui.add_space(20.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
         ui.add_space(20.0);
@@ -453,67 +449,16 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
     panel(&painter, rect, THEME.panel);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     // The mix as a dry/wet bar along the bottom.
-    let mix_bar =
+    let mix_area =
         Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 18.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 12.0));
-    let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_bar.top() - 44.0));
-    let column = bars.width() / 3.0;
-    let y_of = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
-    for (index, (title, values)) in [("IN", &meters.input), ("OUT", &meters.output)].into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(bars.left() + column * index as f32, bars.top()), Vec2::new(column, bars.height()));
-        let width = (column - 14.0) / channels as f32;
-        for (c, &db) in values[..channels].iter().enumerate() {
-            let left = area.left() + 5.0 + c as f32 * (width + 3.0);
-            let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, THEME.graph);
-            let color = if db > 0.0 {
-                THEME.clip
-            } else if db > -6.0 {
-                Color32::from_rgb(230, 200, 80)
-            } else {
-                THEME.level
-            };
-            painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
-        }
-        let y0 = y_of(0.0);
-        painter.line_segment([Pos2::new(area.left() + 3.0, y0), Pos2::new(area.right() - 3.0, y0)], Stroke::new(1.0, THEME.label));
-        painter.text(Pos2::new(area.center().x, rect.top() + 10.0), Align2::CENTER_TOP, title, FontId::proportional(12.0), THEME.label);
-        let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
-        let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.text);
-    }
-    // The ducking, hanging down from the top: how far the reverb is pushed down.
-    {
-        let area = Rect::from_min_size(Pos2::new(bars.left() + column * 2.0, bars.top()), Vec2::new(column, bars.height()));
-        let bar = Rect::from_min_max(Pos2::new(area.left() + 8.0, area.top()), Pos2::new(area.right() - 8.0, area.bottom()));
-        painter.rect_filled(bar, 2.0, THEME.graph);
-        let reduction = 1.0 - meters.duck;
-        painter.rect_filled(Rect::from_min_max(bar.min, Pos2::new(bar.right(), bar.top() + reduction * bar.height())), 2.0, THEME.negative);
-        painter.text(Pos2::new(area.center().x, rect.top() + 10.0), Align2::CENTER_TOP, "DUCK", FontId::proportional(12.0), THEME.label);
-        let text = if reduction < 0.005 { "0".to_owned() } else { format!("-{:.0}%", reduction * 100.0) };
-        painter.text(Pos2::new(area.center().x, bars.bottom() + 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.text);
-    }
+    let bars = Rect::from_min_max(rect.min + Vec2::new(8.0, 30.0), Pos2::new(rect.right() - 8.0, mix_area.top() - 44.0));
+    let (levels, duck) = bars.split_left_right_at_fraction(2.0 / 3.0);
+    in_out_meters(&painter, &THEME, levels, METER_MIN..=METER_MAX, &meters.input[..channels], &meters.output[..channels]);
+    // The ducking: how far the reverb is pushed down.
+    duck_meter(&painter, &THEME, duck, 1.0 - meters.duck);
     let mix = params.mix.value();
     let (dry, wet) = mix_gains(mix);
-    painter.text(
-        Pos2::new(mix_bar.left(), mix_bar.top() - 4.0),
-        Align2::LEFT_BOTTOM,
-        format!("DRY {:.0}%", dry * 100.0),
-        FontId::proportional(10.0),
-        THEME.label,
-    );
-    painter.text(
-        Pos2::new(mix_bar.right(), mix_bar.top() - 4.0),
-        Align2::RIGHT_BOTTOM,
-        format!("WET {:.0}%", wet * 100.0),
-        FontId::proportional(10.0),
-        THEME.label,
-    );
-    painter.rect_filled(mix_bar, 2.0, THEME.graph);
-    painter.rect_filled(
-        Rect::from_min_max(mix_bar.min, Pos2::new(mix_bar.left() + mix * mix_bar.width(), mix_bar.bottom())),
-        2.0,
-        THEME.accent,
-    );
+    mix_bar(&painter, &THEME, mix_area, mix, &format!("DRY {:.0}%", dry * 100.0), &format!("WET {:.0}%", wet * 100.0));
 }
 
 /// The sections of knobs along the bottom: all five in the advanced view, and in the simple

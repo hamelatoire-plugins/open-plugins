@@ -3,7 +3,7 @@
 use super::*;
 use crate::dsp::engine::Module;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
-use crate::presets::{current, PRESETS};
+use crate::presets::PRESETS;
 use crusher::quantize::{quantize, QuantizeMode};
 use std::collections::BTreeMap;
 
@@ -261,14 +261,10 @@ fn non_finite_input_is_treated_as_silence() {
 
 #[test]
 fn nan_free_through_every_preset() {
-    for preset in &PRESETS {
+    for preset in &presets::PRESETS {
         let params = LofiParams::default();
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+        for (ptr, t) in preset.targets(&params, &presets::KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
         let (_, out) = run(&params.settings(), Factor::X2, 48_000);
         assert!(out.iter().flatten().all(|&v| healthy(v)), "{}", preset.name);
@@ -396,7 +392,7 @@ fn presets_name_real_parameters_in_range() {
     let map = params.param_map();
     let names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
     assert_eq!(names, ["Cassette", "Vinyl", "Old Radio", "Dusty Sampler", "Broken Tape"]);
-    for preset in &PRESETS {
+    for preset in &presets::PRESETS {
         for &(id, plain) in preset.values {
             let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
             let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
@@ -408,22 +404,18 @@ fn presets_name_real_parameters_in_range() {
 #[test]
 fn an_applied_preset_is_recognised_until_a_knob_moves() {
     let params = LofiParams::default();
-    assert!(current(&params).is_none());
-    for preset in &PRESETS {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+    assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
+    for preset in &presets::PRESETS {
+        for (ptr, t) in preset.targets(&params, &presets::KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
-        assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+        assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         // The global controls don't count.
         set_plain(&params.mix, 0.3);
-        assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+        assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
     }
     set_plain(&params.hiss, 0.99);
-    assert!(current(&params).is_none());
+    assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
 }
 
 #[test]

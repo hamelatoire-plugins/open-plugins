@@ -1,7 +1,7 @@
 use crate::colour::Character;
 use crate::dynamics::FLOOR_DB;
 use crate::filter::Coefs;
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::strip::{Order, BANDS};
 use crate::{OpenChannelStrip, OrderParam, Shared, StripParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -15,7 +15,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// What the update notice needs to know about this plugin.
 const PRODUCT: Product = Product { repo: "open-channel-strip", name: "OpenChannelStrip", version: env!("CARGO_PKG_VERSION") };
@@ -202,11 +202,7 @@ fn top_bar(
         title(ui, &THEME, "OPEN CHANNEL STRIP");
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
         ui.add_space(20.0);
         let advanced = params.advanced_view.load(Ordering::Relaxed);
         for (text, value, hover) in [

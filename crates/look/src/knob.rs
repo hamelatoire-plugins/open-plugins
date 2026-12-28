@@ -1,7 +1,8 @@
 //! The family's knob.
 
+use crate::drag::turn_with_rounded_drag;
 use crate::keyboard::turn_with_rounded_keys;
-use crate::{set, Theme};
+use crate::Theme;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, Vec2, WidgetInfo};
 use nice_plug::prelude::*;
 use std::f32::consts::PI;
@@ -113,7 +114,7 @@ impl<'a, P: Param> Knob<'a, P> {
         if !self.hover.is_empty() {
             response = response.on_hover_text(self.hover);
         }
-        self.turn_with_the_mouse(ui, setter, &response);
+        turn_with_rounded_drag(ui, setter, self.param, &response, -response.drag_delta().y / 200.0, self.round);
         turn_with_rounded_keys(ui, setter, self.param, &response, self.round);
         response.widget_info(|| {
             WidgetInfo::labeled(Role::Slider, self.active, format!("{}: {}", self.spoken.unwrap_or(self.name), self.value_text()))
@@ -124,29 +125,6 @@ impl<'a, P: Param> Knob<'a, P> {
 
     fn value_text(&self) -> String {
         self.value.map_or_else(|| self.param.to_string(), str::to_owned)
-    }
-
-    fn turn_with_the_mouse(&self, ui: &Ui, setter: &ParamSetter, response: &Response) {
-        let param = self.param;
-        if response.double_clicked() {
-            set(setter, param, param.default_plain_value());
-        } else if response.drag_started() {
-            setter.begin_set_parameter(param);
-            ui.data_mut(|d| d.insert_temp(response.id, param.unmodulated_normalized_value()));
-        } else if response.dragged() {
-            // Add the drag up separately, since the parameter rounds to its step size.
-            let fine = ui.input(|i| i.modifiers.shift);
-            let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-            let normalized = ui.data_mut(|d| {
-                let value = d.get_temp_mut_or(response.id, param.unmodulated_normalized_value());
-                *value = (*value + delta).clamp(0.0, 1.0);
-                *value
-            });
-            setter.set_parameter_normalized(param, self.round.map_or(normalized, |round| round(param, normalized, 0.0)));
-        }
-        if response.drag_stopped() {
-            setter.end_set_parameter(param);
-        }
     }
 
     fn paint(&self, ui: &Ui, theme: &Theme, area: Rect, rect: Rect, response: &Response) {

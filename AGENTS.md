@@ -5,6 +5,7 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 ## Read before you start
 
 - **Changing a plugin:** `plugins/<repo>/AGENTS.md`. Its rules add to these.
+- **Creating a plugin:** `docs/new-plugin.md`.
 - **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
 - **Writing code, tests, an ADR or other docs:** `docs/coding-standards.md`.
 - **Picking what to do next, or finishing something on the plan:** `docs/roadmap.md`. Its opening line says how to record a finished item.
@@ -27,7 +28,7 @@ scripts/affected.py --base main                  # what CI would build for this 
 
 Each script's docstring and each workflow's opening comment say what it does and how to run it.
 
-- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, and either `packaging.toml` or `au/` and `installer/` (ADR 0004).
+- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, and a `packaging.toml` if it has packages (ADR 0004, ADR 0015).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
@@ -35,7 +36,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
-- **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
+- **The identity registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, checked by `scripts/identities.py` (ADR 0010). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **Packaging scripts:** `packaging/` builds every Audio Unit, installer and Linux package, for the plugins with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015).
 
@@ -43,7 +44,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 - **The audio thread is real-time safe:** nothing in `process` allocates, locks, waits or does I/O.
 - **Saved identities never change,** in a move or after it: CLAP and VST3 IDs, AU codes, parameter, enum variant and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010). Renaming one breaks saved sessions and installs, so add new ones beside the old ones.
-- **User presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
+- **Presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins; a plugin's own `src/presets.rs` holds only its factory presets and its `KEPT` list. User presets are in the crate too: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).

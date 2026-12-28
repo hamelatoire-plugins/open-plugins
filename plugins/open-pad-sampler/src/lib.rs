@@ -10,7 +10,6 @@ pub mod engine;
 pub mod kit;
 pub mod pad;
 pub mod presets;
-pub mod sample;
 pub mod user_presets;
 pub mod voice;
 
@@ -172,10 +171,10 @@ impl PadSampler {
         let shared = &*self.shared;
         let mut counts = [0u32; PADS];
         let mut newest = [(0u64, -1.0f32); PADS];
-        for voice in self.engine.voices.iter().filter(|v| v.active) {
+        for voice in self.engine.voices.iter().filter(|v| v.sound.active()) {
             counts[voice.pad] += 1;
-            if voice.sounding() && voice.age > newest[voice.source].0 {
-                newest[voice.source] = (voice.age, voice.position());
+            if voice.sound.sounding() && voice.age > newest[voice.source].0 {
+                newest[voice.source] = (voice.age, voice.sound.position());
             }
         }
         for pad in 0..PADS {

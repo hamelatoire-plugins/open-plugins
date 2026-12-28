@@ -1,5 +1,5 @@
 use crate::expander::{band_gain, resonance_to_q, Listen, MOD_RANGE};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{ExpanderParams, ExpanderPlugin, Shared};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{at_right, header, lit_choice, panel, set, title, together, Knob, Theme, BLUE};
@@ -10,7 +10,7 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -170,11 +170,7 @@ fn top_bar(
         ui.add_space(16.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
         ui.add_space(4.0);

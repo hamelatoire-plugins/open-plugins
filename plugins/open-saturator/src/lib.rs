@@ -415,7 +415,8 @@ conformance::conforms!(SaturatorPlugin);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use presets::{current, PRESETS};
+    use presets::{KEPT, PRESETS};
+    use user_presets::current;
 
     fn set_plain<P: Param>(param: &P, value: P::Plain) {
         // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
@@ -423,13 +424,9 @@ mod tests {
     }
 
     /// Sets every parameter the preset sets, as applying it through the host would.
-    fn load(params: &SaturatorParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+    fn load(params: &SaturatorParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -480,17 +477,17 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = SaturatorParams::default();
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
         for preset in &PRESETS {
             load(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
             // The kept controls don't count.
             set_plain(&params.output, -6.0);
             set_plain(&params.oversampling, OversamplingFactor::X8);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.drive, 35.0);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 
     #[test]

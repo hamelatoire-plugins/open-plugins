@@ -49,7 +49,7 @@ steals the oldest voice if the polyphony is used up, and starts reading the samp
 trim points (backwards if reversed) with Hermite interpolation at the tuned speed, through the
 filter and the amp envelope. The sample table the audio thread reads is a copy refreshed
 without locks, so loading never blocks playback. [`src/engine.rs`](src/engine.rs) and
-[`src/voice.rs`](src/voice.rs) hold the playing, [`src/kit.rs`](src/kit.rs) the state.
+[`crates/sample-voice`](../../crates/sample-voice/src/lib.rs) hold the playing, [`src/kit.rs`](src/kit.rs) the state.
 Nothing is allocated on the audio thread.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in

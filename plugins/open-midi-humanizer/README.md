@@ -1,19 +1,68 @@
 # Open MIDI Humanizer
 
-A MIDI humanizer, in VST3 and CLAP formats (plus an Audio Unit on macOS), written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug). It puts a little life into programmed
-MIDI: each note's velocity moves by a seeded amount, so a sequenced part stops sounding
-machine-made, and the same seed plays the same way every time.
+A MIDI humaniser, in VST3 and CLAP formats (plus an Audio Unit on macOS), written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: early skeleton.** Today it has the **Velocity** control (how far each note moves
-either way, in MIDI steps, up to 40) and **Seed**, and a **Bypass**. Timing and length jitter
-are planned: see [ADR 0003](docs/adr/0003-velocity-first-timing-late-only.md).
+**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
+no window yet, so the host shows its generic controls.
 
-## Build
+## What it does
+
+It moves the velocity of each note by a random amount, so a programmed part sounds less like a
+machine. Note-offs and controllers pass through untouched. Changing the timing and the length of the
+notes is planned, not built.
+
+The plugin makes MIDI, not sound: send its output to a synth or a sampler. Its audio output is
+silent, or absent in hosts that accept that.
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Velocity** | 0 to 40 steps | 8 steps | The furthest a note's velocity can move, up or down, out of 127 |
+| **Seed** | 0 to 9999 | 1 | Picks the series of random amounts |
+| **Bypass** | On or off | Off | Passes the MIDI through untouched |
+
+## Good to know
+
+- A note never drops to velocity 0, which would silence it.
+- **The amounts follow the count of notes since the plugin was loaded.** The same seed gives the
+  same result from a fresh load, but playing a part twice in one session gives two results.
+
+## Building
+
+From the root of the repository:
 
 ```sh
-cargo test --lib                                  # the jitter's tests
-cargo xtask bundle midi_humanizer --release       # target/bundled/
+cargo xtask bundle -p midi_humanizer --release
 ```
 
-Licence: GPL-3.0-or-later ([COPYING](COPYING)).
+This writes `target/bundled/MidiHumanizer.vst3` and `MidiHumanizer.clap`. There's also a standalone
+app:
+
+```sh
+cargo run -p midi_humanizer --release --bin midi-humanizer-standalone -- --midi-input ""
+```
+
+An empty `--midi-input` lists the available MIDI inputs. Pass one of the names, and a
+`--midi-output`, to use it.
+
+On a Mac, the shared scripts build the Audio Unit:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
+
+## Tests
+
+```sh
+cargo test -p midi_humanizer --lib
+```
+
+The decisions behind the design are recorded in [`docs/adr/`](docs/adr).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
+
+## Licence
+
+GPL-3.0-or-later; see [`COPYING`](COPYING).

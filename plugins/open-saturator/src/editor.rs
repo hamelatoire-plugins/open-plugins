@@ -1,9 +1,9 @@
 use crate::dsp::curves::Curve;
 use crate::dsp::saturator::{auto_gain, harmonics, MAX_CHANNELS};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{CurveType, OversamplingFactor, SaturatorParams, SaturatorPlugin, Shared};
-use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, Vec2, WidgetInfo};
-use look::{at_right, choice, header, panel, set, title, together, turn_with_keys, Theme};
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
+use look::{at_right, choice, drag_field, header, panel, set, title, together, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -11,7 +11,7 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(245, 140, 60)).with_negative(Color32::from_rgb(72, 176, 235));
@@ -180,11 +180,7 @@ fn top_bar(
         ui.add_space(16.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("Preset").color(THEME.label));
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
 
@@ -387,53 +383,9 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     painter.text(readout.center(), Align2::CENTER_CENTER, text, FontId::monospace(12.0), color);
 }
 
-/// A value you drag up or right to raise (hold Shift for fine steps) and double-click to
-/// reset. Tab reaches it, and then the keys turn it as they do a knob.
-fn drag_field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, rect: Rect) {
-    let id = egui::Id::unique(("field", param.name()));
-    let response = ui.interact(rect, id, Sense::click_and_drag());
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        ui.data_mut(|d| d.insert_temp(id, param.unmodulated_normalized_value()));
-    } else if response.dragged() {
-        let fine = ui.input(|i| i.modifiers.shift);
-        let d = response.drag_delta();
-        let delta = (d.x - d.y) / if fine { 1500.0 } else { 300.0 };
-        let normalized = ui.data_mut(|data| {
-            let value = data.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    turn_with_keys(ui, setter, param, &response);
-    response.widget_info(|| WidgetInfo::labeled(Role::Slider, true, format!("{label}: {param}")));
-
-    let painter = ui.painter();
-    let hovered = response.hovered() || response.dragged();
-    painter.rect_filled(rect, 4.0, if hovered { Color32::from_gray(52) } else { Color32::from_gray(40) });
-    if response.has_focus() {
-        painter.rect_stroke(rect, 4.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
-    }
-    let fill = Rect::from_min_max(
-        Pos2::new(rect.left(), rect.bottom() - 2.0),
-        Pos2::new(rect.left() + rect.width() * param.unmodulated_normalized_value(), rect.bottom()),
-    );
-    painter.rect_filled(fill, 1.0, THEME.accent.gamma_multiply(0.85));
-    painter.text(Pos2::new(rect.left() + 8.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), THEME.label);
-    painter.text(
-        Pos2::new(rect.right() - 8.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        param.to_string(),
-        FontId::proportional(13.0),
-        THEME.text,
-    );
+/// A number field in the plugin's accent.
+fn field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, rect: Rect) {
+    drag_field(ui, setter, &THEME, param, label, label, rect, THEME.accent);
 }
 
 fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, rect: Rect) {
@@ -471,18 +423,18 @@ fn controls(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &Satura
     };
     curve_buttons(ui, setter, params, Rect::from_min_size(inner.min, Vec2::new(inner.width(), row)));
     if advanced {
-        drag_field(ui, setter, &params.drive, "Drive", at(1, 0));
-        drag_field(ui, setter, &params.bias, "Bias", at(1, 1));
-        drag_field(ui, setter, &params.tilt, "Emphasis", at(1, 2));
-        drag_field(ui, setter, &params.tilt_freq, "Emphasis Freq", at(1, 3));
-        drag_field(ui, setter, &params.output, "Output", at(2, 0));
-        drag_field(ui, setter, &params.mix, "Mix", at(2, 1));
+        field(ui, setter, &params.drive, "Drive", at(1, 0));
+        field(ui, setter, &params.bias, "Bias", at(1, 1));
+        field(ui, setter, &params.tilt, "Emphasis", at(1, 2));
+        field(ui, setter, &params.tilt_freq, "Emphasis Freq", at(1, 3));
+        field(ui, setter, &params.output, "Output", at(2, 0));
+        field(ui, setter, &params.mix, "Mix", at(2, 1));
         switch(ui, setter, &params.dc_block, "DC Filter", at(2, 2));
         switch(ui, setter, &params.auto_gain, "Auto Gain", at(2, 3));
     } else {
-        drag_field(ui, setter, &params.drive, "Drive", at(1, 0));
-        drag_field(ui, setter, &params.output, "Output", at(1, 1));
-        drag_field(ui, setter, &params.mix, "Mix", at(1, 2));
+        field(ui, setter, &params.drive, "Drive", at(1, 0));
+        field(ui, setter, &params.output, "Output", at(1, 1));
+        field(ui, setter, &params.mix, "Mix", at(1, 2));
         switch(ui, setter, &params.auto_gain, "Auto Gain", at(1, 3));
     }
 }

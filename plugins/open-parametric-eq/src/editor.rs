@@ -1,10 +1,10 @@
 use crate::display::{self, Smoother};
 use crate::eq::BANDS;
 use crate::filter::{design, response_db_at_w, warp};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, UiBuilder, Vec2, WidgetInfo};
-use look::{at_right, choice, header, panel, set, title, together, turn_with_keys, Theme, BLUE};
+use look::{at_right, choice, drag_field, header, panel, set, title, together, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -12,7 +12,7 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -237,12 +237,7 @@ fn top_bar(
         ui.add_space(12.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("Preset").color(THEME.label));
-            let selected = current(params);
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected_index = selected.and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected_index).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
         at_right(ui, |ui| {
@@ -252,7 +247,7 @@ fn top_bar(
             ui.painter().rect_filled(meter, 4.0, THEME.panel);
             ui.painter().text(meter.center(), Align2::CENTER_CENTER, text, FontId::monospace(13.0), color);
             let (field, _) = ui.allocate_exact_size(Vec2::new(150.0, 24.0), Sense::hover());
-            drag_field(ui, setter, &params.output, "Output", "Output", field, THEME.accent);
+            drag_field(ui, setter, &THEME, &params.output, "Output", "Output", field, THEME.accent);
         });
     });
     // The display settings only change what's drawn, so they wait in the advanced view, on a
@@ -284,56 +279,6 @@ fn hidden_warning(ui: &mut egui::Ui, plot: Rect, params: &EqParams) {
     if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
         params.advanced_view.store(true, Ordering::Relaxed);
     }
-}
-
-/// A value you drag up or right to raise (hold Shift for fine steps) and double-click to
-/// reset. Tab reaches it, and then the keys turn it as they do a knob. `spoken` is its name for a
-/// screen reader.
-fn drag_field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &str, spoken: &str, rect: Rect, color: Color32) {
-    let id = egui::Id::unique(("field", param.name()));
-    let response = ui.interact(rect, id, Sense::click_and_drag());
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        ui.data_mut(|d| d.insert_temp(id, param.unmodulated_normalized_value()));
-    } else if response.dragged() {
-        let fine = ui.input(|i| i.modifiers.shift);
-        let d = response.drag_delta();
-        let delta = (d.x - d.y) / if fine { 1500.0 } else { 300.0 };
-        let normalized = ui.data_mut(|data| {
-            let value = data.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    turn_with_keys(ui, setter, param, &response);
-    response.widget_info(|| WidgetInfo::labeled(Role::Slider, true, format!("{spoken}: {param}")));
-
-    let painter = ui.painter();
-    let hovered = response.hovered() || response.dragged();
-    painter.rect_filled(rect, 4.0, if hovered { Color32::from_gray(48) } else { Color32::from_gray(36) });
-    if response.has_focus() {
-        painter.rect_stroke(rect, 4.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
-    }
-    let fill = Rect::from_min_max(
-        Pos2::new(rect.left(), rect.bottom() - 2.0),
-        Pos2::new(rect.left() + rect.width() * param.unmodulated_normalized_value(), rect.bottom()),
-    );
-    painter.rect_filled(fill, 1.0, color.gamma_multiply(0.8));
-    painter.text(Pos2::new(rect.left() + 6.0, rect.center().y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), THEME.label);
-    painter.text(
-        Pos2::new(rect.right() - 6.0, rect.center().y),
-        Align2::RIGHT_CENTER,
-        param.to_string(),
-        FontId::proportional(13.0),
-        THEME.text,
-    );
 }
 
 fn plot_area(rect: Rect) -> Rect {
@@ -743,13 +688,13 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
 
 /// A band's frequency, gain (blank for types without one) and Q.
 fn values(ui: &mut egui::Ui, setter: &ParamSetter, number: usize, band: &BandParams, tint: Color32, rows: [Rect; 3]) {
-    drag_field(ui, setter, &band.freq, "Freq", &format!("Freq {number}"), rows[0], tint);
+    drag_field(ui, setter, &THEME, &band.freq, "Freq", &format!("Freq {number}"), rows[0], tint);
     if band.kind.value().filter().has_gain() {
-        drag_field(ui, setter, &band.gain, "Gain", &format!("Gain {number}"), rows[1], tint);
+        drag_field(ui, setter, &THEME, &band.gain, "Gain", &format!("Gain {number}"), rows[1], tint);
     } else {
         ui.painter().rect_filled(rows[1], 4.0, Color32::from_gray(30));
     }
-    drag_field(ui, setter, &band.q, "Q", &format!("Q {number}"), rows[2], tint);
+    drag_field(ui, setter, &THEME, &band.q, "Q", &format!("Q {number}"), rows[2], tint);
 }
 
 #[cfg(test)]

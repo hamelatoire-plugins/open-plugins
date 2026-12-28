@@ -4,14 +4,15 @@ use crate::tuner::{nearest_note, note_name};
 use crate::{Meters, NamPlayer, NamPlayerParams, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme};
+use file_picker::{neighbour, Dialog, FilePicker};
+use look::{choice, panel, set, title, FileAction, FileRow, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::path::Path;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use update_notice::{Product, Updates};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
@@ -51,15 +52,11 @@ enum Kind {
 }
 
 impl Kind {
-    fn extensions(self) -> &'static [&'static str] {
+    fn dialog(self) -> Dialog {
         match self {
-            Self::Model => &["nam", "NAM"],
-            Self::Cab => &["wav", "wave", "WAV"],
+            Self::Model => Dialog { title: "Load a NAM model", filter: "NAM models", extensions: &["nam", "NAM"] },
+            Self::Cab => Dialog { title: "Load a cabinet IR", filter: "WAV impulse responses", extensions: &["wav", "wave", "WAV"] },
         }
-    }
-
-    fn matches(self, path: &Path) -> bool {
-        path.extension().is_some_and(|e| self.extensions().iter().any(|x| e.eq_ignore_ascii_case(x)))
     }
 }
 
@@ -72,9 +69,7 @@ pub struct NamPlayerEditor {
     gui: Option<GuiContext>,
     /// The opt-in update notice (ADR 0017 at the repository's root).
     updates: Updates,
-    /// The file the dialog returned, picked up on the next frame.
-    picked: Arc<Mutex<Option<(Kind, PathBuf)>>>,
-    dialog_open: Arc<AtomicBool>,
+    picker: FilePicker<Kind>,
     /// The meters' displayed peaks, falling back slowly.
     shown: [f32; 2],
 }
@@ -104,56 +99,18 @@ impl NamPlayerEditor {
         }
     }
 
-    /// Opens the file dialog. It blocks, so on Windows and Linux it runs on its own thread and
-    /// the host stays responsive. macOS only allows dialogs on the main thread, which is where
-    /// the editor runs there.
-    fn open_dialog(&self, kind: Kind) {
-        if self.dialog_open.swap(true, Ordering::AcqRel) {
-            return;
-        }
+    /// What a click in a file's row asks for.
+    fn act(&self, kind: Kind, action: FileAction) {
         let current = self.path(kind);
-        let folder = Path::new(&current).parent().filter(|p| p.is_dir()).map(Path::to_owned);
-        let picked = self.picked.clone();
-        let open = self.dialog_open.clone();
-        let pick = move || {
-            let (title, filter) = match kind {
-                Kind::Model => ("Load a NAM model", "NAM models"),
-                Kind::Cab => ("Load a cabinet IR", "WAV impulse responses"),
-            };
-            let mut dialog = rfd::FileDialog::new().set_title(title).add_filter(filter, kind.extensions());
-            if let Some(folder) = folder {
-                dialog = dialog.set_directory(folder);
-            }
-            if let Some(path) = dialog.pick_file() {
-                if let Ok(mut p) = picked.lock() {
-                    *p = Some((kind, path));
+        match action {
+            FileAction::Open => self.picker.open(kind, kind.dialog(), &current),
+            FileAction::Step(direction) => {
+                if let Some(path) = neighbour(Path::new(&current), kind.dialog().extensions, direction) {
+                    self.load(kind, path.to_string_lossy().into_owned());
                 }
             }
-            open.store(false, Ordering::Release);
-        };
-        if cfg!(target_os = "macos") {
-            pick();
-        } else {
-            std::thread::spawn(pick);
+            FileAction::Clear => self.load(kind, String::new()),
         }
-    }
-
-    /// Loads the previous or next file of the same kind in the same folder, wrapping around.
-    fn step(&self, kind: Kind, direction: isize) {
-        let current = PathBuf::from(self.path(kind));
-        let Some(folder) = current.parent() else { return };
-        let Ok(entries) = std::fs::read_dir(folder) else { return };
-        let mut files: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file() && kind.matches(p)).collect();
-        if files.is_empty() {
-            return;
-        }
-        files.sort_by_key(|p| p.file_name().map(|n| n.to_string_lossy().to_lowercase()));
-        let n = files.len() as isize;
-        let next = match files.iter().position(|p| *p == current) {
-            Some(i) => (i as isize + direction).rem_euclid(n),
-            None => 0,
-        };
-        self.load(kind, files[next as usize].to_string_lossy().into_owned());
     }
 }
 
@@ -183,17 +140,7 @@ impl NiceEguiApp for NamPlayerEditor {
 
 impl NamPlayerEditor {
     fn new(params: Arc<NamPlayerParams>, loader: Arc<Loader>, meters: Arc<Meters>, executor: AsyncExecutor<NamPlayer>) -> Self {
-        Self {
-            params,
-            loader,
-            meters,
-            executor,
-            gui: None,
-            updates: Updates::new(PRODUCT),
-            picked: Arc::new(Mutex::new(None)),
-            dialog_open: Arc::new(AtomicBool::new(false)),
-            shown: [0.0; 2],
-        }
+        Self { params, loader, meters, executor, gui: None, updates: Updates::new(PRODUCT), picker: FilePicker::default(), shown: [0.0; 2] }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -208,7 +155,7 @@ impl NamPlayerEditor {
         let tuner_hz = self.meters.tuner.load(Ordering::Relaxed);
         // Free the engines the audio thread last replaced.
         self.loader.collect();
-        if let Some((kind, path)) = self.picked.lock().ok().and_then(|mut p| p.take()) {
+        if let Some((kind, path)) = self.picker.take() {
             self.load(kind, path.to_string_lossy().into_owned());
         }
         let model = self.loader.model_status.lock().map(|s| s.clone()).unwrap_or_default();
@@ -261,89 +208,41 @@ impl NamPlayerEditor {
 }
 
 impl NamPlayerEditor {
-    /// The buttons to load, step through and clear a file, and its name and details. The
-    /// cabinet's bar also has the Cab switch.
+    /// A file's row. The cabinet's also has the Cab switch.
     #[allow(clippy::too_many_arguments)]
     fn file_bar(&self, ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, kind: Kind, name: &str, error: Option<&str>, details: &str) {
-        panel(ui.painter(), rect, THEME.panel);
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(12.0, 10.0))));
-        let ui = &mut child;
-        let loaded = !self.path(kind).is_empty();
-        let (button, hover, empty, empty_hint, tag) = match kind {
+        let (load, empty, tag, color) = match kind {
             Kind::Model => (
-                "Load model…",
-                "Choose a .nam file: a capture of an amp, a pedal or a whole rig",
-                "No model loaded",
-                "The sound passes through the tone controls unchanged until you load one",
+                ("Load model…", "Choose a .nam file: a capture of an amp, a pedal or a whole rig"),
+                ("No model loaded", "The sound passes through the tone controls unchanged until you load one"),
                 "AMP",
+                THEME.accent,
             ),
             Kind::Cab => (
-                "Load IR…",
-                "Choose a WAV impulse response of a speaker cabinet",
-                "No cabinet loaded",
-                "Load an IR when the model is an amp or pedal on its own",
+                ("Load IR…", "Choose a WAV impulse response of a speaker cabinet"),
+                ("No cabinet loaded", "Load an IR when the model is an amp or pedal on its own"),
                 "CAB",
+                THEME.negative,
             ),
         };
-        ui.horizontal_centered(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            ui.add_sized(
-                [34.0, 30.0],
-                egui::Label::new(RichText::new(tag).size(12.0).strong().color(if kind == Kind::Model {
-                    THEME.accent
-                } else {
-                    THEME.negative
-                })),
-            );
-            let dialog_open = self.dialog_open.load(Ordering::Acquire);
-            if ui
-                .add_enabled(!dialog_open, egui::Button::new(RichText::new(button).size(14.0)).min_size(Vec2::new(104.0, 30.0)))
-                .on_hover_text(hover)
-                .clicked()
-            {
-                self.open_dialog(kind);
-            }
-            if ui
-                .add_enabled(loaded, egui::Button::new("◀").min_size(Vec2::new(30.0, 30.0)))
-                .on_hover_text("The previous file in this folder")
-                .clicked()
-            {
-                self.step(kind, -1);
-            }
-            if ui
-                .add_enabled(loaded, egui::Button::new("▶").min_size(Vec2::new(30.0, 30.0)))
-                .on_hover_text("The next file in this folder")
-                .clicked()
-            {
-                self.step(kind, 1);
-            }
-            ui.add_space(8.0);
-            ui.vertical(|ui| {
-                ui.set_max_width((ui.available_width() - 160.0).max(100.0));
-                ui.spacing_mut().item_spacing.y = 2.0;
-                if name.is_empty() {
-                    ui.label(RichText::new(empty).size(15.0).color(THEME.label));
-                    ui.label(RichText::new(empty_hint).color(THEME.dim));
-                    return;
-                }
-                ui.add(egui::Label::new(RichText::new(name).size(15.0).color(THEME.text)).truncate()).on_hover_text(self.path(kind));
-                match error {
-                    Some(error) => {
-                        ui.add(egui::Label::new(RichText::new(format!("Couldn't load it: {error}")).color(THEME.clip)).truncate());
-                    }
-                    None => {
-                        ui.add(egui::Label::new(RichText::new(details).color(THEME.label)).truncate()).on_hover_text(details);
-                    }
-                }
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(loaded, egui::Button::new("Clear").min_size(Vec2::new(60.0, 30.0)))
-                    .on_hover_text("Unload the file")
-                    .clicked()
-                {
-                    self.load(kind, String::new());
-                }
+        let row = FileRow {
+            load,
+            clear: "Unload the file",
+            empty,
+            path: &self.path(kind),
+            name,
+            details,
+            error,
+            dialog_open: self.picker.is_open(),
+        };
+        let action = row.show(
+            ui,
+            &THEME,
+            rect,
+            |ui| {
+                ui.add_sized([34.0, 30.0], egui::Label::new(RichText::new(tag).size(12.0).strong().color(color)));
+            },
+            |ui| {
                 if kind == Kind::Cab {
                     let on = self.params.cab.value();
                     if choice(ui, on, if on { "Cab on" } else { "Cab off" }, "Play through the cabinet, or hear the model without it", 60.0)
@@ -352,8 +251,11 @@ impl NamPlayerEditor {
                         set(setter, &self.params.cab, !on);
                     }
                 }
-            });
-        });
+            },
+        );
+        if let Some(action) = action {
+            self.act(kind, action);
+        }
     }
 }
 
