@@ -1,5 +1,5 @@
 use crate::echo::{echo_taps, mix_gains, Mode, MAX_TIME_MS};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{ms_to_string, DelayParams, ModeParam, OpenDelay, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use look::{choice, duck_meter, in_out_meters, mix_bar, panel, set, title, Knob, Theme};
@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(110, 200, 220));
@@ -198,11 +198,7 @@ fn top_bar(
             }
         }
         ui.add_space(4.0);
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
         ui.add_space(4.0);
         updates.menu(ui);
     });

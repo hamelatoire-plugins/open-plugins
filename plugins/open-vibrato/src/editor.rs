@@ -1,4 +1,4 @@
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
@@ -12,7 +12,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the vibrato's coral (ADR 0018 at the root). A cool blue marks the values
 /// below a knob's origin, since the family's amber is too close to coral.
@@ -210,11 +210,7 @@ fn top_bar(
         ui.add_space(14.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
         at_right(ui, |ui| {

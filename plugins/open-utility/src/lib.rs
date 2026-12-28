@@ -309,7 +309,8 @@ conformance::conforms!(UtilityPlugin);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::presets::{current, Preset, PRESETS};
+    use crate::presets::{KEPT, PRESETS};
+    use user_presets::{current, Preset};
 
     #[test]
     fn gain_text_round_trips() {
@@ -339,12 +340,8 @@ mod tests {
     }
 
     fn load(params: &UtilityParams, preset: &Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -383,10 +380,10 @@ mod tests {
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = UtilityParams::default();
         // The defaults are Init.
-        assert_eq!(current(&params).map(|p| p.name), Some("Init"));
+        assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some("Init"));
         for preset in &PRESETS {
             load(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         // A preset that doesn't name the kept controls leaves them where they are.
         load(&params, &PRESETS[0]);
@@ -395,9 +392,9 @@ mod tests {
         load(&params, &PRESETS[1]);
         assert_eq!(params.gain.value(), -3.0);
         assert_eq!(params.pan.value(), 0.5);
-        assert_eq!(current(&params).map(|p| p.name), Some("Mono Check"));
+        assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some("Mono Check"));
         set_plain(&params.width, 0.7);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 
     #[test]

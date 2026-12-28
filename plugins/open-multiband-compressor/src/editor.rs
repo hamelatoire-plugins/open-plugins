@@ -1,7 +1,7 @@
 #![allow(clippy::needless_range_loop)]
 use crate::display::{self, Smoother};
 use crate::dynamics::FLOOR_DB;
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -248,11 +248,7 @@ fn view_switch(ui: &mut egui::Ui, params: &MultibandParams) {
 /// shows the matching preset, or "Custom" once a knob moves. A factory preset is applied through
 /// the host like any knob move.
 fn preset_menu(ui: &mut egui::Ui, gui: &GuiContext, params: &MultibandParams, presets: &mut PresetMenu) {
-    let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-    let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-    if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-        preset.apply(params, gui);
-    }
+    presets.ui(ui, params, gui, &PRESETS);
 }
 
 fn x_of(plot: Rect, freq: f32) -> f32 {

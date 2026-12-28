@@ -383,14 +383,10 @@ mod tests {
     }
 
     /// Sets every parameter a preset sets, the way a host does.
-    fn load(params: &ShaperParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
+    fn load(params: &ShaperParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
             // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -453,19 +449,19 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = ShaperParams::default();
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
         for preset in &presets::PRESETS {
             load(&params, preset);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
             // The kept controls don't count.
             set_plain(&params.input, 3.0);
             set_plain(&params.output, -3.0);
             set_plain(&params.mix, 0.5);
             set_plain(&params.link, 0.25);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.attack, 33.3);
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     /// What the plugin asks of the host.

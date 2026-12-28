@@ -584,13 +584,9 @@ mod tests {
     }
 
     /// Sets every parameter a preset gives a value straight, as a host loading it would.
-    fn load_preset(params: &ChorusParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+    fn load_preset(params: &ChorusParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -679,16 +675,16 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = ChorusParams::default();
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
         for preset in &presets::PRESETS {
             load_preset(&params, preset);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
             // The output level doesn't count.
             set_plain(&params.output, -6.0);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.depth, 9.5);
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     #[test]

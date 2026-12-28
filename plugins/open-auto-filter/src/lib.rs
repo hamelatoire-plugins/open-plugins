@@ -716,14 +716,10 @@ mod tests {
 
     /// Sets every parameter to what the preset gives it, the way applying it through the
     /// host does.
-    fn load(params: &AutoFilterParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
+    fn load(params: &AutoFilterParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
             // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -821,17 +817,17 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = AutoFilterParams::default();
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
         for preset in &presets::PRESETS {
             load(&params, preset);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
             // The output stage and the sidechain switch don't count.
             set_plain(&params.mix, 0.3);
             set_plain(&params.env_sidechain, true);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.resonance, 0.99);
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     #[test]

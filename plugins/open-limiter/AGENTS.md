@@ -17,7 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/limiter.rs`: the limiter: requests, hold, release, moving average and delay (ADR 0003 to 0006).
 - `src/true_peak.rs`: the BS.1770 4x true-peak interpolator, from Open Loudness Meter (ADR 0004).
 - `src/meter.rs`: the BS.1770 loudness meter, from Open Loudness Meter (ADR 0007).
-- `src/presets.rs`: the factory presets and the menu's matching (ADR 0012).
+- `src/presets.rs`: the factory presets and what they keep (ADR 0012).
 - `crates/presets`: user presets, shared by the family (ADR 0014).
 - `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0011), the Windows wizard (ADR 0010), the macOS package (ADR 0013) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 - `src/lib.rs`: parameters, latency reporting and what the editor reads. `src/editor.rs`: the window.

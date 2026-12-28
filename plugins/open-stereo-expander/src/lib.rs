@@ -291,7 +291,7 @@ conformance::conforms!(ExpanderPlugin);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::presets::{current, PRESETS};
+    use crate::presets::PRESETS;
 
     /// Sets a parameter the way a host does.
     fn set_plain<P: Param>(param: &P, value: P::Plain) {
@@ -299,14 +299,10 @@ mod tests {
         unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
     }
 
-    fn apply(params: &ExpanderParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
+    fn apply(params: &ExpanderParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
             // SAFETY: `params` outlives the loop.
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -317,7 +313,7 @@ mod tests {
         let names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
         let unique: std::collections::BTreeSet<_> = names.iter().collect();
         assert_eq!(names.len(), unique.len());
-        for preset in &PRESETS {
+        for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
@@ -329,23 +325,23 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = ExpanderParams::default();
-        assert!(current(&params).is_none());
-        for preset in &PRESETS {
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
+        for preset in &presets::PRESETS {
             apply(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
             // The output and listen mode don't count.
             set_plain(&params.output, util::db_to_gain(-6.0));
             set_plain(&params.listen, Listen::Mono);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.depth, 0.33);
-        assert!(current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     #[test]
     fn every_preset_keeps_the_mono_sum_and_stays_finite() {
         const SR: f32 = 48_000.0;
-        for preset in &PRESETS {
+        for preset in &presets::PRESETS {
             let params = ExpanderParams::default();
             apply(&params, preset);
             let mut e = Expander::new(SR);

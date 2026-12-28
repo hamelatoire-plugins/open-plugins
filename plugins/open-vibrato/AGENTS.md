@@ -17,7 +17,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/delay.rs`: the delay line with Hermite interpolation (ADR 0003).
 - `crates/lfo`, at the root and shared with the other modulation plugins: the shapes, the synced note lengths, and the phase locked to the song position (ADR 0005).
 - `src/vibrato.rs`: the engine: the sweep from the depth in cents (ADR 0004), the shapes (ADR 0006), the delay and the output gain.
-- `src/presets.rs`: the factory presets and the menu's matching (ADR 0011). A preset sets every parameter but Output; add new ones at the end.
+- `src/presets.rs`: the factory presets and what they keep (ADR 0011). A preset sets every parameter but Output; add new ones at the end.
 - `crates/presets`: user presets as JSON files in the Documents folder (ADR 0014).
 - `src/lib.rs`: parameters, the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one also goes in `VibratoParams::hidden_changes`.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).

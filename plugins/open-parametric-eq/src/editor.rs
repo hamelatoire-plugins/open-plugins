@@ -1,7 +1,7 @@
 use crate::display::{self, Smoother};
 use crate::eq::BANDS;
 use crate::filter::{design, response_db_at_w, warp};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, UiBuilder, Vec2, WidgetInfo};
 use look::{at_right, choice, header, panel, set, title, together, turn_with_keys, Theme, BLUE};
@@ -12,7 +12,7 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -237,12 +237,7 @@ fn top_bar(
         ui.add_space(12.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("Preset").color(THEME.label));
-            let selected = current(params);
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected_index = selected.and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected_index).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
         at_right(ui, |ui| {

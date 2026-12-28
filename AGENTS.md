@@ -44,7 +44,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 - **The audio thread is real-time safe:** nothing in `process` allocates, locks, waits or does I/O.
 - **Saved identities never change,** in a move or after it: CLAP and VST3 IDs, AU codes, parameter, enum variant and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010). Renaming one breaks saved sessions and installs, so add new ones beside the old ones.
-- **User presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
+- **Presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins; a plugin's own `src/presets.rs` holds only its factory presets and its `KEPT` list. User presets are in the crate too: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).

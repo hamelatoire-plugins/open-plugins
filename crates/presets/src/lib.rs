@@ -1,11 +1,12 @@
-//! User presets: save, load and delete the whole plugin state as JSON files (Open Lo-fi's ADR 0016).
+//! Presets: the factory ones that ship with a plugin, and the user's, which save, load and delete the
+//! whole plugin state as JSON files (Open Lo-fi's ADR 0016).
 //!
 //! Every plugin with user presets uses this crate (ADR 0005), except Open Pad Sampler, which has a
 //! version of its own: keep anything specific to one plugin out of it. The plugin passes in its
-//! name, its CLAP ID, the parameters a preset leaves alone (the factory presets' `KEPT` list) and
-//! its factory presets' names and descriptions; see `PresetMenu`.
+//! name, its CLAP ID, the parameters a preset leaves alone (its `KEPT` list) and its factory
+//! presets; see `PresetMenu`.
 //!
-//! A preset is one file, `<presets folder>/<name>.json`:
+//! A user preset is one file, `<presets folder>/<name>.json`:
 //!
 //! ```json
 //! { "format": 1, "plugin": "com.hamelatoire.lofi", "name": "My tape",
@@ -88,6 +89,77 @@ struct PresetFile {
     values: BTreeMap<String, f32>,
 }
 
+/// A normalized value as the parameter stores it, on its nearest step.
+///
+/// # Safety
+///
+/// `param` must point into parameters that are still alive.
+unsafe fn snapped(param: ParamPtr, normalized: f32) -> f32 {
+    unsafe { param.preview_normalized(param.preview_plain(normalized)) }
+}
+
+/// A factory preset: parameter values by ID, in plain units (switches 0 or 1, choices by their
+/// index). Any parameter it leaves out goes back to its default, so applying a preset always lands
+/// on the same sound, except the ones in the plugin's `KEPT` list, which stay where the user put
+/// them.
+#[derive(Clone, Copy, Debug)]
+pub struct Preset {
+    pub name: &'static str,
+    /// Shown when the pointer is over the name in the menu.
+    pub description: &'static str,
+    /// Plain values by parameter ID.
+    pub values: &'static [(&'static str, f32)],
+}
+
+impl Preset {
+    /// The normalized value this preset gives each parameter it sets. A parameter in `kept` is left
+    /// out unless the preset names it.
+    pub fn targets(&self, params: &dyn Params, kept: &[&str]) -> Vec<(ParamPtr, f32)> {
+        let target = |(id, ptr, _): (String, ParamPtr, String)| {
+            let named = self.values.iter().find(|(i, _)| *i == id);
+            if named.is_none() && kept.contains(&id.as_str()) {
+                return None;
+            }
+            // SAFETY: the pointers come from `params`, which is alive for the whole call.
+            let value = unsafe { snapped(ptr, named.map_or_else(|| ptr.default_normalized_value(), |&(_, v)| ptr.preview_normalized(v))) };
+            Some((ptr, value))
+        };
+        params.param_map().into_iter().filter_map(target).collect()
+    }
+
+    /// Whether every parameter it sets still has its value.
+    pub fn matches(&self, params: &dyn Params, kept: &[&str]) -> bool {
+        // Snapped on both sides, since a default can sit off a step: a Q of 0.707 with steps of 0.01.
+        self.targets(params, kept)
+            .into_iter()
+            // SAFETY: as above.
+            .all(|(ptr, t)| unsafe { (snapped(ptr, ptr.unmodulated_normalized_value()) - t).abs() < TOLERANCE })
+    }
+
+    /// Sets every parameter through the host, as one gesture each, so it can be undone.
+    pub fn apply(&self, params: &dyn Params, gui: &GuiContext, kept: &[&str]) {
+        set_all(self.targets(params, kept), gui);
+    }
+}
+
+/// The first of the `factory` presets the parameters match, if any.
+pub fn current<'a>(factory: &'a [Preset], params: &dyn Params, kept: &[&str]) -> Option<&'a Preset> {
+    factory.iter().find(|p| p.matches(params, kept))
+}
+
+/// Sets parameters to normalized values through the host, as one gesture each. For the GUI thread,
+/// while the parameters are alive.
+fn set_all(targets: Vec<(ParamPtr, f32)>, gui: &GuiContext) {
+    for (ptr, target) in targets {
+        // SAFETY: the callers' pointers come from parameters that outlive the call.
+        unsafe {
+            gui.raw_begin_set_parameter(ptr);
+            gui.raw_set_parameter_normalized(ptr, target);
+            gui.raw_end_set_parameter(ptr);
+        }
+    }
+}
+
 /// A user preset in memory.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UserPreset {
@@ -140,14 +212,7 @@ impl UserPreset {
 
     /// Sets every parameter through the host, as one gesture each, so it can be undone.
     pub fn apply(&self, params: &dyn Params, gui: &GuiContext, kept: &[&str]) {
-        for (ptr, target) in self.targets(params, kept) {
-            // SAFETY: as above, and this runs on the GUI thread.
-            unsafe {
-                gui.raw_begin_set_parameter(ptr);
-                gui.raw_set_parameter_normalized(ptr, target);
-                gui.raw_end_set_parameter(ptr);
-            }
-        }
+        set_all(self.targets(params, kept), gui);
     }
 }
 
@@ -257,12 +322,6 @@ impl Store {
     }
 }
 
-/// A factory preset as the menu shows it.
-pub struct Factory<'a> {
-    pub name: &'a str,
-    pub description: &'a str,
-}
-
 enum Dialog {
     None,
     /// Asking for a name. `overwrite` once the user was warned the name is taken.
@@ -326,26 +385,19 @@ impl PresetMenu {
 
     /// The name the menu shows: the selected user preset while the parameters match it, else
     /// the factory preset they match, else "Custom".
-    pub fn current_name<'a>(&'a self, params: &dyn Params, factory: &[Factory<'a>], current_factory: Option<usize>) -> &'a str {
+    pub fn current_name<'a>(&'a self, params: &dyn Params, factory: &'a [Preset]) -> &'a str {
         match self.selected_preset() {
             Some(p) if p.matches(params, self.kept) => &p.name,
-            _ => current_factory.and_then(|i| factory.get(i)).map_or("Custom", |f| f.name),
+            _ => current(factory, params, self.kept).map_or("Custom", |f| f.name),
         }
     }
 
-    /// The menu, Save, Delete and the folder button, laid out left to right. Returns the index
-    /// of the factory preset the user picked, for the plugin to apply.
-    pub fn ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        params: &dyn Params,
-        gui: &GuiContext,
-        factory: &[Factory],
-        current_factory: Option<usize>,
-    ) -> Option<usize> {
+    /// The menu, Save, Delete and the folder button, laid out left to right. Applies the preset the
+    /// user picks.
+    pub fn ui(&mut self, ui: &mut egui::Ui, params: &dyn Params, gui: &GuiContext, factory: &[Preset]) {
         let mut picked_factory = None;
         let mut picked_user = None;
-        let shown = self.current_name(params, factory, current_factory).to_owned();
+        let shown = self.current_name(params, factory).to_owned();
         let user_shown = self.selected_preset().is_some_and(|p| p.name == shown);
 
         let menu = egui::ComboBox::from_id_salt("preset").width(170.0).selected_text(shown.as_str()).show_ui(ui, |ui| {
@@ -354,9 +406,9 @@ impl PresetMenu {
             }
             let weak = ui.visuals().weak_text_color();
             ui.label(egui::RichText::new("FACTORY").size(10.0).color(weak));
-            for (i, f) in factory.iter().enumerate() {
-                if ui.selectable_label(!user_shown && current_factory == Some(i), f.name).on_hover_text(f.description).clicked() {
-                    picked_factory = Some(i);
+            for f in factory {
+                if ui.selectable_label(!user_shown && f.name == shown, f.name).on_hover_text(f.description).clicked() {
+                    picked_factory = Some(f);
                 }
             }
             ui.separator();
@@ -378,8 +430,8 @@ impl PresetMenu {
         });
         self.menu_was_open = menu.inner.is_some();
 
-        if picked_factory.is_some() {
-            // The plugin applies it.
+        if let Some(f) = picked_factory {
+            f.apply(params, gui, self.kept);
             self.select("");
             self.error = None;
         }
@@ -417,7 +469,6 @@ impl PresetMenu {
         }
 
         self.dialogs(ui.ctx(), params);
-        picked_factory
     }
 
     fn dialogs(&mut self, ctx: &egui::Context, params: &dyn Params) {
@@ -615,6 +666,28 @@ mod tests {
         assert!(preset.matches(&target, &KEPT), "a kept parameter doesn't count");
         set(&target.gain, 3.0);
         assert!(!preset.matches(&target, &KEPT));
+    }
+
+    #[test]
+    fn a_factory_preset_is_recognised_until_a_parameter_it_sets_moves() {
+        let factory = [
+            Preset { name: "Off a step", description: "", values: &[("gain", 1.234), ("shape", 2.0)] },
+            Preset { name: "Names a kept one", description: "", values: &[("mix", 0.5)] },
+        ];
+        let name = |params: &TestParams| current(&factory, params, &KEPT).map(|p| p.name);
+        let params = changed();
+        assert_eq!(name(&params), None);
+        for (preset, mix) in factory.iter().zip([0.25, 0.5]) {
+            for (ptr, t) in preset.targets(&params, &KEPT) {
+                // SAFETY: as above.
+                unsafe { ptr._internal_set_normalized_value(t) };
+            }
+            assert_eq!(name(&params), Some(preset.name));
+            assert_eq!(params.steps.value(), 4, "one it leaves out goes to its default");
+            assert_eq!(params.mix.value(), mix, "a kept one moves only if the preset names it");
+        }
+        set(&params.gain, 3.0);
+        assert_eq!(name(&params), None);
     }
 
     #[test]
