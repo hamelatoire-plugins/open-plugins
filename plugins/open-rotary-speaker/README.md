@@ -1,7 +1,7 @@
 # Open Rotary Speaker
 
-A rotary speaker for bass, in VST3 and CLAP formats, written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug).
+A rotary speaker for bass, in VST3 and CLAP formats (plus an Audio Unit on macOS), written in Rust
+with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls can still change.
 
@@ -29,6 +29,8 @@ can be resized.
 
 - A change of speed takes a few seconds, as the rotors spin up or slow down. The bass rotor is the
   slower one.
+- The sound changes a little even with **Horn** and **Bass rotor** at 0%: the crossover shifts its phase
+  and the highs come 2.5 ms late. Only **Mix** at 0% leaves it untouched.
 
 ## Building
 
@@ -46,6 +48,9 @@ cargo run -p rotary --release --bin rotary-standalone -- --input-device ""
 ```
 
 An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+The shared scripts build the Audio Unit, the installers for Windows and macOS and the Linux packages:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
 
 ## Tests
 
