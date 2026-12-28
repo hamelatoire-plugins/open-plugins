@@ -27,8 +27,7 @@ const PEAK_FLOOR: f32 = -60.0;
 /// Common delivery targets.
 const PRESETS: &[(&str, f32)] = &[
     ("Streaming (-14)", -14.0),
-    ("Apple Music (-16)", -16.0),
-    ("Podcast (-16)", -16.0),
+    ("Apple Music, podcast (-16)", -16.0),
     ("EBU R128 (-23)", -23.0),
     ("ATSC A/85 (-24)", -24.0),
     ("Club / loud (-9)", -9.0),
@@ -67,13 +66,26 @@ struct Readings {
 }
 
 impl Readings {
-    fn loudness_text(&self, lufs: f32) -> String {
-        if !lufs.is_finite() {
-            return "–".to_owned();
-        }
+    /// A loudness in the chosen units, as its number and its unit.
+    fn loudness_parts(&self, lufs: f32) -> (String, &'static str) {
         match self.units {
-            Units::Relative => format!("{:+.1} LU", lufs - self.target),
-            Units::Absolute => format!("{lufs:.1} LUFS"),
+            _ if !lufs.is_finite() => ("–".to_owned(), ""),
+            Units::Relative => (format!("{:+.1}", lufs - self.target), "LU"),
+            Units::Absolute => (format!("{lufs:.1}"), "LUFS"),
+        }
+    }
+
+    fn loudness_text(&self, lufs: f32) -> String {
+        let (number, unit) = self.loudness_parts(lufs);
+        format!("{number} {unit}").trim_end().to_owned()
+    }
+
+    /// The scale's label at `lu` from the target.
+    fn tick_text(&self, lu: f32) -> String {
+        match self.units {
+            Units::Relative if lu.abs() < 0.01 => "0".to_owned(),
+            Units::Relative => format!("{lu:+.0}"),
+            Units::Absolute => format!("{:.0}", lu + self.target),
         }
     }
 }
@@ -249,17 +261,15 @@ fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shar
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN LOUDNESS METER");
         ui.label(egui::RichText::new("BS.1770-4 · EBU R128").size(12.0).color(THEME.label));
+        // How the readings are shown, which is set once. Right to left, so in reverse.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             updates.menu(ui);
-            toggle(
-                ui,
-                setter,
-                &THEME,
-                &params.reset_on_play,
-                "Reset on play",
-                "Starts a new measurement each time the host starts to play",
-                THEME.accent,
-            );
+            ui.add_space(8.0);
+            enum_combo(ui, setter, &params.units, "units", 60.0);
+            ui.label("Units");
+            ui.add_space(8.0);
+            enum_combo(ui, setter, &params.scale, "scale", 80.0);
+            ui.label("Scale");
         });
     });
     ui.add_space(6.0);
@@ -268,34 +278,39 @@ fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shar
         ui.horizontal(|ui| {
             ui.label("Target");
             drag_param(ui, setter, &params.target, -36.0..=0.0, 0.1, " LUFS");
-            egui::ComboBox::from_id_salt("preset").selected_text("Presets").width(130.0).show_ui(ui, |ui| {
+            let preset = PRESETS.iter().find(|&&(_, lufs)| lufs == readings.target).map_or("Custom", |&(name, _)| name);
+            egui::ComboBox::from_id_salt("preset").selected_text(preset).width(190.0).show_ui(ui, |ui| {
                 for &(name, lufs) in PRESETS {
                     if ui.selectable_label(readings.target == lufs, name).clicked() {
                         set(setter, &params.target, lufs);
                     }
                 }
             });
-            ui.add_space(8.0);
-            ui.label("Scale");
-            enum_combo(ui, setter, &params.scale, "scale", 80.0);
-            ui.label("Units");
-            enum_combo(ui, setter, &params.units, "units", 60.0);
-            ui.add_space(8.0);
+            ui.add_space(20.0);
             ui.label("Output");
             drag_param(ui, setter, &params.gain, -GAIN_RANGE_DB..=GAIN_RANGE_DB, 0.05, " dB");
+            let can_match = readings.integrated.is_finite();
+            let auto = ui.add_enabled(can_match, egui::Button::new("Auto-gain")).on_hover_text(
+                "Change the output gain so the integrated loudness meets the target, \
+                         then start a new measurement",
+            );
+            if auto.clicked() {
+                let gain = (params.gain.value() + readings.target - readings.integrated).clamp(-GAIN_RANGE_DB, GAIN_RANGE_DB);
+                set(setter, &params.gain, (gain * 100.0).round() / 100.0);
+                shared.reset_requested.store(true, Ordering::Relaxed);
+            }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let can_match = readings.integrated.is_finite();
-                let auto = ui.add_enabled(can_match, egui::Button::new("Auto-gain")).on_hover_text(
-                    "Change the output gain so the integrated loudness meets the target, \
-                             then start a new measurement",
+                toggle(
+                    ui,
+                    setter,
+                    &THEME,
+                    &params.reset_on_play,
+                    "Reset on play",
+                    "Starts a new measurement each time the host starts to play",
+                    THEME.accent,
                 );
-                if auto.clicked() {
-                    let gain = (params.gain.value() + readings.target - readings.integrated).clamp(-GAIN_RANGE_DB, GAIN_RANGE_DB);
-                    set(setter, &params.gain, (gain * 100.0).round() / 100.0);
-                    shared.reset_requested.store(true, Ordering::Relaxed);
-                }
-                if ui.button("Reset").clicked() {
+                if ui.button("Reset").on_hover_text("Starts a new measurement").clicked() {
                     shared.reset_requested.store(true, Ordering::Relaxed);
                 }
             });
@@ -304,7 +319,7 @@ fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shar
 }
 
 const LABEL_W: f32 = 112.0;
-const VALUE_W: f32 = 104.0;
+const VALUE_W: f32 = 128.0;
 
 /// Splits a row into its label, bar and value columns.
 fn columns(row: Rect) -> (Rect, Rect, Rect) {
@@ -339,12 +354,20 @@ fn marker(painter: &Painter, bar: Rect, amount: f32, color: Color32) {
 fn scale_ticks(painter: &Painter, bar: Rect, range: (f32, f32), ticks: &[f32], label: impl Fn(f32) -> String) {
     for &t in ticks {
         let x = bar.left() + bar.width() * fraction(t, range);
-        painter.text(Pos2::new(x, bar.bottom()), Align2::CENTER_BOTTOM, label(t), FontId::proportional(10.5), THEME.label);
+        painter.text(Pos2::new(x, bar.bottom()), Align2::CENTER_BOTTOM, label(t), FontId::proportional(11.0), THEME.label);
     }
 }
 
-fn row_text(painter: &Painter, label: Rect, value: Rect, name: &str, reading: String, color: Color32) {
+fn row_name(painter: &Painter, label: Rect, name: &str) {
     painter.text(label.left_center() + Vec2::new(12.0, 0.0), Align2::LEFT_CENTER, name, FontId::proportional(15.0), THEME.text);
+}
+
+fn row_text(painter: &Painter, label: Rect, value: Rect, name: &str, reading: String, color: Color32) {
+    row_name(painter, label, name);
+    row_reading(painter, value, reading, color);
+}
+
+fn row_reading(painter: &Painter, value: Rect, reading: String, color: Color32) {
     painter.text(value.right_center() - Vec2::new(12.0, 0.0), Align2::RIGHT_CENTER, reading, FontId::monospace(15.0), color);
 }
 
@@ -373,62 +396,53 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
 
     let mut y = rect.top() + 10.0;
 
-    // Peaks, in dBFS.
-    let peak_range = (PEAK_FLOOR, 0.0);
-    let (_, bar, _) = columns(next_row(&mut y, rect, 16.0));
-    scale_ticks(&painter, bar, peak_range, &[-60.0, -48.0, -36.0, -24.0, -12.0, -6.0, 0.0], |t| format!("{t:.0}"));
-    for (name, live, max, unit) in [("Peak", view.peak_db, r.max_peak, "dB"), ("True peak", view.true_peak_db, r.max_true_peak, "dBTP")] {
-        let row = next_row(&mut y, rect, 40.0);
-        let (label, bar, value) = columns(row.shrink2(Vec2::new(0.0, 5.0)));
-        let channels = r.channels.max(1);
-        let gap = 3.0;
-        let h = (bar.height() - gap * (channels - 1) as f32) / channels as f32;
-        for ch in 0..channels {
-            let lane = Rect::from_min_size(Pos2::new(bar.left(), bar.top() + ch as f32 * (h + gap)), Vec2::new(bar.width(), h));
-            let color = if live[ch] > TRUE_PEAK_CEILING { THEME.clip } else { PEAK };
-            fill_bar(&painter, lane, fraction(live[ch], peak_range), color);
-            if max[ch].is_finite() {
-                marker(&painter, lane, fraction(max[ch], peak_range), THEME.label);
-            }
-        }
-        let worst = max[0].max(if channels > 1 { max[1] } else { max[0] });
-        let color = if worst > TRUE_PEAK_CEILING { THEME.clip } else { THEME.text };
-        row_text(&painter, label, value, name, db_text(worst, unit), color);
-    }
-
-    y += 10.0;
     // Loudness, on the LU scale around the target.
     let (_, bar, _) = columns(next_row(&mut y, rect, 16.0));
-    let ticks = lu_ticks(r.scale);
-    let (target, units) = (r.target, r.units);
-    scale_ticks(&painter, bar, r.scale, &ticks, |t| match units {
-        Units::Relative => format!("{t:+.0}"),
-        Units::Absolute => format!("{:.0}", t + target),
-    });
-
+    scale_ticks(&painter, bar, r.scale, &lu_ticks(r.scale), |t| r.tick_text(t));
     let target_x = bar.left() + bar.width() * fraction(0.0, r.scale);
     let loudness_top = y;
-    for (name, lufs, max) in [
-        ("Momentary", r.momentary, Some(r.momentary_max)),
-        ("Short-term", r.short_term, None),
-        ("Short max", r.short_term_max, None),
-        ("Integrated", r.integrated, None),
-    ] {
-        let row = next_row(&mut y, rect, 48.0);
-        let (label, bar, value) = columns(row.shrink2(Vec2::new(0.0, 9.0)));
+
+    // The integrated loudness, which is what a delivery target is about, so it's the largest.
+    let (label, bar, value) = columns(next_row(&mut y, rect, 78.0).shrink2(Vec2::new(0.0, 14.0)));
+    let lu = r.integrated - r.target;
+    fill_bar(&painter, bar, fraction(lu, r.scale), loudness_color(lu));
+    row_name(&painter, label, "Integrated");
+    let color = if r.integrated.is_finite() { loudness_color(lu) } else { THEME.label };
+    let (number, unit) = r.loudness_parts(r.integrated);
+    let unit = painter.text(
+        Pos2::new(value.right() - 12.0, value.center().y + 9.0),
+        Align2::RIGHT_BOTTOM,
+        unit,
+        FontId::proportional(13.0),
+        color,
+    );
+    let gap = if unit.width() > 0.0 { 5.0 } else { 0.0 };
+    painter.text(Pos2::new(unit.left() - gap, value.center().y), Align2::RIGHT_CENTER, number, FontId::monospace(26.0), color);
+
+    for (name, lufs, max) in [("Momentary", r.momentary, r.momentary_max), ("Short-term", r.short_term, r.short_term_max)] {
+        let (label, bar, value) = columns(next_row(&mut y, rect, 60.0).shrink2(Vec2::new(0.0, 14.0)));
         let lu = lufs - r.target;
-        let color = loudness_color(lu);
-        fill_bar(&painter, bar, fraction(lu, r.scale), color);
-        if let Some(max) = max.filter(|m| m.is_finite()) {
+        fill_bar(&painter, bar, fraction(lu, r.scale), loudness_color(lu));
+        let color = if lufs.is_finite() { loudness_color(lu) } else { THEME.label };
+        // The highest since the reset, as a mark and a number.
+        let mut reading = value;
+        if max.is_finite() {
             marker(&painter, bar, fraction(max - r.target, r.scale), THEME.label);
+            reading = value.translate(Vec2::new(0.0, -8.0));
+            painter.text(
+                value.right_center() + Vec2::new(-12.0, 11.0),
+                Align2::RIGHT_CENTER,
+                format!("max {}", r.loudness_text(max)),
+                FontId::proportional(12.0),
+                THEME.label,
+            );
         }
-        let text_color = if lufs.is_finite() { color } else { THEME.label };
-        row_text(&painter, label, value, name, r.loudness_text(lufs), text_color);
+        row_name(&painter, label, name);
+        row_reading(&painter, reading, r.loudness_text(lufs), color);
     }
 
     // The loudness range, drawn as the span it covers.
-    let row = next_row(&mut y, rect, 48.0);
-    let (label, bar, value) = columns(row.shrink2(Vec2::new(0.0, 9.0)));
+    let (label, bar, value) = columns(next_row(&mut y, rect, 52.0).shrink2(Vec2::new(0.0, 14.0)));
     painter.rect_filled(bar, 3.0, THEME.graph);
     let text = match r.range {
         Some((low, high)) => {
@@ -451,23 +465,55 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, r: &Readings) {
         Stroke::new(1.0_f32, THEME.text.gamma_multiply(0.5)),
     );
 
-    // Summary figures along the bottom.
-    let tp = r.max_true_peak[0].max(r.max_true_peak[1]);
-    let plr = tp - r.integrated;
+    // Peaks, in dBFS.
+    y += 14.0;
+    let peak_range = (PEAK_FLOOR, 0.0);
+    let (_, bar, _) = columns(next_row(&mut y, rect, 16.0));
+    scale_ticks(&painter, bar, peak_range, &[-60.0, -48.0, -36.0, -24.0, -12.0, 0.0], |t| format!("{t:.0}"));
+    for (name, live, max, unit) in [("Peak", view.peak_db, r.max_peak, "dBFS"), ("True peak", view.true_peak_db, r.max_true_peak, "dBTP")] {
+        let (label, bar, value) = columns(next_row(&mut y, rect, 44.0).shrink2(Vec2::new(0.0, 7.0)));
+        let channels = r.channels.max(1);
+        let gap = 3.0;
+        let h = (bar.height() - gap * (channels - 1) as f32) / channels as f32;
+        for ch in 0..channels {
+            let lane = Rect::from_min_size(Pos2::new(bar.left(), bar.top() + ch as f32 * (h + gap)), Vec2::new(bar.width(), h));
+            let color = if live[ch] > TRUE_PEAK_CEILING { THEME.clip } else { PEAK };
+            fill_bar(&painter, lane, fraction(live[ch], peak_range), color);
+            if max[ch].is_finite() {
+                marker(&painter, lane, fraction(max[ch], peak_range), THEME.label);
+            }
+        }
+        let worst = max[0].max(if channels > 1 { max[1] } else { max[0] });
+        let color = if worst > TRUE_PEAK_CEILING { THEME.clip } else { THEME.text };
+        row_text(&painter, label, value, name, db_text(worst, unit), color);
+    }
+
+    // What follows from the readings, along the bottom: the integrated loudness in the units it isn't
+    // shown in above, and how far there is to go.
+    let or_dash = |value: f32, text: String| if value.is_finite() { text } else { "–".to_owned() };
+    let integrated = match r.units {
+        Units::Relative => format!("{:.1} LUFS", r.integrated),
+        Units::Absolute => format!("{lu:+.1} LU"),
+    };
+    let plr = r.max_true_peak[0].max(r.max_true_peak[1]) - r.integrated;
     let stats = [
-        ("Target", format!("{:.1} LUFS", r.target)),
-        ("Integrated", if r.integrated.is_finite() { format!("{:.1} LUFS", r.integrated) } else { "–".into() }),
-        ("PLR", if plr.is_finite() { format!("{plr:.1} LU") } else { "–".into() }),
-        ("Gain to target", if r.integrated.is_finite() { format!("{:+.1} dB", r.target - r.integrated) } else { "–".into() }),
+        ("Integrated", or_dash(r.integrated, integrated)),
+        ("Gain to target", or_dash(r.integrated, format!("{:+.1} dB", r.target - r.integrated))),
+        ("Peak to loudness (PLR)", or_dash(plr, format!("{plr:.1} LU"))),
     ];
-    let bottom = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 46.0), rect.max - Vec2::new(12.0, 8.0));
+    let bottom = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 48.0), rect.max - Vec2::new(12.0, 8.0));
     painter.line_segment([bottom.left_top(), bottom.right_top()], Stroke::new(1.0_f32, THEME.grid));
     let cell_w = bottom.width() / stats.len() as f32;
     for (i, (name, value)) in stats.iter().enumerate() {
         let x = bottom.left() + cell_w * i as f32;
-        painter.text(Pos2::new(x, bottom.top() + 8.0), Align2::LEFT_TOP, *name, FontId::proportional(11.0), THEME.label);
-        painter.text(Pos2::new(x, bottom.top() + 22.0), Align2::LEFT_TOP, value, FontId::monospace(14.0), THEME.text);
+        painter.text(Pos2::new(x, bottom.top() + 7.0), Align2::LEFT_TOP, *name, FontId::proportional(12.0), THEME.label);
+        painter.text(Pos2::new(x, bottom.top() + 23.0), Align2::LEFT_TOP, value, FontId::monospace(14.0), THEME.text);
     }
+}
+
+/// Fills in the place kept for a backing, behind texts drawn over the graph.
+fn back_texts(painter: &Painter, place: egui::layers::ShapeIdx, texts: Rect) {
+    painter.set(place, Shape::rect_filled(texts.expand2(Vec2::new(5.0, 2.0)), 3.0, THEME.graph.gamma_multiply(0.8)));
 }
 
 fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Readings) {
@@ -507,11 +553,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
             [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
             Stroke::new(1.0_f32, if zero { THEME.text.gamma_multiply(0.45) } else { THEME.grid }),
         );
-        let label = match r.units {
-            Units::Relative => format!("{t:+.0}"),
-            Units::Absolute => format!("{:.0}", t + r.target),
-        };
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(10.5), THEME.label);
+        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, r.tick_text(t), FontId::proportional(11.0), THEME.label);
     }
 
     let seconds = SPANS[view.span].1;
@@ -533,7 +575,13 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
         } else {
             format!("-{secs}s")
         };
-        painter.text(Pos2::new(x, plot.bottom() + 4.0), Align2::CENTER_TOP, label, FontId::proportional(10.5), THEME.label);
+        // The ends stay within the graph.
+        let align = match i {
+            0 => Align2::RIGHT_TOP,
+            5 => Align2::LEFT_TOP,
+            _ => Align2::CENTER_TOP,
+        };
+        painter.text(Pos2::new(x, plot.bottom() + 5.0), align, label, FontId::proportional(11.0), THEME.label);
     }
 
     // One column per pixel: the short-term loudness filled in, the momentary as a line.
@@ -573,25 +621,27 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
 
     // The integrated loudness so far.
     if r.integrated.is_finite() {
-        let y = y_for(r.integrated - r.target);
+        let lu = r.integrated - r.target;
+        let y = y_for(lu);
         painter.add(Shape::dashed_line(
             &[Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.5_f32, THEME.warn),
+            Stroke::new(1.5_f32, loudness_color(lu)),
             6.0,
             4.0,
         ));
-        painter.text(
-            Pos2::new(plot.left() + 6.0, y - 3.0),
-            Align2::LEFT_BOTTOM,
-            format!("Integrated {}", r.loudness_text(r.integrated)),
-            FontId::proportional(11.0),
-            THEME.warn,
-        );
+        let place = painter.add(Shape::Noop);
+        // Under the line at the top of the graph, where there's no room over it.
+        let (at, align) = if y - plot.top() > 20.0 { (y - 4.0, Align2::LEFT_BOTTOM) } else { (y + 4.0, Align2::LEFT_TOP) };
+        let text = format!("Integrated {}", r.loudness_text(r.integrated));
+        let text = painter.text(Pos2::new(plot.left() + 8.0, at), align, text, FontId::proportional(12.0), THEME.text);
+        back_texts(&painter, place, text);
     }
     painter.rect_stroke(plot, CornerRadius::same(2), Stroke::new(1.0_f32, THEME.grid), StrokeKind::Inside);
 
     // A legend in the top right.
-    let font = FontId::proportional(11.0);
+    let place = painter.add(Shape::Noop);
+    let font = FontId::proportional(12.0);
+    let mut texts = Rect::NOTHING;
     let mut x = plot.right() - 8.0;
     let y = plot.top() + 14.0;
     for (name, short_term) in [("short-term", true), ("momentary", false)] {
@@ -600,14 +650,41 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
             Rect::from_center_size(Pos2::new(text.left() - 12.0, y), if short_term { Vec2::new(8.0, 8.0) } else { Vec2::new(12.0, 1.5) });
         let color = if short_term { THEME.level.gamma_multiply(0.7) } else { THEME.text.gamma_multiply(0.7) };
         painter.rect_filled(swatch, 1.0, color);
+        texts = texts.union(text).union(swatch);
         x = swatch.left() - 14.0;
     }
+    back_texts(&painter, place, texts);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::meter::Meter;
     use look::headless::Headless;
+    use std::f32::consts::TAU;
+
+    /// A minute of a song with quiet verses and a louder chorus, measured as `process` does. The low
+    /// sample rate keeps the test quick.
+    fn play_a_song(shared: &Shared) {
+        const RATE: usize = 8000;
+        let mut meter = Meter::new(RATE as f32, 2);
+        for n in 0..60 * RATE {
+            let t = n as f32 / RATE as f32;
+            let section = [0.28, 0.5, 0.7, 0.4, 0.73, 0.76][n / (10 * RATE)];
+            // Four beats to a bar of two seconds, and a swell over every two bars.
+            let level = section * (0.55 + 0.45 * (-6.0 * (t % 0.5)).exp()) * (0.85 + 0.15 * (TAU * t / 4.0).sin());
+            let tone = |hz: f32| (TAU * hz * t).sin();
+            let middle = 0.5 * tone(110.0) + 0.3 * tone(277.0) + 0.2 * tone(659.0);
+            let side = 0.12 * tone(880.0);
+            if meter.push_frame([level * (middle + side), level * (middle - side)]) {
+                shared.publish(&meter);
+                shared.push_history(&meter);
+            }
+            if n % 400 == 399 {
+                shared.publish_peaks(&mut meter);
+            }
+        }
+    }
 
     #[test]
     fn every_control_is_reached_from_the_keyboard() {
@@ -618,10 +695,34 @@ mod tests {
         editor.gui = Some(window.gui());
         window.frame(vec![], |ui| editor.draw(ui));
         window.frame(vec![], |ui| editor.draw(ui));
-        window.picture("loudness-meter");
+        window.picture("loudness-meter-silent");
         let names = window.tab_through(|ui| editor.draw(ui));
         for control in ["Reset on play", "⏸ Pause", "Reset"] {
             assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+        }
+    }
+
+    #[test]
+    fn the_readings_of_a_song_fit_in_either_unit() {
+        let plugin = crate::LoudnessMeter::default();
+        let shared = &plugin.shared;
+        play_a_song(shared);
+        for (units, picture) in [("lufs", "loudness-meter-lufs"), ("lu", "loudness-meter")] {
+            let mut editor = LoudnessEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+            THEME.apply(window.ctx());
+            let gui = window.gui();
+            set(&gui.param_setter(), &plugin.params.units, if units == "lu" { Units::Relative } else { Units::Absolute });
+            editor.gui = Some(gui);
+            window.frame(vec![], |ui| editor.draw(ui));
+            // Drawing takes the recent peaks, so give it some that are a little under the highest.
+            for (recent, max) in [(&shared.recent_peak, &shared.max_peak), (&shared.recent_true_peak, &shared.max_true_peak)] {
+                for (recent, max) in recent.iter().zip(max) {
+                    recent.store(0.8 * max.load(Ordering::Relaxed), Ordering::Relaxed);
+                }
+            }
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
         }
     }
 }
