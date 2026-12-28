@@ -103,8 +103,13 @@ def shared_packaging(values):
     found = {k: values[k] for k in ("au_identifier", "windows_app_id", "linux_package") if k in values}
     if "au_type" in values:
         found["au_code"] = f'{values["au_type"]} {AU_MANUFACTURER} {values["au_subtype"]}'
+    if "auv3_subtype" in values:
+        found["auv3_code"] = f'{values["au_type"]} {AU_MANUFACTURER} {values["auv3_subtype"]}'
+        found["auv3_identifier"] = values["auv3_identifier"]
+        # As packaging/au/CMakeLists.txt names it.
+        found["auv3_extension_identifier"] = f'{values["auv3_identifier"]}.extension'
     if "macos_package" in values:
-        for f in ("vst3", "clap", *(["au"] if "au_type" in values else [])):
+        for f in ("vst3", "clap", *(["au"] if "au_type" in values else []), *(["auv3"] if "auv3_subtype" in values else [])):
             found[f"macos_package_{f}"] = f'{values["macos_package"]}.{f}'
     return found
 

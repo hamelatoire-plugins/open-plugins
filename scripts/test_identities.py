@@ -265,13 +265,15 @@ class SharedScripts(Case):
 
     TOML = ('title = "Open A"\nsummary = "A"\ndescription = "A"\nau_type = "aufx"\nau_subtype = "Aaaa"\nau_identifier = "com.h.a"\n'
             'windows_app_id = "11111111-1111-1111-1111-111111111111"\nmacos_package = "com.h.open-a"\nlinux_package = "open-a"\n')
+    AUV3 = 'auv3_subtype = "Aaa3"\nauv3_identifier = "com.h.a-auv3"\nauv3_file_access = "yes"\n'
 
-    def switch(self, toml):
+    def switch(self, toml, auv3=False):
         """Records a plugin with its own scripts, then moves it to the shared ones."""
         packaged_plugin(self.root)
         folder = self.root / "plugins/open-a"
         cmake = folder / "au/CMakeLists.txt"
-        cmake.write_text(cmake.read_text().split("if (CMAKE_GENERATOR")[0])
+        if not auv3:
+            cmake.write_text(cmake.read_text().split("if (CMAKE_GENERATOR")[0])
         self.assertEqual(self.run_main("--record")[0], 0)
         self.merge_to_main()
         for own in ("au", "installer/macos", "installer/windows", "installer/linux"):
@@ -293,6 +295,21 @@ class SharedScripts(Case):
                 code, out = self.run_main()
                 self.assertEqual(code, 1)
                 self.assertIn(f"open-a: {key} changed from ", out)
+
+    def test_switching_a_plugin_with_an_auv3_keeps_its_identities(self):
+        self.switch(self.TOML + self.AUV3, auv3=True)
+        self.assertEqual(self.run_main()[0], 0)
+        for old, new, key in ('"Aaa3"', '"Aaa4"', "auv3_code"), ("a-auv3", "b-auv3", "auv3_identifier"), \
+                ("a-auv3", "b-auv3", "auv3_extension_identifier"):
+            with self.subTest(key):
+                (self.root / "plugins/open-a/packaging.toml").write_text(self.TOML + self.AUV3.replace(old, new))
+                self.assertIn(f"open-a: {key} changed from ", self.run_main()[1])
+
+    def test_switching_without_the_auv3_fails(self):
+        self.switch(self.TOML, auv3=True)
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("auv3_code", out)
 
     def test_a_wrong_packaging_toml_fails(self):
         self.switch(self.TOML + 'x = "y"\n')

@@ -22,6 +22,7 @@ REQUIRED = ("title",)
 # A plugin has all of a format's keys or none.
 FORMATS = {
     "Audio Unit": ("au_type", "au_subtype", "au_identifier"),
+    "AUv3": ("auv3_subtype", "auv3_identifier", "auv3_file_access"),
     "Windows installer": ("windows_app_id",),
     "macOS installer": ("macos_package",),
     "Linux packages": ("linux_package", "summary", "description"),
@@ -30,6 +31,9 @@ SHAPES = {
     "au_type": r"aufx|aumi|aumu|aumf",
     "au_subtype": r"[ -~]{4}",
     "au_identifier": r"[A-Za-z0-9.-]+",
+    "auv3_subtype": r"[ -~]{4}",
+    "auv3_identifier": r"[A-Za-z0-9.-]+",
+    "auv3_file_access": r"yes|no",
     "windows_app_id": r"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}",
     "macos_package": r"[A-Za-z0-9.-]+",
     "linux_package": r"[a-z0-9-]+",
@@ -60,6 +64,11 @@ def parse(text):
         missing = [k for k in keys if k not in values]
         if missing and (name == "plugin" or len(missing) < len(keys)):
             raise ValueError(f"the {name} has no {' or '.join(missing)}")
+    if "auv3_subtype" in values:
+        if "au_type" not in values:
+            raise ValueError("the AUv3 needs an Audio Unit beside it, whose type it has")
+        if values["auv3_subtype"] == values["au_subtype"]:
+            raise ValueError("auv3_subtype must differ from au_subtype, or saved projects could open either")
     return values
 
 

@@ -15,7 +15,8 @@ cmake -S "$here" -B "$build" -G "Unix Makefiles" \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-10.13}" \
     -DPLUGIN_CLAP="$clap" -DPLUGIN_NAME="$PLUGIN_NAME" -DPLUGIN_VERSION="$PLUGIN_VERSION" \
     -DPLUGIN_AU_TYPE="$PLUGIN_AU_TYPE" -DPLUGIN_AU_MANUFACTURER="$PLUGIN_AU_MANUFACTURER" \
-    -DPLUGIN_AU_SUBTYPE="$PLUGIN_AU_SUBTYPE" -DPLUGIN_AU_IDENTIFIER="$PLUGIN_AU_IDENTIFIER"
+    -DPLUGIN_AU_SUBTYPE="$PLUGIN_AU_SUBTYPE" -DPLUGIN_AU_IDENTIFIER="$PLUGIN_AU_IDENTIFIER" \
+    -DPLUGIN_AUV3_SUBTYPE="${PLUGIN_AUV3_SUBTYPE:-}"
 cmake --build "$build" --config Release --target plugin_auv2 -j "$(sysctl -n hw.ncpu)"
 
 component=$(find "$build" -name "$PLUGIN_NAME.component" -type d -prune | head -n 1)

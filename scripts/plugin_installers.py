@@ -108,7 +108,7 @@ def macos(info, folder, env, version, bundled, out, check):
                 else:
                     print("::warning::Rosetta isn't installed on this runner, so the AUv2 wasn't validated as Intel")
     if info["auv3"]:
-        run(["./au/build-auv3.sh"], cwd=folder, env=env)
+        run([script(info, folder, "au/build-auv3.sh")], cwd=folder, env=env)
         if check:
             # macOS registers an AUv3 from its host app, so install the app and register it first.
             app = target / f"bundled/{name} AUv3.app"

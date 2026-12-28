@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Gate"
+summary = "A noise gate and downward expander (VST3 and CLAP)"
+description = "Threshold-driven gating and downward expansion with a sidechain input, hysteresis, hold, lookahead and a ducking (Flip) mode, in one plugin."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Gate"
+au_identifier = "com.hamelatoire.gate"
+auv3_subtype = "Gat3"
+auv3_identifier = "com.hamelatoire.gate-auv3"
+windows_app_id = "5C49D8A9-6694-4F11-8BC0-FEAF25B46135"
+macos_package = "com.hamelatoire.open-gate"
+linux_package = "open-gate"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "yes"
