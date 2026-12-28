@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Key Detector"
+summary = "A key and scale detector plugin (VST3 and CLAP)"
+description = "Listens to a track or a mix and names its key and scale, with the runners-up, the notes heard and a circle of fifths."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Keyd"
+au_identifier = "com.hamelatoire.key-detector"
+windows_app_id = "5B0A7C0B-0DE7-43D2-A2E2-5F8B8603D5CC"
+macos_package = "com.hamelatoire.open-key-detector"
+linux_package = "open-key-detector"
