@@ -188,3 +188,27 @@ ADR 0021 for the one exception). PSOLA's latency is one period, a third of the p
   check pass in `lib.rs`. The prototype `src/pitch_shift_research.rs` is deleted.
 - **Placeholders:** Pedal numbers 22 and 23 are the DI preamp and multiband compressor, built on their own branches.
   Until they land, `Pedal::ALL` holds the Tuner's empty slot at those numbers, so the array stays dense.
+
+## Correction: shifts down keep their windows
+
+The first version divided the output by the sum of the grains' windows at every shift. An octave down, the
+two-period grains sit two periods apart and only meet at their edges, so the sum is each grain's own window, and
+dividing by it gave back the input: at -12 the pedal played the original note at its original level. The tests
+measured +12, +7, 0 and -2, so none caught it.
+
+Measured on the synthetic plucks at B0, E1, A1, G2 and G3, with a detector that reads down to 12.5 Hz:
+
+| shift | pitch error before (c) | after (c) | level before (dB) | after (dB) |
+|---|---:|---:|---:|---:|
+| -12 | 1198 to 1200 | within 2 | 0.0 to 0.4 | -3.3 to -4.4 |
+| -11 | 1197 to 1213 | within 2 | -0.2 to 0.0 | -3.2 to -3.7 |
+| -10 to -1 | within 3 | within 3 | -0.7 to 0.1 | -0.4 to -3.6 |
+| 0, +7, +12 | within 3 | the same samples | | the same samples |
+
+- **Below unison the output is only divided where the windows sum to more than 1.** The dips between the grains are
+  what makes the lower pitch, as in the usual TD-PSOLA. At unison and above nothing changed, bit for bit.
+- **Every shift down is quieter than before, though its peaks are not:** about 1 dB at -2 and 4 dB at -12. LEVEL can
+  make it up. It isn't compensated, because that would raise the peaks above the input's.
+- **Considered: undoing the division only near -12.** The shifts from -10 up were on pitch already, but the sound would
+  then change abruptly somewhere on the SHIFT knob.
+- `every_shift_down_lands_on_its_pitch_from_the_low_b_to_the_high_g` holds it. Not yet heard on a real bass.

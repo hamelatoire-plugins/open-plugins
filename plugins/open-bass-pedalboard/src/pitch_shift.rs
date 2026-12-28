@@ -5,6 +5,8 @@
 //! to the loudest sample within a quarter period of where it was predicted. Each output grain is a
 //! two-period Hann window centred on the latest mark at least one period behind its output place,
 //! and the grains are spaced by period / ratio, so the pitch moves by the ratio with the timing kept.
+//! Where the windows sum to more than 1 the output is divided by their sum; shifted down, where they
+//! sum to less, it isn't, since the dips between the grains carry the lower pitch.
 //! The output lags the input by one period of the lowest note tracked (`latency`), so every grain
 //! is complete before it's needed. Everything is allocated in `new`; `process` allocates nothing.
 
@@ -186,7 +188,10 @@ impl PitchShifter {
         let mut dry = [0.0f32; MAX_CHANNELS];
         if emit >= 0 {
             let e = self.slot(emit);
-            let norm = self.norm[e];
+            // Shifted down, the grains are over a period apart and their windows sum to less than 1
+            // between them. That dip is what makes the new period, so it isn't divided out: an octave
+            // down the windows don't overlap at all, and dividing by them gave back the input.
+            let norm = if self.ratio < 1.0 { self.norm[e].max(1.0) } else { self.norm[e] };
             for c in 0..channels {
                 dry[c] = self.input[e][c];
                 wet[c] = if norm > 1e-6 { self.output[e][c] / norm } else { 0.0 };
@@ -403,6 +408,29 @@ mod tests {
             let target = E1 * 2f32.powf(semitones / 12.0);
             let hz = pitch_of(&y, (1.4 * SR) as usize).expect("a reading");
             assert!(cents(hz, target).abs() < 10.0, "{semitones}: {hz} Hz, want {target}");
+        }
+    }
+
+    /// Like `pitch_of`, but down to 12.5 Hz, under the lowest note an octave down. The detector stops
+    /// at 25 Hz, so it's told the sample rate is double, and reads an octave high.
+    fn deep_pitch_of(y: &[f32], from: usize) -> Option<f32> {
+        let size = PitchDetector::frame_size_for(2.0 * SR);
+        let mut det = PitchDetector::new(size, 2.0 * SR);
+        det.detect(y.get(from..from + size)?).map(|p| p.freq / 2.0)
+    }
+
+    #[test]
+    fn every_shift_down_lands_on_its_pitch_from_the_low_b_to_the_high_g() {
+        // At -12 the shifter once gave back the input: its grains only met at their edges, and
+        // dividing by their windows' sum undid the windows.
+        for f0 in [B0, E1, 55.0, 98.0, 196.0] {
+            let input = bass_note(f0, 1.5);
+            for semitones in [-12.0f32, -11.0, -10.0, -7.0, -5.0, -2.0] {
+                let y = run(&input, &settings(semitones));
+                let target = f0 * 2f32.powf(semitones / 12.0);
+                let hz = deep_pitch_of(&y, SR as usize).expect("a reading");
+                assert!(cents(hz, target).abs() < 10.0, "{f0} Hz at {semitones}: {hz} Hz, want {target}");
+            }
         }
     }
 

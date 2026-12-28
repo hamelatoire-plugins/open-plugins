@@ -26,7 +26,7 @@ Mono or stereo. No latency.
 
 ## Good to know
 
-- **Turn your speakers down first.** **On** starts the signal at once, without a fade.
+- **Turn your speakers down first.** **On** brings the signal to its full level in 10 ms.
 - The sweep spends the same time on each octave.
 - **Level** is the peak of the sine and the sweep. The noises aren't matched to them in loudness.
 

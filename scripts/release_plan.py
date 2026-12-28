@@ -10,7 +10,8 @@ whose own directory it changed, each bumped from its newest <repo>/vX.Y.Z tag. O
 starts at 0.1.0, unless its release home already has a release: then its old tags were never pushed
 here, and the plan stops rather than go back below what users have. With release:all-affected as
 well, it also releases every other plugin the change affects (scripts/affected.py), such as the users of a changed shared crate, but not those that use it
-only as a dev-dependency, in their tests. A plugin already tagged at
+only as a dev-dependency, in their tests, nor those never released: a first release makes a plugin's
+identities permanent (ADR 0010), so only its own change or a pushed tag starts one. A plugin already tagged at
 this commit keeps that version, so running the workflow again doesn't release it twice, and one
 already released from a later commit is left out. A pushed tag releases that plugin at that
 version. A push with no pull request releases nothing; a lookup that fails is an error. Prints the plan as JSON; with --github-output writes `releases` (the
@@ -123,7 +124,11 @@ def plan_for_merge(packages, changed, labels, tags, here=(), containing=(), vers
             released.add(m.group(1))
     if "release:all-affected" in labels:
         _, names = affected(packages, changed, versions, ignored)
-        released |= {repo for repo, crate in repos.items() if crate in names}
+        for repo in sorted(repo for repo, crate in repos.items() if crate in names and repo not in released):
+            if versions_of(tags, repo) or at_home(repo):
+                released.add(repo)
+            else:
+                print(f"{repo}: never released, so release:all-affected leaves it out", file=sys.stderr)
     plan, untagged = [], []
     for repo in sorted(released):
         if done := versions_of(here, repo):

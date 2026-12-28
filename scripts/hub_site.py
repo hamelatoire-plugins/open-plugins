@@ -16,28 +16,14 @@ import json
 import shutil
 import sys
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-from publish_site import HUB_SITES, OWNER, ROOT, assemble, check_name, gh_api
+from publish_site import ADDRESS, HUB_SITES, OWNER, ROOT, assemble, check_name, fetch, gh_api, releases_of, write_site
 
-ADDRESS = f"https://{OWNER}.github.io"
 # Served with the website, so the next build knows which sites the hub has now.
 SITES_FILE = "hub-sites.json"
 # GitHub allows 1 GB a website.
 MAX_BYTES = 800_000_000
-
-
-def fetch(path):
-    """The bytes served at a path of the hub, or None if there's nothing there. Any other failure is an error."""
-    try:
-        with urllib.request.urlopen(f"{ADDRESS}/{path}", timeout=30) as response:
-            return response.read()
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise
 
 
 def has_own_pages(repo):
@@ -45,7 +31,7 @@ def has_own_pages(repo):
     return bool((gh_api(f"repos/{OWNER}/{repo}") or {}).get("has_pages"))
 
 
-def build(hub, out, sites=HUB_SITES, root=ROOT, served=fetch, own_pages=has_own_pages, limit=MAX_BYTES):
+def build(hub, out, sites=HUB_SITES, root=ROOT, served=fetch, own_pages=has_own_pages, limit=MAX_BYTES, releases=releases_of):
     """Writes the website to `out`, a folder that doesn't exist yet."""
     if not (hub / "index.html").is_file():
         raise SystemExit(f"{hub} has no index.html")
@@ -66,10 +52,7 @@ def build(hub, out, sites=HUB_SITES, root=ROOT, served=fetch, own_pages=has_own_
         check_name(repo, root)
         if repo in taken:
             raise SystemExit(f"The hub has its own {repo}, where the plugin's site goes")
-        for path, source in assemble(root / "plugins" / repo).items():
-            target = out / repo / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, target)
+        write_site(assemble(root / "plugins" / repo, releases), out / repo)
     (out / SITES_FILE).write_text(json.dumps(sorted(sites)) + "\n", encoding="utf-8")
 
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())

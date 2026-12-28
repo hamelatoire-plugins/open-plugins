@@ -72,7 +72,7 @@ class Build(Hub):
             self.build("open-chorus", limit=10)
 
     def test_the_sites_on_the_list_build(self):
-        build(self.hub, self.out, HUB_SITES, ROOT, lambda path: None)
+        build(self.hub, self.out, HUB_SITES, ROOT, lambda path: None, releases=lambda repo: [])
 
 
 class Check(Hub):

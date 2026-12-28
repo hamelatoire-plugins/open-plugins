@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Releases are published here, and one address per plugin says which is newest
 
-This is the design of the two release items in stage 6 of the [roadmap](../roadmap.md), steps 2 and 3 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Nothing here is built.
+This is the design of the two release items in stage 6 of the [roadmap](../roadmap.md), steps 2 and 3 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Step 1 of the [order of work](#order-of-work) is built. It starts serving the files once the owner turns this repository's Pages on. The rest isn't built.
 
 - **Releases:** each plugin's releases are published in this repository, tagged `<repo>/vX.Y.Z`, with the same asset names as now.
 - **The newest one:** `https://hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json` says which release is a plugin's newest. This repository's own GitHub Pages serves it.
@@ -56,9 +56,9 @@ GitHub has one "latest release" per repository, whichever project it belongs to.
 
 - **A script works it out.** `scripts/update_files.py` lists this repository's releases, leaves out drafts and pre-releases, and takes the highest version whose tag is exactly `<repo>/vX.Y.Z`. The same method found the newest of all six projects among kustomize's 288 releases in 2 seconds.
 - **It always starts from the releases themselves,** never from the last file. So running it again repairs anything.
-- **A list in the script says where each plugin is released:** `home`, `both` or `here`. For `home`, which is every plugin at the start, the file is made from the release home's latest release and points there. So every released plugin has a file from the first day.
-- **`updates.yml` publishes the files.** It runs after `build.yml`'s release jobs, when someone edits a release by hand, once a day, and by hand. `build.yml` has to start it with `workflow_dispatch`, because GitHub [starts no workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) for a release that a workflow's own token made.
-- **It checks before it deploys.** It stops, and leaves the old files up, if a lookup fails, if a plugin that has a file now would lose it, or if a version would go down when the newer release isn't marked as withdrawn. Afterwards it checks what is served, as `hub_site.py` does.
+- **A list in the script says where each plugin is released:** `home`, `both` or `here`. For `home`, which is every plugin at the start, the file is made from the release home's newest release and points there. So every released plugin has a file from the first day. In `both`, the file points here when both places have the newest version, and to the release home until the first release here. A version withdrawn in either place is left out.
+- **`updates.yml` publishes the files.** It runs after `build.yml`'s release jobs, when someone edits a release by hand, once a day, and by hand. `build.yml` has to start it with `workflow_dispatch`, because GitHub [starts no workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) for a release that a workflow's own token made. A release edited by hand starts it on the release's tag, where Pages doesn't deploy, so that run only starts another on `main`.
+- **It checks before it deploys.** It stops, and leaves the old files up, if a lookup fails, if a plugin that has a file now would lose it, or if a version would go down when the newer release isn't marked as withdrawn. A run by hand can name plugins that may do so (`allow`). Afterwards it checks what is served, as `hub_site.py` does.
 - **Plugin releases are never marked "Latest"** on GitHub (`--latest=false`). That mark is kept for the bundle, if its releases move here too. What GitHub shows when no release has the mark wasn't tried, and nothing reads it.
 
 Tags with a slash work in release pages and download addresses (observed on kustomize).
@@ -105,7 +105,7 @@ Old releases stay in the release homes. They aren't copied.
 | Releases in a repository | 201 in a month. Listing takes one request per 100 | none found in the documentation |
 | API, for the workflow's token | about one request per plugin, plus the listing | [1,000 an hour](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) for each repository |
 | Creating content | about 500 uploads and releases if all 36 are released at once, twice that in `both` | [about 500 an hour, 80 a minute](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#about-secondary-rate-limits). It doesn't say whether uploads count |
-| Pages traffic | not measured. At an estimated 3.5 KB a file, 100 GB is about 28 million checks | [100 GB a month, soft](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) |
+| Pages traffic | not measured. The files are 3 KB on average and 4 KB at most, so 100 GB is at least 25 million checks | [100 GB a month, soft](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) |
 
 - **The one to watch is releasing everything at once** with `release:all-affected`. The jobs run one at a time and one took 36 seconds, so 36 take over 20 minutes. If GitHub refuses some, they can be run again. Batches of 15 or so avoid it.
 - **The bundle's macOS installer** would be about 1.6 GB with all 74 plugins, if they are the same size. That is under the limit, but not by much.
@@ -153,7 +153,7 @@ Each step is one small pull request, or one for each batch of plugins.
 
 | | Step | Check | To undo it |
 |---|---|---|---|
-| 1 | `update_files.py`, its tests and `updates.yml`, with every plugin at `home`. The owner turns on this repository's Pages, source "GitHub Actions". | Every file matches its release home's latest release. Nothing reads them yet. | Turn Pages off |
+| 1, built | `update_files.py`, its tests and `updates.yml`, with every plugin at `home`. The owner turns on this repository's Pages, source "GitHub Actions". | Every file matches its release home's latest release. Nothing reads them yet. | Turn Pages off |
 | 2 | The new check in `crates/update-notice`. **Open De-Esser is released with it first,** and no other plugin until it's checked. | A build stamped with an older version shows the notice and opens the right page. An installed v0.7.1 is offered the release. | Revert, and release Open De-Esser again. Copies that have the new check keep working, because the file stays |
 | 3 | The release job can publish here too. Open De-Esser goes to `both`, for its next release. | Both releases have the same files. The notice opens the page here. Running the job again changes nothing. A trial withdrawal, and back. | Set it back to `home`. The file points to the release home again |
 | 4 | Open De-Esser's site reads the file, then the others in batches. | Every download button, with and without JavaScript | Revert |
@@ -164,19 +164,21 @@ Each step is one small pull request, or one for each batch of plugins.
 
 Step 2 is worth doing soon, before more of the 24 plugins are released with the old check. Steps 4 and 5 can swap. Step 8 needs the plugin's site settled first, by ADR 0016 or by its last edit in the release home.
 
-## Questions for the owner
+## What the owner settled
 
-1. **The address.** Is `hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json` right? It's in every copy for good. *Recommended: yes. It works whatever becomes of ADR 0016.*
-2. **How long to publish in both places?** *Recommended: until each release home is archived. For the 12 plugins with the old check, that is a year after their first release with the new one, as ADR 0013 says. The other 24 have no old check to wait for, so theirs can go as soon as their site, downloads and the bundle no longer need it.* This replaces ADR 0013's "last release" followed by a year's wait.
-3. **Should new plugins skip the release home?** 38 plugins have never been released, and six have no repository. *Recommended: yes, after step 5. The six repositories in roadmap stage 0 then aren't needed if ADR 0016 is accepted. If it's turned down, a new plugin still needs a repository for its site.*
-4. **Immutable releases?** A mistake in a release's files then always means a new version. *Recommended: yes, at step 6.*
-5. **Is Open De-Esser the right first plugin, and can other releases wait until it's checked?** *Recommended: yes to both. It has the old check, so it tries both paths, and it was the first released from here. A fix that can't wait still goes out.*
+On 27 December 2026:
+
+1. **The address** is `hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json`. It's in every copy for good.
+2. **Released plugins are published in both places until their release home is archived.** For the 12 plugins with the old check, that is a year after their first release with the new one. The other 24 have no old check to wait for, so theirs can go as soon as their site, downloads and the bundle no longer need it. This replaces ADR 0013's "last release" followed by a year's wait.
+3. **New plugins skip the release home,** once the bundle reads the new address (step 5). 38 plugins have never been released, and six have no repository. Those six repositories, in roadmap stage 0, aren't needed if ADR 0016 is accepted. If it's turned down, a new plugin still needs a repository for its site.
+4. **Immutable releases are turned on** at step 6. A mistake in a release's files then always means a new version.
+5. **Open De-Esser goes first, and other releases wait until it's checked.** It has the old check, so it tries both paths, and it was the first released from here. A fix that can't wait still goes out.
 
 ## Considered Options
 
 For the address:
 
-- **This repository's Pages (recommended).**
+- **This repository's Pages (chosen).**
 - **The hub's `/<repo>/latest.json`,** as ADR 0013 and ADR 0016 suggested: the tidiest address, but it works only after a plugin's site has moved, and ties update checks to the hub's build.
 - **Another folder in the hub,** such as `/updates/<repo>/latest.json`: also free of ADR 0016, but releases would need a second repository's workflow, and a bad hub build would hold them up.
 - **One list of every plugin on every release,** read from `releases/latest/download/`: no Pages, but it depends on GitHub's "Latest" mark, and a withdrawal has to change a published file, which immutable releases forbid.
@@ -187,13 +189,13 @@ For the address:
 
 For the changeover:
 
-- **Both places until the archive (recommended).** It costs a second upload for each release.
+- **Both places until the archive (chosen).** It costs a second upload for each release.
 - **One last release in the release home, then only here:** less to upload, but an old copy is sent to an old version first, and going back needs another release.
 - **Move every plugin at once:** done sooner, but it's 36 update notices for a change nobody can hear, which ADR 0013 rules out.
 
 ## Consequences
 
-- If this is accepted, the pull requests that build it change ADRs 0007, 0008, 0013, 0016 and 0017 to match, along with `AGENTS.md`, the glossary, `docs/new-plugin.md` and the `update-website` skill. The bundle's ADRs 0004, 0007 and 0011 change too.
+- The pull requests that build this change ADRs 0007, 0008, 0013, 0016 and 0017 to match, along with `AGENTS.md`, the glossary, `docs/new-plugin.md` and the `update-website` skill. The bundle's ADRs 0004, 0007 and 0011 change too.
 - This repository's releases page lists every plugin's releases together, and anyone watching them hears of all of them. The sites link to one plugin's.
 - Update checks depend on this repository's Pages staying on. If it goes off, copies show nothing new until it's back. Nothing else breaks.
 - The addresses in the new check can't change again without doing all this once more.

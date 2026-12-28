@@ -206,6 +206,16 @@ fn knob_area(rect: Rect, i: usize, n: usize, row: usize) -> Rect {
     Rect::from_min_size(Pos2::new(rect.left() + 6.0 + w * i as f32, rect.top() + 40.0 + row as f32 * 96.0), Vec2::new(w, 84.0))
 }
 
+/// The area of a display beside the Drift knob at the end of the second row.
+fn beside_drift(rect: Rect) -> Rect {
+    knob_area(rect, 0, 3, 1).union(knob_area(rect, 1, 3, 1)).shrink2(Vec2::new(10.0, 8.0))
+}
+
+/// Where the drift has a module's settings while it's on. Off, they rest at the knobs.
+fn wander<const N: usize>(on: bool, atomics: &[AtomicF32; N]) -> [f32; N] {
+    atomics.each_ref().map(|a| if on { a.load(Ordering::Relaxed) } else { 0.0 })
+}
+
 fn fade(shared: &Shared, module: usize) -> f32 {
     shared.module_fade[module].load(Ordering::Relaxed)
 }
@@ -280,12 +290,19 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         knob_area(rect, 1, 3, 0),
     );
 
+    Knob::new(&params.saturate_drift, "DRIFT")
+        .spoken("Saturate drift")
+        .hover("How far the drive wanders by itself, slowly and at random: up to 9 dB either way")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
+
     // The curve at the current drive.
     let area = knob_area(rect, 2, 3, 0).shrink2(Vec2::new(8.0, 4.0));
     let painter = ui.painter();
     painter.rect_filled(area, 4.0, THEME.graph);
-    let drive = 10f32.powf(params.drive.value() / 20.0);
-    let amount = (params.saturate_amount.value() * params.lofi.value()).clamp(0.0, 1.0);
+    let s = params.settings().saturate.drifted(wander(on, &shared.saturate_wander));
+    let drive = 10f32.powf(s.drive_db / 20.0);
+    let amount = s.amount;
     let points: Vec<Pos2> = (0..=60)
         .map(|i| {
             let x = -1.0 + 2.0 * i as f32 / 60.0;
@@ -296,11 +313,12 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     painter.line_segment([area.left_bottom(), area.right_top()], Stroke::new(1.0, THEME.grid));
     painter.add(Path::line(points, Stroke::new(2.0, if on { THEME.accent } else { THEME.dim })));
 
-    let row = knob_area(rect, 0, 1, 1);
+    let row = knob_area(rect, 0, 3, 1).union(knob_area(rect, 1, 3, 1));
     let mut child = ui.new_child(
-        egui::UiBuilder::new().max_rect(Rect::from_min_size(row.min + Vec2::new(10.0, 10.0), Vec2::new(row.width() - 20.0, 60.0))),
+        egui::UiBuilder::new().max_rect(Rect::from_min_size(row.min + Vec2::new(10.0, 10.0), Vec2::new(row.width() - 10.0, 60.0))),
     );
     child.label(RichText::new("OVERSAMPLING").size(11.0).color(THEME.label));
+    child.spacing_mut().item_spacing.x = 4.0;
     child.horizontal(|ui| {
         let current = params.oversampling.value();
         for (value, text) in [(OversamplingParam::X1, "OFF"), (OversamplingParam::X2, "2x"), (OversamplingParam::X4, "4x")] {
@@ -309,7 +327,7 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                 current == value,
                 text,
                 "Runs the saturation at a higher rate so its harmonics don't fold back. Higher is cleaner but adds latency and CPU",
-                54.0,
+                (row.width() - 18.0) / 3.0,
             )
             .clicked()
                 && current != value
@@ -395,11 +413,17 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
         knob_area(rect, 2, 3, 0),
     );
 
+    Knob::new(&params.degrade_drift, "DRIFT")
+        .spoken("Degrade drift")
+        .hover("How far the bits and the rate wander by themselves, slowly and at random: up to 2 bits and an octave either way")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
+
     // A staircase of the effective bits and rate.
-    let area = knob_area(rect, 0, 1, 1).shrink2(Vec2::new(10.0, 8.0));
+    let area = beside_drift(rect);
     let painter = ui.painter();
     painter.rect_filled(area, 4.0, THEME.graph);
-    let s = params.settings().degrade;
+    let s = params.settings().degrade.drifted(wander(on, &shared.degrade_wander));
     let sr = shared.sample_rate.load(Ordering::Relaxed).max(1.0);
     let ratio = s.effective_ratio(sr) as f32;
     let bits = s.effective_bits();
@@ -415,8 +439,8 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
     }
     painter.add(Path::line(points, Stroke::new(1.5, if on { THEME.accent } else { THEME.dim })));
     painter.text(
-        area.right_top() + Vec2::new(-6.0, 4.0),
-        Align2::RIGHT_TOP,
+        area.left_bottom() + Vec2::new(0.0, 4.0),
+        Align2::LEFT_TOP,
         format!("{bits:.1} bit  {}", crate::hz_to_string(sr * ratio)),
         FontId::proportional(10.0),
         THEME.label,
@@ -429,15 +453,20 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
         ui,
         setter,
         &THEME,
-        knob_area(rect, 0, 3, 0),
+        knob_area(rect, 0, 4, 0),
     );
-    Knob::new(&params.density, "DENSITY").hover("How many crackles and pops").active(on).show(ui, setter, &THEME, knob_area(rect, 1, 3, 0));
+    Knob::new(&params.density, "DENSITY").hover("How many crackles and pops").active(on).show(ui, setter, &THEME, knob_area(rect, 1, 4, 0));
     Knob::new(&params.crackle, "CRACKLE").hover("How loud the crackles and pops are").active(on).show(
         ui,
         setter,
         &THEME,
-        knob_area(rect, 2, 3, 0),
+        knob_area(rect, 2, 4, 0),
     );
+    Knob::new(&params.noise_drift, "DRIFT")
+        .spoken("Noise drift")
+        .hover("How far the density, the hiss and the hum wander by themselves, slowly and at random: from a quarter to four times the crackles, and 6 dB of hiss and hum either way")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 3, 4, 0));
     Knob::new(&params.hiss, "HISS").hover("Tape hiss").active(on).show(ui, setter, &THEME, knob_area(rect, 0, 3, 1));
     Knob::new(&params.hum, "HUM").hover("Mains hum, with its buzzing harmonics").active(on).show(
         ui,
@@ -445,43 +474,31 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
         &THEME,
         knob_area(rect, 1, 3, 1),
     );
+    Knob::new(&params.noise_duck, "DUCK")
+        .spoken("Noise duck")
+        .hover("How far the noise drops while the input plays: up to 24 dB, coming back in the gaps. The opposite of Follow")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
 
-    let area = knob_area(rect, 2, 3, 1).shrink2(Vec2::new(4.0, 0.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    child.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
-    let w = area.width();
-    child.horizontal(|ui| {
-        let mains = params.mains.value();
-        for (value, text) in [(MainsParam::Hz50, "50"), (MainsParam::Hz60, "60")] {
-            if choice(
-                ui,
-                mains == value,
-                text,
-                "The hum's frequency: 50 Hz mains (Europe, most of the world) or 60 Hz (the Americas)",
-                (w - 4.0) / 2.0,
-            )
-            .clicked()
-                && mains != value
-            {
-                set(setter, &params.mains, value);
-            }
+    // The buttons and the gain the input gives the noise, along the bottom.
+    let area = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 32.0), rect.right_bottom() - Vec2::new(12.0, 8.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+    let mains = params.mains.value();
+    for (value, text) in [(MainsParam::Hz50, "50"), (MainsParam::Hz60, "60")] {
+        let hover = "The hum's frequency: 50 Hz mains (Europe, most of the world) or 60 Hz (the Americas)";
+        if choice(&mut child, mains == value, text, hover, 34.0).clicked() && mains != value {
+            set(setter, &params.mains, value);
         }
-    });
+    }
     let follow = params.follow.value();
-    if choice(
-        &mut child,
-        follow,
-        "FOLLOW",
-        "On: the noise rises and falls with the input's level, and stops in the gaps. Off: it plays all the time",
-        w,
-    )
-    .clicked()
-    {
+    let hover = "On: the noise rises and falls with the input's level, and stops in the gaps. Off: it plays all the time";
+    if choice(&mut child, follow, "FOLLOW", hover, 64.0).clicked() {
         set(setter, &params.follow, !follow);
     }
-    if follow {
-        let gain = shared.noise_follow.load(Ordering::Relaxed);
-        let bar = child.allocate_space(Vec2::new(w, 6.0)).1;
+    if follow || params.noise_duck.value() > 0.0 {
+        let gain = shared.noise_input_gain.load(Ordering::Relaxed);
+        let bar = child.allocate_space(Vec2::new(child.available_width(), 6.0)).1;
         child.painter().rect_filled(bar, 2.0, THEME.graph);
         child.painter().rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * gain, bar.height())), 2.0, THEME.accent);
     }
@@ -520,15 +537,21 @@ fn tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lofi
         knob_area(rect, 3, 4, 0),
     );
 
+    Knob::new(&params.tone_drift, "DRIFT")
+        .spoken("Tone drift")
+        .hover("How far the two cuts wander by themselves, slowly and at random: the high cut by up to an octave either way, the low cut a little less")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
+
     // The band on a log axis from 20 Hz to 20 kHz.
-    let area = knob_area(rect, 0, 1, 1).shrink2(Vec2::new(10.0, 8.0));
+    let area = beside_drift(rect);
     let painter = ui.painter();
     painter.rect_filled(area, 4.0, THEME.graph);
     let x_of = |hz: f32| area.left() + (hz / 20.0).log10() / 3.0 * area.width();
     for hz in [100.0, 1_000.0, 10_000.0] {
         painter.line_segment([Pos2::new(x_of(hz), area.top()), Pos2::new(x_of(hz), area.bottom())], Stroke::new(1.0, THEME.grid));
     }
-    let (low, high, tilt) = params.settings().tone.effective();
+    let (low, high, tilt) = params.settings().tone.drifted(wander(on, &shared.tone_wander)).effective();
     let points: Vec<Pos2> = (0..=120)
         .map(|i| {
             let hz = 20.0 * 1000f32.powf(i as f32 / 120.0);
@@ -562,11 +585,17 @@ fn space_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
         knob_area(rect, 2, 3, 0),
     );
 
-    let area = knob_area(rect, 0, 1, 1).shrink2(Vec2::new(10.0, 8.0));
+    Knob::new(&params.space_drift, "DRIFT")
+        .spoken("Space drift")
+        .hover("How far the room wanders by itself, slowly and at random: fuller and fainter, longer and shorter, brighter and darker")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
+
+    let area = beside_drift(rect);
     let painter = ui.painter();
     painter.rect_filled(area, 4.0, THEME.graph);
-    let decay = params.decay.value();
-    let level = (params.space_amount.value() * params.lofi.value()).clamp(0.0, 1.0);
+    let s = params.settings().space.drifted(wander(on, &shared.space_wander));
+    let (decay, level) = (s.decay_s, s.amount);
     let points: Vec<Pos2> = (0..=100)
         .map(|i| {
             let t = i as f32 / 100.0 * 3.0;
@@ -621,7 +650,25 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["WOBBLE", "WEAR", "DROPOUTS: ", "LINK", "SPACE", "WOW: ", "LO-FI: ", "MIX: ", "OUTPUT: ", "FOLLOW"] {
+            for control in [
+                "WOBBLE",
+                "WEAR",
+                "DROPOUTS: ",
+                "LINK",
+                "SPACE",
+                "WOW: ",
+                "LO-FI: ",
+                "MIX: ",
+                "OUTPUT: ",
+                "FOLLOW",
+                "DRIFT: ",
+                "Saturate drift: ",
+                "Degrade drift: ",
+                "Noise drift: ",
+                "Noise duck: ",
+                "Tone drift: ",
+                "Space drift: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
