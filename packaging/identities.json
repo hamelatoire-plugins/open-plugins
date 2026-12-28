@@ -51,6 +51,10 @@
     "clap_id": "com.hamelatoire.band-splitter",
     "vst3_class_id": "HamelatoireBndSp"
   },
+  "open-bass-di-preamp": {
+    "clap_id": "com.hamelatoire.bass-di-preamp",
+    "vst3_class_id": "HamelatoireBDiP_"
+  },
   "open-bass-overdrive": {
     "clap_id": "com.hamelatoire.open-bass-overdrive",
     "vst3_class_id": "HamelatoireBOvd_"
@@ -503,7 +507,14 @@
   },
   "open-rotary-speaker": {
     "clap_id": "com.hamelatoire.rotary-speaker",
-    "vst3_class_id": "HamelatoireRotry"
+    "vst3_class_id": "HamelatoireRotry",
+    "au_code": "aufx Hmlt Rtry",
+    "au_identifier": "com.hamelatoire.rotary-speaker",
+    "windows_app_id": "324C5FDA-9352-4493-BE31-0039000DCE5F",
+    "macos_package_vst3": "com.hamelatoire.open-rotary-speaker.vst3",
+    "macos_package_clap": "com.hamelatoire.open-rotary-speaker.clap",
+    "macos_package_au": "com.hamelatoire.open-rotary-speaker.au",
+    "linux_package": "open-rotary-speaker"
   },
   "open-saturator": {
     "clap_id": "com.hamelatoire.saturator",

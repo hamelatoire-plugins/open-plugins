@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Rotary Speaker"
+summary = "A rotary speaker for bass (VST3 and CLAP)"
+description = "A spinning horn for the highs and a gentle bass rotor for the lows, which never pass through the horn, so the low end of a bass stays solid."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Rtry"
+au_identifier = "com.hamelatoire.rotary-speaker"
+windows_app_id = "324C5FDA-9352-4493-BE31-0039000DCE5F"
+macos_package = "com.hamelatoire.open-rotary-speaker"
+linux_package = "open-rotary-speaker"

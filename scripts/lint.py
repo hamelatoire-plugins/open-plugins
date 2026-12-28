@@ -22,6 +22,7 @@ LINTED_PLUGINS = [
     "open-auto-gain",
     "open-auto-pitch",
     "open-band-splitter",
+    "open-bass-di-preamp",
     "open-bass-overdrive",
     "open-bass-pedalboard",
     "open-bass-synth",

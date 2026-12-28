@@ -84,15 +84,15 @@ impl Default for RotaryParams {
 }
 
 impl RotaryParams {
-    /// What the engine runs with this block.
-    pub fn settings(&self) -> Settings {
+    /// What the engine runs with for the next sample. Moves every knob's smoother on by one.
+    fn next_settings(&self) -> Settings {
         Settings {
             speed: self.speed.value().speed(),
-            horn_depth: self.horn.value(),
-            drum_depth: self.drum.value(),
-            crossover_hz: self.crossover.value(),
-            mix: self.mix.value(),
-            output_gain: util::db_to_gain(self.output.value()),
+            horn_depth: self.horn.smoothed.next(),
+            drum_depth: self.drum.smoothed.next(),
+            crossover_hz: self.crossover.smoothed.next(),
+            mix: self.mix.smoothed.next(),
+            output_gain: util::db_to_gain(self.output.smoothed.next()),
         }
     }
 }
@@ -187,7 +187,7 @@ impl Plugin for OpenRotarySpeaker {
         let mut input = [0.0; MAX_CHANNELS];
         let mut output = [0.0; MAX_CHANNELS];
         for mut samples in buffer.iter_samples() {
-            let settings = params.settings();
+            let settings = params.next_settings();
             let channels = samples.len().min(MAX_CHANNELS);
             for (input, sample) in input.iter_mut().zip(samples.iter_mut()) {
                 // Non-finite input is silence.
@@ -228,11 +228,71 @@ conformance::conforms!(OpenRotarySpeaker);
 mod tests {
     use super::*;
 
+    /// Starts every smoother at its knob's value, as the host does when it activates the plugin.
+    fn settle(params: &RotaryParams) {
+        for knob in [&params.horn, &params.drum, &params.crossover, &params.mix, &params.output] {
+            knob.smoothed.reset(knob.value());
+        }
+    }
+
     #[test]
     fn defaults_match_the_engine_defaults() {
         let params = RotaryParams::default();
         let engine = Settings::default();
-        assert_eq!(params.settings(), engine);
+        settle(&params);
+        assert_eq!(params.next_settings(), engine);
+    }
+
+    /// Plays a low and a high tone, moves one knob from `from` to `to` part way, and returns the
+    /// largest step between two samples after the move, over the largest while the knob is still.
+    fn step_ratio(knob: fn(&RotaryParams) -> &FloatParam, from: f32, to: f32) -> f32 {
+        const SR: f32 = 48_000.0;
+        const HALF: usize = 12_000;
+        let tone = |i: usize| {
+            let t = std::f32::consts::TAU * i as f32 / SR;
+            0.4 * (100.0 * t).sin() + 0.2 * (1_000.0 * t).sin()
+        };
+        let largest = |out: &[f32]| out.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        // The move lands on different parts of the wave, as a jump at a zero crossing is silent.
+        (0..8)
+            .map(|offset| {
+                let moved_at = HALF + offset * 60;
+                let params = RotaryParams::default();
+                settle(&params);
+                knob(&params).smoothed.reset(from);
+                let mut engine = Rotary::new(SR);
+                let out: Vec<f32> = (0..moved_at + HALF)
+                    .map(|i| {
+                        if i == moved_at {
+                            knob(&params).smoothed.set_target(SR, to);
+                        }
+                        let mut out = [0.0; 1];
+                        engine.process(&params.next_settings(), &[tone(i)], &mut out);
+                        out[0]
+                    })
+                    .collect();
+                let still = largest(&out[HALF / 2..moved_at]).max(largest(&out[moved_at + HALF / 2..]));
+                largest(&out[moved_at - 1..]) / still
+            })
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn turning_a_knob_glides_instead_of_clicking() {
+        type Knob = (&'static str, fn(&RotaryParams) -> &FloatParam, f32, f32);
+        let knobs: [Knob; 5] = [
+            ("Horn", |p| &p.horn, 0.0, 1.0),
+            ("Bass rotor", |p| &p.drum, 0.0, 1.0),
+            ("Crossover", |p| &p.crossover, rotary::MIN_CROSSOVER_HZ, rotary::MAX_CROSSOVER_HZ),
+            ("Mix", |p| &p.mix, 0.0, 1.0),
+            ("Output", |p| &p.output, -24.0, 12.0),
+        ];
+        let ratios: Vec<_> = knobs
+            .iter()
+            .flat_map(|&(name, knob, low, high)| [(name, step_ratio(knob, low, high)), (name, step_ratio(knob, high, low))])
+            .collect();
+        println!("{ratios:?}");
+        assert!(ratios.iter().all(|(_, ratio)| *ratio < 1.3), "a knob clicks: {ratios:?}");
     }
 
     #[test]

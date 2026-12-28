@@ -2762,7 +2762,7 @@ fn di_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalbo
     let on = p.di.on.value();
     let (painter, color) = screen(ui, rect, DI, on);
     let s = p.settings().di;
-    let stack = crate::effects::di_tone_stack(DISPLAY_RATE, &s);
+    let stack = di_preamp::tone_stack(DISPLAY_RATE, &s);
     let (lo, hi) = (30f32.ln(), 12_000f32.ln());
     let plot = rect.shrink(4.0);
     let y_of = |db: f32| plot.center().y - (db / 15.0).clamp(-1.0, 1.0) * plot.height() * 0.45;
@@ -2786,7 +2786,7 @@ fn di_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalbo
         ),
         (
             &p.di.mid_high,
-            if s.mid_high { "MID 800" } else { "MID 500" },
+            if p.di.mid_high.value() { "MID 800" } else { "MID 500" },
             "Moves the Mid knob between 500 Hz (body) and 800 Hz (punch). Click to switch",
         ),
     ];
@@ -3617,7 +3617,7 @@ fn crush_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
 fn bass_od_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
     let (painter, color) = screen(ui, rect, BASS_OD, p.overdrive.on.value());
     caption(&painter, rect, "CLIPPING");
-    let gain = crate::pedals::drive_gain(p.overdrive.drive.value());
+    let gain = pedal_blocks::drive_gain(p.overdrive.drive.value());
     let thin = p.overdrive.thin.value();
     value_text(&painter, rect, format!("x{gain:.0}"), color);
     let plot = Rect::from_center_size(rect.center() + Vec2::new(0.0, 8.0), Vec2::splat((rect.height() - 22.0).min(rect.width() - 16.0)));

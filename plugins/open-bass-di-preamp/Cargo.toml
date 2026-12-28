@@ -1,0 +1,36 @@
+[package]
+name = "open_bass_di_preamp"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A bass DI preamp with two voicings, a sweepable mid and a clean blend (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "bass-di-preamp-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# The preamp itself, shared with the pedalboard.
+di-preamp = { workspace = true }
+# User presets: JSON files in a per-user folder.
+user_presets = { workspace = true }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
+
+[dev-dependencies]
+conformance = { workspace = true }
+# A filter to weigh the presets' loudness with.
+pedal-blocks = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }

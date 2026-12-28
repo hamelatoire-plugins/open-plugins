@@ -387,6 +387,7 @@ dependencies = [
  "conformance",
  "convolution",
  "crusher",
+ "di-preamp",
  "dirs 7.0.0",
  "egui",
  "file_picker",
@@ -1126,6 +1127,14 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+
+[[package]]
+name = "di-preamp"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pedal-blocks",
+]
 
 [[package]]
 name = "digest"
@@ -3268,6 +3277,21 @@ dependencies = [
  "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
+]
+
+[[package]]
+name = "open_bass_di_preamp"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "di-preamp",
+ "egui",
+ "look",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "pedal-blocks",
+ "user_presets",
 ]
 
 [[package]]
