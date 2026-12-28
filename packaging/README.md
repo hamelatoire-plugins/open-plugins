@@ -1,6 +1,6 @@
 # Shared packaging scripts
 
-These build the Audio Unit, installers and Linux packages of every plugin with a `packaging.toml` ([ADR 0015](../docs/adr/0015-one-set-of-packaging-scripts.md)). The other plugins still use the scripts in their own folder.
+These build the Audio Units, installers and Linux packages of every plugin with a `packaging.toml` ([ADR 0015](../docs/adr/0015-one-set-of-packaging-scripts.md)). The other plugins still use the scripts in their own folder.
 
 Run them through `scripts/plugin_installers.py`, from the root, after bundling the plugin:
 

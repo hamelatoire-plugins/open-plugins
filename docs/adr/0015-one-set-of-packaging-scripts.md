@@ -127,7 +127,7 @@ A plugin's own scripts are deleted in the pull request that switches it, so goin
 
 | Package | Compared |
 |---|---|
-| Audio Units | Every file, the executable and `Info.plist` included, and the entitlements; `auval` on the new one |
+| Audio Units | Every file, the executable and `Info.plist` included, and the entitlements; `auval` on the new one. An AUv3's code is compared without its signature, which holds the comments of its entitlements file |
 | macOS `.pkg` | Package identifiers, versions, install folders, file lists, component settings, choices |
 | Windows installer | The script as Inno Setup compiled it, from the installer's header; then, once installed, the files and the uninstall entry |
 | Linux packages | All metadata, file list, permissions, file contents |

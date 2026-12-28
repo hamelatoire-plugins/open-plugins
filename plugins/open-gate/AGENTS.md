@@ -11,7 +11,7 @@ A noise gate and downward expander plugin (VST3 and CLAP, plus an Audio Unit on 
 - `crates/update-notice`, at the root: the opt-in update notice (ADR 0017, and ADR 0017 at the root). `src/accessibility.rs`: colour checks (ADR 0021). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0019).
 - `crates/presets`: user presets, shared by the family (ADR 0015).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows wizard (`windows/`, ADR 0010), and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0016).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Units (ADRs 0011 and 0020), the Windows wizard (ADR 0010), the macOS package (ADR 0014) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0016) from (root ADR 0015).
 
 ## Commands
 
@@ -28,4 +28,4 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Real-time safe `process`:** `Gate::new` allocates the delay lines for the longest lookahead, and nothing on the audio thread allocates after that. The editor's history is only ever `try_lock`ed there.
 - **Latency is fixed:** the audio is always delayed by the longest lookahead, and only `activate` calls `set_latency_samples` (ADR 0018). No parameter may change the latency.
 - **User presets are files:** they live in the user's Documents folder (`~/Library/Audio/Presets` on macOS) under `Hamelatoire/Open Gate/Presets`, and `user_preset` is a persisted field (`user-preset`, ADR 0015). Keep the plugin name, since it names the folder.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Mode` variant `#[id]`s, the `advanced_view` persist key (ADR 0012), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes (`Hmlt`, `Gate`, and `Gat3` for the AUv3) and bundle identifiers in `au/CMakeLists.txt` (ADRs 0011 and 0020), the installer's `AppId` (ADR 0010) and the macOS package identifiers (ADR 0014), and the Linux package names (ADR 0016).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Mode` variant `#[id]`s, the `advanced_view` persist key (ADR 0012), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AUs' subtype codes (`Gate`, and `Gat3` for the AUv3) and bundle identifiers (ADRs 0011 and 0020), the installer's `AppId` (ADR 0010), the macOS package identifier (ADR 0014) and the Linux package name (ADR 0016).

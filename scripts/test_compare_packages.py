@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import compare_packages
-from compare_packages import compare_folders, differences, files, inno_header, inno_strings, windows_exe
+from compare_packages import compare_folders, differences, files, inno_header, inno_strings, windows_exe, without_code_hashes
 
 
 def installer(script):
@@ -69,6 +69,15 @@ class Compare(unittest.TestCase):
         (self.old / "a.exe").write_bytes(installer("Open A").replace(b"Inno", b"Onni"))
         with self.assertRaises(SystemExit):
             windows_exe(self.old / "a.exe", None)
+
+    def test_only_the_hashes_of_signed_code_are_left_out_of_a_signatures_file_list(self):
+        def resources(code, icon):
+            return {"files": {"Resources/icon": icon}, "rules": {"^Resources/": True},
+                    "files2": {"PlugIns/A.appex": {"cdhash": code, "requirement": code}, "Resources/icon": {"hash2": icon}}}
+        old = without_code_hashes(resources(b"1", b"i"))
+        self.assertEqual(old, without_code_hashes(resources(b"2", b"i")))
+        self.assertNotEqual(old, without_code_hashes(resources(b"1", b"j")))
+        self.assertIn("PlugIns/A.appex", old["files2"])
 
     def test_a_files_contents_mode_and_absence_all_count(self):
         for side in (self.old, self.new):

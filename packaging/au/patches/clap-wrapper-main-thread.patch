@@ -17,7 +17,7 @@ index 6fc47aa..9db81ca 100644
  bool Plugin::is_main_thread() const
  {
 +#if MAC
-+  // Open Gate: answer for AppKit's main thread only. The AUv3 calls the plugin from
++  // Hamelatoire: answer for AppKit's main thread only. The AUv3 calls the plugin from
 +  // XPC and AUParameterTree queues under AlwaysMainThread(), and nice-plug then touches its
 +  // editor, which belongs to the real main thread, from there and panics. Answered honestly,
 +  // nice-plug queues that work for on_main_thread() instead.

@@ -59,14 +59,15 @@ def describe(plugin, root=ROOT):
     folder = root / "plugins" / repo
     exists = lambda p: (folder / p).is_file()
     if values := read(folder):
+        codes = lambda key: {"type": values["au_type"], "manufacturer": AU_MANUFACTURER, "subtype": values[key]} if key in values else None
         # packaging/ builds it (ADR 0015), except for a desktop app.
         return {
             "repo": repo,
             "crate": crate,
             "name": name,
             "packaging": values,
-            "au": {"type": values["au_type"], "manufacturer": AU_MANUFACTURER, "subtype": values["au_subtype"]} if "au_type" in values else None,
-            "auv3": None,
+            "au": codes("au_subtype"),
+            "auv3": codes("auv3_subtype"),
             "app": exists("installer/app/package.sh"),
             "macos_installer": "macos_package" in values,
             "windows_installer": "windows_app_id" in values,

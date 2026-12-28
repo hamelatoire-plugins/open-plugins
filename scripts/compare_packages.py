@@ -71,11 +71,45 @@ def signature(bundle):
             "team": re.findall(r"^TeamIdentifier=(.*)$", details, re.M)}
 
 
+def without_code_hashes(resources):
+    """A CodeResources without the hashes of the signed code inside the bundle."""
+    return {key: {name: {k: v for k, v in entry.items() if k not in ("cdhash", "requirement")} if isinstance(entry, dict) else entry
+                  for name, entry in value.items()} if key in ("files", "files2") else value
+            for key, value in resources.items()}
+
+
+def unsigned_code(path):
+    """An executable's contents without its signature."""
+    with tempfile.TemporaryDirectory() as work:
+        copy = shutil.copy2(path, Path(work) / "code")
+        subprocess.run(["codesign", "--remove-signature", copy], check=True, capture_output=True)
+        return hashlib.sha256(Path(copy).read_bytes()).hexdigest()
+
+
+def mac_files(folder):
+    """files() of a folder of macOS bundles, with an AUv3's app and extension read in two parts.
+
+    Their signature holds the entitlements file as written, comments included, and each plugin's own
+    copy had other comments. So their code is compared without the signature, and what the signature
+    says (the entitlements too) on its own. Everything else is compared as it is.
+    """
+    found = files(folder)
+    for app in sorted([p for p in [folder, *folder.rglob("*.app")] if p.name.endswith(" AUv3.app")]):
+        for bundle in [app, *sorted(app.glob("Contents/PlugIns/*.appex"))]:
+            name = lambda path: path.relative_to(folder).as_posix()
+            resources = bundle / "Contents/_CodeSignature/CodeResources"
+            for code in (bundle / "Contents/MacOS").iterdir():
+                found[name(code)] = (found[name(code)][0], unsigned_code(code))
+            found[name(resources)] = (found[name(resources)][0], without_code_hashes(plistlib.loads(resources.read_bytes())))
+            found[f"{bundle.name}: signature"] = signature(bundle)
+    return found
+
+
 def bundles(folder):
     """The Audio Units in a bundled folder."""
     found = {}
     for path in sorted([*folder.glob("*.component"), *folder.glob("* AUv3.app")]):
-        found |= {f"{path.name}/{k}": v for k, v in files(path).items()}
+        found |= {f"{path.name}/{k}": v for k, v in mac_files(path).items()}
         found[f"{path.name}: signature"] = signature(path)
     return found
 
@@ -92,7 +126,7 @@ def macos_pkg(path, work):
     for item in sorted(expanded.iterdir()):
         if item.suffix == ".pkg":
             found[f"{item.name}: PackageInfo"] = xml(item / "PackageInfo")
-            found |= {f"{item.name}: {k}": v for k, v in files(item / "Payload").items()}
+            found |= {f"{item.name}: {k}": v for k, v in mac_files(item / "Payload").items()}
             found[f"{item.name}: contents"] = sorted(p.name for p in item.iterdir())
         elif item.is_dir():
             found |= {f"{item.name}: {k}": v for k, v in files(item).items()}
