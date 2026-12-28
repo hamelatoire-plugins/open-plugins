@@ -177,7 +177,7 @@ impl Engine {
         }
         self.wear.reset(settings.wear.linked);
         self.degrade.reset();
-        self.noise.reset();
+        self.noise.reset(settings.noise.kind);
         self.tone.reset();
         self.space.reset();
         self.saturate_wander.reset();
