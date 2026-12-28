@@ -407,14 +407,10 @@ mod tests {
     use super::*;
 
     /// Sets every parameter a preset sets, the way a host does.
-    fn load(params: &LimiterParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
+    fn load(params: &LimiterParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
             // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -462,14 +458,14 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = LimiterParams::default();
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
         for preset in &presets::PRESETS {
             load(&params, preset);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         let ptr = params.ceiling.as_ptr();
         unsafe { ptr._internal_set_normalized_value(ptr.preview_normalized(-7.7)) };
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     /// Sets a parameter the way a host does.

@@ -1,6 +1,6 @@
 use crate::dsp::wear::DROPOUT_DB;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape as Path, Stroke, Vec2, WidgetInfo};
 use look::{choice, in_out_meters, mix, panel, set, title, Knob, Theme};
@@ -13,7 +13,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(232, 168, 92)).with_negative(Color32::from_rgb(120, 180, 200));
@@ -160,11 +160,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Sh
         title(ui, &THEME, "OPEN LO-FI");
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
         updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency = shared.latency.load(Ordering::Relaxed);

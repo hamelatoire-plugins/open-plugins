@@ -6,14 +6,7 @@
 //! other knob move, so they're undoable and automatable, and it shows a preset's name for as
 //! long as every parameter still matches it.
 
-use nice_plug::context::gui::GuiContext;
-use nice_plug::prelude::*;
-
-pub struct Preset {
-    pub name: &'static str,
-    pub description: &'static str,
-    pub values: &'static [(&'static str, f32)],
-}
+use user_presets::Preset;
 
 // Choice indices: mode 0 Flange, 1 Through-zero; shape 0 Triangle, 1 Sine; division 1 is
 // 4 bars, 3 is 1 bar and 8 is 1/4 (see `DivisionParam`).
@@ -200,55 +193,12 @@ pub const PRESETS: [Preset; 11] = [
 /// put it. The mix isn't kept, since it's part of a flanger's sound: through-zero needs 100%.
 pub const KEPT: [&str; 1] = ["output"];
 
-impl Preset {
-    /// The normalized value this preset gives the parameter, or `None` for one it keeps.
-    ///
-    /// # Safety
-    ///
-    /// `param` must point into parameters that are still alive.
-    pub unsafe fn target(&self, id: &str, param: ParamPtr) -> Option<f32> {
-        if KEPT.contains(&id) {
-            return None;
-        }
-        unsafe {
-            Some(match self.values.iter().find(|(i, _)| *i == id) {
-                Some(&(_, plain)) => param.preview_normalized(plain),
-                None => param.default_normalized_value(),
-            })
-        }
-    }
-
-    /// Whether every parameter matches this preset.
-    pub fn matches(&self, params: &dyn Params) -> bool {
-        params
-            .param_map()
-            .into_iter()
-            .all(|(id, ptr, _)| unsafe { self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4) })
-    }
-
-    /// Sets every parameter through the host, as one gesture per parameter.
-    pub fn apply(&self, params: &dyn Params, gui: &GuiContext) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = self.target(&id, ptr) {
-                    gui.raw_begin_set_parameter(ptr);
-                    gui.raw_set_parameter_normalized(ptr, t);
-                    gui.raw_end_set_parameter(ptr);
-                }
-            }
-        }
-    }
-}
-
-/// The preset the parameters match, if any.
-pub fn current(params: &dyn Params) -> Option<&'static Preset> {
-    PRESETS.iter().find(|p| p.matches(params))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{DivisionParam, FlangerParams, ModeParam, ShapeParam};
+    use nice_plug::prelude::*;
+    use user_presets::current;
 
     fn set_plain<P: Param>(param: &P, value: P::Plain) {
         // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
@@ -257,12 +207,8 @@ mod tests {
 
     /// What the editor's `apply` does, without a host.
     fn load(preset: &Preset, params: &FlangerParams) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -314,15 +260,15 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = FlangerParams::default();
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
         for preset in &PRESETS {
             load(preset, &params);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
             // The output level doesn't count.
             set_plain(&params.output, -3.0);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.feedback, -0.2);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 }

@@ -1,7 +1,7 @@
 use crate::auto_filter::modulated_cutoff;
 use crate::filter::{self, MAX_STAGES};
 use crate::lfo::{shape_value, Shape};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{AutoFilterParams, ModeParam, OpenAutoFilter, ShapeParam, Shared, SlopeParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use look::{at_right, choice, header, in_out_meters, keep_arrows, panel, set, title, together, Knob, Theme, BLUE};
@@ -13,7 +13,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -192,11 +192,7 @@ fn top_bar(
         ui.add_space(8.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
-            let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-            let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-            if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-                preset.apply(params, gui);
-            }
+            presets.ui(ui, params, gui, &PRESETS);
         });
         ui.add_space(8.0);
         updates.menu(ui);

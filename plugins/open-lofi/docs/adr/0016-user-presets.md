@@ -61,7 +61,7 @@ The plugin name is `Plugin::NAME` ("Open Lo-fi"). Documents is where people look
 
 1. Add `user_presets = { workspace = true }` to the plugin's `Cargo.toml`.
 2. Add `#[persist = "user-preset"] pub user_preset: Arc<RwLock<String>>` to the params, defaulting to an empty string.
-3. In the editor, keep a `PresetMenu::new(Plugin::NAME, CLAP_ID, &KEPT, params.user_preset.clone())`, call `refresh()` in `build`, and replace the preset `ComboBox` with `menu.ui(...)`, applying the factory preset whose index it returns.
+3. In the editor, keep a `PresetMenu::new(Plugin::NAME, CLAP_ID, &KEPT, params.user_preset.clone())`, call `refresh()` in `build`, and replace the preset `ComboBox` with `menu.ui(...)`, passing it `PRESETS`. It applies the preset the user picks, factory or their own.
 4. Update the plugin's README, AGENTS.md and preset ADR, and run `cargo test -p <crate> --lib`.
 
 ## Consequences

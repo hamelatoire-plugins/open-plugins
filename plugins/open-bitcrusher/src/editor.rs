@@ -1,5 +1,5 @@
 use crate::modes::{Dither, QuantizeMode, RateMode};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use crusher::quantize::quantize;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -11,7 +11,7 @@ use nice_plug_egui::{
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root). Bits is turned down from
 /// its neutral value to crush more, so a knob below its neutral keeps the accent.
@@ -231,12 +231,7 @@ fn top_bar(ui: &mut egui::Ui, params: &BitcrusherParams, gui: &GuiContext, prese
         }
         ui.add_space(8.0);
         ui.label(RichText::new("PRESET").size(12.0).color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        let chosen = presets.ui(ui, params, gui, &factory, selected);
-        if let Some(preset) = chosen.and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
         ui.add_space(8.0);
         updates.menu(ui);
     });

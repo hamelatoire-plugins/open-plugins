@@ -1,4 +1,4 @@
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::{LimiterParams, OpenLimiter, Shared, HISTORY_LEN};
 use egui::{self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Vec2};
 use look::{panel, title, toggle, Knob, Theme, BLUE};
@@ -7,7 +7,7 @@ use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSe
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -209,11 +209,7 @@ fn header(
 /// The preset menu (ADR 0016): the user presets and the factory presets (ADR 0012). Shows the
 /// name of the preset the settings match, or "Custom".
 fn top_bar_presets(ui: &mut egui::Ui, gui: &GuiContext, params: &LimiterParams, presets: &mut PresetMenu) {
-    let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-    let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-    if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-        preset.apply(params, gui);
-    }
+    presets.ui(ui, params, gui, &PRESETS);
 }
 
 fn graph(ui: &mut egui::Ui, rect: Rect, params: &LimiterParams, shared: &Shared) {

@@ -1,5 +1,5 @@
 use crate::engine::{HARMONIES, MAX_FORMANT, MAX_SEMITONES};
-use crate::presets::{current, KEPT, PRESETS};
+use crate::presets::{KEPT, PRESETS};
 use crate::scale::Scale;
 use crate::{FormantShifter, FormantShifterParams, Shared, VoiceParams, GRAPH_LENGTH, NO_NOTE, OFF};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -10,7 +10,7 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use user_presets::{Factory, PresetMenu};
+use user_presets::PresetMenu;
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
@@ -136,11 +136,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &FormantShifterParams, s
         title(ui, &THEME, "OPEN FORMANT SHIFTER");
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(THEME.label));
-        let factory: Vec<Factory> = PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
             ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
@@ -537,7 +533,7 @@ mod tests {
         let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
         THEME.apply(window.ctx());
         let gui = window.gui();
-        PRESETS.iter().find(|p| p.name == "Triad In Key").unwrap().apply(&*params, &gui);
+        PRESETS.iter().find(|p| p.name == "Triad In Key").unwrap().apply(&*params, &gui, &KEPT);
         set(&gui.param_setter(), &params.formant, -12.0);
         set(&gui.param_setter(), &params.key, 7);
 
