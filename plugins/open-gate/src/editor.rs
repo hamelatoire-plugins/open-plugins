@@ -2,7 +2,7 @@ use crate::dsp::RANGE_MIN_DB;
 use crate::presets::{KEPT, PRESETS};
 use crate::{Column, GateParams, Mains, Mode, Shared, COLUMNS_PER_SECOND, HISTORY_COLUMNS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, choice, header, panel, set, title, together, toggle, Knob, Theme, BLUE};
+use look::{at_right, choice, header, panel, panel_title, set, title, together, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -129,52 +129,11 @@ impl GateEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                let advanced = params.advanced_view.load(Ordering::Relaxed);
-                if top_bar(ui, &gui, params, &mut self.paused, &mut self.presets, advanced) {
-                    ui.add_space(4.0);
-                    ui.horizontal(|ui| switches(ui, setter, params));
-                }
+                top_bar(ui, &gui, params, &mut self.paused, &mut self.presets);
                 ui.add_space(6.0);
-                let expander = params.mode.value() == Mode::Expander;
-                if advanced {
-                    knob_row(
-                        ui,
-                        setter,
-                        &[
-                            (&params.threshold, "THRESHOLD", true),
-                            (&params.hysteresis, "HYSTERESIS", !expander),
-                            (&params.range, "RANGE", true),
-                            (&params.ratio, "RATIO", expander),
-                            (&params.lookahead, "LOOKAHEAD", true),
-                        ],
-                    );
-                    ui.add_space(6.0);
-                    knob_row(
-                        ui,
-                        setter,
-                        &[
-                            (&params.attack, "ATTACK", true),
-                            (&params.hold, "HOLD", true),
-                            (&params.release, "RELEASE", true),
-                            (&params.sc_hpf, "SC HPF", true),
-                            (&params.sc_lpf, "SC LPF", true),
-                            (&params.link, "LINK", true),
-                        ],
-                    );
-                } else {
-                    // One row of knobs, so the waveform gets the other row's height.
-                    knob_row(
-                        ui,
-                        setter,
-                        &[
-                            (&params.threshold, "THRESHOLD", true),
-                            (&params.range, "RANGE", true),
-                            (&params.ratio, "RATIO", expander),
-                            (&params.attack, "ATTACK", true),
-                            (&params.release, "RELEASE", true),
-                        ],
-                    );
-                }
+                knobs(ui, setter, params);
+                ui.add_space(6.0);
+                sidechain(ui, setter, params);
                 ui.add_space(8.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -196,28 +155,12 @@ impl GateEditor {
     }
 }
 
-/// Roughly how wide [`switches`] is, in points.
-const SWITCHES_WIDTH: f32 = 450.0;
-
-/// Draws the header, and returns whether the advanced view's switches didn't fit on it and
-/// need a row of their own.
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mut bool, presets: &mut PresetMenu, advanced: bool) -> bool {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mut bool, presets: &mut PresetMenu) {
     let setter = &gui.param_setter();
-    let mut wrapped = false;
     header(ui, |ui| {
         title(ui, &THEME, "OPEN GATE");
         ui.add_space(16.0);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: hysteresis, hold, lookahead, flip, stereo link and the sidechain"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 84.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.separator();
         together(ui, "preset", |ui| {
-            ui.label(RichText::new("PRESET").color(THEME.label));
             presets.ui(ui, params, gui, &PRESETS);
         });
         ui.add_space(8.0);
@@ -230,13 +173,15 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mu
                 }
             }
         });
-        // The advanced view's switches stay on this row when there's room for them.
-        let inline = advanced && ui.available_size_before_wrap().x >= SWITCHES_WIDTH + 80.0;
-        if inline {
-            ui.separator();
-            switches(ui, setter, params);
-        }
-        wrapped = advanced && !inline;
+        toggle(
+            ui,
+            setter,
+            &THEME,
+            &params.flip,
+            "Flip",
+            "Ducks instead: turns the signal down by the range while the key is above the threshold",
+            THEME.accent,
+        );
         at_right(ui, |ui| {
             if choice(
                 ui,
@@ -249,34 +194,56 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &GateParams, paused: &mu
             {
                 *paused = !*paused;
             }
-            // In the simple view, name the hidden controls that are shaping the sound.
-            let hidden = if advanced { Vec::new() } else { params.hidden_changes() };
-            if !hidden.is_empty() {
-                ui.add_space(8.0);
-                let text = format!("Also set in Advanced: {}", hidden.join(", "));
-                let label = egui::Label::new(RichText::new(text).size(12.0).color(THEME.negative)).truncate().sense(Sense::click());
-                if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-                    params.advanced_view.store(true, Ordering::Relaxed);
-                }
-            }
         });
     });
-    wrapped
 }
 
-/// The advanced view's switches: Flip, and the sidechain's External and Listen.
-fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
-    toggle(
-        ui,
-        setter,
-        &THEME,
-        &params.flip,
-        "Flip",
-        "Ducks instead: turns the signal down by the range while the key is above the threshold",
-        THEME.accent,
-    );
-    ui.separator();
-    ui.label(RichText::new("Sidechain").color(THEME.label));
+/// A line between two groups of controls in a panel.
+fn divider(ui: &egui::Ui, x: f32, panel: Rect) {
+    let ends = [Pos2::new(x, panel.top() + 12.0), Pos2::new(x, panel.bottom() - 12.0)];
+    ui.painter().line_segment(ends, Stroke::new(1.0, THEME.grid));
+}
+
+/// What the gate does: the levels it works at, then how fast it moves between them.
+fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
+    let expander = params.mode.value() == Mode::Expander;
+    let knobs = [
+        (&params.threshold, "THRESHOLD", "The gate opens when the sound rises to this level", true),
+        (&params.range, "RANGE", "How far down a closed gate turns the sound at most", true),
+        (
+            &params.hysteresis,
+            "HYSTERESIS",
+            "How far under the threshold the gate closes again, so a level that hovers there doesn't make it chatter. Gate mode only",
+            !expander,
+        ),
+        (&params.ratio, "RATIO", "How hard the expander turns the sound down under the threshold. Expander mode only", expander),
+        (&params.attack, "ATTACK", "How fast it opens", true),
+        (&params.hold, "HOLD", "How long it stays open after the sound falls", true),
+        (&params.release, "RELEASE", "How fast it closes", true),
+        (&params.lookahead, "LOOKAHEAD", "Opens the gate this long before a hit arrives. The latency stays the same", true),
+    ];
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 94.0), Sense::hover());
+    panel(ui.painter(), rect, THEME.panel);
+    let cell = Vec2::new(rect.width() / knobs.len() as f32, rect.height() - 16.0);
+    for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
+        let area = Rect::from_min_size(rect.min + Vec2::new(cell.x * i as f32, 8.0), cell);
+        Knob::new(param, label).hover(hover).active(enabled).show(ui, setter, &THEME, area);
+    }
+    divider(ui, rect.left() + 4.0 * cell.x, rect);
+}
+
+/// What the gate listens to: set once for a sound, so it's one quieter row.
+fn sidechain(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
+    panel(ui.painter(), rect, THEME.panel);
+    panel_title(ui.painter(), &THEME, rect, "SIDECHAIN");
+    let row = Rect::from_min_max(rect.min + Vec2::new(12.0, 25.0), rect.max - Vec2::new(8.0, 5.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let ui = &mut child;
+    ui.spacing_mut().item_spacing.x = 4.0;
+    // Room that a wider window has over the smallest goes between the groups.
+    let gap = 10.0 + (rect.width() - 780.0).max(0.0) / 5.0;
+
     toggle(
         ui,
         setter,
@@ -287,6 +254,7 @@ fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
          plugin's sidechain input in the host.",
         THEME.accent,
     );
+    // Amber, since it replaces the sound.
     toggle(
         ui,
         setter,
@@ -294,9 +262,16 @@ fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
         &params.listen,
         "🎧 Listen",
         "Plays the filtered key signal, to set the sidechain filters by ear",
-        THEME.accent,
+        THEME.warn,
     );
-    ui.separator();
+    let knob = |ui: &mut egui::Ui, param: &FloatParam, label: &str, hover: &str, width: f32| {
+        let (area, _) = ui.allocate_exact_size(Vec2::new(width, 32.0), Sense::hover());
+        Knob::new(param, label).hover(hover).beside().show(ui, setter, &THEME, area);
+    };
+    ui.add_space(gap);
+    knob(ui, &params.sc_hpf, "HIGH-PASS", "Keeps the lows from opening the gate. Filters only what the gate hears", 112.0);
+    knob(ui, &params.sc_lpf, "LOW-PASS", "Keeps the highs from opening the gate. Filters only what the gate hears", 108.0);
+    ui.add_space(gap);
     ui.label(RichText::new("Hum").color(THEME.label));
     let mains = params.sc_mains.value();
     for (value, label) in [(Mains::Off, "Off"), (Mains::Fifty, "50 Hz"), (Mains::Sixty, "60 Hz")] {
@@ -307,16 +282,9 @@ fn switches(ui: &mut egui::Ui, setter: &ParamSetter, params: &GateParams) {
             set(setter, &params.sc_mains, value);
         }
     }
-}
-
-fn knob_row(ui: &mut egui::Ui, setter: &ParamSetter, knobs: &[(&FloatParam, &str, bool)]) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 58.0), Sense::hover());
-    panel(ui.painter(), rect, THEME.panel);
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, &(param, label, enabled)) in knobs.iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 44.0));
-        Knob::new(param, label).active(enabled).beside().show(ui, setter, &THEME, area);
-    }
+    ui.add_space(gap);
+    let hover = "At 100 % both channels open together, so the stereo image holds still. At 0 % each gates on its own";
+    knob(ui, &params.link, "STEREO LINK", hover, 128.0);
 }
 
 /// How far from the centre line a level sits, from 0 at the floor to 1 at 0 dBFS.
@@ -442,18 +410,18 @@ fn status(ui: &mut egui::Ui, rect: Rect, params: &GateParams, shared: &Shared) {
     painter.rect_filled(rect, 4.0, THEME.panel);
     let open = shared.open.load(Ordering::Relaxed);
     let gain = shared.gain_db.load(Ordering::Relaxed);
-    let center = Pos2::new(rect.center().x, rect.top() + 56.0);
+    let center = Pos2::new(rect.center().x, rect.top() + 40.0);
     let closed = if params.mode.value() == Mode::Expander { "EXPANDING" } else { "CLOSED" };
     let (color, text) = if open { (THEME.level, "OPEN") } else { (THEME.clip, closed) };
     ui.interact(rect, ui.scope_id().with("status"), Sense::hover())
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("Gate {}, gain {gain:.0} dB", text.to_lowercase())));
-    painter.circle_filled(center, 34.0, color.gamma_multiply(0.25));
-    painter.circle_filled(center, 26.0, color);
-    painter.text(Pos2::new(center.x, center.y + 44.0), Align2::CENTER_TOP, text, FontId::proportional(18.0), color);
+    painter.circle_filled(center, 28.0, color.gamma_multiply(0.25));
+    painter.circle_filled(center, 21.0, color);
+    painter.text(Pos2::new(center.x, center.y + 34.0), Align2::CENTER_TOP, text, FontId::proportional(18.0), color);
 
     // The gain as a bar going down from 0 dB.
     let meter =
-        Rect::from_min_max(Pos2::new(rect.center().x - 10.0, rect.top() + 140.0), Pos2::new(rect.center().x + 10.0, rect.bottom() - 96.0));
+        Rect::from_min_max(Pos2::new(rect.center().x - 10.0, rect.top() + 108.0), Pos2::new(rect.center().x + 10.0, rect.bottom() - 96.0));
     if meter.height() > 20.0 {
         painter.rect_filled(meter, 2.0, THEME.graph);
         let depth = (gain.clamp(GAIN_FLOOR_DB, 0.0) / GAIN_FLOOR_DB) * meter.height();
@@ -494,6 +462,57 @@ mod tests {
     use crate::accessibility::{contrast, delta_e, simulate};
     use look::headless::Headless;
 
+    /// One sample of a drum loop at 120 BPM and 48 kHz, over a little noise.
+    fn drums(i: usize) -> f32 {
+        let t = i as f32 / 48_000.0;
+        let since = |every: f32, offset: f32| (t - offset).rem_euclid(every);
+        let mut hash = (i as u32).wrapping_mul(0x9E37_79B1);
+        hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77);
+        let noise = (hash ^ (hash >> 13)) as i32 as f32 / 2_147_483_648.0;
+        let (kick, snare, hat) = (since(0.5, 0.0), since(1.0, 0.5), since(0.25, 0.0));
+        let body = (std::f32::consts::TAU * (50.0 * kick + 4.0 * (1.0 - (-30.0 * kick).exp()))).sin() * (-9.0 * kick).exp();
+        0.5 * body + noise * (0.25 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
+    }
+
+    /// Applies a factory preset, the way a host does.
+    fn load(params: &impl Params, name: &str) {
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        for (ptr, value) in preset.targets(params, &KEPT) {
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { ptr._internal_set_normalized_value(value) };
+        }
+        for (_, ptr, _) in params.param_map() {
+            // SAFETY: as above.
+            unsafe { ptr._internal_update_smoother(48_000.0, true) };
+        }
+    }
+
+    /// Plays the drum loop until just after a hit, and keeps what the display shows of it.
+    fn play(plugin: &mut crate::GatePlugin) {
+        let mut gate = crate::dsp::Gate::new(48_000.0);
+        gate.set(&plugin.params.settings());
+        gate.reset();
+        plugin.shared.latency.store(gate.latency() as u32, Ordering::Relaxed);
+        let samples: Vec<f32> = (0..266_000).map(drums).collect();
+        let mut history = plugin.shared.history.lock().unwrap();
+        for column in samples.chunks((48_000.0 / COLUMNS_PER_SECOND) as usize) {
+            let mut shown = Column::default();
+            for &x in column {
+                let frame = gate.process(&mut [x, x], &[x, x]);
+                shown.input = shown.input.max(frame.input);
+                shown.output = shown.output.max(frame.output);
+                shown.gain_db = shown.gain_db.min(frame.gain_db);
+                shown.open |= frame.open;
+                plugin.shared.open.store(frame.open, Ordering::Relaxed);
+                plugin.shared.gain_db.store(frame.gain_db, Ordering::Relaxed);
+            }
+            let next = history.next;
+            history.columns[next] = shown;
+            history.next = (next + 1) % HISTORY_COLUMNS;
+            history.written += 1;
+        }
+    }
+
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
     }
@@ -532,20 +551,34 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in [(MIN_SIZE, false, "gate-simple"), (MIN_SIZE, true, "gate-smallest"), (WINDOW_SIZE, true, "gate")]
-        {
-            let plugin = crate::GatePlugin::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+        for (size, picture) in [(MIN_SIZE, "gate-smallest"), (WINDOW_SIZE, "gate")] {
+            let mut plugin = crate::GatePlugin::default();
+            load(&*plugin.params, "Snare with Room");
             let mut editor = GateEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());
             window.frame(vec![], |ui| editor.draw(ui));
+            play(&mut plugin);
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["HOLD: ", "SC HPF: ", "Flip", "Mains hum filter Off"].into_iter().filter(|_| advanced);
-            for control in ["THRESHOLD: ", "RANGE: ", "RATIO: ", "ATTACK: ", "RELEASE: "].into_iter().chain(hidden) {
+            for control in [
+                "THRESHOLD: ",
+                "RANGE: ",
+                "HYSTERESIS: ",
+                "RATIO: ",
+                "ATTACK: ",
+                "HOLD: ",
+                "RELEASE: ",
+                "LOOKAHEAD: ",
+                "Flip",
+                "External",
+                "HIGH-PASS: ",
+                "LOW-PASS: ",
+                "Mains hum filter Off",
+                "STEREO LINK: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

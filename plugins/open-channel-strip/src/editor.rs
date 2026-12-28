@@ -2,7 +2,7 @@ use crate::colour::Character;
 use crate::dynamics::FLOOR_DB;
 use crate::filter::Coefs;
 use crate::presets::{KEPT, PRESETS};
-use crate::strip::{Order, BANDS};
+use crate::strip::BANDS;
 use crate::{OpenChannelStrip, OrderParam, Shared, StripParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{choice, mix, set, title, Knob, Theme, BLUE};
@@ -166,7 +166,6 @@ impl StripEditor {
         ui.ctx().request_repaint();
 
         let meters = &self.meters;
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().fill(THEME.background).inner_margin(10.0).show(ui, |ui| {
@@ -176,14 +175,14 @@ impl StripEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 8.0;
-                let meters_rect = Rect::from_min_max(Pos2::new(full.right() - 210.0, full.top()), full.max);
+                let meters_rect = Rect::from_min_max(Pos2::new(full.right() - 170.0, full.top()), full.max);
                 let left = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - gap, full.bottom()));
                 let graph_height = (left.height() * 0.3).clamp(100.0, 170.0);
                 let graph_rect = Rect::from_min_max(Pos2::new(left.left(), left.bottom() - graph_height), left.max);
                 let sections = Rect::from_min_max(left.min, Pos2::new(left.right(), graph_rect.top() - gap));
 
-                strip_sections(ui, setter, sections, params, advanced);
-                response_graph(ui, setter, graph_rect, params, shared, advanced);
+                strip_sections(ui, setter, sections, params);
+                response_graph(ui, setter, graph_rect, params, shared);
                 meter_bridge(ui, meters_rect, meters, shared);
             });
         });
@@ -203,16 +202,6 @@ fn top_bar(
         ui.add_space(20.0);
         ui.label(RichText::new("PRESET").color(THEME.label));
         presets.ui(ui, params, gui, &PRESETS);
-        ui.add_space(20.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: input trim and phase, the gate, the compressor's timing and makeup, the EQ's Q, balance, width and the order"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 84.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
         ui.add_space(12.0);
         updates.menu(ui);
     });
@@ -241,25 +230,15 @@ struct Layout {
     rows: usize,
 }
 
-/// The advanced view: every section and every control.
-const ADVANCED_LAYOUT: [Layout; 7] = [
-    Layout { section: Section::Input, weight: 1.15, columns: 1, rows: 3 },
+/// The sections in console order. The widths fit the names under their knobs at the smallest size.
+const LAYOUT: [Layout; 7] = [
+    Layout { section: Section::Input, weight: 1.0, columns: 1, rows: 3 },
     Layout { section: Section::Filters, weight: 1.15, columns: 1, rows: 3 },
-    Layout { section: Section::Gate, weight: 1.9, columns: 2, rows: 3 },
-    Layout { section: Section::Eq, weight: 2.7, columns: 3, rows: 4 },
-    Layout { section: Section::Compressor, weight: 2.4, columns: 3, rows: 3 },
-    Layout { section: Section::Colour, weight: 1.15, columns: 1, rows: 3 },
-    Layout { section: Section::Output, weight: 1.15, columns: 1, rows: 3 },
-];
-
-/// The simple view: no input or gate sections, the EQ without its Qs, and the compressor and
-/// output with their main knobs only.
-const SIMPLE_LAYOUT: [Layout; 5] = [
-    Layout { section: Section::Filters, weight: 1.15, columns: 1, rows: 3 },
-    Layout { section: Section::Eq, weight: 1.9, columns: 2, rows: 4 },
-    Layout { section: Section::Compressor, weight: 1.15, columns: 1, rows: 3 },
-    Layout { section: Section::Colour, weight: 1.15, columns: 1, rows: 3 },
-    Layout { section: Section::Output, weight: 1.15, columns: 1, rows: 3 },
+    Layout { section: Section::Gate, weight: 1.95, columns: 2, rows: 3 },
+    Layout { section: Section::Eq, weight: 2.6, columns: 3, rows: 4 },
+    Layout { section: Section::Compressor, weight: 2.9, columns: 3, rows: 3 },
+    Layout { section: Section::Colour, weight: 1.2, columns: 1, rows: 3 },
+    Layout { section: Section::Output, weight: 1.0, columns: 1, rows: 3 },
 ];
 
 /// A cell's contents.
@@ -269,15 +248,14 @@ enum Cell<'a> {
     Empty,
 }
 
-fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &StripParams, advanced: bool) {
+fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &StripParams) {
     let gap = 6.0;
-    let layouts: &[Layout] = if advanced { &ADVANCED_LAYOUT } else { &SIMPLE_LAYOUT };
-    let total: f32 = layouts.iter().map(|l| l.weight).sum();
-    let unit = (rect.width() - gap * (layouts.len() - 1) as f32) / total;
+    let total: f32 = LAYOUT.iter().map(|l| l.weight).sum();
+    let unit = (rect.width() - gap * (LAYOUT.len() - 1) as f32) / total;
     let mut x = rect.left();
     let b = params.bands();
     let auto_makeup = params.auto_makeup.value();
-    for layout in layouts {
+    for layout in &LAYOUT {
         let width = unit * layout.weight;
         let area = Rect::from_min_size(Pos2::new(x, rect.top()), Vec2::new(width, rect.height()));
         x += width + gap;
@@ -309,22 +287,9 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                         "RATIO",
                         "How hard it turns the sound down under the threshold: low is a gentle expander, ∞ a gate",
                     ),
-                    Cell::Knob(&params.gate_attack, "ATTACK", "How fast it opens"),
                     Cell::Knob(&params.gate_hold, "HOLD", "How long it stays open after the sound drops"),
+                    Cell::Knob(&params.gate_attack, "ATTACK", "How fast it opens"),
                     Cell::Knob(&params.gate_release, "RELEASE", "How fast it closes"),
-                ],
-            ),
-            Section::Eq if !advanced => (
-                Some(&params.eq_on),
-                vec![
-                    Cell::Knob(&b[0].freq, "LF FREQ", "The low shelf's corner"),
-                    Cell::Knob(&b[0].gain, "LF GAIN", "Lifts or cuts everything below the corner"),
-                    Cell::Knob(&b[1].freq, "LMF FREQ", "The low mid bell's centre"),
-                    Cell::Knob(&b[1].gain, "LMF GAIN", "Lifts or cuts around the centre"),
-                    Cell::Knob(&b[2].freq, "HMF FREQ", "The high mid bell's centre"),
-                    Cell::Knob(&b[2].gain, "HMF GAIN", "Lifts or cuts around the centre"),
-                    Cell::Knob(&b[3].freq, "HF FREQ", "The high shelf's corner"),
-                    Cell::Knob(&b[3].gain, "HF GAIN", "Lifts or cuts everything above the corner"),
                 ],
             ),
             Section::Eq => (
@@ -344,14 +309,6 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                     Cell::Empty,
                 ],
             ),
-            Section::Compressor if !advanced => (
-                Some(&params.compressor_on),
-                vec![
-                    Cell::Knob(&params.threshold, "THRESHOLD", "The level where compression starts. The colour sets the knee"),
-                    Cell::Knob(&params.ratio, "RATIO", "How much the level over the threshold is turned down"),
-                    Cell::Empty,
-                ],
-            ),
             Section::Compressor => (
                 Some(&params.compressor_on),
                 vec![
@@ -364,14 +321,15 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                     ),
                     Cell::Knob(&params.attack, "ATTACK", "How fast the gain reduction starts"),
                     Cell::Knob(&params.release, "RELEASE", "How fast it lets go"),
-                    Cell::Toggle(&params.two_stage, "2-STAGE", "Short peaks let go fast, and longer squeezes at the release time"),
                     Cell::Knob(
                         &params.makeup,
                         "MAKEUP",
                         if auto_makeup { "Auto makeup is on: half the gain reduction at 0 dBFS" } else { "Gain after compression" },
                     ),
-                    Cell::Toggle(&params.auto_makeup, "AUTO", "Sets the makeup gain from the threshold and ratio"),
+                    // Each switch is under the knob it goes with.
                     Cell::Toggle(&params.rms, "RMS", "Follows loudness rather than peaks, whatever the colour does"),
+                    Cell::Toggle(&params.two_stage, "2-STAGE", "Short peaks let go fast, and longer squeezes at the release time"),
+                    Cell::Toggle(&params.auto_makeup, "AUTO", "Sets the makeup gain from the threshold and ratio"),
                 ],
             ),
             Section::Colour => (
@@ -387,9 +345,6 @@ fn strip_sections(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                     Cell::Empty,
                 ],
             ),
-            Section::Output if !advanced => {
-                (None, vec![Cell::Knob(&params.output, "OUTPUT", "The level out of the strip"), Cell::Empty, Cell::Empty])
-            }
             Section::Output => (
                 None,
                 vec![
@@ -563,8 +518,7 @@ fn focus_ring(painter: &egui::Painter, centre: Pos2, radius: f32) {
 }
 
 /// The filters and the EQ's combined frequency response, in the EQ's colour.
-#[allow(clippy::too_many_arguments)]
-fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &StripParams, shared: &Shared, advanced: bool) {
+fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &StripParams, shared: &Shared) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 6.0, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(40.0, 24.0), rect.max - Vec2::new(12.0, 20.0));
@@ -585,7 +539,13 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
             [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
             if db == 0.0 { Stroke::new(1.0, THEME.grid) } else { faint },
         );
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), THEME.dim);
+        painter.text(
+            Pos2::new(plot.left() - 6.0, y),
+            Align2::RIGHT_CENTER,
+            format!("{db:+.0}").replace("+0", "0"),
+            FontId::proportional(10.0),
+            THEME.dim,
+        );
     }
 
     let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
@@ -624,34 +584,18 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     }
 
     painter.text(rect.left_top() + Vec2::new(12.0, 6.0), Align2::LEFT_TOP, "FILTERS + EQ", FontId::proportional(12.0), THEME.label);
-    // The header's right side: the order switch in the advanced view. The simple view shows the
-    // order, or a warning when a control it hides is shaping the sound.
+    // The order switch, at the right of the header.
     let header = Rect::from_min_max(rect.left_top() + Vec2::new(120.0, 3.0), Pos2::new(rect.right() - 12.0, rect.top() + 23.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(header).layout(egui::Layout::right_to_left(egui::Align::Center)));
     let ui = &mut child;
-    let hidden = if advanced { Vec::new() } else { params.hidden_changes() };
-    if advanced {
-        let order = params.order.value();
-        let hover = "Whether the EQ shapes the sound before the compressor hears it, or after";
-        for (value, text) in [(OrderParam::CompressorThenEq, "COMP > EQ"), (OrderParam::EqThenCompressor, "EQ > COMP")] {
-            if choice(ui, order == value, text, hover, 84.0).clicked() {
-                set(setter, &params.order, value);
-            }
-        }
-        ui.label(RichText::new("ORDER").size(12.0).color(THEME.label)).on_hover_text(hover);
-    } else if hidden.is_empty() {
-        let order = match settings.order {
-            Order::EqThenCompressor => "EQ > COMPRESSOR",
-            Order::CompressorThenEq => "COMPRESSOR > EQ",
-        };
-        ui.label(RichText::new(order).size(12.0).color(THEME.dim));
-    } else {
-        let text = format!("Also set in Advanced: {}", hidden.join(", "));
-        let label = egui::Label::new(RichText::new(text).size(12.0).color(THEME.negative)).truncate().sense(Sense::click());
-        if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-            params.advanced_view.store(true, Ordering::Relaxed);
+    let order = params.order.value();
+    let hover = "Whether the EQ shapes the sound before the compressor hears it, or after";
+    for (value, text) in [(OrderParam::CompressorThenEq, "COMP > EQ"), (OrderParam::EqThenCompressor, "EQ > COMP")] {
+        if choice(ui, order == value, text, hover, 84.0).clicked() {
+            set(setter, &params.order, value);
         }
     }
+    ui.label(RichText::new("ORDER").size(12.0).color(THEME.label)).on_hover_text(hover);
 }
 
 /// Input and output peak meters, with the gate's and the compressor's gain reduction between.
@@ -707,22 +651,74 @@ mod tests {
     use super::*;
     use look::headless::Headless;
 
+    /// One sample of a drum loop at 120 BPM and 48 kHz, over a little noise.
+    fn drums(i: usize) -> f32 {
+        let t = i as f32 / 48_000.0;
+        let since = |every: f32, offset: f32| (t - offset).rem_euclid(every);
+        let mut hash = (i as u32).wrapping_mul(0x9E37_79B1);
+        hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77);
+        let noise = (hash ^ (hash >> 13)) as i32 as f32 / 2_147_483_648.0;
+        let (kick, snare, hat) = (since(0.5, 0.0), since(1.0, 0.5), since(0.25, 0.0));
+        let body = (std::f32::consts::TAU * (50.0 * kick + 4.0 * (1.0 - (-30.0 * kick).exp()))).sin() * (-9.0 * kick).exp();
+        0.5 * body + noise * (0.25 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
+    }
+
+    /// Applies a factory preset, the way a host does.
+    fn load(params: &impl Params, name: &str) {
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        for (ptr, value) in preset.targets(params, &KEPT) {
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { ptr._internal_set_normalized_value(value) };
+        }
+        for (_, ptr, _) in params.param_map() {
+            // SAFETY: as above.
+            unsafe { ptr._internal_update_smoother(48_000.0, true) };
+        }
+    }
+
+    /// Plays the drum loop until just after a hit.
+    fn play(plugin: &mut crate::OpenChannelStrip) {
+        plugin.strip = Some(crate::strip::Strip::new(48_000.0, &plugin.params.target_settings()));
+        let mut audio = [(); 2].map(|()| (0..73_500).map(drums).collect::<Vec<_>>());
+        for start in (0..audio[0].len()).step_by(480) {
+            let end = (start + 480).min(audio[0].len());
+            let mut buffer = Buffer::default();
+            // SAFETY: the slices borrow `audio`, which outlives the buffer.
+            unsafe {
+                buffer.set_slices(end - start, |slices| *slices = audio.iter_mut().map(|channel| &mut channel[start..end]).collect());
+            }
+            plugin.run(&mut buffer);
+        }
+    }
+
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "channel-strip-simple"), (MIN_SIZE, true, "channel-strip-smallest"), (WINDOW_SIZE, true, "channel-strip")]
-        {
-            let plugin = crate::OpenChannelStrip::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+        for (size, picture) in [(MIN_SIZE, "channel-strip-smallest"), (WINDOW_SIZE, "channel-strip")] {
+            let mut plugin = crate::OpenChannelStrip::default();
+            load(&*plugin.params, "Warm Bus");
             let mut editor = StripEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());
             window.frame(vec![], |ui| editor.draw(ui));
+            play(&mut plugin);
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["EQ section", "Low shelf gain: ", "High-pass on", "Threshold: ", "Output: "] {
+            for control in [
+                "EQ section",
+                "GATE section",
+                "Low shelf gain: ",
+                "High-pass on",
+                "Threshold: ",
+                "Attack: ",
+                "Compressor blend",
+                "Two-stage",
+                "Balance",
+                "Width",
+                "COMP > EQ",
+                "Output: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
