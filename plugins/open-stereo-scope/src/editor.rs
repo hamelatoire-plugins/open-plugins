@@ -1,8 +1,11 @@
 use crate::scope::{self, Trail};
 use crate::stereo::Monitor;
 use crate::{ScopeParams, Shared, View};
-use egui::{self, Align2, Color32, ColorImage, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, TextureHandle, TextureOptions, Vec2};
-use look::{at_right, choice, header, lit_choice, panel, set, title, Knob, Theme, BLUE};
+use egui::{
+    self, Align, Align2, Color32, ColorImage, FontId, Layout, Pos2, Rect, RichText, Sense, Shape, Stroke, TextureHandle, TextureOptions,
+    UiBuilder, Vec2,
+};
+use look::{choice, lit_choice, panel, set, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -31,6 +34,7 @@ const METER_FALL_DB: f32 = 24.0;
 /// The bottom of the level meters.
 const METER_FLOOR_DB: f32 = -60.0;
 const METERS_WIDTH: f32 = 300.0;
+const BARS_HEIGHT: f32 = 114.0;
 /// How long auto-zoom remembers a peak before zooming back in, in seconds.
 const ZOOM_MEMORY: f32 = 1.5;
 
@@ -252,17 +256,17 @@ impl ScopeEditor {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                 top_bar(ui, setter, params, state, &mut self.updates);
                 ui.add_space(6.0);
-                knobs(ui, setter, params);
+                knobs(ui, setter, params, state);
                 ui.add_space(8.0);
 
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let meters_rect = Rect::from_min_max(Pos2::new(full.right() - METERS_WIDTH, full.top()), full.max);
-                let left = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - 10.0, full.bottom()));
-                let bars_height = 92.0;
-                let scope_rect = Rect::from_min_max(left.min, Pos2::new(left.right(), left.bottom() - bars_height - 8.0));
-                let bars_rect = Rect::from_min_max(Pos2::new(left.left(), scope_rect.bottom() + 8.0), left.max);
-                scope_panel(ui, scope_rect, params, state);
+                // The scope is what the window is for, so it has the whole height.
+                let scope_rect = Rect::from_min_max(full.min, Pos2::new(meters_rect.left() - 10.0, full.bottom()));
+                let (meters_rect, bars_rect) = meters_rect.split_top_bottom_at_y(meters_rect.bottom() - BARS_HEIGHT);
+                let meters_rect = meters_rect.with_max_y(meters_rect.bottom() - 8.0);
+                scope_panel(ui, scope_rect, state);
                 bars(ui, bars_rect, state);
                 meters(ui, meters_rect, state);
             });
@@ -270,11 +274,24 @@ impl ScopeEditor {
     }
 }
 
+/// Two rows at any width: the window's own controls beside the title, then what's drawn at the left
+/// and what's heard at the right.
 fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state: &mut State, updates: &mut Updates) {
-    header(ui, |ui| {
+    ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN STEREO SCOPE");
-        ui.add_space(16.0);
-
+        // Right to left, so in reverse.
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            updates.menu(ui);
+            if ui.button("⟲ Reset").on_hover_text("Clears the scope and the highest levels").clicked() {
+                state.clear();
+            }
+            let pause = if state.paused { "▶ Resume" } else { "⏸ Pause" };
+            if choice(ui, state.paused, pause, "Freezes the display", 0.0).clicked() {
+                state.paused = !state.paused;
+            }
+        });
+    });
+    ui.horizontal(|ui| {
         let view = params.view.value();
         for option in [View::Scope, View::Polar] {
             let name = View::variants()[option.to_index()];
@@ -282,22 +299,8 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state:
                 set(setter, &params.view, option);
             }
         }
-        ui.separator();
-        let auto = params.auto_zoom.value();
-        if choice(ui, auto, "Auto zoom", "Magnifies quiet signals so they fill the scope", 0.0).clicked() {
-            set(setter, &params.auto_zoom, !auto);
-        }
-        if choice(ui, state.paused, if state.paused { "▶ Resume" } else { "⏸ Pause" }, "Freezes the display", 0.0).clicked() {
-            state.paused = !state.paused;
-        }
-        if ui.button("⟲ Reset").on_hover_text("Clears the scope and the highest levels").clicked() {
-            state.clear();
-        }
-
-        at_right(ui, |ui| {
-            updates.menu(ui);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let monitor = params.monitor.value();
-            // Right to left, so add them in reverse.
             for option in [Monitor::Side, Monitor::Mid, Monitor::Right, Monitor::Left, Monitor::Stereo] {
                 let name = Monitor::variants()[option.to_index()];
                 let selected = monitor == option;
@@ -311,23 +314,31 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state:
     });
 }
 
-fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams) {
+fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &ScopeParams, state: &State) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
     panel(ui.painter(), rect, THEME.panel);
-    let knobs = [(&params.persistence, "PERSISTENCE"), (&params.zoom, "ZOOM"), (&params.output, "OUTPUT")];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 48.0));
-        let dimmed = std::ptr::eq(param, &params.zoom) && params.auto_zoom.value();
-        let mut knob = Knob::new(param, label).active(!dimmed).beside();
-        if dimmed {
-            knob = knob.value("Auto");
-        }
-        knob.show(ui, setter, &THEME, area);
+    let cell = rect.width() / 3.0;
+    let area =
+        |i: usize| Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32 + 10.0, rect.top() + 7.0), Vec2::new(cell - 20.0, 48.0));
+    Knob::new(&params.persistence, "PERSISTENCE").beside().show(ui, setter, &THEME, area(0));
+
+    // The zoom, with the switch that takes it over and then the zoom it chose.
+    let auto = params.auto_zoom.value();
+    let chosen = format!("Auto {:+.1} dB", state.zoom_db);
+    let mut zoom = Knob::new(&params.zoom, "ZOOM").active(!auto).beside();
+    if auto {
+        zoom = zoom.value(&chosen);
     }
+    zoom.show(ui, setter, &THEME, area(1));
+    let switch = Rect::from_min_max(area(1).min + Vec2::new(146.0, 0.0), area(1).max);
+    let mut switch = ui.new_child(UiBuilder::new().max_rect(switch).layout(Layout::left_to_right(Align::Center)));
+    let hover = "Magnifies quiet signals so they fill the scope";
+    toggle(&mut switch, setter, &THEME, &params.auto_zoom, "Auto zoom", hover, THEME.accent);
+
+    Knob::new(&params.output, "OUTPUT").origin(util::db_to_gain(0.0)).beside().show(ui, setter, &THEME, area(2));
 }
 
-fn scope_panel(ui: &mut egui::Ui, rect: Rect, params: &ScopeParams, state: &mut State) {
+fn scope_panel(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.panel);
     // The scope is square. The polar view only uses the upper half, so it's twice as wide as
@@ -407,15 +418,6 @@ fn scope_panel(ui: &mut egui::Ui, rect: Rect, params: &ScopeParams, state: &mut 
     }
     painter.image(texture.id(), plot, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, uv_bottom)), Color32::WHITE);
 
-    let zoom_text =
-        if params.auto_zoom.value() { format!("Auto zoom +{:.1} dB", state.zoom_db) } else { format!("Zoom +{:.1} dB", state.zoom_db) };
-    painter.text(
-        Pos2::new(rect.right() - 10.0, rect.bottom() - 8.0),
-        Align2::RIGHT_BOTTOM,
-        zoom_text,
-        FontId::proportional(12.0),
-        THEME.label,
-    );
     if state.paused {
         painter.text(
             Pos2::new(rect.left() + 10.0, rect.bottom() - 8.0),
@@ -427,27 +429,27 @@ fn scope_panel(ui: &mut egui::Ui, rect: Rect, params: &ScopeParams, state: &mut 
     }
 }
 
-/// The correlation and balance bars under the scope.
+/// The correlation and balance bars under the levels: each a name and a reading, then a scale over
+/// its bar.
 fn bars(ui: &mut egui::Ui, rect: Rect, state: &State) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.panel);
-    let inner = rect.shrink2(Vec2::new(14.0, 10.0));
+    let inner = rect.shrink2(Vec2::new(12.0, 9.0));
     let row_height = inner.height() / 2.0;
-    let label_width = 92.0;
-    let value_width = 86.0;
 
     let row = |i: usize| {
         let top = inner.top() + row_height * i as f32;
-        Rect::from_min_max(
-            Pos2::new(inner.left() + label_width, top + 16.0),
-            Pos2::new(inner.right() - value_width, top + row_height - 6.0),
-        )
+        Rect::from_min_max(Pos2::new(inner.left(), top + 32.0), Pos2::new(inner.right(), top + 44.0))
     };
     let x_in = |bar: Rect, t: f32| bar.left() + (t * 0.5 + 0.5).clamp(0.0, 1.0) * bar.width();
+    let heading = |bar: Rect, name: &str, reading: String, color: Color32| {
+        let y = bar.top() - 24.0;
+        painter.text(Pos2::new(bar.left(), y), Align2::LEFT_CENTER, name, FontId::proportional(14.0), THEME.text);
+        painter.text(Pos2::new(bar.right(), y), Align2::RIGHT_CENTER, reading, FontId::monospace(14.0), color);
+    };
 
     // Correlation, from -1 to +1, filled from the centre.
     let bar = row(0);
-    painter.text(Pos2::new(inner.left(), bar.center().y), Align2::LEFT_CENTER, "Correlation", FontId::proportional(14.0), THEME.text);
     painter.rect_filled(bar, 2.0, THEME.graph);
     let c = state.correlation.clamp(-1.0, 1.0);
     let color = if c < 0.0 {
@@ -473,17 +475,10 @@ fn bars(ui: &mut egui::Ui, rect: Rect, state: &State) {
         };
         painter.text(Pos2::new(x, bar.top() - 2.0), align, text, FontId::proportional(11.0), THEME.label);
     }
-    painter.text(
-        Pos2::new(inner.right(), bar.center().y),
-        Align2::RIGHT_CENTER,
-        format!("{c:+.2}"),
-        FontId::monospace(14.0),
-        if c < 0.0 { THEME.clip } else { THEME.text },
-    );
+    heading(bar, "Correlation", format!("{c:+.2}"), if c < 0.0 { THEME.clip } else { THEME.text });
 
     // Balance: a marker that leans to the louder side, full at 12 dB.
     let bar = row(1);
-    painter.text(Pos2::new(inner.left(), bar.center().y), Align2::LEFT_CENTER, "Balance", FontId::proportional(14.0), THEME.text);
     painter.rect_filled(bar, 2.0, THEME.graph);
     for (t, text) in [(-1.0, "L 12"), (-0.5, "6"), (0.0, "C"), (0.5, "6"), (1.0, "12 R")] {
         let x = x_in(bar, t);
@@ -499,8 +494,8 @@ fn bars(ui: &mut egui::Ui, rect: Rect, state: &State) {
     let x = x_in(bar, -state.balance_db / 12.0);
     painter.rect_filled(Rect::from_center_size(Pos2::new(x, bar.center().y), Vec2::new(5.0, bar.height())), 2.0, THEME.accent);
     let db = state.balance_db;
-    let text = if db.abs() < 0.05 { "C".to_owned() } else { format!("{:.1} {}", db.abs(), if db > 0.0 { "L" } else { "R" }) };
-    painter.text(Pos2::new(inner.right(), bar.center().y), Align2::RIGHT_CENTER, text, FontId::monospace(14.0), THEME.text);
+    let text = if db.abs() < 0.05 { "C".to_owned() } else { format!("{:.1} dB {}", db.abs(), if db > 0.0 { "L" } else { "R" }) };
+    heading(bar, "Balance", text, THEME.text);
 }
 
 /// Peak meters for L, R, M and S, and the width.
@@ -514,7 +509,8 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 
     // The dB scale on the left.
     let scale_x = inner.left() + 22.0;
-    for db in (0..=60).step_by(6) {
+    let step = if bottom - top < 160.0 { 12 } else { 6 };
+    for db in (0..=60).step_by(step) {
         let text = if db == 0 { "0".to_owned() } else { format!("-{db}") };
         painter.text(Pos2::new(scale_x, y_for(-(db as f32))), Align2::RIGHT_CENTER, text, FontId::proportional(11.0), THEME.label);
     }
@@ -532,13 +528,8 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
         painter.text(Pos2::new(bar.center().x, inner.top()), Align2::CENTER_TOP, names[i], FontId::proportional(15.0), THEME.text);
         painter.rect_filled(bar, 2.0, THEME.graph);
         let db = state.meters_db[i];
-        let color = if db > -0.1 {
-            THEME.clip
-        } else if i < 2 {
-            THEME.level
-        } else {
-            THEME.accent
-        };
+        // Mid and side are told apart by their colour, until they clip.
+        let color = if i < 2 || db > -0.1 { THEME.level_color(db) } else { THEME.accent };
         painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_for(db)), bar.max), 2.0, color.gamma_multiply(0.9));
 
         // The highest level so far, as a line and a number. Click the number to reset it.
@@ -593,21 +584,60 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::stereo::StereoMeter;
     use look::headless::Headless;
+    use std::f32::consts::TAU;
+
+    /// Draws frames while a mostly mono mix plays at 48 kHz.
+    fn play_a_mix(shared: &Shared, frames: usize, mut draw: impl FnMut()) {
+        let mut meter = StereoMeter::new(48_000.0, 0.3);
+        let (mut seed, mut low) = (1_u32, [0.0_f32; 2]);
+        for frame in 0..frames {
+            for n in frame * 800..(frame + 1) * 800 {
+                let t = n as f32 / 48_000.0;
+                for low in &mut low {
+                    seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    *low += 0.2 * (seed as f32 / u32::MAX as f32 * 2.0 - 1.0 - *low);
+                }
+                let tone = |hz: f32| (TAU * hz * t).sin();
+                let middle = 0.26 * tone(82.0) + 0.16 * tone(247.0) + 0.1 * tone(622.0) + 0.35 * low[0];
+                let side = 0.07 * tone(415.0) + 0.3 * low[1];
+                let (left, right) = (middle + side, 0.94 * (middle - side));
+                shared.ring.push(left, right);
+                meter.push(left, right);
+            }
+            for (shared, peak) in shared.peaks.iter().zip(meter.take_peaks()) {
+                shared.store(peak, Ordering::Relaxed);
+            }
+            let reading = meter.reading();
+            shared.correlation.store(reading.correlation, Ordering::Relaxed);
+            shared.width.store(reading.width, Ordering::Relaxed);
+            shared.balance_db.store(reading.balance_db, Ordering::Relaxed);
+            draw();
+        }
+    }
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "stereo-scope-smallest"), (WINDOW_SIZE, "stereo-scope")] {
+        for (size, view, picture) in [
+            (MIN_SIZE, View::Scope, "stereo-scope-smallest"),
+            (MIN_SIZE, View::Polar, "stereo-scope-polar-smallest"),
+            (WINDOW_SIZE, View::Scope, "stereo-scope"),
+            (WINDOW_SIZE, View::Polar, "stereo-scope-polar"),
+        ] {
             let plugin = crate::ScopePlugin::default();
             let mut editor = ScopeEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
-            editor.gui = Some(window.gui());
-            window.frame(vec![], |ui| editor.draw(ui));
-            window.frame(vec![], |ui| editor.draw(ui));
+            let gui = window.gui();
+            set(&gui.param_setter(), &plugin.params.view, view);
+            editor.gui = Some(gui);
+            // Long enough for the meters and the zoom to settle in the picture.
+            let frames = if std::env::var_os("LOOK_PICTURES").is_some() { 60 } else { 3 };
+            play_a_mix(&plugin.shared, frames, || window.frame(vec![], |ui| editor.draw(ui)));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["PERSISTENCE: ", "ZOOM: ", "OUTPUT: "] {
+            for control in ["PERSISTENCE: ", "ZOOM: ", "Auto zoom", "OUTPUT: ", "Stereo", "⏸ Pause"] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
