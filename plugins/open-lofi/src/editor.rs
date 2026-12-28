@@ -1,7 +1,7 @@
 use crate::dsp::wear::DROPOUT_DB;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::{KEPT, PRESETS};
-use crate::{LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
+use crate::{DistortionParam, LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape as Path, Stroke, Vec2, WidgetInfo};
 use look::{choice, in_out_meters, mix, panel, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -273,7 +273,7 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         setter,
         rect,
         "SATURATE",
-        "Soft tape saturation, oversampled to keep it clean of aliasing",
+        "Distortion: soft tape, a broken speaker or a cassette four-track, oversampled to keep it clean of aliasing",
         &params.saturate_on,
         fade(shared, 1),
     );
@@ -283,12 +283,10 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         &THEME,
         knob_area(rect, 0, 3, 0),
     );
-    Knob::new(&params.drive, "DRIVE").hover("How hard the signal hits the tape. The level is kept about the same").active(on).show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(rect, 1, 3, 0),
-    );
+    Knob::new(&params.drive, "DRIVE")
+        .hover("How hard the signal is pushed into the distortion. The level is kept about the same")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 1, 3, 0));
 
     Knob::new(&params.saturate_drift, "DRIFT")
         .spoken("Saturate drift")
@@ -306,7 +304,7 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let points: Vec<Pos2> = (0..=60)
         .map(|i| {
             let x = -1.0 + 2.0 * i as f32 / 60.0;
-            let y = x + amount * (crate::dsp::saturate::shape(x, drive) - x);
+            let y = x + amount * (s.kind.curve(x, drive) - x);
             Pos2::new(area.center().x + x * area.width() * 0.45, area.center().y - y.clamp(-1.0, 1.0) * area.height() * 0.45)
         })
         .collect();
@@ -333,6 +331,34 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                 && current != value
             {
                 set(setter, &params.oversampling, value);
+            }
+        }
+    });
+    distortion_choice(ui, setter, rect, params);
+}
+
+/// Which distortion Saturate uses, across the bottom of its panel.
+fn distortion_choice(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams) {
+    let row = Rect::from_min_max(Pos2::new(rect.left() + 10.0, knob_area(rect, 0, 1, 1).bottom() + 6.0), rect.max - Vec2::new(10.0, 6.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row));
+    child.spacing_mut().item_spacing.x = 4.0;
+    child.horizontal(|ui| {
+        let current = params.saturate_kind.value();
+        for (value, text, hover) in [
+            (DistortionParam::Tape, "TAPE", "Soft tape: it thickens the sound and never quite flattens"),
+            (
+                DistortionParam::Speaker,
+                "SPEAKER",
+                "A broken speaker: a torn cone that splutters, with a part that rattles on the low notes",
+            ),
+            (
+                DistortionParam::FourTrack,
+                "4-TRACK",
+                "A cassette four-track turned up too far: a clipped input, then tape that dulls and crushes loud highs",
+            ),
+        ] {
+            if choice(ui, current == value, text, hover, (row.width() - 8.0) / 3.0).clicked() && current != value {
+                set(setter, &params.saturate_kind, value);
             }
         }
     });
@@ -673,6 +699,9 @@ mod tests {
                 "MIX: ",
                 "OUTPUT: ",
                 "FOLLOW",
+                "TAPE",
+                "SPEAKER",
+                "4-TRACK",
                 "DRIFT: ",
                 "Saturate drift: ",
                 "Degrade drift: ",
