@@ -1,16 +1,19 @@
 use nice_plug::midi::{Channel, Key, VoiceID};
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
+use std::iter::Peekable;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
 
 mod editor;
 pub mod pattern;
+pub mod row_player;
 pub mod rows;
 pub mod scale;
 pub mod sequencer;
 
 use pattern::{PatternBank, PatternData, LANES, PATTERNS};
+use row_player::RowPlayer;
 use rows::Rows;
 use scale::Scale;
 use sequencer::{Direction, Event, Rate, Sequencer, Settings, Timeline};
@@ -40,7 +43,7 @@ pub struct StepSequencerParams {
     /// The steps of every pattern, saved with the session.
     #[persist = "patterns"]
     pub bank: PatternBank,
-    /// The rows of steps and their samples, with the files embedded (ADR 0016). Nothing plays them yet.
+    /// The rows of steps and their samples, with the files embedded (ADR 0016). They send MIDI, and make no sound yet.
     #[persist = "rows"]
     pub rows: Rows,
 
@@ -113,6 +116,8 @@ pub struct StepSequencer {
     editor_state: Arc<EguiEditorState>,
     shared: Arc<Shared>,
     sequencer: Sequencer,
+    /// Plays the rows, on the sequencer's steps.
+    row_player: RowPlayer,
     /// The current pattern, copied from the bank each block.
     pattern: PatternData,
     /// The pattern slot that played last block, to release its notes when it changes.
@@ -136,6 +141,7 @@ impl Default for StepSequencer {
             editor_state: editor::default_state(),
             shared: Arc::new(Shared::default()),
             sequencer: Sequencer::default(),
+            row_player: RowPlayer::default(),
             pattern: PatternData::default(),
             last_pattern: 0,
             release_on_next_block: false,
@@ -214,6 +220,14 @@ impl StepSequencer {
         self.push_thru(event);
     }
 
+    /// Plays the note line and the rows for `len` samples from `offset` in the block.
+    fn play(&mut self, timeline: &Timeline, offset: u32, len: u32, settings: &Settings) {
+        match self.sequencer.run(timeline, offset, len, settings, &self.pattern) {
+            Some(stretch) => self.row_player.run(&stretch, settings, self.last_pattern, &self.params.rows),
+            None => self.row_player.all_notes_off(offset),
+        }
+    }
+
     fn settings(&self) -> Settings {
         let params = &*self.params;
         Settings {
@@ -245,6 +259,21 @@ fn to_note_event(event: Event) -> NoteEvent<()> {
             key: Key::Number(note),
             velocity: 0.0,
         },
+    }
+}
+
+/// Sends, in time order, the incoming events up to and including `timing`, and the rows' before it.
+fn send_until(
+    context: &mut impl ProcessContext<StepSequencer>,
+    thru: &mut Peekable<impl Iterator<Item = NoteEvent<()>>>,
+    rows: &mut Peekable<impl Iterator<Item = NoteEvent<()>>>,
+    timing: u32,
+) {
+    while let Some(event) = {
+        let next_row = rows.peek().map_or(u32::MAX, |e| e.timing());
+        thru.next_if(|e| e.timing() <= timing.min(next_row)).or_else(|| rows.next_if(|e| e.timing() < timing))
+    } {
+        let _ = context.try_send_event(event);
     }
 }
 
@@ -302,15 +331,18 @@ impl Plugin for StepSequencer {
         let thru = params.thru.value() || bypass;
 
         self.sequencer.begin_block();
+        self.row_player.begin_block();
         self.thru.clear();
         if self.release_on_next_block {
             self.release_on_next_block = false;
             self.sequencer.stop(0);
+            self.row_player.all_notes_off(0);
             self.release_thru(0);
         }
         if pattern_index != self.last_pattern {
             self.last_pattern = pattern_index;
             self.sequencer.all_notes_off(0);
+            self.row_player.all_notes_off(0);
         }
         if !thru {
             self.release_thru(0);
@@ -339,7 +371,7 @@ impl Plugin for StepSequencer {
             };
             if let Some((note, on)) = key {
                 if timing > from {
-                    self.sequencer.run(&at(from), from, timing - from, &settings, &self.pattern);
+                    self.play(&at(from), from, timing - from, &settings);
                     from = timing;
                 }
                 if on {
@@ -351,20 +383,19 @@ impl Plugin for StepSequencer {
             }
         }
         if block_len > from || from == 0 {
-            self.sequencer.run(&at(from), from, block_len - from, &settings, &self.pattern);
+            self.play(&at(from), from, block_len - from, &settings);
         }
 
-        // Both lists are in time order: merge them.
+        // All three lists are in time order: merge them. On the same sample, what came in goes first,
+        // then the note line, then the rows.
         let mut thru_events = self.thru.iter().copied().peekable();
-        for event in self.sequencer.events() {
-            while let Some(passed) = thru_events.next_if(|e| e.timing() <= event.timing()) {
-                let _ = context.try_send_event(passed);
-            }
-            let _ = context.try_send_event(to_note_event(event));
+        let mut row_events = self.row_player.events().map(to_note_event).peekable();
+        for event in self.sequencer.events().map(to_note_event) {
+            let timing = event.timing();
+            send_until(context, &mut thru_events, &mut row_events, timing);
+            let _ = context.try_send_event(event);
         }
-        for passed in thru_events {
-            let _ = context.try_send_event(passed);
-        }
+        send_until(context, &mut thru_events, &mut row_events, u32::MAX);
 
         let shared = &*self.shared;
         shared.playing.store(start.playing, Ordering::Relaxed);
@@ -393,6 +424,9 @@ impl Vst3Plugin for StepSequencer {
 
 nice_export_clap!(StepSequencer);
 nice_export_vst3!(StepSequencer);
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 conformance::conforms!(StepSequencer);

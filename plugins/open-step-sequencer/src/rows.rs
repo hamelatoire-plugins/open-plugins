@@ -1,7 +1,7 @@
 //! The rows of steps that play samples, and how they're saved with the host's session (ADR 0016).
-//! Nothing plays them yet.
+//! `row_player.rs` plays them, as MIDI only so far.
 //!
-//! What the audio thread will read is in atomics, as the patterns are (ADR 0004), and the samples
+//! What the audio thread reads is in atomics, as the patterns are (ADR 0004), and the samples
 //! in a [`Table`]. Only the names and the samples take a lock, off the audio thread.
 
 use crate::pattern::{pitch_to_raw, raw_to_pitch, Lane, MAX_STEPS, PATTERNS};
@@ -160,6 +160,16 @@ impl Rows {
 
     pub fn exists(&self, row: usize) -> bool {
         self.rows[row].exists.load(Ordering::Relaxed)
+    }
+
+    /// Which rows are heard: those that exist and aren't muted, and only the soloed ones once any is.
+    pub fn heard(&self) -> [bool; ROWS] {
+        let on = |flag: &AtomicBool| flag.load(Ordering::Relaxed);
+        let any_solo = self.rows.iter().any(|row| on(&row.exists) && on(&row.solo));
+        std::array::from_fn(|i| {
+            let row = &self.rows[i];
+            on(&row.exists) && !on(&row.mute) && (!any_solo || on(&row.solo))
+        })
     }
 
     /// A read that races an edit can mix old and new settings for one block.
