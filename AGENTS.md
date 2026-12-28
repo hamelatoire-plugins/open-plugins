@@ -34,6 +34,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
+- **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
 - **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **Packaging scripts:** `packaging/`, for a plugin with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015). `compare-packages.yml` checks that a plugin switching to them keeps the same packages.

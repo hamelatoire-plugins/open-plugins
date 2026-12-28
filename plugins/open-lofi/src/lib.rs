@@ -8,12 +8,13 @@ mod editor;
 pub mod presets;
 
 use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ};
-use dsp::engine::{Engine, Settings, MAX_CHANNELS};
+use dsp::engine::{Engine, Settings, MAX_CHANNELS, MODULES};
 use dsp::noise::{Mains, NoiseSettings};
 use dsp::oversampling::Factor;
 use dsp::saturate::{SaturateSettings, MAX_DRIVE_DB};
 use dsp::space::{SpaceSettings, MAX_DECAY_S, MAX_TONE_HZ, MIN_DECAY_S, MIN_TONE_HZ};
 use dsp::tone::{ToneSettings, MAX_LOW_CUT_HZ, MAX_TILT_DB, MIN_HIGH_CUT_HZ, OPEN_HIGH_HZ, OPEN_LOW_HZ};
+use dsp::wear::WearSettings;
 use dsp::wobble::WobbleSettings;
 
 /// The meters' floor, in dB.
@@ -34,9 +35,11 @@ pub struct Shared {
     pub input_peak: [AtomicF32; MAX_CHANNELS],
     pub output_peak: [AtomicF32; MAX_CHANNELS],
     /// Each module's fade at the end of the last block, 0 (off) to 1 (on).
-    pub module_fade: [AtomicF32; 6],
+    pub module_fade: [AtomicF32; MODULES],
     /// How far the wobble had each channel's delay from its centre, in ms.
     pub wobble_ms: [AtomicF32; MAX_CHANNELS],
+    /// How much level the wear took from each channel, in dB: 0 or more.
+    pub wear_db: [AtomicF32; MAX_CHANNELS],
     /// The gain the noise follower gave the noise.
     pub noise_follow: AtomicF32,
     pub latency: AtomicUsize,
@@ -51,6 +54,7 @@ impl Default for Shared {
             output_peak: std::array::from_fn(|_| AtomicF32::new(FLOOR_DB)),
             module_fade: std::array::from_fn(|_| AtomicF32::new(0.0)),
             wobble_ms: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            wear_db: std::array::from_fn(|_| AtomicF32::new(0.0)),
             noise_follow: AtomicF32::new(1.0),
             latency: AtomicUsize::new(0),
             sample_rate: AtomicF32::new(48_000.0),
@@ -193,6 +197,21 @@ pub struct LofiParams {
     #[id = "oversampling"]
     pub oversampling: EnumParam<OversamplingParam>,
 
+    // Wear. Last, so the parameters from before it keep their places in hosts' lists.
+    #[id = "wear_on"]
+    pub wear_on: BoolParam,
+    #[id = "wear_amt"]
+    pub wear_amount: FloatParam,
+    #[id = "wear_drift"]
+    pub wear_drift: FloatParam,
+    #[id = "wear_flutter"]
+    pub wear_flutter: FloatParam,
+    #[id = "dropouts"]
+    pub dropouts: FloatParam,
+    /// Both channels wear together instead of each its own way.
+    #[id = "wear_link"]
+    pub wear_link: BoolParam,
+
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -295,6 +314,14 @@ impl Default for LofiParams {
             mix: percent("Mix", 1.0),
             output: db("Output", 0.0, -24.0, 12.0),
             oversampling: EnumParam::new("Oversampling", OversamplingParam::X2),
+
+            // Off, so projects and presets from before it sound the same (ADR 0018).
+            wear_on: BoolParam::new("Wear", false),
+            wear_amount: percent("Wear amount", 0.5),
+            wear_drift: percent("Wear drift", 0.5),
+            wear_flutter: percent("Wear flutter", 0.3),
+            dropouts: percent("Dropouts", 0.3),
+            wear_link: BoolParam::new("Wear linked", true),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -302,10 +329,11 @@ impl Default for LofiParams {
 
 impl LofiParams {
     /// Each module's switch, in `Module::ALL` order.
-    pub fn enabled(&self) -> [bool; 6] {
+    pub fn enabled(&self) -> [bool; MODULES] {
         [
             self.wobble_on.value(),
             self.saturate_on.value(),
+            self.wear_on.value(),
             self.degrade_on.value(),
             self.noise_on.value(),
             self.tone_on.value(),
@@ -330,6 +358,7 @@ impl LofiParams {
         let noise_amount = scale(get(&self.noise_amount));
         let degrade_amount = scale(get(&self.degrade_amount));
         let saturate_amount = scale(get(&self.saturate_amount));
+        let wear_amount = scale(get(&self.wear_amount));
         let tone_amount = scale(get(&self.tone_amount));
         let space_amount = scale(get(&self.space_amount));
         Settings {
@@ -342,6 +371,13 @@ impl LofiParams {
                 stereo: get(&self.wobble_stereo),
             },
             saturate: SaturateSettings { amount: saturate_amount, drive_db: get(&self.drive) },
+            wear: WearSettings {
+                amount: wear_amount,
+                drift: get(&self.wear_drift),
+                flutter: get(&self.wear_flutter),
+                dropouts: get(&self.dropouts),
+                linked: self.wear_link.value(),
+            },
             degrade: DegradeSettings { amount: degrade_amount, bits: get(&self.bits), rate_hz: get(&self.rate) },
             noise: NoiseSettings {
                 amount: noise_amount,
@@ -493,6 +529,9 @@ impl Plugin for OpenLofi {
         for (atomic, ms) in shared.wobble_ms.iter().zip(engine.wobble_ms()) {
             atomic.store(ms, Ordering::Relaxed);
         }
+        for (atomic, db) in shared.wear_db.iter().zip(engine.wear_db()) {
+            atomic.store(db, Ordering::Relaxed);
+        }
         shared.noise_follow.store(engine.noise_follow_gain(), Ordering::Relaxed);
         ProcessStatus::Normal
     }
@@ -501,7 +540,7 @@ impl Plugin for OpenLofi {
 impl ClapPlugin for OpenLofi {
     const CLAP_ID: &'static str = "com.hamelatoire.lofi";
     const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("An all-in-one lo-fi effect: tape wobble, vinyl noise, bit and rate reduction, tape saturation, band-limiting and a small dark room");
+        Some("An all-in-one lo-fi effect: tape wobble and wear, vinyl noise, bit and rate reduction, tape saturation, band-limiting and a small dark room");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] =

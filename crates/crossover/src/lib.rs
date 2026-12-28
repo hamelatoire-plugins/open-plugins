@@ -226,6 +226,52 @@ impl<const N: usize> Crossover<N> {
     }
 }
 
+/// A single split for up to `N` channels: a low and a high band that add up to a second-order
+/// allpass at the crossover frequency, flat in magnitude.
+#[derive(Clone, Debug)]
+pub struct TwoWay<const N: usize> {
+    sample_rate: f32,
+    freq: f32,
+    coefs: Coefs,
+    channels: [Split; N],
+}
+
+impl<const N: usize> TwoWay<N> {
+    /// A silent split for a sample rate and a crossover frequency, both in Hz.
+    pub fn new(sample_rate: f32, freq: f32) -> Self {
+        let freq = freq.clamp(MIN_FREQ, MAX_FREQ);
+        Self { sample_rate, freq, coefs: Coefs::new(freq, sample_rate), channels: [Split::default(); N] }
+    }
+
+    /// Moves the crossover frequency, in Hz. Cheap when it doesn't change.
+    pub fn set_freq(&mut self, freq: f32) {
+        let freq = freq.clamp(MIN_FREQ, MAX_FREQ);
+        if freq != self.freq {
+            self.freq = freq;
+            self.coefs = Coefs::new(freq, self.sample_rate);
+        }
+    }
+
+    /// Clears every filter.
+    pub fn reset(&mut self) {
+        self.channels = [Split::default(); N];
+    }
+
+    /// Splits one sample of channel `c` into the low and the high band.
+    #[inline]
+    pub fn split(&mut self, c: usize, x: f32) -> [f32; 2] {
+        let (low, high) = self.channels[c].process(&self.coefs, x);
+        [low, high]
+    }
+
+    /// Flushes denormals from every filter. Call once per block.
+    pub fn flush(&mut self) {
+        for split in &mut self.channels {
+            split.flush();
+        }
+    }
+}
+
 /// The magnitude in dB of band `band`'s filters at `freq`, from the analog prototype (the
 /// digital response is the same with the frequency prewarped, so this is what the editor
 /// draws).
@@ -317,6 +363,28 @@ mod tests {
     }
 
     #[test]
+    fn a_two_way_split_is_flat_and_six_db_down_at_the_crossover() {
+        for rate in [44_100.0, 48_000.0, 96_000.0] {
+            for freq in [30.0, 80.0, 120.0, 200.0, 1_000.0, 10_000.0] {
+                let mut x = TwoWay::<1>::new(rate, 120.0);
+                let bands: Vec<[f32; 2]> = sine(freq, rate, rate as usize).map(|v| x.split(0, v)).collect();
+                let level = |f: &dyn Fn(&[f32; 2]) -> f32| {
+                    let tail: Vec<f32> = bands[rate as usize / 2..].iter().map(f).collect();
+                    20.0 * (rms(&tail) * SQRT_2).log10()
+                };
+                let sum = level(&|b| b[0] + b[1]);
+                assert!(sum.abs() < 0.1, "{rate} Hz, {freq} Hz: {sum} dB");
+                if freq == 120.0 {
+                    for band in 0..2 {
+                        let db = level(&|b| b[band]);
+                        assert!((db + 6.02).abs() < 0.1, "band {band}: {db} dB");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn each_band_passes_its_own_range() {
         let rate = 48_000.0;
         let level = |band: usize, freq: f32| {
@@ -392,6 +460,13 @@ mod tests {
                 }
             }
             x.reset();
+            let mut two = TwoWay::<2>::new(48_000.0, 120.0);
+            for i in 0..10_000 {
+                two.set_freq(80.0 + i as f32 * 0.01);
+                assert!(two.split(i % 2, 0.5).iter().all(|v| v.is_finite()));
+            }
+            two.flush();
+            two.reset();
         });
     }
 

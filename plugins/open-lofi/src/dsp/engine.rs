@@ -1,4 +1,4 @@
-//! The whole chain: Wobble, Saturate, Degrade, Noise, Tone, Space, then the dry/wet mix and the
+//! The whole chain: Wobble, Saturate, Wear, Degrade, Noise, Tone, Space, then the dry/wet mix and the
 //! output gain (ADR 0003).
 //!
 //! Every module fades in and out over `FADE_SECONDS` when switched, and counts as off while its
@@ -14,9 +14,12 @@ use super::oversampling::{Factor, Oversampler};
 use super::saturate::{Saturate, SaturateSettings};
 use super::space::{Space, SpaceSettings};
 use super::tone::{Tone, ToneSettings};
+use super::wear::{Wear, WearSettings};
 use super::wobble::{Wobble, WobbleSettings};
 
 pub const MAX_CHANNELS: usize = 2;
+/// How many modules the chain has.
+pub const MODULES: usize = 7;
 /// How long switching a module on or off takes.
 pub const FADE_SECONDS: f32 = 0.01;
 
@@ -25,6 +28,7 @@ pub const FADE_SECONDS: f32 = 0.01;
 pub enum Module {
     Wobble,
     Saturate,
+    Wear,
     Degrade,
     Noise,
     Tone,
@@ -32,16 +36,18 @@ pub enum Module {
 }
 
 impl Module {
-    pub const ALL: [Module; 6] = [Module::Wobble, Module::Saturate, Module::Degrade, Module::Noise, Module::Tone, Module::Space];
+    pub const ALL: [Module; MODULES] =
+        [Module::Wobble, Module::Saturate, Module::Wear, Module::Degrade, Module::Noise, Module::Tone, Module::Space];
 }
 
 /// The chain's settings for one sample: every amount already scaled by the macro.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Settings {
     /// Each module's switch, in `Module::ALL` order.
-    pub enabled: [bool; 6],
+    pub enabled: [bool; MODULES],
     pub wobble: WobbleSettings,
     pub saturate: SaturateSettings,
+    pub wear: WearSettings,
     pub degrade: DegradeSettings,
     pub noise: NoiseSettings,
     pub tone: ToneSettings,
@@ -54,8 +60,16 @@ pub struct Settings {
 
 impl Settings {
     /// The amount each module runs at, in `Module::ALL` order.
-    pub fn amounts(&self) -> [f32; 6] {
-        [self.wobble.amount, self.saturate.amount, self.degrade.amount, self.noise.amount, self.tone.amount, self.space.amount]
+    pub fn amounts(&self) -> [f32; MODULES] {
+        [
+            self.wobble.amount,
+            self.saturate.amount,
+            self.wear.amount,
+            self.degrade.amount,
+            self.noise.amount,
+            self.tone.amount,
+            self.space.amount,
+        ]
     }
 }
 
@@ -79,12 +93,13 @@ pub struct Engine {
     saturate: Saturate,
     /// Saturate's stand-in while it's off: the oversampler's latency.
     saturate_bypass: [FixedDelay; MAX_CHANNELS],
+    wear: Wear,
     degrade: Degrade,
     noise: NoiseSource,
     tone: Tone,
     space: Space,
     dry: [FixedDelay; MAX_CHANNELS],
-    fades: [Fade; 6],
+    fades: [Fade; MODULES],
 }
 
 impl Engine {
@@ -96,12 +111,13 @@ impl Engine {
             wobble,
             saturate: Saturate::new(factor),
             saturate_bypass: std::array::from_fn(|_| FixedDelay::new(Oversampler::latency_for(Factor::X8))),
+            wear: Wear::new(sample_rate),
             degrade: Degrade::new(sample_rate),
             noise: NoiseSource::new(sample_rate),
             tone: Tone::new(sample_rate),
             space: Space::new(sample_rate),
             dry: std::array::from_fn(|_| FixedDelay::new(most)),
-            fades: [Fade { value: 0.0, step }; 6],
+            fades: [Fade { value: 0.0, step }; MODULES],
         };
         engine.set_oversampling(factor);
         engine
@@ -136,6 +152,7 @@ impl Engine {
         for d in self.saturate_bypass.iter_mut().chain(&mut self.dry) {
             d.reset();
         }
+        self.wear.reset(settings.wear.linked);
         self.degrade.reset();
         self.noise.reset();
         self.tone.reset();
@@ -147,13 +164,18 @@ impl Engine {
     }
 
     /// Each module's fade, from 0 (off) to 1 (on).
-    pub fn fades(&self) -> [f32; 6] {
+    pub fn fades(&self) -> [f32; MODULES] {
         self.fades.map(|f| f.value)
     }
 
     /// How far the wobble has each channel's delay from the centre, in ms.
     pub fn wobble_ms(&self) -> [f32; MAX_CHANNELS] {
         self.wobble.excursion_ms()
+    }
+
+    /// How much level the wear takes from each channel now, in dB: 0 or more.
+    pub fn wear_db(&self) -> [f32; MAX_CHANNELS] {
+        self.wear.loss_db()
     }
 
     /// The gain the noise follower gives the noise now.
@@ -166,8 +188,8 @@ impl Engine {
     pub fn process(&mut self, s: &Settings, input: &[f32], output: &mut [f32]) {
         let n = input.len().min(MAX_CHANNELS);
         let amounts = s.amounts();
-        let mut w = [0.0f32; 6];
-        for i in 0..6 {
+        let mut w = [0.0f32; MODULES];
+        for i in 0..MODULES {
             let was = self.fades[i].value;
             w[i] = self.fades[i].next(s.enabled[i] && amounts[i] > 0.0);
             // A module coming back on starts from silence, not from where it stopped.
@@ -213,26 +235,32 @@ impl Engine {
 
         if w[2] > 0.0 {
             a = x;
-            self.degrade.process(&s.degrade, &mut a[..n]);
+            self.wear.process(&s.wear, &mut a[..n]);
             mix_into(&mut x[..n], &a[..n], w[2]);
         }
 
         if w[3] > 0.0 {
-            self.noise.next(&s.noise, w[3], &mut a[..n]);
+            a = x;
+            self.degrade.process(&s.degrade, &mut a[..n]);
+            mix_into(&mut x[..n], &a[..n], w[3]);
+        }
+
+        if w[4] > 0.0 {
+            self.noise.next(&s.noise, w[4], &mut a[..n]);
             for c in 0..n {
                 x[c] += a[c];
             }
         }
 
-        if w[4] > 0.0 {
+        if w[5] > 0.0 {
             a = x;
             self.tone.process(&s.tone, &mut a[..n]);
-            mix_into(&mut x[..n], &a[..n], w[4]);
+            mix_into(&mut x[..n], &a[..n], w[5]);
         }
 
-        if w[5] > 0.0 {
+        if w[6] > 0.0 {
             self.space.process(&s.space, &x[..n], &mut a[..n]);
-            let level = w[5] * s.space.amount.clamp(0.0, 1.0);
+            let level = w[6] * s.space.amount.clamp(0.0, 1.0);
             for c in 0..n {
                 x[c] += level * a[c];
             }
@@ -249,6 +277,7 @@ impl Engine {
         match module {
             Module::Wobble => {}
             Module::Saturate => self.saturate.reset(),
+            Module::Wear => {}
             Module::Degrade => self.degrade.reset(),
             Module::Noise => {}
             Module::Tone => self.tone.reset(),

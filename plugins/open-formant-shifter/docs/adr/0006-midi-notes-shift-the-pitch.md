@@ -4,9 +4,9 @@ status: accepted (built)
 
 # Held MIDI notes add to the shift
 
-With **MIDI** on, a held MIDI note shifts the sound by its distance from the **Root** note (C4 by default), on top of Pitch and Fine. Holding E4 over a C4 root adds four semitones, so a keyboard or a MIDI clip can play the sound as a melody, the way a sampler would. With several notes held, the last one pressed wins, and releasing it returns to the one held before (up to 16 notes are remembered). When no note is held, the knobs' shift plays. The total is limited to two octaves either way.
+With **MIDI** on, a held MIDI note shifts the sound by its distance from the **Root** note (C4 by default), on top of Pitch and Fine. Holding E4 over a C4 root adds four semitones, so a keyboard or a MIDI clip can play the sound as a melody, the way a sampler would. With several notes held, the last one pressed wins, and releasing it returns to the one held before (up to 16 notes are remembered). When no note is held, the knobs' shift plays. The total is limited to an octave either way, the lead's range, and the harmony voices follow it ([ADR 0015](0015-formant-shifter-and-harmoniser-design.md)).
 
-Notes take effect at the sample their event is timed for, and each new grain uses the shift of the moment it starts, so a note change lands within half a grain.
+Notes take effect at the sample their event is timed for, and each new grain uses the shift of the moment it starts, so a note change lands within about one period of the sound.
 
 ## Considered Options
 

@@ -1,8 +1,9 @@
+use crate::engine::{HARMONIES, MAX_FORMANT, MAX_SEMITONES};
 use crate::presets::{current, KEPT, PRESETS};
-use crate::shifter::{ratio_of, MAX_SEMITONES};
-use crate::{FormantShifter, FormantShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
+use crate::scale::Scale;
+use crate::{FormantShifter, FormantShifterParams, Shared, VoiceParams, GRAPH_LENGTH, NO_NOTE, OFF};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme, BLUE};
+use look::{choice, panel, panel_title, set, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -15,8 +16,13 @@ use user_presets::{Factory, PresetMenu};
 const THEME: Theme = Theme::new(BLUE);
 const WAVE: Color32 = Color32::from_rgb(120, 132, 148);
 
-const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(880.0, 520.0);
-const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(800.0, 480.0);
+/// Each harmony voice's knobs and its line in the graph.
+const VOICE_COLORS: [Color32; HARMONIES] = [Color32::from_rgb(120, 205, 130), Color32::from_rgb(196, 150, 245)];
+/// The graph reaches as far as a voice can: the lead's widest shift and the widest interval.
+const GRAPH_SEMITONES: f32 = 2.0 * MAX_SEMITONES;
+
+const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 600.0);
+const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(860.0, 560.0);
 
 pub type Editor = EguiEditor<FormantShifterEditor>;
 
@@ -91,21 +97,38 @@ impl FormantShifterEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let bottom_height = 108.0;
-                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
-                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                let shift_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 280.0, top.bottom()));
-                let graph_rect = Rect::from_min_max(Pos2::new(shift_rect.right() + gap, top.top()), top.max);
-                let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 250.0, bottom.top()), bottom.max);
-                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
+                let row = 116.0;
+                let below = |y: f32| Rect::from_min_max(Pos2::new(full.left(), y), Pos2::new(full.right(), y + row));
+                let voices_row = below(full.bottom() - row);
+                let lead_row = below(voices_row.top() - gap - row);
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), lead_row.top() - gap));
 
+                let (shift_rect, graph_rect) = split_left(top, 260.0, gap);
                 shift_display(ui, setter, shift_rect, params, shared);
                 history_graph(ui, graph_rect, shared);
-                knobs(ui, setter, knobs_rect, params);
-                toggles(ui, setter, toggles_rect, params);
+
+                let side = 214.0;
+                let (lead_rect, midi_rect) = split_left(lead_row, lead_row.width() - side - gap, gap);
+                let (lead_rect, low_rect) = split_left(lead_rect, lead_rect.width() - 196.0 - gap, gap);
+                lead(ui, setter, lead_rect, params);
+                low_end(ui, setter, low_rect, params);
+                midi(ui, setter, midi_rect, params);
+
+                let (voices_rect, scale_rect) = split_left(voices_row, voices_row.width() - side - gap, gap);
+                let (first, second) = split_left(voices_rect, (voices_rect.width() - gap) / 2.0, gap);
+                for (v, (rect, voice)) in [first, second].into_iter().zip(params.voices()).enumerate() {
+                    harmony(ui, setter, rect, v, voice);
+                }
+                scale(ui, setter, scale_rect, params);
             });
         });
     }
+}
+
+/// The first `width` of `rect`, and the rest after a gap.
+fn split_left(rect: Rect, width: f32, gap: f32) -> (Rect, Rect) {
+    let x = rect.left() + width;
+    (Rect::from_min_max(rect.min, Pos2::new(x, rect.bottom())), Rect::from_min_max(Pos2::new(x + gap, rect.top()), rect.max))
 }
 
 fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &FormantShifterParams, shared: &Shared, presets: &mut PresetMenu) {
@@ -121,7 +144,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &FormantShifterParams, s
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
             ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
-                .on_hover_text("Your host delays the other tracks to match. Smaller grains have less latency.");
+                .on_hover_text("Your host delays the other tracks to match. Nothing changes it.");
         });
     });
 }
@@ -168,47 +191,28 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &F
 
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.panel);
-    let shift = shared.shift.load(Ordering::Relaxed);
+    let shift = shared.shifts[0].load(Ordering::Relaxed);
     let color = shift_color(shift);
     painter.text(rect.left_top() + Vec2::new(14.0, 12.0), Align2::LEFT_TOP, "SHIFT", FontId::proportional(13.0), THEME.label);
 
-    // The bar: centre is no shift, the ends are two octaves.
-    let bar = Rect::from_min_max(Pos2::new(rect.left() + 14.0, rect.top() + 38.0), Pos2::new(rect.right() - 14.0, rect.top() + 42.0));
-    painter.rect_filled(bar, 2.0, THEME.graph);
-    let x_of = |st: f32| bar.center().x + st / MAX_SEMITONES * bar.width() / 2.0;
-    let x = x_of(shift);
-    painter.rect_filled(Rect::from_x_y_ranges(x.min(bar.center().x)..=x.max(bar.center().x), bar.y_range()), 2.0, color);
-    for st in [-24.0, -12.0, 0.0, 12.0, 24.0] {
-        let x = x_of(st);
-        painter.line_segment([Pos2::new(x, bar.bottom() + 2.0), Pos2::new(x, bar.bottom() + 6.0)], Stroke::new(1.0, THEME.grid));
-    }
-
+    centre_bar(&painter, rect, 32.0, shift / MAX_SEMITONES, color);
     let digits = if shift.abs() < 0.005 { "±0.00".to_owned() } else { format!("{shift:+.2}") };
     let hovered = response.hovered() || response.dragged();
-    painter.text(
-        Pos2::new(rect.center().x, rect.top() + 104.0),
-        Align2::CENTER_CENTER,
-        digits,
-        FontId::proportional(62.0),
-        if hovered { color.gamma_multiply(1.2) } else { color },
-    );
-    painter.text(
-        Pos2::new(rect.center().x, rect.top() + 146.0),
-        Align2::CENTER_CENTER,
-        "semitones",
-        FontId::proportional(14.0),
-        THEME.label,
-    );
+    let centred = |y: f32, text: String, size: f32, color: Color32| {
+        painter.text(Pos2::new(rect.center().x, rect.top() + y), Align2::CENTER_CENTER, text, FontId::proportional(size), color);
+    };
+    centred(74.0, digits, 46.0, if hovered { color.gamma_multiply(1.2) } else { color });
+    centred(110.0, format!("semitones   {}", interval_name(shift)), 13.0, THEME.text);
 
-    let ratio = ratio_of(shift);
-    let interval = interval_name(shift);
-    painter.text(
-        Pos2::new(rect.center().x, rect.top() + 178.0),
-        Align2::CENTER_CENTER,
-        format!("×{ratio:.3}   {interval}"),
-        FontId::proportional(14.0),
-        THEME.text,
-    );
+    let formant = params.formant.value();
+    painter.text(rect.left_top() + Vec2::new(14.0, 134.0), Align2::LEFT_TOP, "FORMANTS", FontId::proportional(13.0), THEME.label);
+    centre_bar(&painter, rect, 156.0, formant / MAX_FORMANT, shift_color(formant));
+    let body = match formant.round() as i32 {
+        0 => "the body stays the same".to_owned(),
+        f if f > 0 => format!("{f:+}%, a smaller body"),
+        f => format!("{f:+}%, a larger body"),
+    };
+    centred(180.0, body, 13.0, THEME.text);
 
     let note = shared.midi_note.load(Ordering::Relaxed);
     let caption = if !params.midi.value() {
@@ -225,6 +229,19 @@ fn shift_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &F
         FontId::proportional(13.0),
         if note != NO_NOTE { THEME.accent } else { THEME.dim },
     );
+}
+
+/// A bar across `rect` at `y`, lit from the middle to `value`, -1 to 1.
+fn centre_bar(painter: &egui::Painter, rect: Rect, y: f32, value: f32, color: Color32) {
+    let bar = Rect::from_min_max(rect.left_top() + Vec2::new(14.0, y), Pos2::new(rect.right() - 14.0, rect.top() + y + 4.0));
+    painter.rect_filled(bar, 2.0, THEME.graph);
+    let x_of = |v: f32| bar.center().x + v.clamp(-1.0, 1.0) * bar.width() / 2.0;
+    let x = x_of(value);
+    painter.rect_filled(Rect::from_x_y_ranges(x.min(bar.center().x)..=x.max(bar.center().x), bar.y_range()), 2.0, color);
+    for v in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+        painter
+            .line_segment([Pos2::new(x_of(v), bar.bottom() + 2.0), Pos2::new(x_of(v), bar.bottom() + 6.0)], Stroke::new(1.0, THEME.grid));
+    }
 }
 
 /// The interval nearest a shift, such as "fifth up".
@@ -258,7 +275,7 @@ fn interval_name(shift: f32) -> String {
     format!("{name} {direction}")
 }
 
-/// The last few seconds of the input's waveform, with the shift drawn over it.
+/// The last few seconds of the input's waveform, with the lead's and the voices' shifts over it.
 fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
@@ -266,7 +283,7 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
     let head = shared.graph_head.load(Ordering::Relaxed);
     let point = |ring: &[AtomicF32], i: usize| ring[(head + i) % GRAPH_LENGTH].load(Ordering::Relaxed);
     let x_of = |i: usize| plot.left() + plot.width() * i as f32 / (GRAPH_LENGTH - 1) as f32;
-    let y_of = |st: f32| plot.center().y - st / MAX_SEMITONES * plot.height() / 2.0;
+    let y_of = |st: f32| plot.center().y - st / GRAPH_SEMITONES * plot.height() / 2.0;
 
     for st in [-24.0f32, -12.0, 0.0, 12.0, 24.0] {
         let y = y_of(st);
@@ -294,98 +311,190 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
         );
     }
 
-    // The shift, coloured by direction.
-    let mut line: Vec<Pos2> = Vec::with_capacity(GRAPH_LENGTH);
-    let mut last_color = None;
-    for i in 0..GRAPH_LENGTH {
-        let st = point(&shared.graph_shift, i);
-        let color = shift_color(st);
-        let p = Pos2::new(x_of(i), y_of(st));
-        if last_color.is_some_and(|c| c != color) {
+    // The voices under the lead, which is coloured by its direction.
+    for (v, ring) in shared.graph_shifts.iter().enumerate().rev() {
+        let color_of = |st: f32| if v == 0 { shift_color(st) } else { VOICE_COLORS[v - 1] };
+        let width = if v == 0 { 2.5 } else { 1.8 };
+        let mut line: Vec<Pos2> = Vec::with_capacity(GRAPH_LENGTH);
+        let mut last_color = THEME.accent;
+        let draw = |line: &mut Vec<Pos2>, color| {
+            if line.len() > 1 {
+                painter.add(Shape::line(std::mem::take(line), Stroke::new(width, color)));
+            }
+            line.clear();
+        };
+        for i in 0..GRAPH_LENGTH {
+            let st = point(ring, i);
+            if st <= OFF {
+                draw(&mut line, last_color);
+                continue;
+            }
+            let color = color_of(st);
+            let p = Pos2::new(x_of(i), y_of(st));
+            if color != last_color {
+                if !line.is_empty() {
+                    line.push(p);
+                }
+                draw(&mut line, last_color);
+            }
             line.push(p);
-            painter.add(Shape::line(std::mem::take(&mut line), Stroke::new(2.5, last_color.unwrap_or(color))));
+            last_color = color;
         }
-        line.push(p);
-        last_color = Some(color);
+        draw(&mut line, last_color);
+        let now = shared.shifts[v].load(Ordering::Relaxed);
+        if now > OFF {
+            painter.circle_filled(Pos2::new(plot.right(), y_of(now)), 4.5, color_of(now));
+        }
     }
-    if line.len() > 1 {
-        painter.add(Shape::line(line, Stroke::new(2.5, last_color.unwrap_or(THEME.accent))));
-    }
-    let now = shared.shift.load(Ordering::Relaxed);
-    painter.circle_filled(Pos2::new(plot.right(), y_of(now)), 4.5, shift_color(now));
 
-    painter.text(rect.right_top() + Vec2::new(-12.0, 10.0), Align2::RIGHT_TOP, "last 5 seconds", FontId::proportional(12.0), THEME.dim);
+    let freq = shared.freq.load(Ordering::Relaxed);
+    let (heard, color) = if freq > 0.0 {
+        let pitch = 69.0 + 12.0 * (freq / 440.0).log2();
+        (format!("Hearing {}", notes::note_name(pitch.round() as i32)), THEME.text)
+    } else {
+        ("Listening for one clear note".to_owned(), THEME.dim)
+    };
+    painter.text(plot.left_top() + Vec2::new(4.0, 2.0), Align2::LEFT_TOP, heard, FontId::proportional(13.0), color);
+    painter.text(rect.right_top() + Vec2::new(-12.0, 14.0), Align2::RIGHT_TOP, "last 5 seconds", FontId::proportional(12.0), THEME.dim);
 }
 
-fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
+/// The `i`th of `count` equal places for a knob under a panel's title.
+fn place(rect: Rect, i: usize, count: usize) -> Rect {
+    let width = rect.width() / count as f32;
+    Rect::from_min_size(Pos2::new(rect.left() + width * i as f32, rect.top() + 30.0), Vec2::new(width, rect.height() - 34.0))
+}
+
+/// A panel with its title, and room for a switch at the right of the title.
+fn titled(ui: &mut egui::Ui, rect: Rect, text: &str, color: Color32) {
     panel(ui.painter(), rect, THEME.panel);
-    let jitter_off = params.correlate.value();
-    let knobs: [(&FloatParam, &str, &str, bool); 5] = [
-        (&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way", true),
-        (&params.fine, "FINE", "Adds up to a semitone either way, in cents", true),
+    ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, text, FontId::proportional(12.0), color);
+}
+
+/// What switches a panel on, at its top right.
+fn corner_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, param: &BoolParam, text: &str, hover: &str, color: Color32) {
+    let corner = Rect::from_min_max(rect.left_top() + Vec2::new(60.0, 5.0), Pos2::new(rect.right() - 8.0, rect.top() + 29.0));
+    let mut child = ui
+        .new_child(egui::UiBuilder::new().id_salt(param.name()).max_rect(corner).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    toggle(&mut child, setter, &THEME, param, text, hover, color);
+}
+
+fn lead(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
+    panel(ui.painter(), rect, THEME.panel);
+    panel_title(ui.painter(), &THEME, rect, "LEAD");
+    ui.painter().text(
+        rect.right_top() + Vec2::new(-12.0, 8.0),
+        Align2::RIGHT_TOP,
+        "For single notes: chords and drums turn rough",
+        FontId::proportional(12.0),
+        THEME.dim,
+    );
+    let knobs = [
+        (&params.pitch, "PITCH", "The shift in semitones, up to an octave either way. The formants stay where they are"),
+        (&params.fine, "FINE", "Adds up to a semitone either way, in cents"),
         (
-            &params.grain,
-            "GRAIN SIZE",
-            "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency",
-            true,
+            &params.formant,
+            "FORMANT",
+            "Moves the body of the note without its pitch, on the lead and the voices. Left is larger and heavier, right is smaller and lighter",
         ),
-        (
-            &params.jitter,
-            "JITTER",
-            "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it",
-            !jitter_off,
-        ),
-        (&params.mix, "MIX", "The shifted sound against the original", true),
+        (&params.mix, "MIX", "The shifted sound and its voices against the original"),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area);
+    let count = knobs.len();
+    for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
+        Knob::new(param, label).hover(hover).from_zero().show(ui, setter, &THEME, place(rect, i, count));
     }
 }
 
-/// Correlate and MIDI control as on/off switches, and the MIDI root note.
-fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
-    panel(ui.painter(), rect, THEME.panel);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
-    let ui = &mut child;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-
-    switch(
+fn low_end(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
+    titled(ui, rect, "LOW END", THEME.label);
+    corner_switch(
         ui,
         setter,
-        &params.correlate,
-        "Correlate",
-        "Lines each grain up with the one before it, so held notes stay smooth. Turn it off for Jitter's chorus",
+        rect,
+        &params.keep_low,
+        "Keep dry",
+        "Leaves everything below the crossover as it is, so a bass keeps its bottom. Turn it off to shift the whole sound, as for a voice",
+        THEME.accent,
     );
-    switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs");
+    Knob::new(&params.crossover, "CROSSOVER")
+        .hover("Below this the sound stays dry, and the shifted sound stays out of the way")
+        .active(params.keep_low.value())
+        .show(ui, setter, &THEME, place(rect, 0, 1));
+}
+
+fn harmony(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, v: usize, voice: &VoiceParams) {
+    let on = voice.on.value();
+    let color = VOICE_COLORS[v];
+    let name = format!("VOICE {}", v + 1);
+    titled(ui, rect, &name, if on { color } else { THEME.label });
+    corner_switch(ui, setter, rect, &voice.on, if on { "On" } else { "Off" }, "Adds this harmony voice", color);
+    let spoken = ["INTERVAL", "CENTS", "LEVEL", "PAN"].map(|control| format!("{name} {control}"));
+    Knob::new(&voice.interval, "INTERVAL")
+        .hover("The voice's distance from the lead, in semitones. With Snap on, it moves to the nearest note of the scale")
+        .origin(0)
+        .color(color)
+        .active(on)
+        .spoken(&spoken[0])
+        .show(ui, setter, &THEME, place(rect, 0, 4));
+    let knobs = [
+        (&voice.cents, "CENTS", "Detunes the voice by up to a semitone"),
+        (&voice.level, "LEVEL", "The voice's level. In the middle of the pan, 0 dB is as loud as the lead"),
+        (&voice.pan, "PAN", "Where the voice sits, left to right"),
+    ];
+    for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
+        let knob = Knob::new(param, label).hover(hover).color(color).active(on).spoken(&spoken[i + 1]);
+        let knob = if label == "LEVEL" { knob } else { knob.from_zero() };
+        knob.show(ui, setter, &THEME, place(rect, i + 1, 4));
+    }
+}
+
+/// The rows under a side panel's title.
+fn rows(ui: &mut egui::Ui, rect: Rect, name: &str, add: impl FnOnce(&mut egui::Ui)) {
+    let area = Rect::from_min_max(rect.left_top() + Vec2::new(12.0, 40.0), rect.max - Vec2::splat(8.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt(name).max_rect(area));
+    child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
+    add(&mut child);
+}
+
+/// A note between a − and a + button.
+fn stepper(ui: &mut egui::Ui, setter: &ParamSetter, param: &IntParam, label: &str, hover: &str, max: i32, active: bool) {
+    let value = param.value();
     ui.horizontal(|ui| {
-        let enabled = params.midi.value();
-        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new("Root").color(if enabled { THEME.text } else { THEME.dim })));
-        let root = params.root.value();
-        if ui.add_sized([28.0, 24.0], egui::Button::new("−")).on_hover_text("A semitone lower").clicked() && root > 0 {
-            set(setter, &params.root, root - 1);
+        ui.add_sized([42.0, 24.0], egui::Label::new(RichText::new(label).color(if active { THEME.text } else { THEME.dim })));
+        if ui.add_sized([28.0, 24.0], egui::Button::new("−")).on_hover_text("A semitone lower").clicked() && value > 0 {
+            set(setter, param, value - 1);
         }
-        ui.add_sized(
-            [56.0, 24.0],
-            egui::Label::new(RichText::new(notes::note_name(root)).size(15.0).color(if enabled { THEME.accent } else { THEME.dim })),
-        )
-        .on_hover_text("The MIDI note that shifts by nothing");
-        if ui.add_sized([28.0, 24.0], egui::Button::new("+")).on_hover_text("A semitone higher").clicked() && root < 127 {
-            set(setter, &params.root, root + 1);
+        let shown = RichText::new(param.to_string()).size(15.0).color(if active { THEME.accent } else { THEME.dim });
+        ui.add_sized([48.0, 24.0], egui::Label::new(shown)).on_hover_text(hover);
+        if ui.add_sized([28.0, 24.0], egui::Button::new("+")).on_hover_text("A semitone higher").clicked() && value < max {
+            set(setter, param, value + 1);
         }
     });
 }
 
-fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str) {
-    ui.horizontal(|ui| {
-        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(THEME.text))).on_hover_text(hover);
-        let on = param.value();
-        for (text, value) in [("ON", true), ("OFF", false)] {
-            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
-                set(setter, param, value);
+fn midi(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
+    titled(ui, rect, "MIDI", THEME.label);
+    let on = params.midi.value();
+    let hover = "Held MIDI notes shift by their distance from the root note, on top of the knobs";
+    corner_switch(ui, setter, rect, &params.midi, "Shift by note", hover, THEME.accent);
+    rows(ui, rect, "midi", |ui| stepper(ui, setter, &params.root, "Root", "The MIDI note that shifts by nothing", 127, on));
+}
+
+fn scale(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &FormantShifterParams) {
+    titled(ui, rect, "SCALE", THEME.label);
+    let on = params.snap.value();
+    let hover = "Moves each voice to the nearest note of the scale, so an interval stays in the key";
+    corner_switch(ui, setter, rect, &params.snap, "Snap voices", hover, THEME.accent);
+    rows(ui, rect, "scale", |ui| {
+        stepper(ui, setter, &params.key, "Key", "The key of the song", 11, on);
+        let current = params.scale.value();
+        egui::ComboBox::from_id_salt("scale").selected_text(Scale::variants()[current.to_index()]).width(158.0).show_ui(ui, |ui| {
+            for (i, name) in Scale::variants().iter().enumerate() {
+                let option = Scale::from_index(i);
+                if choice(ui, option == current, name, "", 0.0).clicked() {
+                    set(setter, &params.scale, option);
+                }
             }
-        }
+        });
     });
 }
 
@@ -406,10 +515,62 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["PITCH: ", "FINE: ", "GRAIN SIZE: ", "JITTER: ", "MIX: "] {
+            let controls = ["PITCH: ", "FINE: ", "FORMANT: ", "MIX: ", "CROSSOVER: ", "Keep dry", "Snap voices", "Shift by note"];
+            let voices = ["VOICE 1 INTERVAL: ", "VOICE 1 PAN: ", "VOICE 2 INTERVAL: ", "VOICE 2 LEVEL: "];
+            for control in controls.into_iter().chain(voices) {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The picture for the README and the website: a bass line through the engine, with a third
+    /// and a fifth above it. Only drawn when it's asked for, since it plays for five seconds.
+    #[test]
+    fn draws_a_bass_line_when_pictures_are_asked_for() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        const SR: usize = 48_000;
+        let plugin = crate::FormantShifter::default();
+        let (params, shared) = (plugin.params.clone(), plugin.shared.clone());
+        let mut editor = FormantShifterEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        let gui = window.gui();
+        PRESETS.iter().find(|p| p.name == "Triad In Key").unwrap().apply(&*params, &gui);
+        set(&gui.param_setter(), &params.formant, -12.0);
+        set(&gui.param_setter(), &params.key, 7);
+
+        // A line in G major: G B C D, B A G.
+        let mut engine = crate::engine::Engine::new(SR as f32);
+        let settings = params.settings();
+        let line = [31, 35, 36, 38, 35, 33, 31];
+        let (mut phase, mut peak) = (0.0f32, 0.0f32);
+        for i in 0..5 * SR {
+            let t = i as f32 / SR as f32 / 0.72;
+            let hz = 440.0 * 2f32.powf((line[(t as usize).min(6)] - 69) as f32 / 12.0);
+            phase = (phase + hz / SR as f32).fract();
+            let level = 0.5 * (-2.5 * t.fract()).exp() * (t.fract() * 60.0).min(1.0);
+            let x = level * (1..=8).map(|h| (std::f32::consts::TAU * phase * h as f32).sin() / h as f32).sum::<f32>();
+            engine.process([x, x], &settings);
+            peak = peak.max(x.abs());
+            if i % (SR / 100) == 0 {
+                let head = shared.graph_head.load(Ordering::Relaxed);
+                shared.graph_level[head].store(std::mem::take(&mut peak), Ordering::Relaxed);
+                for (v, shift) in engine.shifts().into_iter().enumerate() {
+                    shared.graph_shifts[v][head].store(shift.unwrap_or(OFF), Ordering::Relaxed);
+                    shared.shifts[v].store(shift.unwrap_or(OFF), Ordering::Relaxed);
+                }
+                shared.graph_head.store((head + 1) % GRAPH_LENGTH, Ordering::Relaxed);
+            }
+        }
+        shared.freq.store(engine.freq().unwrap_or(0.0), Ordering::Relaxed);
+        shared.latency_seconds.store(engine.latency() as f32 / SR as f32, Ordering::Relaxed);
+
+        editor.gui = Some(gui);
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.picture("formant-shifter-playing");
     }
 
     #[test]

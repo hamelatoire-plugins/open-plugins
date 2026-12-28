@@ -25,7 +25,7 @@ The plugin name is `Plugin::NAME` ("Open Formant Shifter"). The editor's Folder 
   "format": 1,
   "plugin": "com.hamelatoire.formant-shifter",
   "name": "Fat Harmony",
-  "values": { "pitch": 7.0, "fine": 0.0, "grain": 60.0, "jitter": 0.0, "correlate": 1.0, "mix": 0.5, "midi": 0.0, "root": 60.0 }
+  "values": { "pitch": 0.0, "formant": -10.0, "v1_on": 1.0, "v1_interval": 7.0, "v1_level": -6.0, ... }
 }
 ```
 
@@ -33,7 +33,7 @@ The plugin name is `Plugin::NAME` ("Open Formant Shifter"). The editor's Folder 
 
 ## Behaviour
 
-- Loading goes through the host, one gesture per parameter. The MIDI control and the root note (`presets::KEPT`) are saved in the file but left where they are on loading, so a preset can be picked while a keyboard is playing it.
+- Loading goes through the host, one gesture per parameter. The MIDI control, the root note, the key and the scale (`presets::KEPT`) are saved in the file but left where they are on loading, for the reasons in ADR 0011.
 - The selected user preset's name is a `#[persist = "user-preset"]` field, so the menu still shows it after the editor or the project is reopened. The menu shows the user preset's name while every parameter matches it, then the factory preset that matches, then "Custom".
 - Save and Delete ask first; saving over an existing file asks before replacing it. A file is written to a temporary file and renamed, so a failed write never leaves half a preset.
 - All file access is on the GUI thread. The audio thread never touches it, so `process` stays real-time safe.
@@ -44,7 +44,7 @@ The options are the ones Open Lo-fi's ADR 0016 weighed: the host's own preset sy
 
 ## Consequences
 
-- A preset saved in Open Pitch Shifter doesn't load here, although the parameters are the same today, because each file names its plugin's CLAP ID.
+- A preset saved in Open Pitch Shifter doesn't load here, because each file names its plugin's CLAP ID.
 - Changing `Plugin::NAME` moves the presets folder; don't, or move the files.
 - A fix to `crates/presets` reaches every plugin that uses it, and is tested in each.
 - The `user-preset` persist key and the CLAP ID in each file are permanent, like the parameter IDs (AGENTS.md).

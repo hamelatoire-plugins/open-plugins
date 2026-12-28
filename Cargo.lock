@@ -1622,13 +1622,14 @@ name = "formant_shifter"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "crossover",
  "egui",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "notes",
- "realfft",
+ "pitch-detect",
  "user_presets",
 ]
 
