@@ -38,7 +38,7 @@ No installed copy, download link or bundle reads the repository of a plugin that
 
 The plugin is then released only here, which waits until the bundle reads the new address ([ADR 0020](0020-publishing-releases-here.md), step 7). Unarchiving the repository undoes all of this.
 
-Open Fuzz was the first, on 28 December 2026, as a trial. Its website kept answering.
+All 32 were archived on 28 December 2026, Open Fuzz first as a trial. The websites they had kept answering. Open Tilt EQ's first commits are only in its old repository, because its move was squashed.
 
 ## Considered Options
 
