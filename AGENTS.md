@@ -37,8 +37,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
 - **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
-- **Packaging scripts:** `packaging/`, for a plugin with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015). `compare-packages.yml` checks that a plugin switching to them keeps the same packages.
-- **The other plugins' own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
+- **Packaging scripts:** `packaging/` builds every Audio Unit, installer and Linux package, for the plugins with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015).
 
 ## Rules
 

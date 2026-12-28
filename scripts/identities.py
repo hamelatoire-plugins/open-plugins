@@ -7,9 +7,8 @@
 
 Reads each plugin's identities from its own source: its CLAP ID and VST3 class ID from src/,
 its bundle name from the root bundler.toml, and its Audio Unit codes (type, manufacturer and
-subtype), Audio Unit bundle identifiers, AppId and package names from its packaging.toml, or from
-its own au/ and installer/ scripts if it has none. One that should be there and can't be found fails too, so a change in how they're
-written can't turn the check off.
+subtype), Audio Unit bundle identifiers, AppId and package names from its packaging.toml. One that should
+be there and can't be found fails too, so a change in how they're written can't turn the check off.
 
 packaging/identities.json records the ones of the packages. They must equal the record, and
 the record must keep what it had where this branch left origin/main. Only a plugin that was never
@@ -32,7 +31,6 @@ RECORD = "packaging/identities.json"
 
 CLAP_ID = re.compile(r'''const\s+CLAP_ID\s*:\s*&\s*(?:'static\s+)?str\s*=\s*"([^"]+)"''')
 VST3_CLASS_ID = re.compile(r'const\s+VST3_CLASS_ID\s*:\s*\[\s*u8\s*;\s*16\s*\]\s*=\s*\*b"([^"]+)"')
-APP_ID = re.compile(r"^AppId=\{\{([0-9A-Fa-f-]+)\}", re.M)
 
 # The kinds in --list, and the packaging identities each holds.
 PACKAGING_KINDS = {
@@ -48,54 +46,6 @@ PACKAGING_KINDS = {
 def crate_name(manifest):
     m = re.search(r'^\[package\][^\[]*?^name = "([^"]+)"', manifest.read_text(encoding="utf-8"), re.M | re.S)
     return m.group(1) if m else None
-
-
-def cmake_call(text, function):
-    """The quoted arguments of the first `function(...)` call in a CMakeLists.txt; none without a call."""
-    m = re.search(re.escape(function) + r"\((.*?)\n\s*\)", text, re.S)
-    return dict(re.findall(r'^\s*([A-Z0-9_]+)\s+"([^"]*)"', m.group(1), re.M)) if m else {}
-
-
-def audio_unit(text):
-    """The identities in an au/CMakeLists.txt. One that can't be read is None."""
-    def code(call, *keys):
-        values = [call.get(k) for k in keys]
-        return " ".join(values) if all(values) else None
-
-    wrapper = ("INSTRUMENT_TYPE", "MANUFACTURER_CODE", "SUBTYPE_CODE")
-    auv2 = cmake_call(text, "target_add_auv2_wrapper")
-    found = {"au_code": code(auv2, *wrapper), "au_identifier": auv2.get("BUNDLE_IDENTIFIER")}
-    if "target_add_auv3" in text:
-        extension = cmake_call(text, "target_add_auv3_wrapper")
-        app = cmake_call(text, "target_add_auv3_standalone_wrapper")
-        auv3 = code(extension, *wrapper)
-        # The app finds its extension by these codes, so both calls must have the same ones.
-        found["auv3_code"] = auv3 if auv3 == code(app, "AU_TYPE", "AU_MANUFACTURER", "AU_SUBTYPE") else None
-        found["auv3_identifier"] = app.get("BUNDLE_IDENTIFIER")
-        found["auv3_extension_identifier"] = extension.get("BUNDLE_IDENTIFIER")
-    return found
-
-
-def shell_value(script, pattern):
-    """The one value `pattern` finds in a build.sh, with $repo filled in, or None."""
-    repo = re.search(r"^repo=([\w-]+)$", script, re.M)
-    values = set(re.findall(pattern, script, re.M))
-    return values.pop().replace("$repo", repo.group(1)) if repo and len(values) == 1 else None
-
-
-def macos_packages(script):
-    """The package identifier of each format an installer/macos/build.sh installs."""
-    formats = re.search(r"^for format in ([a-z0-9 ]+); do$", script, re.M)
-    identifier = shell_value(script, r'^identifier\(\) \{ echo "([^"]+)"; \}$')
-    if not formats or not identifier or "$1" not in identifier:
-        return {"macos_package": None}
-    return {f"macos_package_{f}": identifier.replace("$1", f) for f in formats.group(1).split()}
-
-
-def linux_package(script):
-    """The name an installer/linux/build.sh gives the .deb, .rpm and Arch packages, or None if they differ."""
-    names = {shell_value(script, p) for p in (r"^Package: (.+)$", r"^Name: (.+)$", r"^pkgname=(.+)$")}
-    return names.pop() if len(names) == 1 else None
 
 
 def shared_packaging(values):
@@ -114,50 +64,23 @@ def shared_packaging(values):
     return found
 
 
-def own_packaging(folder, text):
-    """The identities in a plugin's own au/ and installer/ scripts (ADR 0012). One that can't be read is None."""
-    found = {}
-    if cmake := text("au/CMakeLists.txt"):
-        found.update(audio_unit(cmake))
-    if (folder / "installer/windows").is_dir():
-        ids = {m.upper() for iss in folder.glob("installer/windows/*.iss") for m in APP_ID.findall(iss.read_text(encoding="utf-8"))}
-        found["windows_app_id"] = ids.pop() if len(ids) == 1 else None
-    if script := text("installer/macos/build.sh"):
-        # The script names every format, and skips an Audio Unit the plugin doesn't have.
-        missing = {f"macos_package_{f}" for f in ("au", "auv3") if f"{f}_code" not in found}
-        found.update({k: v for k, v in macos_packages(script).items() if k not in missing})
-    if script := text("installer/linux/build.sh"):
-        found["linux_package"] = linux_package(script)
-    return found
-
-
 def packaging(folder):
-    """{key: value} of one plugin's packaging identities, and the problems reading them.
-
-    They're in its packaging.toml if it has one, and otherwise in its own au/ and installer/.
-    """
-    def text(path):
-        return (folder / path).read_text(encoding="utf-8") if (folder / path).is_file() else None
-
-    problems = []
+    """{key: value} of one plugin's packaging identities, and the problems reading them."""
+    problems = [f"{folder.name}: nothing runs {own}/. The scripts in packaging/ build every package: delete it"
+                for own in ("au", "installer/macos", "installer/windows", "installer/linux") if (folder / own).exists()]
     try:
-        values = read(folder)
+        found = shared_packaging(read(folder) or {})
     except ValueError as error:
-        return {}, [str(error)]
-    if values:
-        found = shared_packaging(values)
-        problems += [f"{folder.name}: {own}/ isn't used beside a packaging.toml: delete it"
-                     for own in ("au", "installer/macos", "installer/windows", "installer/linux") if (folder / own).exists()]
-    else:
-        found = own_packaging(folder, text)
+        return {}, [*problems, str(error)]
     # The desktop app's script stays with its plugin.
-    if script := text("installer/app/package.sh"):
-        ids = re.findall(r"<key>CFBundleIdentifier</key><string>([^<]+)</string>", script)
-        found["macos_app_identifier"] = ids[0] if len(ids) == 1 else None
-    # A `$` is a variable this didn't fill in.
-    unread = [k for k, v in found.items() if not v or "$" in v]
-    problems += [f"{folder.name}: no {k} found in au/ or installer/" for k in unread]
-    return {k: v for k, v in found.items() if k not in unread}, problems
+    app = folder / "installer/app/package.sh"
+    if app.is_file():
+        ids = re.findall(r"<key>CFBundleIdentifier</key><string>([^<$]+)</string>", app.read_text(encoding="utf-8"))
+        if len(ids) == 1:
+            found["macos_app_identifier"] = ids[0]
+        else:
+            problems.append(f"{folder.name}: no macos_app_identifier found in installer/app/package.sh")
+    return found, problems
 
 
 def identities(folder, bundle_names):
