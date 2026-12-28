@@ -1,6 +1,6 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, RwLock};
 
 pub mod dsp;
@@ -109,10 +109,6 @@ fn parse_hz(text: &str) -> Option<f32> {
 
 #[derive(Params)]
 pub struct SaturatorParams {
-    /// Whether the editor shows every control or the main ones (ADR 0013). Saved with the
-    /// session, but not a parameter, so hosts don't offer it for automation.
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
     #[id = "drive"]
     pub drive: FloatParam,
     #[id = "curve"]
@@ -146,7 +142,6 @@ pub struct SaturatorParams {
 impl Default for SaturatorParams {
     fn default() -> Self {
         Self {
-            advanced_view: Arc::new(AtomicBool::new(false)),
             drive: FloatParam::new("Drive", 6.0, FloatRange::Linear { min: 0.0, max: MAX_DRIVE_DB })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
@@ -188,24 +183,6 @@ impl Default for SaturatorParams {
 }
 
 impl SaturatorParams {
-    /// The controls only the advanced view shows that are away from their defaults, by the
-    /// names the editor gives them, so the simple view can say they're still shaping the sound.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        [
-            ("Bias", changed(&self.bias)),
-            // The pivot does nothing while the emphasis is flat.
-            ("Emphasis", changed(&self.tilt) || (self.tilt.value() != 0.0 && changed(&self.tilt_freq))),
-            ("DC Filter", changed(&self.dc_block)),
-            ("Oversampling", changed(&self.oversampling)),
-        ]
-        .into_iter()
-        .filter_map(|(name, changed)| changed.then_some(name))
-        .collect()
-    }
-
     /// The settings at the parameters' unsmoothed values, as the editor draws them.
     pub fn settings(&self) -> Settings {
         Settings {
@@ -491,34 +468,15 @@ mod tests {
     }
 
     #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
-        let params = SaturatorParams::default();
-        assert!(params.hidden_changes().is_empty());
-        // The emphasis pivot means nothing while the emphasis is flat.
-        set_plain(&params.tilt_freq, 3_000.0);
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.tilt, 6.0);
-        set_plain(&params.dc_block, false);
-        assert_eq!(params.hidden_changes(), ["Emphasis", "DC Filter"]);
-        set_plain(&params.bias, 0.2);
-        set_plain(&params.oversampling, OversamplingFactor::X8);
-        assert_eq!(params.hidden_changes(), ["Bias", "Emphasis", "DC Filter", "Oversampling"]);
-        // Controls the simple view shows don't count.
-        set_plain(&params.drive, 20.0);
-        set_plain(&params.curve, CurveType::Tube);
-        set_plain(&params.auto_gain, false);
-        assert_eq!(params.hidden_changes().len(), 4);
-    }
-
-    #[test]
-    fn the_view_is_saved_with_the_session() {
-        let params = SaturatorParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
+        let saved_params = SaturatorParams::default();
+        *saved_params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = saved_params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
         let loaded = SaturatorParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 
     #[test]
