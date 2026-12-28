@@ -8,9 +8,10 @@ Some hosts load only AUv3 extensions, which run out of process in their own sand
 
 ## What is built
 
-- `au/CMakeLists.txt` adds the appex and the host app that carries it, only under the Xcode generator. `au/build-auv3.sh` builds them into `target/bundled/AutoPitch AUv3.app`, deployment target macOS 12, signed inside out with `au/auv3.entitlements` (sandbox and network client).
-- `au/clap-wrapper-main-thread.patch`, applied to both Audio Units, makes clap-wrapper answer the CLAP thread check honestly. Without it nice-plug touched its window from an XPC queue and the extension aborted.
-- `au/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore. Around a reset the host saves and restores the AU's state, and clap-wrapper then refreshed its value cache from the plugin, which had snapped or rounded the value, so `auval` sometimes failed "Parameter did not retain set value when Initialized". The cache now keeps the host's value when the plugin shows it as it shows its own. Drop it once clap-wrapper does the same.
+- The scripts below are the family's, in the repository's root (root ADR 0015). This plugin's identities and file access are in its `packaging.toml`.
+- `packaging/au/CMakeLists.txt` adds the appex and the host app that carries it, only under the Xcode generator. `packaging/au/build-auv3.sh` builds them into `target/bundled/AutoPitch AUv3.app`, deployment target macOS 12, signed inside out with `packaging/au/auv3.entitlements` (sandbox and network client).
+- `packaging/au/patches/clap-wrapper-main-thread.patch`, applied to both Audio Units, makes clap-wrapper answer the CLAP thread check honestly. Without it nice-plug touched its window from an XPC queue and the extension aborted.
+- `packaging/au/patches/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore. Around a reset the host saves and restores the AU's state, and clap-wrapper then refreshed its value cache from the plugin, which had snapped or rounded the value, so `auval` sometimes failed "Parameter did not retain set value when Initialized". The cache now keeps the host's value when the plugin shows it as it shows its own. Drop it once clap-wrapper does the same.
 - CI builds the app and runs `auval -v aufx Atp3 Hmlt`. The macOS installer has a fourth choice that puts the app in `/Applications`.
 
 ## Identity

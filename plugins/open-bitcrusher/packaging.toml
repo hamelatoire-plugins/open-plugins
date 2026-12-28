@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Bitcrusher"
+summary = "A bitcrusher and sample-rate reducer (VST3 and CLAP)"
+description = "Bit depth and sample-rate reduction with dither, anti-alias and smoothing filters, drive, mix and a DC blocker, in one plugin."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Bcrs"
+au_identifier = "com.hamelatoire.bitcrusher"
+auv3_subtype = "Bcr3"
+auv3_identifier = "com.hamelatoire.bitcrusher-auv3"
+windows_app_id = "D55F68F2-CBD7-4ACD-86E1-54A2DE91186E"
+macos_package = "com.hamelatoire.open-bitcrusher"
+linux_package = "open-bitcrusher"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"
