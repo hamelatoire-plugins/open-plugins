@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open De-Esser"
+summary = "A de-esser with split-band and wideband modes (VST3 and CLAP)"
+description = "Turns down harsh sibilance, either just the sibilant band (split-band) or the whole signal (wideband), only while it is too loud."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Dess"
+au_identifier = "com.hamelatoire.de-esser"
+auv3_subtype = "Des3"
+auv3_identifier = "com.hamelatoire.de-esser-auv3"
+windows_app_id = "14ED5F2B-80B3-4E92-9DF2-04EBFA8EE335"
+macos_package = "com.hamelatoire.open-de-esser"
+linux_package = "open-de-esser"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"

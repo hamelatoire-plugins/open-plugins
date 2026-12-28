@@ -77,10 +77,12 @@ required checks pass at once.
 The macOS build also has `Compressor.component`, an Audio Unit for Logic, GarageBand and other
 hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal compressor --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates compressor --out target/installers` after
+`cargo xtask bundle-universal compressor --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
-`./au/build-auv3.sh` also builds `Compressor AUv3.app`, the AUv3 version (needs Xcode). Put it in
+The same script also builds `Compressor AUv3.app`, the AUv3 version (needs Xcode). Put it in
 `/Applications` and open it once so macOS lists it
 ([ADR 0020](docs/adr/0020-auv3-through-clap-wrapper.md)).
 
@@ -110,14 +112,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle compressor --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates compressor --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-compressor/`.
 
 ### Installing on macOS with the installer
 
@@ -145,8 +147,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-compressor
 sudo pkgutil --forget com.hamelatoire.open-compressor.vst3   # and .clap, .au, .auv3
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Units, above. It writes
+the package to `target/installers/open-compressor/`. See
 [ADR 0014](docs/adr/0014-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -165,41 +167,10 @@ remove it with your package manager (`open-compressor`). The packages aren't sig
 Without root, copy `Compressor.vst3` to `~/.vst3` and `Compressor.clap` to `~/.clap` from the zip
 instead. If you have both, your host may list the plugin twice.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds each format whose tool is installed (`dpkg-deb`, `rpmbuild`, `makepkg`) and writes them to
-`target/installer/`. See [ADR 0016](docs/adr/0016-linux-packages.md).
-
-## Tests
-
-```sh
-cargo test --lib
-```
-
-The tests check the static curve against the published soft-knee formula over a range of
-thresholds, ratios (∞:1 included) and knees, that the attack and release reach 63 % in their
-time constants, that auto release recovers fast after a peak and slowly after sustained
-compression, the peak and RMS detectors on sines, the stereo link, the sidechain filter's
-response, that a steady tone settles on the curve, that the reported latency matches the
-lookahead and that dry and compressed sound are delayed alike, that lookahead catches the start
-of a burst, the dry/wet mix, the external sidechain, auto makeup, that processing never
-allocates, that every factory preset names real parameters in range, compresses without
-NaNs and is recognised until a knob moves, and that user presets save, load and delete as JSON
-files, skipping files they can't read.
-
-## Releases
-
-To publish a [release](https://github.com/hamelatoire-plugins/open-compressor/releases), add a
-label to the pull request before merging it:
-
-| Label           | Example         |
-| --------------- | --------------- |
-| `release:patch` | 0.1.4 → 0.1.5   |
-| `release:minor` | 0.1.4 → 0.2.0   |
-| `release:major` | 0.1.4 → 1.0.0   |
-
-A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
-bundles for Windows, Linux and macOS attached, the Audio Units in the macOS zip, and the Windows and macOS
-installers. To publish a specific version, push a tag such as `v0.2.0`. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates compressor --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0009](docs/adr/0009-release-label-on-the-pull-request.md).
 
 After a release, run `/update-website` in Claude Code. The skill in

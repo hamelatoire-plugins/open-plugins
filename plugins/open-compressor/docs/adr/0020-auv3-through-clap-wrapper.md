@@ -4,7 +4,7 @@ status: accepted (built)
 
 # A macOS AUv3, wrapped by clap-wrapper like the AUv2
 
-Some hosts load only AUv3, and an AUv3 runs out of process in a sandbox. This follows Open Bass Pedalboard's ADR 0073: the same universal CLAP as the AUv2 (ADR 0011), wrapped a second time as an app extension inside a small host app. `au/build-auv3.sh` builds `Compressor AUv3.app` with the Xcode generator (Xcode itself is needed; macOS 12 or later). `au/clap-wrapper-main-thread.patch` makes the CLAP thread check answer truthfully, without which the extension aborts when the host restores state. `au/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore, where clap-wrapper otherwise read back the plugin's snapped or rounded one and `auval` sometimes failed "Parameter did not retain set value when Initialized".
+Some hosts load only AUv3, and an AUv3 runs out of process in a sandbox. This follows Open Bass Pedalboard's ADR 0073: the same universal CLAP as the AUv2 (ADR 0011), wrapped a second time as an app extension inside a small host app. `packaging/au/build-auv3.sh` builds `Compressor AUv3.app` with the Xcode generator (Xcode itself is needed; macOS 12 or later). `packaging/au/patches/clap-wrapper-main-thread.patch` makes the CLAP thread check answer truthfully, without which the extension aborts when the host restores state. `packaging/au/patches/clap-wrapper-stepped-values.patch` keeps the value a host set through a state restore, where clap-wrapper otherwise read back the plugin's snapped or rounded one and `auval` sometimes failed "Parameter did not retain set value when Initialized".
 
 ## Identity (permanent)
 
