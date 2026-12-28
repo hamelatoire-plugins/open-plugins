@@ -172,10 +172,6 @@ impl DivisionParam {
 
 #[derive(Params)]
 pub struct VibratoParams {
-    /// Whether the editor shows every control or only the main ones (ADR 0013). Saved with
-    /// the session but not a parameter: it changes nothing in the sound.
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
     /// The name of the user preset the editor last loaded or saved, or empty for none. Saved
     /// with the session, not a parameter (ADR 0014).
     #[persist = "user-preset"]
@@ -202,7 +198,6 @@ pub struct VibratoParams {
 impl Default for VibratoParams {
     fn default() -> Self {
         Self {
-            advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
             shape: EnumParam::new("Shape", ShapeParam::Sine),
             sync: BoolParam::new("Sync", false),
@@ -230,20 +225,6 @@ impl Default for VibratoParams {
 }
 
 impl VibratoParams {
-    /// The names of the controls only the advanced view shows that are away from their
-    /// defaults, so the simple view can say that something it hides is shaping the sound.
-    /// The simple view's Rate knob turns into the note length while Sync is on, so the note
-    /// length is never hidden, and the Hz rate does nothing then.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        [("Sync", changed(&self.sync)), ("Spread", changed(&self.spread)), ("Output", changed(&self.output))]
-            .into_iter()
-            .filter_map(|(name, changed)| changed.then_some(name))
-            .collect()
-    }
-
     pub fn lfo_rate(&self) -> Rate {
         if self.sync.value() {
             Rate::Sync(self.division.value().division())
@@ -440,28 +421,15 @@ mod tests {
     }
 
     #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
-        let params = VibratoParams::default();
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.spread, 90.0);
-        set_plain(&params.sync, true);
-        assert_eq!(params.hidden_changes(), ["Sync", "Spread"]);
-        // Controls the simple view shows don't count, the synced note length included.
-        set_plain(&params.depth, 60.0);
-        set_plain(&params.shape, ShapeParam::Triangle);
-        set_plain(&params.division, DivisionParam::Eighth);
-        assert_eq!(params.hidden_changes().len(), 2);
-    }
-
-    #[test]
-    fn the_view_is_saved_with_the_session() {
-        let params = VibratoParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
+        let saved_params = VibratoParams::default();
+        *saved_params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = saved_params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
         let loaded = VibratoParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 
     #[test]

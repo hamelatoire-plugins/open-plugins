@@ -8,16 +8,10 @@ GPL-3.0-or-later.
 
 <img src="docs/screenshots/plugin.png" alt="Open Vibrato's simple view: the pitch change over time as a wave in cents, the LFO's sine with a dot on it, input and output meters, and the Rate and Depth knobs">
 
+The picture shows the last release, which has a simple and an advanced view. The next one shows
+every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+
 ## Features
-
-Two views, picked at the top of the window. The **simple** view has the Rate and Depth knobs;
-the **advanced** view adds the Hz/Sync switch, Spread and Output. Hidden controls keep working,
-and the simple view names any that are away from their defaults
-([ADR 0013](docs/adr/0013-simple-and-advanced-views.md)).
-
-<img src="docs/screenshots/advanced.png" alt="Open Vibrato's advanced view: the Rate, Depth and Spread knobs with the Hz/Sync switch, and the Output knob">
-
-<img src="docs/screenshots/simple-with-hidden-settings.png" alt="Open Vibrato's simple view with the Wide Shimmer preset, and an orange line reading Also set in Advanced: Spread">
 
 - **Depth in cents** (0 to 100, the peak pitch change upwards; 100 is a semitone). It holds at
   every rate, because the plugin works out how far to sweep the delay from the speed of the

@@ -1,0 +1,35 @@
+---
+status: accepted
+---
+
+# One window with every control
+
+A plugin shows all its controls in one window, without a choice between a simple and an advanced view. Eighteen plugins had both. Their own ADRs on the views are superseded by this one as each plugin changes.
+
+Most of the simple views left out only two to four settings, so they hid little and cost a lot. A preset that used a hidden setting needed a warning line to say so, two buttons took the header's best place, and every new control had to be given to one view or the other.
+
+A plugin keeps both views only where one window would be crowded. Its own ADR then says why.
+
+In the one window:
+
+- What you reach for first comes first, and related controls sit together: the Hz and SYNC switch beside the rate it changes, a mode's switch beside the knob it turns on.
+- A control that does nothing with the current settings is dimmed, not hidden.
+- The window's size and smallest size don't change.
+
+Only what's drawn changes. Parameters, their IDs and the sound stay the same (ADR 0010).
+
+## Done
+
+Open Phaser, Open Tremolo and Open Vibrato.
+
+## Considered Options
+
+- **Keep both views everywhere:** nothing to do, but the simple view keeps hiding settings that shape the sound.
+- **Open in the advanced view by default:** the buttons and the second layout would stay, for a view few would pick.
+- **Keep the setting in the session and ignore it:** older versions would then reopen in the view that was saved, which isn't worth a field that does nothing.
+
+## Consequences
+
+- Sessions saved with the persist key `advanced_view` still open: a key a plugin doesn't know is skipped. `a_session_saved_with_the_old_view_setting_still_opens` holds this. The key is never used for anything else.
+- A session saved by the new version opens in the simple view in an older version.
+- The pictures in a plugin's `README.md` and on its site show the last release, and are retaken with the next (ADR 0018).
