@@ -4,7 +4,7 @@ status: accepted (built)
 
 # One fixed chain of switchable modules, with a fixed latency
 
-Open Lo-fi runs six modules in a fixed order: Wobble, Saturate, Degrade, Noise, Tone, Space. Each has its own on/off switch and amount. The order follows the way a signal used to get worn: the tape (wobble and saturation) colours the sound first, a cheap converter (degrade) comes next, then the noise of the medium joins in, so the Tone module band-limits the noise along with the music, the way a radio or telephone does. The room comes last, so it reverberates everything before it.
+Open Lo-fi runs seven modules in a fixed order: Wobble, Saturate, Wear, Degrade, Noise, Tone, Space. Each has its own on/off switch and amount. The order follows the way a signal used to get worn: the tape (wobble, saturation and [wear](0018-volume-wear-and-dropouts.md)) colours the sound first, a cheap converter (degrade) comes next, then the noise of the medium joins in, so the Tone module band-limits the noise along with the music, the way a radio or telephone does. The room comes last, so it reverberates everything before it.
 
 The chain's latency is the wobble's still centre delay (6 ms, rounded to whole samples) plus the saturation oversampler's round trip. It doesn't change when a module is switched, only when the oversampling does. The dry signal is delayed by the same amount, and so is Saturate's bypass, so the dry/wet mix never combs and switching a module never jumps in time.
 

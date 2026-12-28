@@ -11,14 +11,14 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | Crate | Files today | Used by |
 |---|---|---|
 | `presets` (built, as the crate `user_presets`) | `user_presets.rs` | 26 plugins, from Open Lo-fi |
-| `pitch-detect` (built) | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard, Open NAM Player |
+| `pitch-detect` (built) | `pitch.rs`, `analyzer.rs` | Open Guitar Tuner, Open Bass Pedalboard, Open NAM Player, Open Formant Shifter |
 | `nam` (built) | `nam/`, `resample.rs`, and the engines in `engine.rs` | Open NAM Player, Open Bass Pedalboard |
 | `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` (built) | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard, Open Lo-fi (the quantizer) |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `pedal-blocks` (built) | `dsp.rs` | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator |
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
-| `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor |
+| `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter (its two-way split) |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer, Open Formant Shifter |

@@ -1,3 +1,4 @@
+use crate::dsp::wear::DROPOUT_DB;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
@@ -133,23 +134,22 @@ impl LofiEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let side = Rect::from_min_max(Pos2::new(full.right() - 180.0, full.top()), full.max);
-                let grid = Rect::from_min_max(full.min, Pos2::new(side.left() - gap, full.bottom()));
-                let w = (grid.width() - 2.0 * gap) / 3.0;
-                let h = (grid.height() - gap) / 2.0;
+                let w = (full.width() - 3.0 * gap) / 4.0;
+                let h = (full.height() - gap) / 2.0;
                 let cell = |col: usize, row: usize| {
                     Rect::from_min_size(
-                        Pos2::new(grid.left() + col as f32 * (w + gap), grid.top() + row as f32 * (h + gap)),
+                        Pos2::new(full.left() + col as f32 * (w + gap), full.top() + row as f32 * (h + gap)),
                         Vec2::new(w, h),
                     )
                 };
                 wobble_panel(ui, setter, cell(0, 0), params, shared);
                 saturate_panel(ui, setter, cell(1, 0), params, shared);
-                degrade_panel(ui, setter, cell(2, 0), params, shared);
+                wear_panel(ui, setter, cell(2, 0), params, shared);
+                degrade_panel(ui, setter, cell(3, 0), params, shared);
                 noise_panel(ui, setter, cell(0, 1), params, shared);
                 tone_panel(ui, setter, cell(1, 1), params, shared);
                 space_panel(ui, setter, cell(2, 1), params, shared);
-                global_panel(ui, setter, side, params, shared, meters);
+                global_panel(ui, setter, cell(3, 1), params, shared, meters);
             });
         });
     }
@@ -324,6 +324,54 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     });
 }
 
+fn wear_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
+    let on = module_panel(
+        ui,
+        setter,
+        rect,
+        "WEAR",
+        "Worn tape: the level drifts, flutters and drops out. It only ever turns the sound down",
+        &params.wear_on,
+        fade(shared, 2),
+    );
+    for (i, (param, name, hover)) in [
+        (&params.wear_amount, "AMOUNT", "How deep all the level changes are. Scaled by the Lo-fi macro"),
+        (&params.wear_drift, "DRIFT", "Slow, random changes in level, up to 8 dB down"),
+        (&params.wear_flutter, "FLUTTER", "A faster, random tremble in level, up to 5 dB down"),
+        (&params.dropouts, "DROPOUTS", "How often the sound drops out for a moment, from never to a few times a second"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        Knob::new(param, name).hover(hover).active(on).show(ui, setter, &THEME, knob_area(rect, i % 3, 3, i / 3));
+    }
+
+    let stereo = shared.channels.load(Ordering::Relaxed) > 1;
+    let area = knob_area(rect, 1, 3, 1).shrink2(Vec2::new(4.0, 0.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    let linked = params.wear_link.value();
+    let hover = "On: both channels wear together. Off: each wears its own way, so the sound moves from side to side";
+    if child.add_enabled_ui(stereo, |ui| choice(ui, linked, "LINK", hover, area.width())).inner.clicked() {
+        set(setter, &params.wear_link, !linked);
+    }
+
+    // How far down each channel is, on the scale of the deepest dropout.
+    let area = knob_area(rect, 2, 3, 1).shrink2(Vec2::new(10.0, 6.0));
+    let painter = ui.painter();
+    painter.rect_filled(area, 4.0, THEME.graph);
+    let channels = if stereo { 2 } else { 1 };
+    let bars = Rect::from_min_max(area.min + Vec2::splat(6.0), area.max - Vec2::new(6.0, 18.0));
+    let width = bars.width() / channels as f32;
+    for (c, db) in shared.wear_db.iter().enumerate().take(channels) {
+        let loss = if on { (db.load(Ordering::Relaxed) / DROPOUT_DB).clamp(0.0, 1.0) } else { 0.0 };
+        let left = bars.left() + width * c as f32;
+        let bar =
+            Rect::from_min_max(Pos2::new(left + 1.0, bars.top() + loss * bars.height()), Pos2::new(left + width - 1.0, bars.bottom()));
+        painter.rect_filled(bar, 2.0, if on { THEME.accent.gamma_multiply(1.0 - 0.4 * c as f32) } else { THEME.off });
+    }
+    painter.text(area.center_bottom() + Vec2::new(0.0, -2.0), Align2::CENTER_BOTTOM, "level", FontId::proportional(10.0), THEME.dim);
+}
+
 fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
     let on = module_panel(
         ui,
@@ -332,7 +380,7 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
         "DEGRADE",
         "Lower sample rate and bit depth, like an early digital sampler",
         &params.degrade_on,
-        fade(shared, 2),
+        fade(shared, 3),
     );
     Knob::new(&params.degrade_amount, "AMOUNT")
         .hover("Slides from clean (24 bits at the host's rate) to the knobs' settings. Scaled by the Lo-fi macro")
@@ -380,7 +428,7 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
 }
 
 fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = module_panel(ui, setter, rect, "NOISE", "Vinyl crackle and pops, tape hiss and mains hum", &params.noise_on, fade(shared, 3));
+    let on = module_panel(ui, setter, rect, "NOISE", "Vinyl crackle and pops, tape hiss and mains hum", &params.noise_on, fade(shared, 4));
     Knob::new(&params.noise_amount, "AMOUNT").hover("The level of all the noise. Scaled by the Lo-fi macro").active(on).show(
         ui,
         setter,
@@ -451,7 +499,7 @@ fn tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lofi
         "TONE",
         "Narrows the bandwidth, from full range down to a telephone or radio band, and tilts it",
         &params.tone_on,
-        fade(shared, 4),
+        fade(shared, 5),
     );
     Knob::new(&params.tone_amount, "AMOUNT")
         .hover("Slides the cuts from full range to the knobs, and the tilt from flat. Scaled by the Lo-fi macro")
@@ -498,7 +546,7 @@ fn tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lofi
 }
 
 fn space_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = module_panel(ui, setter, rect, "SPACE", "A small, dark room added on top", &params.space_on, fade(shared, 5));
+    let on = module_panel(ui, setter, rect, "SPACE", "A small, dark room added on top", &params.space_on, fade(shared, 6));
     Knob::new(&params.space_amount, "AMOUNT").hover("The room's level. Scaled by the Lo-fi macro").active(on).show(
         ui,
         setter,
@@ -537,11 +585,12 @@ fn space_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
 fn global_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared, meters: &Meters) {
     panel(ui.painter(), rect, THEME.panel);
     ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "GLOBAL", FontId::proportional(13.0), THEME.text);
-    let big = Rect::from_min_size(Pos2::new(rect.left(), rect.top() + 34.0), Vec2::new(rect.width(), 84.0));
+    // The knobs at the left, the meters beside them.
+    let knobs = rect.width() - 90.0;
+    let big = Rect::from_min_size(Pos2::new(rect.left(), rect.top() + 40.0), Vec2::new(knobs, 84.0));
     Knob::new(&params.lofi, "LO-FI").hover("Scales every module's amount at once. 0% is clean").show(ui, setter, &THEME, big);
-    let half = |i: usize| {
-        Rect::from_min_size(Pos2::new(rect.left() + i as f32 * rect.width() / 2.0, big.bottom() + 8.0), Vec2::new(rect.width() / 2.0, 84.0))
-    };
+    let half =
+        |i: usize| Rect::from_min_size(Pos2::new(rect.left() + i as f32 * knobs / 2.0, big.bottom() + 12.0), Vec2::new(knobs / 2.0, 84.0));
     Knob::new(&params.mix, "MIX").hover("The processed sound against the dry one. 0% is the dry signal, delayed to match").show(
         ui,
         setter,
@@ -550,8 +599,7 @@ fn global_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lo
     );
     Knob::new(&params.output, "OUTPUT").hover("The level after the mix").origin(0.0).show(ui, setter, &THEME, half(1));
 
-    let bars =
-        Rect::from_min_max(Pos2::new(rect.left() + 10.0, half(0).bottom() + 24.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 24.0));
+    let bars = Rect::from_min_max(Pos2::new(rect.left() + knobs, rect.top() + 28.0), Pos2::new(rect.right() - 10.0, rect.bottom() - 24.0));
     level_meters(ui, bars, meters, shared);
 }
 
@@ -602,7 +650,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["WOBBLE", "SPACE", "WOW: ", "LO-FI: ", "MIX: ", "OUTPUT: ", "FOLLOW"] {
+            for control in ["WOBBLE", "WEAR", "DROPOUTS: ", "LINK", "SPACE", "WOW: ", "LO-FI: ", "MIX: ", "OUTPUT: ", "FOLLOW"] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
