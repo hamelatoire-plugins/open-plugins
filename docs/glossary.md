@@ -6,7 +6,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 
 - **Family:** every `open-*` plugin from hamelatoire-plugins, plus the bundle and the hub.
 - **Plugin repository:** a plugin's own GitHub repository, `hamelatoire-plugins/open-<name>`. After the plugin moves here, it becomes the plugin's **release home** (ADR 0007).
-- **Release home:** a plugin repository with no code, kept for the plugin's releases, website and update check. Never deleted, and archived only at roadmap stage 6 (ADR 0013).
+- **Release home:** a plugin repository with no code, kept for the plugin's releases and update check. Never deleted, and archived only at roadmap stage 6 (ADR 0013).
 - **Move:** bringing one plugin into `plugins/<repo>/` with its history, in one pull request that changes no code beyond the workspace wiring (ADR 0006).
 - **Shared crate:** code under `crates/` that two or more plugins depend on, in place of a copied file (ADR 0005).
 - **Copied file:** a file a plugin took unchanged from another, with the rule "a fix goes there too". What shared crates replace.
@@ -14,7 +14,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 - **Conformance:** keeping the family rules, checked by one test each plugin runs, `conforms_to_the_family_rules`. An **exception** is a rule a plugin may break for now, with its reason (ADR 0014).
 - **Affected plugins:** the plugins a change can alter: those whose directory it changed, and those that use a shared crate it changed. CI builds these (ADR 0009).
 - **Bundle:** `open-plugins-bundle`, the one installer per platform with every released plugin, built from the release homes.
-- **Hub:** `hamelatoire-plugins.github.io`, the family's website with a card per plugin.
+- **Hub:** `hamelatoire-plugins.github.io`, the family's website with a card per plugin, which also serves each plugin's own website (ADR 0016).
 - **Registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, and the bundle's, checked by `test_identities_are_unique` (ADR 0010).
 
 ## Releases
