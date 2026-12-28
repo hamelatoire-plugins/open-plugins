@@ -60,6 +60,8 @@ The goal: this repository is the only one with code, and the release homes are a
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
+Done: whether a sample finder is worth building: not yet (ADR 0019, proposed).
+
 - [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (proposed). Next: answer that ADR's five questions and accept it or not, before any code.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
   1. Done: volume wear and dropouts, as on worn tape, in a Wear module of their own (its ADR 0018).
@@ -84,7 +86,3 @@ New features for plugins already here. They aren't part of the move and can be d
   - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
   - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
-- [ ] Look up whether a sample finder is worth building: a plugin and app that scans sample folders, tags each sound, and finds and previews it. It waits for a good way to tag sounds by what they are, such as snare or pluck. This item is the research, not the plugin:
-  - Find sound-tagging models and try them on real samples, single hits as well as loops. One that fits has a GPL-compatible licence, for its weights too, runs on the user's computer and is small enough to ship.
-  - Find out whether a sample can be dragged from the plugin's window into a host, which the window toolkit can't do today.
-  - Write down what was found and the decision, to build it or not, in an ADR.
