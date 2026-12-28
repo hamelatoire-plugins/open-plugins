@@ -5,6 +5,8 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 
 <img src="docs/screenshots/plugin-analyzer.png" alt="The analyzer showing the spectrum of a bass line with its peak hold, with input meters and stereo width" width="720">
 
+The pictures show the next release, with its controls rearranged.
+
 - A filled spectrum curve from 20 Hz to 20 kHz on a log scale, or a sonogram that scrolls
   right to left with frequency up the side.
 - **Resolution** of Normal, High or Max (FFTs two and four times larger) to separate low notes,

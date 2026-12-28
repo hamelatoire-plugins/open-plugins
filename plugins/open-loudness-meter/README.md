@@ -6,6 +6,8 @@ Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust wit
 
 <img src="docs/screenshots/plugin.png" alt="The meter reading a song that is on its -14 LUFS target, with its loudness history" width="720">
 
+The picture shows the next release, with the integrated loudness first and largest.
+
 - Integrated loudness, gated as BS.1770-4 specifies, and momentary (400 ms) and short-term (3 s)
   loudness with their highest since the reset.
 - Loudness range (LRA) after EBU Tech 3342, drawn as the span it covers.
