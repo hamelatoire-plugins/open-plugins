@@ -16,7 +16,7 @@ Open Step Sequencer gets up to 16 rows of steps, each playing a sample of its ow
 
 *A mock-up, not a screenshot. It shows what goes where; sizes and colours are settled when it's built.*
 
-Accepting this amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): the plugin is still a MIDI effect in every format, but its stereo output is no longer always silent, and "a built-in sound" is no longer turned down. Until then ADR 0006 stands. Nothing here is built.
+The design is agreed and none of it is built. Building it amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): the plugin is still a MIDI effect in every format, but its stereo output is no longer always silent, and "a built-in sound" is no longer turned down. Until then ADR 0006 stands.
 
 ## Words used here
 
@@ -27,7 +27,7 @@ Accepting this amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): th
 
 ## What a sample belongs to
 
-**A row.** The owner chose this on 27 December 2026, over one line in which each step picks its sample.
+**A row.** The owner chose this over one line in which each step picks its sample.
 
 - **A row has** a name, a sample, a colour, a level, mute, solo, a choke group and a MIDI note. These are the same in every pattern, so changing the kick changes it everywhere.
 - **In each pattern a row has** its own length, from 1 to 64 steps, and five values per step: on or off, velocity, pitch (±24 semitones from the recorded pitch), chance and ratchet. The window shows one of the five at a time.
@@ -36,7 +36,7 @@ Accepting this amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): th
 - **Stopping silences the samples** with a 4 ms fade, and so do bypass and a reset. After a loop, a jump or a change of pattern, what is sounding rings on, so a cymbal isn't cut at every loop.
 - **The keyboard doesn't move the rows.** MIDI transpose, Root and Scale are for the note line.
 
-**The note line stays, and plays along with the rows.** The owner chose this too, on the same day. A pattern can use either or both, so one plugin can play a beat and a bass line. The window switches between them, and the switch changes only what is shown.
+**The note line stays, and plays along with the rows.** A pattern can use either or both, so one plugin can play a beat and a bass line. The window switches between them, and the switch changes only what is shown.
 
 ### Considered Options
 
@@ -96,7 +96,7 @@ The file is stored as base64 text, which adds a third:
 | One 1-second hit, 16-bit, 44.1 kHz, stereo | 0.18 MB | 0.24 MB |
 | 16 of those, a full kit | 2.8 MB | 3.8 MB |
 | One 8-second loop, 24-bit, 48 kHz, stereo | 2.3 MB | 3.1 MB |
-| The limit proposed here | 32 MB | 43 MB |
+| The limit | 32 MB | 43 MB |
 | One 10-minute file, 24-bit, 48 kHz, stereo | 173 MB | 230 MB |
 
 **The limit is 32 MB of files per instance,** about 3 minutes of 16-bit, 44.1 kHz stereo. A file that would pass it is refused, with a message. The limit applies when a sample is loaded, never when a session is opened. It is needed for two reasons:
@@ -156,12 +156,15 @@ Each step is one pull request, and each passes the plugin's tests, including the
 
 Step 6 deletes the roadmap item and marks this ADR `accepted (built)`.
 
-## Questions for the owner
+## Settled with the owner
 
-1. **Should the rows send MIDI from the start?** Recommended: yes, on channel 10. It is what makes them useful in Logic.
-2. **Is Open Pad Sampler enough for samples in Logic, or should there be a second Audio Unit?** Recommended: Open Pad Sampler for now. A second one can be added at any time, but never taken back.
-3. **Is 32 MB of files per instance enough?** Recommended: yes. It can be raised later, but not lowered without refusing files that used to load.
-4. **Should a drum kit come with the plugin?** Recommended: not in the first version. It would need sounds with a GPL-compatible licence, and make the plugin bigger.
+On 27 December 2026:
+
+- **Each sample has a row of its own,** and the note line stays and plays along.
+- **The rows send MIDI from the start,** on channel 10, with a switch to turn it off.
+- **Samples in Logic go through Open Pad Sampler for now.** A second Audio Unit can be added at any time, but never taken back.
+- **32 MB of files per instance.** It can be raised later, but not lowered without refusing files that used to load.
+- **No drum kit comes with the first version.** It would need sounds with a GPL-compatible licence, and make the plugin bigger.
 
 ## Consequences
 
