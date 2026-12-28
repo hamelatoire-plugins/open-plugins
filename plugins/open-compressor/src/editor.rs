@@ -3,7 +3,7 @@ use crate::dynamics::FLOOR_DB;
 use crate::presets::{KEPT, PRESETS};
 use crate::{CompressorParams, DetectionParam, OpenCompressor, Shared, GRAPH_LENGTH};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, level_meter, panel, set, title, turn_with_keys, Knob, Theme, BLUE};
+use look::{choice, level_meter, panel, panel_title, set, title, toggle, turn_with_keys, Knob, Theme, BLUE, KNOB_SIZE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -132,7 +132,6 @@ impl CompressorEditor {
         let (params, shared) = (&*self.params, &*self.shared);
         self.meters.update(shared);
         let meters = &self.meters;
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
@@ -143,27 +142,22 @@ impl CompressorEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                // The simple view has one row of knobs, so the graphs get the rest.
-                let bottom_height = if advanced { 216.0 } else { 112.0 };
-                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
+                // The knobs you reach for, then the row that sets what the compressor listens to.
+                let detector_rect = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 62.0), full.max);
+                let knobs_bottom = detector_rect.top() - 8.0;
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), knobs_bottom - 98.0), Pos2::new(full.right(), knobs_bottom));
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
                 let curve_rect = Rect::from_min_size(top.min, Vec2::splat(top.height()));
                 let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 190.0, top.top()), top.max);
                 let graph_rect =
                     Rect::from_min_max(Pos2::new(curve_rect.right() + gap, top.top()), Pos2::new(meters_rect.left() - gap, top.bottom()));
-                let toggles_rect = Rect::from_min_max(Pos2::new(bottom.right() - 300.0, bottom.top()), bottom.max);
-                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(toggles_rect.left() - gap, bottom.bottom()));
 
                 transfer_curve(ui, setter, curve_rect, params, shared);
                 history_graph(ui, graph_rect, shared);
                 status(ui, graph_rect, params, shared);
                 level_meters(ui, meters_rect, meters, shared);
-                knobs(ui, setter, knobs_rect, params, advanced);
-                if advanced {
-                    toggles(ui, setter, toggles_rect, params, shared);
-                } else {
-                    simple_toggles(ui, setter, toggles_rect, params);
-                }
+                knobs(ui, setter, bottom, params);
+                detector(ui, setter, detector_rect, params, shared);
             });
         });
     }
@@ -179,25 +173,14 @@ fn top_bar(
 ) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN COMPRESSOR");
-        ui.add_space(10.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: knee, detection, stereo link, lookahead and the sidechain"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 76.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(4.0);
-        // No "PRESET" label, so the menus and the latency fit at the minimum width.
+        ui.add_space(16.0);
         presets.ui(ui, params, gui, &PRESETS);
         updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
-            let latency = if latency_ms > 0.0 { format!("{latency_ms:.1} ms") } else { "0 ms".to_owned() };
+            let latency = if latency_ms > 0.0 { format!("Latency {latency_ms:.1} ms") } else { "No latency".to_owned() };
             ui.label(RichText::new(latency).color(THEME.label))
-                .on_hover_text("Latency. Lookahead delays the sound, and your host delays the other tracks to match.");
+                .on_hover_text("Lookahead delays the sound, and your host delays the other tracks to match.");
         });
     });
 }
@@ -392,7 +375,9 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     painter.text(area.center_bottom() + Vec2::new(0.0, 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.negative);
 }
 
-fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams, advanced: bool) {
+/// The controls most mixes need, in the order the sound meets them: the curve, the timing, then
+/// the level. An AUTO switch sits beside the knob it takes over.
+fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams) {
     panel(ui.painter(), rect, THEME.panel);
     let auto_release = params.auto_release.value();
     let auto_makeup = params.auto_makeup.value();
@@ -401,133 +386,171 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Compresso
     } else {
         "Gain after compression, to bring the level back up".to_owned()
     };
-    let threshold = (&params.threshold, "THRESHOLD", "The level where compression starts", true);
-    let ratio = (
-        &params.ratio,
-        "RATIO",
-        "How much the level over the threshold is turned down. 4:1 lets 1 dB through for every 4 dB over; ∞:1 holds it at the threshold",
-        true,
-    );
-    let attack = (&params.attack, "ATTACK", "How fast the gain reduction starts. Slower attacks let the start of each hit through", true);
-    let release =
-        (&params.release, "RELEASE", "How fast the gain reduction lets go. Auto release adapts it to the material", !auto_release);
-    let makeup = (&params.makeup, "MAKEUP", makeup_hover.as_str(), !auto_makeup);
-    let mix = (&params.mix, "MIX", "The compressed sound against the dry one, for parallel compression", true);
-    let rows: Vec<Vec<(&FloatParam, &str, &str, bool)>> = if advanced {
-        vec![
-            vec![
-                threshold,
-                ratio,
-                (&params.knee, "KNEE", "How gradually compression starts around the threshold. 0 dB is a hard knee", true),
-                attack,
-                release,
-                makeup,
-            ],
-            vec![
-                mix,
-                (&params.link, "STEREO LINK", "At 100 % both channels get the same gain reduction, so the stereo image holds still. Lower lets each side compress on its own", true),
-                (&params.lookahead, "LOOKAHEAD", "Delays the sound so the compressor can react before a peak arrives. Adds this much latency", true),
-                (&params.sidechain_hpf_freq, "SC FILTER", "The sidechain high-pass filter's cutoff, so the bass doesn't pump the compressor. Turn on SC filter to use it", params.sidechain_hpf.value()),
-            ],
-        ]
-    } else {
-        vec![vec![threshold, ratio, attack, release, makeup, mix]]
+    let knobs: [(&FloatParam, &str, &str, bool); 7] = [
+        (&params.threshold, "THRESHOLD", "The level where compression starts", true),
+        (
+            &params.ratio,
+            "RATIO",
+            "How much the level over the threshold is turned down. 4:1 lets 1 dB through for every 4 dB over; ∞:1 holds it at the threshold",
+            true,
+        ),
+        (&params.knee, "KNEE", "How gradually compression starts around the threshold. 0 dB is a hard knee", true),
+        (&params.attack, "ATTACK", "How fast the gain reduction starts. Slower attacks let the start of each hit through", true),
+        (&params.release, "RELEASE", "How fast the gain reduction lets go. Auto release adapts it to the material", !auto_release),
+        (&params.makeup, "MAKEUP", makeup_hover.as_str(), !auto_makeup),
+        (&params.mix, "MIX", "The compressed sound against the dry one, for parallel compression", true),
+    ];
+    // Release and makeup are wider, with room for their AUTO switch after the knob.
+    let auto_width = 40.0;
+    let cell = Vec2::new((rect.width() - 2.0 * auto_width) / knobs.len() as f32, rect.height() - 20.0);
+    let area = |i: usize| {
+        let autos = i.clamp(4, 6) - 4;
+        Rect::from_min_size(rect.min + Vec2::new(cell.x * i as f32 + auto_width * autos as f32, 10.0), cell)
     };
-    let row_height = (rect.height() - 12.0) / rows.len() as f32;
-    let cell = rect.width() / 6.0;
-    for (r, row) in rows.into_iter().enumerate() {
-        for (i, (param, label, hover, enabled)) in row.into_iter().enumerate() {
-            let area = Rect::from_min_size(
-                Pos2::new(rect.left() + cell * i as f32, rect.top() + 8.0 + row_height * r as f32),
-                Vec2::new(cell, row_height),
-            );
-            Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area);
-        }
+    for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
+        Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area(i));
+    }
+    // The curve, the timing and the level, told apart by a line.
+    for i in [3, 5] {
+        let x = area(i).left();
+        ui.painter().line_segment([Pos2::new(x, rect.top() + 12.0), Pos2::new(x, rect.bottom() - 12.0)], Stroke::new(1.0, THEME.grid));
+    }
+    let autos = [
+        (
+            4,
+            &params.auto_release,
+            "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob",
+        ),
+        (5, &params.auto_makeup, "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob"),
+    ];
+    for (i, param, hover) in autos {
+        let knob = area(i).center_top() + Vec2::new(KNOB_SIZE / 2.0, KNOB_SIZE / 2.0);
+        let place = Rect::from_min_size(knob + Vec2::new(6.0, -11.0), Vec2::new(auto_width + 10.0, 22.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().id_salt(param.name()).max_rect(place));
+        child.spacing_mut().button_padding.x = 3.0;
+        named_toggle(&mut child, setter, param, "AUTO", hover);
     }
 }
 
-fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams, shared: &Shared) {
+/// What the compressor listens to and how it measures it: set once for a sound, so it's one
+/// quieter row.
+fn detector(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams, shared: &Shared) {
     panel(ui.painter(), rect, THEME.panel);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
-    let ui = &mut child;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 7.0);
+    let halves = rect.split_left_right_at_fraction(0.5);
+    let row = |half: Rect| Rect::from_min_max(half.min + Vec2::new(12.0, 25.0), half.max - Vec2::new(8.0, 5.0));
+    let row_ui = |ui: &mut egui::Ui, half: Rect, name: &str| {
+        let layout = egui::Layout::left_to_right(egui::Align::Center);
+        let mut child = ui.new_child(egui::UiBuilder::new().id_salt(name).max_rect(row(half)).layout(layout));
+        child.spacing_mut().item_spacing.x = 4.0;
+        child
+    };
+    let knob = |ui: &mut egui::Ui, param: &FloatParam, label: &str, hover: &str, active: bool| {
+        let (area, _) = ui.allocate_exact_size(Vec2::new(128.0, 32.0), Sense::hover());
+        Knob::new(param, label).hover(hover).active(active).beside().show(ui, setter, &THEME, area);
+    };
 
-    let detection = params.detection.value();
-    labelled_choice(
-        ui,
-        "Detection",
-        "Peak reacts to every peak. RMS follows the average level, which is gentler on drums and smoother on a mix",
-        [("PEAK", detection == DetectionParam::Peak), ("RMS", detection == DetectionParam::Rms)],
-        |i| set(setter, &params.detection, if i == 0 { DetectionParam::Peak } else { DetectionParam::Rms }),
-    );
-    switch(
-        ui,
-        setter,
-        &params.auto_release,
-        "Auto release",
-        "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob",
-    );
-    switch(ui, setter, &params.auto_makeup, "Auto makeup", "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob");
-    let external = params.sidechain.value();
+    panel_title(ui.painter(), &THEME, halves.0, "DETECTOR");
+    let mut child = row_ui(ui, halves.0, "detector");
+    let hover = "Peak reacts to every peak. RMS follows the average level, which is gentler on drums and smoother on a mix";
+    for (text, value) in [("PEAK", DetectionParam::Peak), ("RMS", DetectionParam::Rms)] {
+        let selected = params.detection.value() == value;
+        let response = choice(&mut child, selected, text, hover, 50.0);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, format!("Detection: {text}")));
+        if response.clicked() && !selected {
+            set(setter, &params.detection, value);
+        }
+    }
+    child.add_space(12.0);
+    let hover =
+        "At 100 % both channels get the same gain reduction, so the stereo image holds still. Lower lets each side compress on its own";
+    knob(&mut child, &params.link, "STEREO LINK", hover, true);
+    child.add_space(12.0);
+    let hover = "Delays the sound so the compressor can react before a peak arrives. Adds this much latency";
+    knob(&mut child, &params.lookahead, "LOOKAHEAD", hover, true);
+
+    let x = halves.1.left();
+    ui.painter().line_segment([Pos2::new(x, rect.top() + 12.0), Pos2::new(x, rect.bottom() - 12.0)], Stroke::new(1.0, THEME.grid));
+    panel_title(ui.painter(), &THEME, halves.1, "SIDECHAIN");
+    let mut child = row_ui(ui, halves.1, "sidechain");
     let hover = if shared.sidechain_connected.load(Ordering::Relaxed) {
         "What drives the compressor: its own input, or the sidechain input your host routes to it"
     } else {
         "What drives the compressor: its own input, or the sidechain input. Route a track to the sidechain in your host"
     };
-    labelled_choice(ui, "Sidechain", hover, [("INT", !external), ("EXT", external)], |i| set(setter, &params.sidechain, i == 1));
-    switch(ui, setter, &params.sidechain_hpf, "SC filter", "A high-pass filter on the sidechain, so the bass doesn't drive the compressor");
-    switch(ui, setter, &params.listen, "SC listen", "Hear the sidechain, after its filter, instead of the output");
-}
-
-/// The simple view's switches, and a warning when a control it hides is shaping the sound.
-fn simple_toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams) {
-    panel(ui.painter(), rect, THEME.panel);
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
-    let ui = &mut child;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 7.0);
-
-    switch(
-        ui,
-        setter,
-        &params.auto_release,
-        "Auto release",
-        "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob",
-    );
-    switch(ui, setter, &params.auto_makeup, "Auto makeup", "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob");
-    let hidden = params.hidden_changes();
-    if !hidden.is_empty() {
-        let text = format!("Also set in Advanced: {}", hidden.join(", "));
-        let label = egui::Label::new(RichText::new(text).size(11.0).color(THEME.negative)).truncate().sense(Sense::click());
-        if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-            params.advanced_view.store(true, Ordering::Relaxed);
+    for (text, external) in [("INT", false), ("EXT", true)] {
+        let selected = params.sidechain.value() == external;
+        let response = choice(&mut child, selected, text, hover, 44.0);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, format!("Sidechain: {text}")));
+        if response.clicked() && !selected {
+            set(setter, &params.sidechain, external);
         }
     }
+    child.add_space(12.0);
+    named_toggle(
+        &mut child,
+        setter,
+        &params.sidechain_hpf,
+        "FILTER",
+        "A high-pass filter on the sidechain, so the bass doesn't drive the compressor",
+    );
+    child.add_space(4.0);
+    let hover = "The sidechain filter's cutoff, so the bass doesn't pump the compressor. Turn on FILTER to use it";
+    knob(&mut child, &params.sidechain_hpf_freq, "LOW CUT", hover, params.sidechain_hpf.value());
+    let hover = "Hear the sidechain, after its filter, instead of the output";
+    // Amber, since it replaces the sound.
+    let response = toggle(&mut child, setter, &THEME, &params.listen, "LISTEN", hover, THEME.warn);
+    name_switch(&response, &params.listen);
 }
 
-fn labelled_choice(ui: &mut egui::Ui, label: &str, hover: &str, options: [(&str, bool); 2], mut pick: impl FnMut(usize)) {
-    ui.horizontal(|ui| {
-        ui.add_sized([96.0, 22.0], egui::Label::new(RichText::new(label).color(THEME.text))).on_hover_text(hover);
-        for (i, (text, selected)) in options.into_iter().enumerate() {
-            let response = choice(ui, selected, text, hover, 80.0);
-            // "ON" alone says nothing to a screen reader, so name what it switches.
-            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, format!("{label}: {text}")));
-            if response.clicked() && !selected {
-                pick(i);
-            }
-        }
-    });
+/// A switch that a screen reader hears by its parameter's whole name, such as "Auto release".
+fn named_toggle(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, text: &str, hover: &str) {
+    let response = toggle(ui, setter, &THEME, param, text, hover, THEME.accent);
+    name_switch(&response, param);
 }
 
-fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str) {
-    let on = param.value();
-    labelled_choice(ui, label, hover, [("ON", on), ("OFF", !on)], |i| set(setter, param, i == 0));
+fn name_switch(response: &egui::Response, param: &BoolParam) {
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, param.value(), param.name()));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::accessibility::{contrast, delta_e, simulate, smallest_grey_for};
+    use crate::host_tests::{activate, process, Host};
     use look::headless::Headless;
+
+    /// One sample of a drum loop at 120 BPM and 48 kHz, over a little noise.
+    fn drums(i: usize) -> f32 {
+        let t = i as f32 / 48_000.0;
+        let since = |every: f32, offset: f32| (t - offset).rem_euclid(every);
+        let mut hash = (i as u32).wrapping_mul(0x9E37_79B1);
+        hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77);
+        let noise = (hash ^ (hash >> 13)) as i32 as f32 / 2_147_483_648.0;
+        let (kick, snare, hat) = (since(0.5, 0.0), since(1.0, 0.5), since(0.25, 0.0));
+        let body = (std::f32::consts::TAU * (50.0 * kick + 4.0 * (1.0 - (-30.0 * kick).exp()))).sin() * (-9.0 * kick).exp();
+        0.4 * body + noise * (0.2 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
+    }
+
+    /// Applies a factory preset, the way a host does.
+    fn load(params: &impl Params, name: &str) {
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        for (ptr, value) in preset.targets(params, &KEPT) {
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { ptr._internal_set_normalized_value(value) };
+        }
+        for (_, ptr, _) in params.param_map() {
+            // SAFETY: as above.
+            unsafe { ptr._internal_update_smoother(48_000.0, true) };
+        }
+    }
+
+    /// Plays the drum loop until just after a hit, as a host does.
+    fn play(plugin: &mut crate::OpenCompressor) {
+        let mut host = Host::new(48_000.0);
+        activate(plugin, &mut host, 48_000.0);
+        let loop_ = || (0..217_500).map(drums).collect::<Vec<_>>();
+        process(plugin, &mut host, &mut [loop_(), loop_()], 480);
+    }
 
     fn rgb(c: Color32) -> [u8; 3] {
         [c.r(), c.g(), c.b()]
@@ -562,21 +585,37 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "compressor-simple"), (MIN_SIZE, true, "compressor-smallest"), (WINDOW_SIZE, true, "compressor")]
-        {
-            let plugin = crate::OpenCompressor::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+        for (size, picture) in [(MIN_SIZE, "compressor-smallest"), (WINDOW_SIZE, "compressor")] {
+            let mut plugin = crate::OpenCompressor::default();
+            load(&*plugin.params, "Drum Bus Glue");
             let mut editor = CompressorEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());
             window.frame(vec![], |ui| editor.draw(ui));
+            play(&mut plugin);
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["KNEE: ", "LOOKAHEAD: ", "Sidechain: EXT"].into_iter().filter(|_| advanced);
-            for control in ["Threshold, on", "THRESHOLD: ", "RATIO: ", "MAKEUP: ", "MIX: ", "Auto release: ON"].into_iter().chain(hidden) {
+            for control in [
+                "Threshold, on",
+                "THRESHOLD: ",
+                "RATIO: ",
+                "KNEE: ",
+                "ATTACK: ",
+                "RELEASE: ",
+                "MAKEUP: ",
+                "MIX: ",
+                "Auto release",
+                "Auto makeup",
+                "Detection: RMS",
+                "STEREO LINK: ",
+                "LOOKAHEAD: ",
+                "Sidechain: EXT",
+                "Sidechain filter",
+                "LOW CUT: ",
+                "Sidechain listen",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

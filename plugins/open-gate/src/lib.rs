@@ -77,11 +77,6 @@ pub enum Mains {
 
 #[derive(Params)]
 pub struct GateParams {
-    /// Whether the editor shows every control or only the main ones (ADR 0012). Saved with
-    /// the session but not a parameter: it changes nothing in the sound.
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
-
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -211,7 +206,6 @@ fn time(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
 impl Default for GateParams {
     fn default() -> Self {
         Self {
-            advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
             mode: EnumParam::new("Mode", Mode::Gate),
             threshold: FloatParam::new("Threshold", -40.0, FloatRange::Linear { min: -80.0, max: 0.0 })
@@ -265,31 +259,6 @@ impl Default for GateParams {
 }
 
 impl GateParams {
-    /// The names of the controls only the advanced view shows that are away from their
-    /// defaults, so the simple view can say that something it hides is shaping the sound.
-    /// Hysteresis only counts in Gate mode, since the expander doesn't use it.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        let gate = self.mode.value() == Mode::Gate;
-        [
-            ("Hysteresis", gate && changed(&self.hysteresis)),
-            ("Hold", changed(&self.hold)),
-            ("Lookahead", changed(&self.lookahead)),
-            ("External", changed(&self.external)),
-            ("SC HPF", changed(&self.sc_hpf)),
-            ("SC LPF", changed(&self.sc_lpf)),
-            ("Mains", self.sc_mains.value() != Mains::Off),
-            ("Listen", changed(&self.listen)),
-            ("Flip", changed(&self.flip)),
-            ("Link", changed(&self.link)),
-        ]
-        .into_iter()
-        .filter_map(|(name, changed)| changed.then_some(name))
-        .collect()
-    }
-
     /// The parameters as the gate takes them.
     pub fn settings(&self) -> Settings {
         Settings {
@@ -535,24 +504,6 @@ mod tests {
         unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
     }
 
-    #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
-        let params = GateParams::default();
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.hold, 200.0);
-        set_plain(&params.lookahead, 5.0);
-        assert_eq!(params.hidden_changes(), ["Hold", "Lookahead"]);
-        // Hysteresis means nothing to the expander.
-        set_plain(&params.hysteresis, 12.0);
-        assert_eq!(params.hidden_changes(), ["Hysteresis", "Hold", "Lookahead"]);
-        set_plain(&params.mode, Mode::Expander);
-        assert_eq!(params.hidden_changes(), ["Hold", "Lookahead"]);
-        // Controls the simple view shows don't count.
-        set_plain(&params.threshold, -30.0);
-        set_plain(&params.ratio, 4.0);
-        assert_eq!(params.hidden_changes().len(), 2);
-    }
-
     /// Sets every parameter a preset sets, the way a host does.
     fn load(params: &GateParams, preset: &user_presets::Preset) {
         for (ptr, t) in preset.targets(params, &presets::KEPT) {
@@ -619,13 +570,14 @@ mod tests {
     }
 
     #[test]
-    fn the_view_is_saved_with_the_session() {
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
         let params = GateParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
+        *params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
         let loaded = GateParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 }

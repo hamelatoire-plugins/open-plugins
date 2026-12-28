@@ -12,7 +12,7 @@ Hum above the close threshold holds a gate open, whatever the hysteresis.
 
 ## Decision
 
-A "Hum" switch in the advanced view: Off (default), 50 Hz or 60 Hz. It notches that frequency and its second harmonic (Q 8) out of the key, before the sidechain filters. The audio is untouched. The parameter is `sc_mains`, and presets leave it alone, since it depends on where the user is.
+A "Hum" switch with the sidechain's controls: Off (default), 50 Hz or 60 Hz. It notches that frequency and its second harmonic (Q 8) out of the key, before the sidechain filters. The audio is untouched. The parameter is `sc_mains`, and presets leave it alone, since it depends on where the user is.
 
 ## The rest of that research
 
