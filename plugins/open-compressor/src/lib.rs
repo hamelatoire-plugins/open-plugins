@@ -89,10 +89,6 @@ pub enum DetectionParam {
 
 #[derive(Params)]
 pub struct CompressorParams {
-    /// Whether the editor shows every control or only the main ones (ADR 0012). Saved with
-    /// the session but not a parameter: it changes nothing in the sound.
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0015). Not a parameter: it isn't part of the sound.
     #[persist = "user-preset"]
@@ -194,7 +190,6 @@ pub fn ratio_value(param: f32) -> f32 {
 impl Default for CompressorParams {
     fn default() -> Self {
         Self {
-            advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
             threshold: FloatParam::new("Threshold", -18.0, FloatRange::Linear { min: -60.0, max: 0.0 })
                 .with_smoother(SmoothingStyle::Linear(20.0))
@@ -240,27 +235,6 @@ impl Default for CompressorParams {
 }
 
 impl CompressorParams {
-    /// The names of the controls only the advanced view shows that are away from their
-    /// defaults, so the simple view can say that something it hides is shaping the sound.
-    /// The sidechain filter's frequency only counts while the filter is on.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        [
-            ("Knee", changed(&self.knee)),
-            ("Detection", changed(&self.detection)),
-            ("Stereo link", changed(&self.link)),
-            ("Lookahead", changed(&self.lookahead)),
-            ("Sidechain", changed(&self.sidechain)),
-            ("SC filter", changed(&self.sidechain_hpf) || (self.sidechain_hpf.value() && changed(&self.sidechain_hpf_freq))),
-            ("SC listen", changed(&self.listen)),
-        ]
-        .into_iter()
-        .filter_map(|(name, changed)| changed.then_some(name))
-        .collect()
-    }
-
     /// The static curve the knobs set, without smoothing.
     pub fn curve(&self) -> GainComputer {
         GainComputer { threshold_db: self.threshold.value(), ratio: ratio_value(self.ratio.value()), knee_db: self.knee.value() }
@@ -562,29 +536,15 @@ mod tests {
     }
 
     #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
         let params = CompressorParams::default();
-        assert!(params.hidden_changes().is_empty());
-        // The filter's frequency means nothing while the filter is off.
-        set_plain(&params.sidechain_hpf_freq, 300.0);
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.sidechain_hpf, true);
-        set_plain(&params.lookahead, 5.0);
-        assert_eq!(params.hidden_changes(), ["Lookahead", "SC filter"]);
-        // Controls the simple view shows don't count.
-        set_plain(&params.threshold, -30.0);
-        assert_eq!(params.hidden_changes().len(), 2);
-    }
-
-    #[test]
-    fn the_view_is_saved_with_the_session() {
-        let params = CompressorParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
+        *params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
         let loaded = CompressorParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 
     /// Sets every parameter a preset sets, the way a host does.

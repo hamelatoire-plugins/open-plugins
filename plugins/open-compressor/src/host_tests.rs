@@ -7,7 +7,7 @@ use std::cell::Cell;
 const BLOCKS: [usize; 8] = [1, 7, 64, 100, 441, 480, 512, 4096];
 
 /// Records what the plugin asks of the host.
-struct Host {
+pub(crate) struct Host {
     transport: Transport,
     latency: Cell<u32>,
     latency_calls: Cell<usize>,
@@ -15,7 +15,7 @@ struct Host {
 }
 
 impl Host {
-    fn new(sample_rate: f32) -> Self {
+    pub(crate) fn new(sample_rate: f32) -> Self {
         Self { transport: Transport::new(sample_rate), latency: Cell::new(0), latency_calls: Cell::new(0), restarts: Cell::new(0) }
     }
 
@@ -65,7 +65,7 @@ fn set_plain<P: Param>(param: &P, value: P::Plain) {
     unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
 }
 
-fn activate(plugin: &mut OpenCompressor, host: &mut Host, sample_rate: f32) {
+pub(crate) fn activate(plugin: &mut OpenCompressor, host: &mut Host, sample_rate: f32) {
     let p = &plugin.params;
     for smoothed in [&p.threshold, &p.makeup, &p.mix, &p.link] {
         smoothed.smoothed.reset(smoothed.value());
@@ -75,7 +75,7 @@ fn activate(plugin: &mut OpenCompressor, host: &mut Host, sample_rate: f32) {
 }
 
 /// Runs the two channels through `process` in blocks of `block` samples.
-fn process(plugin: &mut OpenCompressor, host: &mut Host, audio: &mut [Vec<f32>; 2], block: usize) {
+pub(crate) fn process(plugin: &mut OpenCompressor, host: &mut Host, audio: &mut [Vec<f32>; 2], block: usize) {
     let [left, right] = audio;
     for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
         let mut buffer = Buffer::default();

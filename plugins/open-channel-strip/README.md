@@ -5,14 +5,12 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: filter
 four-band EQ, a compressor and an output section in one plugin, with a choice of analog
 **colours**: Clean, British, American, Modern, Tube and Tape.
 
-<img src="docs/screenshots/plugin.png" alt="Open Channel Strip's simple view on a drum loop with the British colour: the view and colour buttons in the top bar, the filters, EQ frequencies and gains, compressor threshold and ratio, colour amount and output side by side, the filters and EQ response curve under them, and input, gate, gain reduction and output meters on the right" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Channel Strip on a drum loop with the Warm Bus preset: the colour buttons in the top bar, the input, filters, gate, EQ, compressor, colour and output sections side by side, the filters and EQ response curve under them, and input, gate, gain reduction and output meters on the right" width="760">
 
-- **Simple and advanced views.** The simple view shows the controls most mixes need: the
-  filters, the EQ's frequencies and gains, the compressor's threshold and ratio, the colour and
-  the output. The advanced view adds the input and gate sections, the EQ's Qs, the compressor's
-  attack, release and makeup, balance, width and the order. Hidden controls keep working, and
-  the simple view names any that are shaping the sound, so nothing changes it out of sight.
-  The view is saved with the session ([ADR 0014](docs/adr/0014-simple-and-advanced-views.md)).
+The picture shows the next release, which has every control in one window. The last one has a simple
+and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+
+- **Every control in one window,** in seven sections, side by side in console order.
 - **Factory presets.** The PRESET menu in the top bar sets the strip to one of five sounds: Warm
   Bus, Bright Air, Smooth Vocal, Tape Glue and Telephone. Moving a knob afterwards shows
   **Custom**. Presets leave the input and output levels and the balance and width where they
@@ -22,8 +20,6 @@ four-band EQ, a compressor and an output section in one plugin, with a choice of
   `Documents\Hamelatoire\Open Channel Strip\Presets` on Windows, `~/Documents/Hamelatoire/Open Channel Strip/Presets`
   on Linux, and `~/Library/Audio/Presets/Hamelatoire/Open Channel Strip/Presets` on macOS. The
   Folder button opens it ([ADR 0017](docs/adr/0017-user-presets.md)).
-
-<img src="docs/screenshots/advanced.png" alt="Open Channel Strip's advanced view: the input, filters, gate, EQ with its Qs, compressor with blend, attack, release, two-stage, makeup, auto and RMS, colour and output with balance and width, and the order switch in the response graph's header" width="760">
 
 The signal runs through the sections in console order:
 
@@ -40,7 +36,7 @@ The signal runs through the sections in console order:
 - **Output:** **Gain**, **Balance** and stereo **Width** (0 to 200 %).
 
 Every section from the filters to the colour stage has its own on switch, which fades in and out
-instead of clicking. The **Order** switch (in the advanced view, above the response curve) puts the EQ before or after the compressor. The window
+instead of clicking. The **Order** switch (above the response curve) puts the EQ before or after the compressor. The window
 shows **input** and **output meters**, the gate's and the compressor's **gain reduction**, and
 the **response curve** of the filters and EQ. Drag the corner to resize it. Drag a knob up or
 down to turn it, hold Shift for fine steps, and double-click to reset it. From the keyboard,

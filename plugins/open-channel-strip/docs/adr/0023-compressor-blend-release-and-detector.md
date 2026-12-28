@@ -10,7 +10,7 @@ From Open Bass Pedalboard's compressor research (its ADR 0026), without the bass
 - **Two-stage release** (`comp_two_stage`, off): a 50 ms stage, and a slow stage at the Release time that builds over 400 ms, taking the deeper of the two. Short peaks let go fast and long squeezes slowly. Unlike the family's auto release, the Release knob still counts.
 - **RMS** (`comp_rms`, off): the family's RMS detector (10 ms) whatever the colour's detector is. The pedalboard's 20 ms window and +2.5 dB calibration are tuned for bass and are not used, so it matches how the British, Tube and Tape colours already detect.
 
-All three are in the advanced view only, and the simple view names them when they shape the sound (ADR 0014).
+Blend is beside Ratio, and the two switches are in a row under the knobs they go with.
 
 The blocks in `src/dynamics/` are unchanged: the two stages are two more `Ballistics`.
 

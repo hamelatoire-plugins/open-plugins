@@ -86,10 +86,10 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
-  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope), open-chorus, open-flanger, open-delay and open-reverb. open-correlation-meter has no window yet.
-- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Seven plugins still have both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
-  - Done: the seven whose simple view left out only two to four settings, then open-chorus, open-flanger, open-delay and open-reverb. In Delay and Reverb, whose 15 and 16 controls were tight in one row, the less used ones sit in a slim second row.
-  - Next, judge the other seven on screen: open-multiband-compressor, open-compressor, open-de-esser, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
+  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-chorus, open-flanger, open-delay and open-reverb. open-correlation-meter has no window yet.
+- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Three plugins still have both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
+  - Done: the seven whose simple view left out only two to four settings, and open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-chorus, open-flanger, open-delay and open-reverb. In Delay and Reverb, whose 15 and 16 controls were tight in one row, the less used ones sit in a slim second row.
+  - Next, judge the other three on screen: open-de-esser, open-bitcrusher and open-auto-filter. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
 - [ ] Sound improvements from Open Bass Pedalboard that ten plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.
