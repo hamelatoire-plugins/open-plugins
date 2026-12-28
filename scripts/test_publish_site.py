@@ -7,8 +7,11 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from publish_site import BRANCH, MANIFEST, ROOT, assemble, changed_repos, check_name, plan, push, wait
+import publish_site
+from publish_site import BRANCH, MANIFEST, ROOT, assemble, changed_repos, check_name, plan, push, stale, wait
+from test_patch_notes import RELEASE, SITE
 
 
 def git(folder, *args):
@@ -69,6 +72,17 @@ class Assemble(Temporary):
         write(self.tmp, {"site/index.html": "", "site/css/a.css": "", "docs/screenshots/plugin.png": "", "docs/screenshots/notes.md": ""})
         self.assertEqual(sorted(assemble(self.tmp)), ["css/a.css", "index.html", "screenshots/plugin.png"])
 
+    def test_only_a_site_that_links_to_its_patch_notes_gets_the_page(self):
+        write(self.tmp, {"site/index.html": SITE})
+        self.assertIn(b"The first release.", assemble(self.tmp, lambda repo: [("0.1.0", RELEASE)])["patch-notes.html"])
+        write(self.tmp, {"site/index.html": SITE.replace("patch-notes.html", "#download")})
+        self.assertEqual(list(assemble(self.tmp, self.fail)), ["index.html"])
+
+    def test_a_patch_notes_page_written_by_hand_is_refused(self):
+        write(self.tmp, {"site/index.html": SITE, "site/patch-notes.html": ""})
+        with self.assertRaisesRegex(SystemExit, "writes itself"):
+            assemble(self.tmp, lambda repo: [])
+
     def test_a_symbolic_link_is_refused(self):
         write(self.tmp, {"site/index.html": "", "outside": "secret"})
         (self.tmp / "site/link").symlink_to(self.tmp / "outside")
@@ -77,11 +91,30 @@ class Assemble(Temporary):
 
     def test_every_plugins_site_has_the_files_its_page_shows(self):
         for site in sorted(ROOT.glob("plugins/*/site")):
-            files = assemble(site.parent)
-            page = files["index.html"].read_text(encoding="utf-8")
+            files = assemble(site.parent, lambda repo: [])
+            page = files["index.html"].decode("utf-8")
             local = {u.split("#")[0].split("?")[0] for u in re.findall(r'(?:src|href|content)="((?!https?:|mailto:|data:|#|\./")[^"\s]+\.\w+)"', page)}
             with self.subTest(site.parent.name):
-                self.assertEqual({u for u in local if "/" in u or u.endswith((".css", ".js"))} - set(files), set())
+                self.assertEqual({u for u in local if "/" in u or u.endswith((".css", ".js", ".html"))} - set(files), set())
+
+
+class Stale(Temporary):
+    def test_only_a_page_that_differs_from_the_one_served_is_stale(self):
+        write(self.tmp, {f"plugins/{repo}/site/index.html": SITE for repo in ("open-chorus", "open-gate", "open-fuzz")})
+        write(self.tmp, {"plugins/open-wah/site/index.html": "no link"})
+        releases = lambda repo: [("0.1.0", RELEASE)]
+        page = assemble(self.tmp / "plugins/open-chorus", releases)["patch-notes.html"]
+        served = {"open-chorus/patch-notes.html": page, "open-gate/patch-notes.html": b"older", "open-fuzz/patch-notes.html": None}
+        self.assertEqual(stale(self.tmp, releases, served.__getitem__), ["open-fuzz", "open-gate"])
+
+
+class Releases(unittest.TestCase):
+    def test_a_long_list_is_read_to_its_end_and_a_missing_repository_has_none(self):
+        pages = {1: [{}] * 100, 2: [{}] * 3}
+        with mock.patch.object(publish_site, "gh_api", lambda path: pages[int(path.rsplit("=", 1)[1])]):
+            self.assertEqual(len(publish_site.releases_in("test/long")), 103)
+        with mock.patch.object(publish_site, "gh_api", lambda path: None):
+            self.assertEqual(publish_site.releases_in("test/missing"), [])
 
 
 class Push(Temporary):
