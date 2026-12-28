@@ -52,7 +52,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).
-- **Release homes stay live:** installed plugins check them for updates. They are never deleted, and archived only at roadmap stage 6 (ADR 0013).
+- **Release homes stay live:** installed plugins check them for updates. They are never deleted, and archived only at roadmap stage 6. The repository of a plugin that was never released can be archived before that, when the owner decides (ADR 0013).
 - **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate, except those never released (ADR 0008). Leave labels to the user unless they name one.
 - **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/` (ADR 0011).
 - **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).
