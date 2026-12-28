@@ -15,6 +15,6 @@ cargo run --release --bin octaver-standalone -- --input-device ""
 - **Everything off is a bit-exact bypass:** `off_is_a_bit_exact_bypass`. The plugin starts on, so the bypass is the On switch.
 - **No latency:** `activate` reports 0 samples. Nothing in the octaver delays the signal.
 - **No NaNs out:** non-finite input is handled and outputs are finite (`nothing_non_finite_comes_out`).
-- **Bass low end:** every octave is voiced for bass; track down to about 25 Hz (the 260 Hz low-pass in front of the tracker is on purpose).
+- **Bass low end:** every octave is voiced for bass; track down to about 25 Hz (the 260 Hz low-pass in the tracker is on purpose).
 - **Saved identities are permanent:** the parameter `#[id]`s (`on`, `sub`, `dry`, `up`, `sub2`) and the CLAP and VST3 IDs in `src/lib.rs` must not change once released.
-- The filters and the fade are `crates/pedal-blocks`, at the root and shared with Open Bass Pedalboard: a change there changes its sound too.
+- The filters, the fade and the note tracker are `crates/pedal-blocks`, at the root and shared with Open Bass Pedalboard: a change there changes its sound too.
