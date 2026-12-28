@@ -32,8 +32,7 @@ Mono or stereo. No latency.
 
 - The synth is **off** when you load it. Turn on **Synth** first.
 - It follows one note at a time.
-- It registers itself as an instrument, so a host may list it with the synths. It needs a track with
-  audio going into it.
+- It's an effect, not an instrument: put it on the bass's own track. It takes no MIDI.
 
 ## Building
 
