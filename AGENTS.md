@@ -6,7 +6,7 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 
 - **Changing a plugin:** `plugins/<repo>/AGENTS.md`. Its rules add to these.
 - **Creating a plugin:** `docs/new-plugin.md`.
-- **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
+- **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`, and one in the bundle's files is the bundle's, in `bundle/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
 - **Writing code, tests, an ADR or other docs:** `docs/coding-standards.md`.
 - **Picking what to do next, or finishing something on the plan:** `docs/roadmap.md`. Its opening line says how to record a finished item.
 - **An unfamiliar word,** such as release home, move or saved identity: `docs/glossary.md`.
@@ -30,6 +30,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, and a `packaging.toml` if it has packages (ADR 0004, ADR 0015).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
+- `bundle/`: the bundle's source, with its own `AGENTS.md` and `docs/adr/`. It's still built and released from `open-plugins-bundle`, so its workflows in `bundle/.github/` don't run here and a change has to be made in both places (ADR 0011).
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
