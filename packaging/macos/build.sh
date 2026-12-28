@@ -39,14 +39,18 @@ format_folder() {
 format_bundle() { case $1 in au) echo "$name.component" ;; auv3) echo "$name AUv3.app" ;; *) echo "$name.$1" ;; esac; }
 xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<< "$1"; }
 
+# The AUv3's subtype if this installer offers it: macos_auv3 = "no" keeps it out.
+auv3=${PLUGIN_AUV3_SUBTYPE:-}
+[[ ${PLUGIN_MACOS_AUV3:-} != no ]] || auv3=
 outline=()
 choices=()
 pkg_refs=()
 for format in vst3 clap au auv3; do
     bundle=$(format_bundle "$format")
+    [[ $format == auv3 && -z $auv3 ]] && continue
     if [[ ! -d $bundled/$bundle ]]; then
-        # Only the Audio Units may be missing, and only from a plugin that has none.
-        [[ $format == au && -z ${PLUGIN_AU_SUBTYPE:-} || $format == auv3 && -z ${PLUGIN_AUV3_SUBTYPE:-} ]] && continue
+        # Only the Audio Unit may be missing, and only from a plugin that has none.
+        [[ $format == au && -z ${PLUGIN_AU_SUBTYPE:-} ]] && continue
         echo "$bundled/$bundle is missing. Run: cargo xtask bundle-universal $PLUGIN_CRATE --release" >&2
         exit 1
     fi
@@ -91,7 +95,7 @@ done
 } > "$build/distribution.xml"
 
 auv3_note=
-[[ -z ${PLUGIN_AUV3_SUBTYPE:-} ]] || auv3_note=' The Audio Unit v3 is an app that goes to /Applications: open it once so macOS lists its extension.'
+[[ -z $auv3 ]] || auv3_note=' The Audio Unit v3 is an app that goes to /Applications: open it once so macOS lists its extension.'
 {
     echo "$PLUGIN_TITLE $version"
     echo

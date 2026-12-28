@@ -14,14 +14,14 @@ script in Inno Setup, while WiX needs an MSI database with a component and GUID 
 MSI would help with Group Policy or Intune rollouts, which a tuner plugin doesn't need. Inno
 Setup's `iscc` installs on the CI runner with `choco install innosetup`.
 
-`installer/windows/build.ps1` reads the bundle name from `bundler.toml` and the version from
-`Cargo.toml`, so renaming the bundle or bumping the version needs no change to the installer.
+The family's `packaging/windows/build.ps1`, in the repository's root, is given the bundle name from
+`bundler.toml` and the version from `Cargo.toml`, so renaming the bundle or bumping the version needs no change to the installer.
 
 ## Consequences
 
 - The installer needs administrator rights, because Common Files is only writable by
   administrators.
-- The `AppId` in `installer/windows/tuner.iss` must never change. Windows uses it to find the
+- The `AppId` in `packaging.toml` must never change. Windows uses it to find the
   installed copy to upgrade or uninstall.
 - If the bundle is renamed (for example from `Tuner` to `Open Guitar Tuner`), installing over an
   older version leaves the old bundle in place next to the new one, and a host may find the

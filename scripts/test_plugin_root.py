@@ -1,8 +1,10 @@
 """Tests for plugin_root.py."""
 
+import tempfile
 import unittest
+from pathlib import Path
 
-from plugin_root import takes_arch, wrapper_codes
+from plugin_root import prepare, takes_arch, wrapper_codes
 
 CMAKE = '''
 add_library(gate_auv2 MODULE)
@@ -42,6 +44,20 @@ class TakesArch(unittest.TestCase):
 
     def test_a_script_without_one_does_not(self):
         self.assertFalse(takes_arch('case $1 in\n        --version) v=$2 ;;\nesac\n# pass --arch aarch64 one day'))
+
+
+class Prepare(unittest.TestCase):
+    def test_a_signed_aax_plugin_comes_along_when_there_is_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, bundled = Path(tmp), Path(tmp) / "bundled"
+            (root / "plugins/open-guitar-tuner").mkdir(parents=True)
+            (bundled / "Tuner.vst3").mkdir(parents=True)
+            (bundled / "Tuner.clap").write_text("clap")
+            folder = prepare("tuner", bundled, root)
+            self.assertEqual(sorted(p.name for p in (folder / "target/bundled").iterdir()), ["Tuner.clap", "Tuner.vst3"])
+            (bundled / "Tuner.aaxplugin").mkdir()
+            prepare("tuner", bundled, root)
+            self.assertTrue((folder / "target/bundled/Tuner.aaxplugin").is_dir())
 
 
 if __name__ == "__main__":

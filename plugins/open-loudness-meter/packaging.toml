@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Loudness Meter"
+summary = "An EBU R128 loudness meter (VST3 and CLAP)"
+description = "Momentary, short-term and integrated loudness, loudness range and true peak after ITU-R BS.1770-4 and EBU R128, with a history graph and auto-gain."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Ldns"
+au_identifier = "com.hamelatoire.loudness"
+windows_app_id = "462AFF7A-1AE6-4BEE-8569-E08F7353D5D1"
+macos_package = "com.hamelatoire.open-loudness-meter"
+linux_package = "open-loudness-meter"

@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Guitar Tuner"
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Tunr"
+au_identifier = "com.hamelatoire.tuner"
+auv3_subtype = "Tun3"
+auv3_identifier = "com.hamelatoire.tuner-auv3"
+windows_app_id = "652CDB2E-79BC-48ED-94C8-6E769144B21C"
+macos_package = "com.hamelatoire.open-guitar-tuner"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "yes"
+
+# The macOS installer has never offered the AUv3: it's only in the zip.
+macos_auv3 = "no"

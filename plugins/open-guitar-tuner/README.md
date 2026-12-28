@@ -49,11 +49,13 @@ build steps, so its required checks pass at once.
 The macOS build also has `Tuner.component`, an Audio Unit for Logic, GarageBand and other hosts
 that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal tuner --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates tuner --out target/installers` after
+`cargo xtask bundle-universal tuner --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS build also has `Tuner AUv3.app`, the same plugin as an AUv3 extension, for hosts that
-load only AUv3. Build it with `./au/build-auv3.sh` after the bundle step; it needs Xcode itself.
+load only AUv3. The script above builds it too, and needs Xcode itself.
 Open the app once so macOS registers the extension (see ADR 0018).
 
 ## Update check
@@ -132,7 +134,8 @@ cargo xtask bundle-universal tuner --release   # macOS
 
 To sign it, `./aax/sign.ps1` or `./aax/sign.sh` runs `wraptool` with the PACE account, the
 plugin's WCGUID and a code-signing certificate. Each script's header lists the environment
-variables it reads. The signed plugin goes to `target/bundled/`.
+variables it reads. The signed plugin goes to `target/bundled/` in this folder. For an installer that
+offers it, copy it to `target/bundled/` at the repository's root before building the installer.
 
 CI builds the AAX only when the repository has the secret `AAX_SDK_URL`, a private download of
 the SDK zip. It signs the AAX and adds it to the release only when the signing secrets are set
@@ -152,15 +155,15 @@ Open Guitar Tuner from Settings > Apps > Installed apps.
 The installer isn't signed, so SmartScreen may warn about it. Choose "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6
-(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then run
-`installer/windows/build.ps1`:
+(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then
+run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle tuner --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates tuner --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-guitar-tuner/`.
 
 ### Installing on macOS with the installer
 
@@ -188,8 +191,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-guitar-tuner
 sudo pkgutil --forget com.hamelatoire.open-guitar-tuner.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-guitar-tuner/`. See
 [ADR 0013](docs/adr/0013-macos-installer-with-pkgbuild.md). The script takes the bundle name from
 `bundler.toml` and the version from `Cargo.toml`.
 

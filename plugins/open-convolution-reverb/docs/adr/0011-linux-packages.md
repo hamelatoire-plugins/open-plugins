@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Linux installers are .deb, .rpm and Arch packages that install system-wide
 
-From a zip, Linux users have to copy the bundles into `~/.vst3` and `~/.clap` by hand. So CI also builds one package per distribution family from the same bundles: `open-convolution-reverb-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-convolution-reverb-<version>-linux-x86_64.rpm` for Fedora, and `open-convolution-reverb-<version>-linux-x86_64.pkg.tar.zst` for Arch. A release carries them next to the zips and the Windows installer. The packages are built by `installer/linux/build.sh`.
+From a zip, Linux users have to copy the bundles into `~/.vst3` and `~/.clap` by hand. So CI also builds one package per distribution family from the same bundles: `open-convolution-reverb-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-convolution-reverb-<version>-linux-x86_64.rpm` for Fedora, and `open-convolution-reverb-<version>-linux-x86_64.pkg.tar.zst` for Arch. A release carries them next to the zips and the Windows installer. The packages are built by the family's `packaging/linux/build.sh`, in the repository's root.
 
 ## Where the files go
 
@@ -53,3 +53,7 @@ Installing a package needs root, as every package manager does. A per-user insta
 - A package has to be built on each distribution family for its library names and versions. A change to the dependency list has to be made in all three formats.
 - Hosts only see the system-wide plugin once the package is installed. A user who also copied the plugin to `~/.vst3` or `~/.clap` has two copies, and hosts may list both.
 - The packages can't be built on Windows or macOS, so the Linux packaging jobs only run on a Linux runner or container.
+
+## ARM64
+
+The shared script (root ADR 0015) also builds the packages for ARM64 Linux: `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`. The package names don't change.

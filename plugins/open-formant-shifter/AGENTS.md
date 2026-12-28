@@ -19,13 +19,13 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/presets`, at the root: user presets as JSON files (ADR 0013). `crates/notes`: note names.
 - `src/pitch.rs`: the McLeod pitch detector from Open Auto Pitch, built only for the tests.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `au/`: the Audio Unit (ADR 0010). `installer/`: the Windows installer (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0014).
 - `site/`: the website, with no download, since there is no release.
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0012) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0014) from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **Real-time safe `process`:** allocate every buffer in `Shifter::new`, and never lock on the audio thread. `processing_never_allocates` and the conformance test check it.
 - **The latency is half a grain, the search radius and the interpolation margin** (ADR 0005). A grain may never read a sample that hasn't arrived; changing where grains start, the search radius or the interpolation means checking that bound. The plugin tells the host whenever Grain size changes, through `latency_changed` in `process`: CLAP allows `set_latency_samples` only in `activate` (`a_latency_change_while_processing_restarts_a_clap_host`).
 - **No shift passes the input through:** `no_shift_passes_the_input_through_after_the_latency` checks it with Correlate on and off; a change to the window, the scheduling or the search must keep it passing.
-- **Saved identities are permanent from the first release:** the parameter `#[id]`s, the `user-preset` persisted field, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifiers (ADR 0012) and the Linux package names (ADR 0014).
+- **Saved identities are permanent from the first release:** the parameter `#[id]`s, the `user-preset` persisted field, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifiers (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0014).
 - **`Plugin::NAME` names the user presets' folder** (ADR 0013), so changing it loses them.

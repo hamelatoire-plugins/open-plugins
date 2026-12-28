@@ -34,6 +34,8 @@ SHAPES = {
     "auv3_subtype": r"[ -~]{4}",
     "auv3_identifier": r"[A-Za-z0-9.-]+",
     "auv3_file_access": r"yes|no",
+    # Optional: "no" keeps an AUv3 out of the macOS installer.
+    "macos_auv3": r"no",
     "windows_app_id": r"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}",
     "macos_package": r"[A-Za-z0-9.-]+",
     "linux_package": r"[a-z0-9-]+",
@@ -64,6 +66,8 @@ def parse(text):
         missing = [k for k in keys if k not in values]
         if missing and (name == "plugin" or len(missing) < len(keys)):
             raise ValueError(f"the {name} has no {' or '.join(missing)}")
+    if "macos_auv3" in values and not ("auv3_subtype" in values and "macos_package" in values):
+        raise ValueError("macos_auv3 is for a plugin with both an AUv3 and a macOS installer")
     if "auv3_subtype" in values:
         if "au_type" not in values:
             raise ValueError("the AUv3 needs an Audio Unit beside it, whose type it has")

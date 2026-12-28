@@ -58,8 +58,10 @@ build steps, so its required checks pass at once.
 The macOS build also has `Open Loudness Meter.component`, an Audio Unit for Logic, GarageBand and other hosts
 that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal loudness --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates loudness --out target/installers` after
+`cargo xtask bundle-universal loudness --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -109,7 +111,8 @@ cargo xtask bundle-universal loudness --release   # macOS
 
 To sign it, `./aax/sign.ps1` or `./aax/sign.sh` runs `wraptool` with the PACE account, the
 plugin's WCGUID and a code-signing certificate. Each script's header lists the environment
-variables it reads. The signed plugin goes to `target/bundled/`.
+variables it reads. The signed plugin goes to `target/bundled/` in this folder. For an installer that
+offers it, copy it to `target/bundled/` at the repository's root before building the installer.
 
 CI builds the AAX only when the repository has the secret `AAX_SDK_URL`, a private download of
 the SDK zip. It signs the AAX and adds it to the release only when the signing secrets are set
@@ -129,15 +132,15 @@ Open Loudness Meter from Settings > Apps > Installed apps.
 The installer isn't signed, so SmartScreen may warn about it. Choose "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6
-(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then run
-`installer/windows/build.ps1`:
+(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then
+run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle loudness --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates loudness --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-loudness-meter/`.
 
 ### Installing on macOS with the installer
 
@@ -165,8 +168,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-loudness-meter
 sudo pkgutil --forget com.hamelatoire.open-loudness-meter.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-loudness-meter/`. See
 [ADR 0013](docs/adr/0013-macos-installer-with-pkgbuild.md). The script takes the bundle name from
 `bundler.toml` and the version from `Cargo.toml`.
 
@@ -187,9 +190,10 @@ manager: `sudo apt remove open-loudness-meter`, `sudo dnf remove open-loudness-m
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates loudness --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0014](docs/adr/0014-linux-packages.md).
 
 ## Tests

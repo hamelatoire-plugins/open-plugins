@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Convolution Reverb"
+summary = "A convolution reverb that loads any WAV impulse response (VST3 and CLAP)"
+description = "A reverb from any WAV impulse response, with zero-latency convolution, Start, Length and Normalize, Low cut and High cut filters, Mix and Output."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Cvrb"
+au_identifier = "com.hamelatoire.convolution-reverb"
+windows_app_id = "FEA60AB2-D040-41C3-B81A-70176EC2E3EF"
+macos_package = "com.hamelatoire.open-convolution-reverb"
+linux_package = "open-convolution-reverb"
