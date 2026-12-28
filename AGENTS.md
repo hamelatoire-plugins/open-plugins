@@ -37,7 +37,8 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
 - **The identity registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, checked by `scripts/identities.py` (ADR 0010). For a new or never released plugin, `scripts/identities.py --record` updates it.
-- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
+- **Which release is each plugin's newest:** `updates.yml` with `scripts/update_files.py`, served as this repository's Pages (ADR 0020).
+- **Websites:** the hub serves them (ADR 0016). `pages.yml` starts its build, which runs `scripts/hub_site.py`, for the sites in `HUB_SITES` in `scripts/publish_site.py`. After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **Packaging scripts:** `packaging/` builds every Audio Unit, installer and Linux package, for the plugins with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015).
 
 ## Rules
@@ -49,7 +50,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).
 - **Release homes stay live:** installed plugins check them for updates. They are never deleted, and archived only at roadmap stage 6 (ADR 0013).
-- **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate (ADR 0008). Leave labels to the user unless they name one.
+- **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate, except those never released (ADR 0008). Leave labels to the user unless they name one.
 - **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/` (ADR 0011).
 - **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).
 - **GPL-3.0-or-later**, and only GPL-compatible dependencies (ADR 0002).
