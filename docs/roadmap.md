@@ -73,8 +73,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - The shared look is agreed: ADR 0018 and `crates/look`. Every window has it now. This work goes further, to what is particular to each plugin.
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
-  - Done: open-compressor, open-multiband-compressor, open-channel-strip and open-gate, all in one window without the two views.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
+  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope), and open-compressor, open-multiband-compressor, open-channel-strip and open-gate, the last four in one window without the two views. open-correlation-meter has no window yet.
 - [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Seven plugins still have both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
   - Done: the seven whose simple view left out only two to four settings, and open-compressor, open-multiband-compressor, open-channel-strip and open-gate.
   - Next, judge the other seven on screen: open-chorus, open-flanger, open-reverb, open-de-esser, open-delay, open-bitcrusher and open-auto-filter. Keep both views only where one window would be crowded.
