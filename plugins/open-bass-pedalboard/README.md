@@ -328,12 +328,15 @@ cargo xtask bundle bass-pedalboard --release
 This writes `target/bundled/OpenBassPedalboard.vst3` and `OpenBassPedalboard.clap`. On Windows, copy them to
 `C:\Program Files\Common Files\VST3` and `C:\Program Files\Common Files\CLAP`, or use the installer.
 
-On macOS, `cargo xtask bundle-universal bass-pedalboard --release` builds the universal bundles. Run
-`./au/build.sh` after it to make the Audio Unit `OpenBassPedalboard.component`, and `./au/build-auv3.sh` (needs
-Xcode) to make the AUv3 host app `OpenBassPedalboard AUv3.app`.
+On macOS, `cargo xtask bundle-universal bass-pedalboard --release` builds the universal bundles. After it, run
+`scripts/plugin_installers.py macos --crates bass-pedalboard --out target/installers` from the repository's root. It
+makes the Audio Unit `OpenBassPedalboard.component`, the AUv3 host app `OpenBassPedalboard AUv3.app` (this needs Xcode)
+and the macOS package.
 
-To build the Linux packages, bundle the plugin, then run `./installer/linux/build.sh`. It builds whichever of
-`dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to `target/installer/`. Run `makepkg` as a normal user.
+To build the Linux packages, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates bass-pedalboard --out target/installers` from the repository's
+root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool: `dpkg-deb`, `rpmbuild` or
+`makepkg`, which won't run as root. On ARM64, add `--arch aarch64`.
 
 To run the standalone app:
 

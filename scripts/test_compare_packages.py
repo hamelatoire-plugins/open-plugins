@@ -121,6 +121,14 @@ class Update(unittest.TestCase):
     def test_a_package_left_at_the_old_version_fails(self):
         self.assertEqual(len(self.update({"open-a": "1.0.0"}, {"open-a": "1.0.0"})), 1)
 
+    def test_only_this_plugins_windows_installs_count_but_all_of_them(self):
+        def entry(name, version):
+            return {"DisplayName": f"{name} version {version}", "DisplayVersion": version}
+        entries = {"{1}_is1": entry("Open A", "1.0.1"), "{2}_is1": entry("Open A Plus", "0.3.0"), "{3}_is1": entry("Open A", "1.0.0")}
+        with patch.object(compare_packages, "windows_installed", return_value=entries):
+            self.assertEqual(compare_packages.installed("exe", {"title": "Open A", "windows_app_id": "1"}),
+                             {"{1}_is1": "1.0.1", "{3}_is1": "1.0.0"})
+
     def test_nothing_installed_fails(self):
         self.assertEqual(len(self.update({}, {})), 1)
 

@@ -22,7 +22,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/update-notice`, at the root: the opt-in update notice (ADR 0019, and ADR 0017 at the root). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0020).
 - `src/lib.rs`: parameters and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0014). A new control goes in one view or the other; an advanced-only one also goes in `StripParams::hidden_changes`.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows wizard (`windows/`, ADR 0012), the macOS package (`macos/`, ADR 0015) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0018).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Units (ADR 0013, ADR 0021), the Windows wizard (ADR 0012), the macOS package (ADR 0015) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0018) from (root ADR 0015).
 
 ## Rules the code depends on
 
@@ -30,7 +30,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **No latency:** nothing in the strip delays the audio (the colour stage is antialiased with ADAA rather than oversampled, ADR 0007). Anything that would (lookahead, oversampling) must be reported to the host with `set_latency_samples`.
 - **Clean at 0 % is transparent:** `clean_colour_at_zero_amount_is_bit_for_bit_transparent` and `with_every_section_off_it_passes_audio_bit_for_bit` check it. The character profiles are part of how saved sessions sound: add a new character rather than retune a shipped one.
 - **The curve the editor draws is the one applied:** both use `filter::Coefs` and `Settings::band` (which applies the colour's Q), and `the_drawn_response_is_the_measured_one` checks it.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s (including the EQ bands' `lf`/`lmf`/`hmf`/`hf` prefixes), the `OrderParam` and `Character` variant `#[id]`s, the `advanced_view` persist key (ADR 0014), the `user-preset` persist key (ADR 0017), `CLAP_ID`, `VST3_CLASS_ID`, the AU's and AUv3's manufacturer and subtype codes and the AUv3's bundle identifiers in `au/CMakeLists.txt` (ADR 0013 and 0021), the installer's `AppId` (ADR 0012) and the macOS package identifiers (ADR 0015) and the Linux package names (ADR 0018). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s (including the EQ bands' `lf`/`lmf`/`hmf`/`hf` prefixes), the `OrderParam` and `Character` variant `#[id]`s, the `advanced_view` persist key (ADR 0014), the `user-preset` persist key (ADR 0017), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0013, ADR 0021), the installer's `AppId` (ADR 0012), the macOS package identifier (ADR 0015) and the Linux package name (ADR 0018). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests

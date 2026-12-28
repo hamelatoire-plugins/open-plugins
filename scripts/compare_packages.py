@@ -291,7 +291,10 @@ def installed(form, values):
         ids = [i for i in output("pkgutil", "--pkgs").split() if i.startswith(prefix)]
         return {i: re.search(r"^version: (.*)$", output("pkgutil", "--pkg-info", i), re.M)[1] for i in ids}
     if form == "exe":
-        return {k: v["DisplayVersion"] for k, v in windows_installed().items()}
+        # The other plugins this run installed are there too. The name finds a second copy with another AppId.
+        name = re.compile(re.escape(values["title"]) + r"( version)?( [0-9.]+)?")
+        return {k: v["DisplayVersion"] for k, v in windows_installed().items()
+                if k.startswith(f"{{{values['windows_app_id']}}}") or name.fullmatch(v.get("DisplayName", ""))}
     query = {"deb": ["dpkg-query", "-W", "-f", "${Package} ${Version}\n"], "rpm": ["rpm", "-qa", "--qf", "%{NAME} %{VERSION}\n"],
              "zst": ["pacman", "-Q"]}[form]
     return {name: version for name, version in (line.split() for line in output(*query).splitlines())
