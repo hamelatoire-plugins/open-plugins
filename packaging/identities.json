@@ -293,7 +293,9 @@
     "macos_package_clap": "com.hamelatoire.open-guitar-tuner.clap",
     "macos_package_au": "com.hamelatoire.open-guitar-tuner.au",
     "macos_app_identifier": "com.hamelatoire.open-guitar-tuner.app",
-    "checked_release": "0.5.0"
+    "checked_release": "0.5.0",
+    "linux_package": "open-guitar-tuner",
+    "macos_package_auv3": "com.hamelatoire.open-guitar-tuner.auv3"
   },
   "open-ir-loader": {
     "clap_id": "com.hamelatoire.ir-loader",
@@ -664,6 +666,7 @@
     "macos_package_vst3": "com.hamelatoire.open-wave-editor.vst3",
     "macos_package_clap": "com.hamelatoire.open-wave-editor.clap",
     "macos_package_au": "com.hamelatoire.open-wave-editor.au",
-    "checked_release": "0.1.0"
+    "checked_release": "0.1.0",
+    "linux_package": "open-wave-editor"
   }
 }

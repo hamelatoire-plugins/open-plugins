@@ -152,6 +152,29 @@ To build the package yourself on a Mac, run the same script as for the Audio Uni
 the package to `target/installers/open-wave-editor/`. See
 [ADR 0012](docs/adr/0012-macos-installer-with-pkgbuild.md).
 
+### Installing on Linux with a package
+
+From the next release, each release has a package for each distribution family, on the
+[latest release](https://github.com/hamelatoire-plugins/open-wave-editor/releases/latest):
+
+- Debian and Ubuntu: `open-wave-editor-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
+- Fedora: `open-wave-editor-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
+- Arch: `open-wave-editor-<version>-linux-x86_64.pkg.tar.zst`, with `sudo pacman -U ./<file>`
+
+ARM64 has the same three, named `arm64` or `aarch64`. The plugins go to
+`/usr/lib/vst3/OpenWaveEditor.vst3` and `/usr/lib/clap/OpenWaveEditor.clap`, where hosts look by default.
+Installing needs root. Remove the plugin with the same package manager:
+`sudo apt remove open-wave-editor`, `sudo dnf remove open-wave-editor` or `sudo pacman -R open-wave-editor`.
+
+Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
+may list the plugin twice if the package is installed too.
+
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates wave-editor --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
+[ADR 0016](docs/adr/0016-linux-packages.md).
+
 ## Tests
 
 ```sh

@@ -133,9 +133,15 @@ def windows(info, folder, env, out):
         collect(folder / "target/installer", "*-windows-setup.exe", out)
 
 
+def bash():
+    """The bash on the PATH. Windows looks for a bare `bash` in its system folder first, where it is
+    the Windows Subsystem for Linux, not the Git Bash that the workflow runs in."""
+    return shutil.which("bash") or "bash"
+
+
 def app(info, folder, env, out):
     if info["app"]:
-        run(["bash", "installer/app/package.sh"], cwd=folder, env=env)
+        run([bash(), "installer/app/package.sh"], cwd=folder, env=env)
         collect(folder / "target/app", "*-app-*", out)
 
 
