@@ -3,7 +3,7 @@ use crate::dynamics::FLOOR_DB;
 use crate::presets::{current, KEPT, PRESETS};
 use crate::{CompressorParams, DetectionParam, OpenCompressor, Shared, GRAPH_LENGTH};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, turn_with_keys, Knob, Theme, BLUE};
+use look::{choice, level_meter, panel, set, title, turn_with_keys, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -375,43 +375,14 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     let bars = Rect::from_min_max(rect.min + Vec2::new(12.0, 34.0), rect.max - Vec2::new(12.0, 30.0));
     let column = bars.width() / 3.0;
-    let y_of_level = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
-
-    let level_meter = |index: usize, title: &str, values: &[f32; 2]| {
-        let area = Rect::from_min_size(Pos2::new(bars.left() + column * index as f32, bars.top()), Vec2::new(column, bars.height()));
-        let width = (column - 22.0) / channels as f32;
-        for (c, &db) in values[..channels].iter().enumerate() {
-            let left = area.left() + 6.0 + c as f32 * (width + 4.0);
-            let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, THEME.graph);
-            let fill = Rect::from_min_max(Pos2::new(bar.left(), y_of_level(db)), bar.max);
-            let color = THEME.level_color(db);
-            painter.rect_filled(fill, 2.0, color);
-        }
-        let y0 = y_of_level(0.0);
-        painter.line_segment([Pos2::new(area.left() + 4.0, y0), Pos2::new(area.right() - 12.0, y0)], Stroke::new(1.0, THEME.label));
-        painter.text(
-            Pos2::new(area.center().x - 6.0, rect.top() + 12.0),
-            Align2::CENTER_TOP,
-            title,
-            FontId::proportional(12.0),
-            THEME.label,
-        );
-        let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
-        let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(
-            Pos2::new(area.center().x - 6.0, rect.bottom() - 10.0),
-            Align2::CENTER_BOTTOM,
-            text,
-            FontId::proportional(12.0),
-            THEME.text,
-        );
-    };
-    level_meter(0, "IN", &meters.input);
-    level_meter(2, "OUT", &meters.output);
+    let column_at = |index: f32| Rect::from_min_size(Pos2::new(bars.left() + column * index, bars.top()), Vec2::new(column, bars.height()));
+    // A little narrower than its column, to stand clear of the gain reduction's marks.
+    let level_area = |index: f32| column_at(index).with_max_x(column_at(index).right() - 6.0);
+    level_meter(&painter, &THEME, level_area(0.0), METER_MIN..=METER_MAX, "IN", &meters.input[..channels]);
+    level_meter(&painter, &THEME, level_area(2.0), METER_MIN..=METER_MAX, "OUT", &meters.output[..channels]);
 
     // Gain reduction, from the top down.
-    let area = Rect::from_min_size(Pos2::new(bars.left() + column, bars.top()), Vec2::new(column, bars.height()));
+    let area = column_at(1.0);
     let bar = Rect::from_center_size(area.center(), Vec2::new(column - 26.0, area.height()));
     painter.rect_filled(bar, 2.0, THEME.graph);
     let depth = (-meters.reduction).clamp(0.0, REDUCTION_RANGE) / REDUCTION_RANGE * bar.height();
@@ -420,9 +391,9 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
         let y = bar.top() + db / REDUCTION_RANGE * bar.height();
         painter.line_segment([Pos2::new(bar.left() - 4.0, y), Pos2::new(bar.left(), y)], Stroke::new(1.0, THEME.dim));
     }
-    painter.text(Pos2::new(area.center().x, rect.top() + 12.0), Align2::CENTER_TOP, "GR", FontId::proportional(12.0), THEME.label);
+    painter.text(area.center_top() - Vec2::new(0.0, 20.0), Align2::CENTER_TOP, "GR", FontId::proportional(12.0), THEME.label);
     let text = if meters.reduction > -0.05 { "0.0".to_owned() } else { format!("{:.1}", meters.reduction) };
-    painter.text(Pos2::new(area.center().x, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), THEME.negative);
+    painter.text(area.center_bottom() + Vec2::new(0.0, 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.negative);
 }
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams, advanced: bool) {
