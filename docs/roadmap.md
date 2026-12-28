@@ -2,22 +2,34 @@
 
 The plan for bringing every `open-*` plugin into this repository. The ADRs say why; this says what's left and in what order. The pull request that does an item deletes it and adds it to its stage's "Done" line; anything worth knowing about it goes in an ADR or a test. The [project board](https://github.com/orgs/hamelatoire-plugins/projects/1) has a card for each open item: update it with every change here (`AGENTS.md`).
 
+## What comes first
+
+Reviewed on 28 December 2026. Every plugin is here, and all 77 are linted and tested by the same rules. What's left is mostly releasing:
+
+1. **Open De-Esser, released with the new update check** (stage 6), then checked. All 36 released plugins have changes waiting that no user has, and the other 35 wait for this (ADR 0020).
+2. **The other 35 released plugins,** in batches, each heard first where its sound changed.
+3. **The bundle and the hub's bot read the new address** (stage 6), which lets new plugins be released without a release home.
+4. **The first new plugin** (stage 1). Open Rotary Speaker is closest.
+
 ## 0. Before the first plugin
 
-Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`; the release App, on every release home with a release and on the hub (ADR 0013).
+Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`; the release App, on every release home with a release and on the hub (ADR 0013). Dropped: release homes for the nine plugins with no repository. New plugins are released here only, once the bundle reads the new address (ADR 0020), and the hub serves their sites (ADR 0016).
 
-- [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, and bundle 0.3.11 includes it (26 December 2026), but its release home still has its workflows and `dependabot.yml` (ADR 0013). It's ready for `scripts/retire_home.py open-de-esser --apply`.
-- [ ] Release homes for the plugins with no repository, before their first release: open-amp-drive, open-octaver, open-correlation-meter, open-convolution-reverb, open-tap-tempo-midi-clock, open-tape-stop, open-metronome and open-bass-di-preamp have no repository yet (ADR 0013).
+- [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, and bundle 0.3.11 includes it (26 December 2026). What's left is retiring its release home (stage 5).
 
 ## 1. Empty and one-commit repositories
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
-Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open-metronome and open-bass-di-preamp (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah. Built here: open-formant-shifter's formant control and harmoniser. Settled while unreleased: the bundle names of open-bass-synth and open-bass-overdrive, the VST3 IDs of open-cabinet-simulator, open-arpeggiator, open-vocoder and open-ab-comparator, and the copied AU codes of open-midi-humanizer and open-convolution-reverb.
+Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open-metronome, open-bass-di-preamp and open-low-end-tools (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah. Built here: open-formant-shifter's formant control and harmoniser. Settled while unreleased: the bundle names of open-bass-synth and open-bass-overdrive, the VST3 IDs of open-cabinet-simulator, open-arpeggiator, open-vocoder and open-ab-comparator, and the copied AU codes of open-midi-humanizer and open-convolution-reverb.
 
-- [ ] open-convolution-reverb needs a download section with a `download.js` on its site, in time for its first release. It can't come before its release home exists (stage 0), since the links go there.
-- [ ] open-formant-shifter needs a listening check on a real bass and a voice before its first release, which makes its parameters permanent (its ADR 0015). Its site needs a download section with a `download.js` then.
-- [ ] First real release of one of them through the mirror, checked: the update check's `latest.json`, the site's download button, the bundle's next daily run.
+- [ ] Finish the nine plugins that don't do their job yet: open-looper, open-granular-delay, open-vocoder, open-shimmer-reverb and open-spring-reverb pass the sound through, open-arpeggiator sends no notes, open-tap-tempo-midi-clock sends no clock, open-correlation-meter shows no reading, and open-drum-synth has only a kick.
+- [ ] Smaller gaps: open-midi-humanizer's timing and note length, open-trance-gate's patterns and slicer, what A and B hold in open-ab-comparator, open-phase-alignment's automatic search, open-amp-drive's 2x oversampling, and open-convolution-reverb's reverb controls.
+- [ ] A window, then screenshots, for the 35 unreleased plugins without one: all but open-bass-di-preamp, open-convolution-reverb, open-formant-shifter, open-low-end-tools, open-metronome and open-rotary-speaker.
+- [ ] A website for the 21 unreleased plugins without one: the nine that don't do their job yet, and open-ab-comparator, open-amp-drive, open-bass-di-preamp, open-dynamic-eq, open-low-end-tools, open-metronome, open-midi-humanizer, open-octaver, open-phase-alignment, open-sidechain-ducker, open-stutter and open-tape-stop. open-convolution-reverb's is written but not in `HUB_SITES`.
+- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (none of the 41 has it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site.
+- [ ] Listening checks already due: open-rotary-speaker with a real bass (the checklist is in pull request 150), open-formant-shifter with a real bass and a voice (its ADR 0015), and open-low-end-tools (pull request 142).
+- [ ] First release of one of them, published here only (ADR 0020, step 7), checked: `latest.json`, the site's download button, the bundle's next daily run.
 
 ## 2. Released plugins with no copied code
 
@@ -35,14 +47,14 @@ Done: `crates/nam` (open-nam-player, open-bass-pedalboard), `crates/pitch-detect
 
 ## 5. After the move
 
-Done: `identities_are_unique`, with the identity registry, now `packaging/identities.json` (ADR 0010); the family rules from the bundle, in `docs/new-plugin.md` where they weren't here already (ADR 0011); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; all 74 plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 74 plugins, with block size as a rule and one exception, open-ab-comparator's (ADR 0014); `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006); one set of Audio Unit, installer and Linux package scripts, in `packaging/`, for the 40 plugins with packages (ADR 0015); Linux packages for Open Guitar Tuner and Open Wave Editor, and the tuner's AUv3 in its macOS installer; installers without a release, on demand (ADR 0009); a patch notes page on every released plugin's website, made from its releases (ADR 0021); the bundle's source and history in `bundle/`, not yet released from here (ADR 0011).
+Done: `identities_are_unique`, with the identity registry, now `packaging/identities.json` (ADR 0010); the family rules from the bundle, in `docs/new-plugin.md` where they weren't here already (ADR 0011); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; all 77 plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 77 plugins, with block size as a rule and one exception, open-ab-comparator's (ADR 0014); `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006); one set of Audio Unit, installer and Linux package scripts, in `packaging/`, for the 41 plugins with packages (ADR 0015); Linux packages for Open Guitar Tuner and Open Wave Editor, and the tuner's AUv3 in its macOS installer; installers without a release, on demand (ADR 0009); a patch notes page on every released plugin's website, made from its releases (ADR 0021); the bundle's source and history in `bundle/`, not yet released from here (ADR 0011).
 
 - [ ] Now that the packaging scripts are shared, as ADR 0015 settled: no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
 - [ ] Try Open Pitch Shifter's MIDI in Logic, and the main-thread patch on an AUv2 without an AUv3 (ADR 0015).
 - [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
-- [ ] Switch the bundle over: bring `bundle/` up to date with `open-plugins-bundle`, turn that repository's workflows off, then run its daily release and release bot here and publish to it (ADR 0011).
-- [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready: on 28 December 2026, open-de-esser and open-gate. None is retired yet. Before open-pad-sampler's turn, the hub's page needs its own copy of the screenshot it shows from that `main`. Then the `update-nice-plug` workflow goes too.
+- [ ] Switch the bundle over: check that `bundle/` still matches `open-plugins-bundle`, as it did on 28 December 2026, turn that repository's workflows off, then run its daily release and release bot here and publish to it (ADR 0011).
+- [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. None is retired yet. It refuses open-de-esser and open-gate, the two released from here, because the commit that removed `dependabot.yml` from their `main` on 28 December 2026 isn't in what moved here. First, make it accept a difference that only removes that file. The owner then runs it with `--apply`. Before open-pad-sampler's turn, the hub's page needs its own copy of the screenshot it shows from that `main`. Then the `update-nice-plug` workflow goes too.
 
 ## 6. Archiving the release homes
 
@@ -50,7 +62,7 @@ The goal: this repository is the only one with code, and the release homes are a
 
 Done: every live website served from the hub at the same addresses (ADR 0016).
 
-- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is built. Next: the owner turns on this repository's Pages, source "GitHub Actions", and the served files are checked. Then its step 2, the new update check.
+- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Next: its step 2, the new update check, under way. Open De-Esser is released with it first, and checked before any other.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
 - [ ] Archive each release home, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
 
@@ -79,6 +91,19 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Done: the seven whose simple view left out only two to four settings.
   - Next, judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
+
+- [ ] Sound improvements from Open Bass Pedalboard that ten plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.
+  - open-pitch-shifter: pitch shifting that follows the note (the pedalboard's ADR 0057).
+  - open-nam-player: clean lows beside the model, and the dBu readout (0047).
+  - open-pitch-to-midi: the guard against octave errors on weak low notes, and the finer tuning fit (0034, 0049).
+  - open-tremolo: the optical shape, and steady lows (0044).
+  - open-phaser: the JFET character (0033).
+  - open-reverb: a tail that rings out when bypassed (0062).
+  - open-saturator: clean lows below a crossover.
+  - open-multiband-compressor: the two-stage release, whose code is there but unused (0056).
+  - open-vibrato: the bucket-brigade tone (0041).
+  - open-stereo-expander: mono lows for a sound that is already stereo (0064).
+- [ ] An AUv3 for the 23 released plugins without one (ADR 0015). Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
 
 ## New plugins
 
