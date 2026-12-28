@@ -13,6 +13,7 @@ Runs on Python 3.10, so without tomllib.
 
     scripts/affected.py --base <rev>        # files changed between <rev> and HEAD
     scripts/affected.py --all               # everything (the weekly run, the build:all label)
+    scripts/affected.py --plugins "open-limiter open-gate"   # those plugins, for installers to try
 
 Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins`,
 `test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`) and `mac`: whether a pull
@@ -282,6 +283,26 @@ def needs_mac(changed):
                for path in changed)
 
 
+def named(packages, text):
+    """The packages of the plugins named in `text`, by repository or crate, to make installers of.
+
+    Raises ValueError for a name that isn't a plugin, or a plugin that has no installers.
+    """
+    plugins = {}
+    for name, (directory, _) in packages.items():
+        if directory.startswith("plugins/") and directory.count("/") == 1:
+            plugins[name] = plugins[directory.split("/")[1]] = name
+    words = text.replace(",", " ").split()
+    if not words:
+        raise ValueError("no plugin named")
+    if unknown := [w for w in words if w not in plugins]:
+        raise ValueError(f"no such plugin: {', '.join(unknown)}")
+    names = {plugins[w] for w in words}
+    if without := sorted(n for n in names if not packaged_here(packages[n][0])):
+        raise ValueError(f"no packaging.toml, so no installers: {', '.join(without)}")
+    return names
+
+
 def split(packages, names):
     plugins = sorted(n for n in names if packages[n][0].startswith("plugins/"))
     crates = sorted(n for n in names if packages[n][0].startswith("crates/"))
@@ -293,6 +314,7 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--base", help="the revision to compare HEAD with")
     group.add_argument("--all", action="store_true", help="treat every package as affected")
+    group.add_argument("--plugins", help="only these plugins, by repository or crate")
     parser.add_argument("--github-output", action="store_true", help="write the step outputs to $GITHUB_OUTPUT")
     args = parser.parse_args(argv)
 
@@ -304,6 +326,11 @@ def main(argv=None):
     if args.all:
         everything, names = True, fold(packages, set(packages))
         changed = []
+    elif args.plugins is not None:
+        try:
+            everything, names, changed = False, named(packages, args.plugins), []
+        except ValueError as error:
+            sys.exit(f"::error::{error}")
     else:
         changed = subprocess.run(["git", "diff", "--name-only", args.base, "HEAD"],
                                  check=True, capture_output=True, text=True).stdout.split()
