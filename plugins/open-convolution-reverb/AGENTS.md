@@ -20,7 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/filters.rs`: Low cut and High cut. `src/lib.rs`: parameters, the saved file path (ADR 0005), the engine swap and crossfade, and `process`. `src/editor.rs`: the window and the file dialog.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
 - `installer/`: the Windows installer (`windows/`, ADR 0008), the macOS package (`macos/`, ADR 0010) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0011).
-- `site/`: the website, with no download and no screenshot, since there is no release and no picture of this plugin's own editor yet.
+- `site/`: the website, with no download, since there is no release yet. Its screenshot is the README's, `docs/screenshots/plugin.png`.
 
 ## Rules the code depends on
 
