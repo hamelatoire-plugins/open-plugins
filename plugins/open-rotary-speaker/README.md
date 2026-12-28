@@ -1,31 +1,66 @@
 # Open Rotary Speaker
 
-A rotary speaker (a Leslie-style cabinet) for bass in VST3 and CLAP formats, written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui. **This is the skeleton:** the engine and
-its tests build and run, the window has the basic controls, and the design is in
-[`docs/adr/0001-rotary-speaker-design.md`](docs/adr/0001-rotary-speaker-design.md).
+A rotary speaker for bass, in VST3 and CLAP formats, written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-- **Speed**: Stop, Slow (0.8 Hz) or Fast (6.5 Hz). The horn and the bass rotor ramp to a new speed with
-  inertia, so the change is heard as the rotor spinning up or slowing down.
-- **Horn**: the highs swing in level and pitch (Doppler), the two sides of the cabinet opposite each other.
-- **Bass rotor**: a gentle swing of the lows, 15% by default.
-- **Crossover**: where the bass rotor hands over to the horn, 120 to 800 Hz, 250 Hz by default. The lows
-  below it are never delayed.
-- **Mix** and **Output**.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+
+## What it does
+
+A crossover sends the highs to a spinning horn and the lows to a bass rotor. The horn swings in
+level and pitch, and the rotor swings the lows gently in level. In stereo, the two sides swing
+opposite each other. The lows never go through the horn's delay, so the low end stays solid.
+
+Mono or stereo. No latency. The window has every control and a picture of the horn turning, and it
+can be resized.
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Speed** | Stop, Slow or Fast | Slow | The horn turns 0.8 times a second on Slow and 6.5 on Fast. The bass rotor turns at 70% of that |
+| **Horn** | 0 to 100% | 60% | How far the horn swings |
+| **Bass rotor** | 0 to 100% | 15% | How far the lows swing |
+| **Crossover** | 120 to 800 Hz | 250 Hz | Where the bass rotor hands over to the horn |
+| **Mix** | 0 to 100% | 100% | The effect against the dry sound |
+| **Output** | −24 to +12 dB | 0 dB | The output level |
+
+## Good to know
+
+- A change of speed takes a few seconds, as the rotors spin up or slow down. The bass rotor is the
+  slower one.
 
 ## Building
 
+From the root of the repository:
+
 ```sh
-cargo test --lib                              # the engine and parameter tests
-cargo xtask bundle rotary --release           # target/bundled/OpenRotarySpeaker.vst3 and .clap
-cargo run --release --bin rotary-standalone -- --input-device ""
+cargo xtask bundle -p rotary --release
 ```
 
-Check changes to the window in a host or the standalone, and listen on a real bass: the tests check
-levels, the swing and stability, not how it sounds.
+This writes `target/bundled/OpenRotarySpeaker.vst3` and `OpenRotarySpeaker.clap`. There's also a
+standalone app:
 
-Decisions are recorded in [`docs/adr/`](docs/adr). An ADR marked `proposed` isn't built on `main` yet.
+```sh
+cargo run -p rotary --release --bin rotary-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+## Tests
+
+```sh
+cargo test -p rotary --lib
+```
+
+The design, and what's still planned, is in
+[`docs/adr/0001-rotary-speaker-design.md`](docs/adr/0001-rotary-speaker-design.md).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 
-GPL-3.0-or-later. See [COPYING](COPYING).
+GPL-3.0-or-later; see [`COPYING`](COPYING).
