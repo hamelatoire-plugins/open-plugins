@@ -16,7 +16,8 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `src/dsp/`: the processing, free of nice-plug's plugin API.
   - `engine.rs`: the chain, the module fades, the dry delay and the latency (ADR 0003).
-  - `wobble.rs` (ADR 0005), `saturate.rs` (ADR 0008), `wear.rs` (ADR 0018), `degrade.rs` (ADR 0007), `noise.rs` (ADR 0006), `tone.rs` and `space.rs` (ADR 0009): one module each.
+  - `wobble.rs` (ADR 0005), `saturate.rs` (ADR 0008), `wear.rs` (ADR 0018), `degrade.rs` (ADR 0007), `noise.rs` (ADR 0006, ADR 0020; `record.rs` is its record), `tone.rs` and `space.rs` (ADR 0009): one module each.
+  - `movement.rs`: the random movement behind the Drift knobs of Saturate, Degrade, Noise, Tone and Space (ADR 0019). How far it moves each setting is in the `drifted` function of the module's settings.
   - `delay.rs` (Open Chorus's Hermite delay line, plus a whole-sample delay), `oversampling.rs` (Open Saturator's), `filters.rs` (state-variable cuts and the tilt).
   - Degrade's quantizer and the noise source are `crates/crusher`, at the root, shared with Open Bitcrusher (ADR 0007).
 - `src/lib.rs`: parameters, the macro scaling (ADR 0004), the latency report and what the editor reads. `src/presets.rs`: the factory presets (ADR 0010). `crates/presets`: user presets, shared by the family (ADR 0016). `src/editor.rs`: the window. `src/tests.rs`: tests across the whole chain and the parameters.
@@ -31,5 +32,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **No NaNs or denormals out:** non-finite input is treated as silence and filter, delay and room states are flushed (`no_nans_or_denormals_even_at_the_extremes`, `non_finite_input_is_treated_as_silence`).
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0014), the installer's `AppId` (ADR 0013), the macOS package identifier (ADR 0015) and the Linux package name (ADR 0017). Presets refer to parameters by ID too.
 - **The wear is off by default, and random from fixed seeds:** projects and presets from before it have no wear, and the same settings give the same wear after every reset (`the_wear_is_off_by_default_and_in_every_preset_from_before_it`, `the_same_settings_give_the_same_wear_after_a_reset`).
+- **The drifts are zero by default, and zero changes nothing:** projects and presets from before them load without any, and a drift never takes a setting past its knob's range (`the_drifts_are_zero_by_default_and_in_every_preset_from_before_them`, `a_drift_of_zero_changes_no_setting`, `the_drift_moves_each_setting_by_a_bounded_amount`).
+- **The original noise stays as it was:** the kinds and knobs that came after it are off by default, and are skipped then (`the_original_noise_is_what_it_was_before_the_kinds`). A new kind goes at the end of `NoiseKindParam` (ADR 0020).
 - **User presets stay off the audio thread:** all preset file access is in the editor (ADR 0016). Loading goes through `GuiContext` and leaves `presets::KEPT` alone, like the factory presets.
 - **Generic names only:** module, preset and parameter names describe the sound (Cassette, Old Radio), never a product or brand.

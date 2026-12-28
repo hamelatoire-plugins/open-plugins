@@ -112,7 +112,7 @@ impl TapeTransport {
         }
 
         self.advance_phase(settings);
-        let shape = (1.0 - self.phase).max(0.0).powf(1.0 + 2.0 * settings.curve as f64);
+        let shape = 1.0 - self.phase.powf(1.0 + 2.0 * settings.curve as f64);
         let lag = self.head as f64 - self.read;
         let spinning = !settings.stopped;
         // While spinning up, the read head is pulled back to the live sample, so the tape
@@ -277,5 +277,17 @@ mod tests {
         input[200] = f32::INFINITY;
         let out = run(&mut transport, &settings, &input);
         assert!(out.iter().all(|s| s.is_finite()));
+    }
+
+    #[test]
+    fn a_higher_curve_holds_the_speed_up_for_longer() {
+        let half_way = |curve: f32| {
+            let mut transport = TapeTransport::new(SR);
+            let settings = Settings { stopped: true, stop_s: 1.0, curve, ..Settings::default() };
+            run(&mut transport, &settings, &sine(110.0, (SR * 0.5) as usize));
+            transport.speed()
+        };
+        assert!((half_way(0.0) - 0.5).abs() < 0.001, "0 is an even brake: {}", half_way(0.0));
+        assert!(half_way(0.5) > 0.7 && half_way(1.0) > 0.85, "{} and {}", half_way(0.5), half_way(1.0));
     }
 }

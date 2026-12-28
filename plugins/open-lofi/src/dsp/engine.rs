@@ -9,6 +9,7 @@
 
 use super::degrade::{Degrade, DegradeSettings};
 use super::delay::FixedDelay;
+use super::movement::Wander;
 use super::noise::{NoiseSettings, NoiseSource};
 use super::oversampling::{Factor, Oversampler};
 use super::saturate::{Saturate, SaturateSettings};
@@ -22,6 +23,18 @@ pub const MAX_CHANNELS: usize = 2;
 pub const MODULES: usize = 7;
 /// How long switching a module on or off takes.
 pub const FADE_SECONDS: f32 = 0.01;
+
+/// The seed of each value the Drift knobs move, and how many new places it picks a second. Slower
+/// than the wear, and all different, so no two modules move together.
+const SATURATE_WANDER: [(u32, f64); 1] = [(0x3c6e_f372, 0.7)];
+/// The bits and the rate.
+const DEGRADE_WANDER: [(u32, f64); 2] = [(0xa54f_f53a, 0.8), (0x510e_527f, 0.5)];
+/// The density, the hiss and the hum.
+const NOISE_WANDER: [(u32, f64); 3] = [(0x9b05_688c, 1.1), (0x1f83_d9ab, 0.6), (0x5be0_cd19, 0.4)];
+/// The low and the high cut.
+const TONE_WANDER: [(u32, f64); 2] = [(0xcbbb_9d5d, 0.35), (0x629a_292a, 0.45)];
+/// The room's size and its tone.
+const SPACE_WANDER: [(u32, f64); 2] = [(0x9159_015a, 0.3), (0x152f_ecd8, 0.4)];
 
 /// The modules, in the order the signal meets them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,6 +113,11 @@ pub struct Engine {
     space: Space,
     dry: [FixedDelay; MAX_CHANNELS],
     fades: [Fade; MODULES],
+    saturate_wander: Wander<1>,
+    degrade_wander: Wander<2>,
+    noise_wander: Wander<3>,
+    tone_wander: Wander<2>,
+    space_wander: Wander<2>,
 }
 
 impl Engine {
@@ -118,6 +136,11 @@ impl Engine {
             space: Space::new(sample_rate),
             dry: std::array::from_fn(|_| FixedDelay::new(most)),
             fades: [Fade { value: 0.0, step }; MODULES],
+            saturate_wander: Wander::new(SATURATE_WANDER, sample_rate),
+            degrade_wander: Wander::new(DEGRADE_WANDER, sample_rate),
+            noise_wander: Wander::new(NOISE_WANDER, sample_rate),
+            tone_wander: Wander::new(TONE_WANDER, sample_rate),
+            space_wander: Wander::new(SPACE_WANDER, sample_rate),
         };
         engine.set_oversampling(factor);
         engine
@@ -154,9 +177,14 @@ impl Engine {
         }
         self.wear.reset(settings.wear.linked);
         self.degrade.reset();
-        self.noise.reset();
+        self.noise.reset(settings.noise.kind);
         self.tone.reset();
         self.space.reset();
+        self.saturate_wander.reset();
+        self.degrade_wander.reset();
+        self.noise_wander.reset();
+        self.tone_wander.reset();
+        self.space_wander.reset();
         let amounts = settings.amounts();
         for (i, fade) in self.fades.iter_mut().enumerate() {
             fade.value = if settings.enabled[i] && amounts[i] > 0.0 { 1.0 } else { 0.0 };
@@ -178,9 +206,29 @@ impl Engine {
         self.wear.loss_db()
     }
 
-    /// The gain the noise follower gives the noise now.
-    pub fn noise_follow_gain(&self) -> f32 {
-        self.noise.follow_gain()
+    /// Where the drift has Saturate's drive, for `SaturateSettings::drifted`.
+    pub fn saturate_wander(&self) -> [f32; 1] {
+        self.saturate_wander.values()
+    }
+
+    /// Where the drift has Degrade's settings, for `DegradeSettings::drifted`.
+    pub fn degrade_wander(&self) -> [f32; 2] {
+        self.degrade_wander.values()
+    }
+
+    /// Where the drift has Tone's settings, for `ToneSettings::drifted`.
+    pub fn tone_wander(&self) -> [f32; 2] {
+        self.tone_wander.values()
+    }
+
+    /// Where the drift has Space's settings, for `SpaceSettings::drifted`.
+    pub fn space_wander(&self) -> [f32; 2] {
+        self.space_wander.values()
+    }
+
+    /// The gain the input's level gives the noise now, through follow and duck.
+    pub fn noise_input_gain(&self) -> f32 {
+        self.noise.input_gain()
     }
 
     /// Processes one frame: `input` and `output` have one sample per channel, one or two.
@@ -218,7 +266,7 @@ impl Engine {
         }
         if w[1] > 0.0 {
             a = x;
-            self.saturate.process(&s.saturate, &mut a[..n]);
+            self.saturate.process(&s.saturate.drifted(self.saturate_wander.step()), &mut a[..n]);
             for c in 0..n {
                 x[c] = b[c] + w[1] * (a[c] - b[c]);
             }
@@ -231,7 +279,7 @@ impl Engine {
         for c in 0..n {
             dry[c] = self.dry[c].process(clean[c]);
         }
-        self.noise.track(&dry[..n], s.noise.follow);
+        self.noise.track(&dry[..n], s.noise.follow, s.noise.duck);
 
         if w[2] > 0.0 {
             a = x;
@@ -241,12 +289,12 @@ impl Engine {
 
         if w[3] > 0.0 {
             a = x;
-            self.degrade.process(&s.degrade, &mut a[..n]);
+            self.degrade.process(&s.degrade.drifted(self.degrade_wander.step()), &mut a[..n]);
             mix_into(&mut x[..n], &a[..n], w[3]);
         }
 
         if w[4] > 0.0 {
-            self.noise.next(&s.noise, w[4], &mut a[..n]);
+            self.noise.next(&s.noise.drifted(self.noise_wander.step()), w[4], &mut a[..n]);
             for c in 0..n {
                 x[c] += a[c];
             }
@@ -254,13 +302,14 @@ impl Engine {
 
         if w[5] > 0.0 {
             a = x;
-            self.tone.process(&s.tone, &mut a[..n]);
+            self.tone.process(&s.tone.drifted(self.tone_wander.step()), &mut a[..n]);
             mix_into(&mut x[..n], &a[..n], w[5]);
         }
 
         if w[6] > 0.0 {
-            self.space.process(&s.space, &x[..n], &mut a[..n]);
-            let level = w[6] * s.space.amount.clamp(0.0, 1.0);
+            let space = s.space.drifted(self.space_wander.step());
+            self.space.process(&space, &x[..n], &mut a[..n]);
+            let level = w[6] * space.amount.clamp(0.0, 1.0);
             for c in 0..n {
                 x[c] += level * a[c];
             }

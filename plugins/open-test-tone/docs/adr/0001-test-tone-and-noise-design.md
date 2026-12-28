@@ -23,7 +23,7 @@ repositories) with one generator, four sources and two modes.
   generator is summed with the input, for a tone or a noise bed on top of a bass).
 - **Level** in dB below full scale, default -18 dB, so a default run is not loud.
 - **On/off** with a bit-exact bypass when off: the buffer is not touched, as in the pedalboard
-  (ADR 0003 there).
+  (ADR 0003 there). Switching fades over 10 ms.
 
 ## Consequences
 

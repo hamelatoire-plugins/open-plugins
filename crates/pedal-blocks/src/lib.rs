@@ -1,10 +1,11 @@
-//! The small building blocks the pedals share: filters, a delay line, a bypass fade and the tail
-//! that rings on after it. Used by Open Bass Pedalboard and the plugins that began as its pedals:
-//! Open Amp Drive, Open Octaver and Open Cabinet Simulator. ADR numbers in this crate are Open
-//! Bass Pedalboard's.
+//! The small building blocks the pedals share: filters, a delay line, anti-aliased clipping, a note
+//! tracker, a bypass fade and the tail that rings on after it. Used by Open Bass Pedalboard, the
+//! plugins that began as its pedals (Open Amp Drive, Open Octaver and Open Cabinet Simulator), Open
+//! Low-End Tools and `crates/di-preamp`. ADR numbers in this crate are Open Bass Pedalboard's.
 //!
 //! Nothing here allocates after construction.
 
+use std::f32::consts::LN_2;
 use std::f64::consts::PI;
 
 /// Flushes values too small to matter, so filters never run on denormals.
@@ -336,6 +337,140 @@ impl Fade {
     }
 }
 
+/// The gain into a drive pedal's clipper for a Drive setting from 0 to 1: 1 to 60 times.
+pub fn drive_gain(drive: f32) -> f32 {
+    60f32.powf(drive)
+}
+
+/// Below this change in input between two samples, the antiderivative's slope is undefined, so
+/// the clipper is evaluated at the midpoint instead.
+const ADAA_EPS: f32 = 1e-3;
+
+/// `ln(cosh(v))`, computed without overflow: `|v| + ln(1 + e^(-2|v|)) - ln 2`.
+#[inline]
+pub fn ln_cosh(v: f32) -> f32 {
+    let a = v.abs();
+    a + (-2.0 * a).exp().ln_1p() - LN_2
+}
+
+/// First-order antiderivative anti-aliasing for a memoryless clipper `y = curve(x)`, where
+/// `anti` is an antiderivative of `curve` with `anti(0) = 0` (ADR 0025). The output is the clipper's
+/// average over the step from the previous input to this one, which removes most of the harmonics
+/// that would otherwise fold back below the Nyquist frequency as harsh, inharmonic grit. There's no
+/// oversampling, so there's no delay.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Adaa {
+    x1: f32,
+    f1: f32,
+}
+
+impl Adaa {
+    /// Clips one sample.
+    #[inline]
+    pub fn process(&mut self, x: f32, curve: impl Fn(f32) -> f32, anti: impl Fn(f32) -> f32) -> f32 {
+        let dx = x - self.x1;
+        let f0 = anti(x);
+        let y = if dx.abs() < ADAA_EPS { curve(0.5 * (x + self.x1)) } else { (f0 - self.f1) / dx };
+        self.x1 = x;
+        self.f1 = f0;
+        y
+    }
+
+    /// Moves on to another clipper, whose antiderivative is `anti`. Without this, the next sample
+    /// divides the gap between the two antiderivatives by one step of the input, which can be a
+    /// spike.
+    pub fn change_curve(&mut self, anti: impl Fn(f32) -> f32) {
+        self.f1 = anti(self.x1);
+    }
+
+    /// Clears the memory, as if the input had always been silent.
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// The octaver's note tracker (ADR 0030): where each cycle of a bass note begins. It listens below
+/// 260 Hz for upward crossings, and ignores one that comes within 0.6 of the tracked period of the
+/// last, so a pick click or a second harmonic isn't a cycle, and a chord is its lowest note.
+#[derive(Clone, Copy, Debug)]
+pub struct NoteTracker {
+    /// The 260 Hz low-pass, twice.
+    pre: [Biquad; 2],
+    positive: bool,
+    floor: f32,
+    /// Samples so far, and the sample of the last crossing seen and of the last one accepted.
+    n: u64,
+    seen: u64,
+    last: u64,
+    /// The tracked period in samples, 0 until two crossings have been accepted.
+    period: f32,
+}
+
+impl NoteTracker {
+    /// The dead time after an upward crossing, as a fraction of the tracked period.
+    const LOCK: f32 = 0.6;
+
+    /// A tracker that has heard nothing yet.
+    pub fn new(sample_rate: f32) -> Self {
+        let pre = Biquad::new(Coeffs::lowpass(sample_rate, 260.0, 0.707));
+        Self { pre: [pre, pre], positive: false, floor: 0.0, n: 0, seen: 0, last: 0, period: 0.0 }
+    }
+
+    /// Clears the memory, as if the input had always been silent.
+    pub fn reset(&mut self) {
+        for b in &mut self.pre {
+            b.reset();
+        }
+        *self = Self { pre: self.pre, positive: false, floor: 0.0, n: 0, seen: 0, last: 0, period: 0.0 };
+    }
+
+    /// Forgets the period and keeps listening, so the next crossing is accepted whenever it comes.
+    /// Without it, a leap up of more than about nine semitones is taken for harmonics of the old
+    /// note. The octavers don't call it, so they keep the sound they had.
+    pub fn restart(&mut self) {
+        self.last = 0;
+        self.period = 0.0;
+    }
+
+    /// Whether an upward crossing at the current sample is accepted, and if so updates the
+    /// period. A note that has stopped for more than two periods starts the tracker again.
+    fn accept_crossing(&mut self) -> bool {
+        let since_seen = (self.n - self.seen) as f32;
+        self.seen = self.n;
+        if self.period > 0.0 && (self.n - self.last) as f32 > 2.0 * self.period {
+            self.period = 0.0;
+        }
+        let blocked = self.period > 0.0 && since_seen < Self::LOCK * self.period;
+        if blocked {
+            return false;
+        }
+        if self.last > 0 {
+            let p = (self.n - self.last) as f32;
+            self.period = if self.period == 0.0 { p } else { 0.8 * self.period + 0.2 * p };
+        }
+        self.last = self.n;
+        true
+    }
+
+    /// Takes one sample. Returns the note below 260 Hz, and whether one of its cycles begins here.
+    #[inline]
+    pub fn process(&mut self, x: f32) -> (f32, bool) {
+        let first = self.pre[0].process(x);
+        let low = self.pre[1].process(first);
+        self.floor = flush(self.floor * 0.9995).max(low.abs() * 0.05);
+        let h = self.floor + 1e-5;
+        self.n += 1;
+        if !self.positive && low > h {
+            self.positive = true;
+            return (low, self.accept_crossing());
+        }
+        if self.positive && low < -h {
+            self.positive = false;
+        }
+        (low, false)
+    }
+}
+
 /// Below this level (-80 dB) a tail counts as silent.
 pub const TRAIL_PARK_LEVEL: f32 = 1e-4;
 /// How long a tail must stay below `TRAIL_PARK_LEVEL` before the pedal parks, in seconds.
@@ -387,12 +522,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ln_cosh_matches_the_direct_formula_and_stays_finite() {
+        for v in [-3.0f32, -0.4, 0.0, 0.7, 2.5] {
+            assert!((ln_cosh(v) - v.cosh().ln()).abs() < 1e-5, "{v}");
+        }
+        assert!(ln_cosh(500.0).is_finite());
+        assert!((ln_cosh(500.0) - (500.0 - LN_2)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn adaa_of_a_straight_line_is_the_curve_itself() {
+        // For a clipper that is linear over the step, ADAA returns the clipper's value.
+        let curve = |x: f32| 0.5 * x;
+        let anti = |x: f32| 0.25 * x * x;
+        let mut a = Adaa::default();
+        for i in 0..50 {
+            let x = 0.1 * i as f32;
+            let y = a.process(x, curve, anti);
+            if i > 0 {
+                assert!((y - curve(x - 0.05)).abs() < 1e-4, "{i} {y}");
+            }
+        }
+    }
+
+    #[test]
     fn processing_never_allocates() {
         let mut biquad = Biquad::new(Coeffs::PASS);
         let (mut svf, mut svf2) = (Svf::default(), Svf2::default());
         let mut line = DelayLine::new(1_000);
         let mut fade = Fade::new(false, 48_000.0);
         let mut trail = Trail::default();
+        let mut tracker = NoteTracker::new(48_000.0);
         nice_assert_no_alloc::assert_no_alloc(|| {
             trail.start();
             for i in 0..10_000 {
@@ -404,12 +564,13 @@ mod tests {
                 fade.set(i % 2_000 < 1_000);
                 let y = fade.next() * (line.read(100.5) + line.read_hermite(300.25));
                 trail.step(y.abs(), 48_000.0);
-                std::hint::black_box(y);
+                std::hint::black_box((y, tracker.process(y)));
             }
             biquad.reset();
             svf.reset();
             svf2.reset();
             line.reset();
+            tracker.reset();
         });
     }
 
@@ -456,6 +617,37 @@ mod tests {
             }
         }
         assert!(Coeffs::PASS.magnitude_db(48_000.0, 1_000.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_tracker_finds_each_cycle_of_a_note_with_a_second_harmonic() {
+        let mut tracker = NoteTracker::new(48_000.0);
+        let tau = std::f32::consts::TAU;
+        let starts: Vec<usize> = (0..48_000)
+            .filter(|&i| {
+                let t = i as f32 / 48_000.0;
+                tracker.process(0.3 * (tau * 40.0 * t).sin() + 0.15 * (tau * 80.0 * t).sin()).1
+            })
+            .collect();
+        // 40 cycles, 1,200 samples each, once it has settled.
+        assert!((39..=41).contains(&starts.len()), "{}", starts.len());
+        assert!(starts[2..].windows(2).all(|w| (w[1] - w[0]).abs_diff(1_200) <= 2), "{starts:?}");
+    }
+
+    #[test]
+    fn a_restarted_tracker_takes_a_note_far_above_the_last_one() {
+        let mut tracker = NoteTracker::new(48_000.0);
+        let phase = |i: usize| if i < 24_000 { 41.0 * i as f32 / 48_000.0 } else { 98.0 * i as f32 / 48_000.0 };
+        let mut starts = Vec::new();
+        for i in 0..48_000 {
+            if i == 25_000 {
+                tracker.restart();
+            }
+            if tracker.process(0.3 * (std::f32::consts::TAU * phase(i)).sin()).1 && i > 25_000 {
+                starts.push(i);
+            }
+        }
+        assert!(starts.len() > 40 && starts.windows(2).all(|w| (w[1] - w[0]).abs_diff(490) <= 2), "{starts:?}");
     }
 
     #[test]

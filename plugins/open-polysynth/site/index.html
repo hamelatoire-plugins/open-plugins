@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Polysynth: a free eight-voice synth plugin, in development</title>
+  <meta name="description" content="A free, open-source eight-voice synth with a sine, saw or square wave, a low-pass filter and an envelope. In development, with no release yet.">
+  <meta property="og:title" content="Open Polysynth">
+  <meta property="og:description" content="A free, open-source eight-voice synth with a sine, saw or square wave, a low-pass filter and an envelope. In development, with no release yet.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Polysynth</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-polysynth">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Polysynth</h1>
+        <p class="lede">A free synth for your DAW. Play up to eight notes at once from a sine, a saw or a square
+          wave, through a resonant filter and an envelope.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-polysynth">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain
+              list or panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-polysynth#building">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>What it leaves out</h3>
+            <p>It ignores pitch bend, the mod wheel and the sustain pedal, and it has no
+              presets.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Eight voices</h3>
+            <p>When all eight are busy, a new note takes over the quietest one that's
+              fading out, or else the oldest.</p>
+          </div>
+          <div class="card">
+            <h3>Three waveforms</h3>
+            <p>Sine, saw or square, one at a time. The edges of the saw and the square
+              are smoothed, for fewer harsh tones on high notes.</p>
+          </div>
+          <div class="card">
+            <h3>A resonant filter</h3>
+            <p>A low-pass from 20&nbsp;Hz to 20&nbsp;kHz on every voice, with resonance
+              for a sharper peak.</p>
+          </div>
+          <div class="card">
+            <h3>An envelope</h3>
+            <p>Attack, decay and release from 1&nbsp;ms to 5&nbsp;s, and a sustain
+              level. Every step takes at least 5&nbsp;ms, so notes don't click.</p>
+          </div>
+          <div class="card">
+            <h3>Velocity</h3>
+            <p>Notes come in over MIDI on any channel, and play louder the harder you
+              hit them.</p>
+          </div>
+          <div class="card">
+            <h3>Volume</h3>
+            <p>From -60 to +6&nbsp;dB. The output is stereo, with the same sound on both
+              sides.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>It adds no delay of its own to the notes you play.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so
+          it doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Polysynth is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-polysynth/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-polysynth">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

@@ -3,12 +3,10 @@
 //! follows its lowest note; a level gate closes the octaves when the note has gone. One octave
 //! up is a rectified note with no flip. Nothing is delayed and nothing is allocated per sample.
 
-use pedal_blocks::{flush, Biquad, Coeffs, Fade};
+use pedal_blocks::{Biquad, Coeffs, Fade, NoteTracker};
 
 pub const MAX_CHANNELS: usize = 2;
 
-/// A crossing within this fraction of the tracked period of the last accepted one is ignored.
-const LOCK: f32 = 0.6;
 /// The gate opens while the level is above this fraction of a slow peak (about -40 dB).
 const GATE_RATIO: f32 = 0.01;
 /// How fast the gate's peak falls back, per sample.
@@ -36,68 +34,32 @@ impl Default for OctSettings {
 
 #[derive(Clone, Copy)]
 struct Channel {
-    /// The 260 Hz low-pass, twice: the note the tracker and the sub follow.
-    pre: [Biquad; 2],
+    tracker: NoteTracker,
     level: Biquad,
     post: Biquad,
     post2: Biquad,
     up_pre: Biquad,
     up_post: Biquad,
     gate_lp: Biquad,
-    positive: bool,
     flip: bool,
     flip2: bool,
-    floor: f32,
-    /// Samples so far, and the sample of the last crossing seen and of the last one accepted.
-    n: u64,
-    seen: u64,
-    last: u64,
-    /// The tracked period in samples, 0 until two crossings have been accepted.
-    t_est: f32,
     gate_peak: f32,
 }
 
 impl Channel {
     fn new(sr: f32) -> Self {
-        let pre = Biquad::new(Coeffs::lowpass(sr, 260.0, 0.707));
         Self {
-            pre: [pre, pre],
+            tracker: NoteTracker::new(sr),
             level: Biquad::new(Coeffs::lowpass(sr, 60.0, 0.707)),
             post: Biquad::new(Coeffs::lowpass(sr, 140.0, 0.707)),
             post2: Biquad::new(Coeffs::lowpass(sr, 90.0, 0.707)),
             up_pre: Biquad::new(Coeffs::lowpass(sr, 1_500.0, 0.707)),
             up_post: Biquad::new(Coeffs::highpass(sr, 50.0, 0.707)),
             gate_lp: Biquad::new(Coeffs::lowpass(sr, 20.0, 0.707)),
-            positive: false,
             flip: false,
             flip2: false,
-            floor: 0.0,
-            n: 0,
-            seen: 0,
-            last: 0,
-            t_est: 0.0,
             gate_peak: 0.0,
         }
-    }
-
-    /// Whether an upward crossing at the current sample is accepted, and if so updates the
-    /// period estimate. A note that has stopped for more than two periods starts the tracker again.
-    fn accept_crossing(&mut self) -> bool {
-        let since_seen = (self.n - self.seen) as f32;
-        self.seen = self.n;
-        if self.t_est > 0.0 && (self.n - self.last) as f32 > 2.0 * self.t_est {
-            self.t_est = 0.0;
-        }
-        let blocked = self.t_est > 0.0 && since_seen < LOCK * self.t_est;
-        if blocked {
-            return false;
-        }
-        if self.last > 0 {
-            let p = (self.n - self.last) as f32;
-            self.t_est = if self.t_est == 0.0 { p } else { 0.8 * self.t_est + 0.2 * p };
-        }
-        self.last = self.n;
-        true
     }
 
     /// 1 while the level is above the gate's threshold, smoothed, else 0.
@@ -152,20 +114,7 @@ impl OctaveEngine {
             return;
         }
         for (x, c) in frame.iter_mut().zip(&mut self.channels) {
-            let first = c.pre[0].process(*x);
-            let low = c.pre[1].process(first);
-            c.floor = flush(c.floor * 0.9995).max(low.abs() * 0.05);
-            let h = c.floor + 1e-5;
-            c.n += 1;
-            let rise = if !c.positive && low > h {
-                c.positive = true;
-                c.accept_crossing()
-            } else {
-                if c.positive && low < -h {
-                    c.positive = false;
-                }
-                false
-            };
+            let (low, rise) = c.tracker.process(*x);
             if rise {
                 c.flip = !c.flip;
                 if c.flip {
@@ -188,23 +137,15 @@ impl OctaveEngine {
 
     pub fn reset(&mut self) {
         for c in &mut self.channels {
-            for b in &mut c.pre {
-                b.reset();
-            }
+            c.tracker.reset();
             c.level.reset();
             c.post.reset();
             c.post2.reset();
             c.up_pre.reset();
             c.up_post.reset();
             c.gate_lp.reset();
-            c.positive = false;
             c.flip = false;
             c.flip2 = false;
-            c.floor = 0.0;
-            c.n = 0;
-            c.seen = 0;
-            c.last = 0;
-            c.t_est = 0.0;
             c.gate_peak = 0.0;
         }
     }

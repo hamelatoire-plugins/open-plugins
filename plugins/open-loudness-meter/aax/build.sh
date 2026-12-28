@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds target/aax/unsigned/<name>.aaxplugin, a universal AAX plugin, from the universal CLAP.
-# Run `cargo xtask bundle-universal loudness --release` first, and set AAX_SDK_ROOT to the AAX SDK
+# Run `cargo xtask bundle-universal loudness --release` and `scripts/plugin_root.py open-loudness-meter` first, and set AAX_SDK_ROOT to the AAX SDK
 # from Avid. macOS only (aax/build.ps1 builds the Windows one).
 #
 # The result is ad-hoc signed, which only Pro Tools Developer accepts. aax/sign.sh signs it with
@@ -13,11 +13,11 @@ if [[ -z "${AAX_SDK_ROOT:-}" || ! -f "$AAX_SDK_ROOT/Interfaces/AAX.h" ]]; then
   exit 1
 fi
 
-name=$(sed -nE 's/^name = "(.*)"/\1/p' "$root/bundler.toml" | head -n 1)
+name=$(sed -nE '/^\[loudness\]/,/^name = / s/^name = "(.*)"/\1/p' "$root/../../bundler.toml")
 version=$(sed -nE '/^\[package\]/,/^\[/ s/^version = "(.*)"/\1/p' "$root/Cargo.toml" | head -n 1)
 clap="$root/target/bundled/$name.clap"
 if [[ ! -d "$clap" ]]; then
-  echo "$clap is missing. Run: cargo xtask bundle-universal loudness --release" >&2
+  echo "$clap is missing. Run: cargo xtask bundle-universal loudness --release, then scripts/plugin_root.py open-loudness-meter" >&2
   exit 1
 fi
 

@@ -58,7 +58,7 @@ impl Engine {
     /// Silences every voice at once.
     pub fn reset(&mut self) {
         for voice in &mut self.voices {
-            voice.stop();
+            voice.sound.stop();
         }
     }
 
@@ -78,27 +78,27 @@ impl Engine {
 
         if values.choke > 0 {
             for voice in &mut self.voices {
-                if voice.sounding() && voice.choke == values.choke {
-                    voice.kill();
+                if voice.sound.sounding() && voice.choke == values.choke {
+                    voice.sound.kill();
                 }
             }
         }
 
         let polyphony = polyphony.clamp(1, MAX_POLYPHONY);
-        let sounding = self.voices.iter().filter(|v| v.sounding()).count();
+        let sounding = self.voices.iter().filter(|v| v.sound.sounding()).count();
         if sounding >= polyphony {
             // Steal the oldest. It fades out in a free slot while the new note starts.
-            if let Some(oldest) = self.voices.iter_mut().filter(|v| v.sounding()).min_by_key(|v| v.age) {
-                oldest.kill();
+            if let Some(oldest) = self.voices.iter_mut().filter(|v| v.sound.sounding()).min_by_key(|v| v.age) {
+                oldest.sound.kill();
             }
         }
 
-        let slot = match self.voices.iter().position(|v| !v.active) {
+        let slot = match self.voices.iter().position(|v| !v.sound.active()) {
             Some(i) => i,
             // Every slot is busy: take the fading voice closest to silent, or else the oldest.
             None => (0..self.voices.len())
-                .filter(|&i| !self.voices[i].sounding())
-                .min_by(|&a, &b| self.voices[a].fade().total_cmp(&self.voices[b].fade()))
+                .filter(|&i| !self.voices[i].sound.sounding())
+                .min_by(|&a, &b| self.voices[a].sound.fade().total_cmp(&self.voices[b].sound.fade()))
                 .unwrap_or_else(|| (0..self.voices.len()).min_by_key(|&i| self.voices[i].age).unwrap_or(0)),
         };
         self.next_age += 1;
@@ -122,8 +122,8 @@ impl Engine {
 
     fn release_where(&mut self, matches: impl Fn(&Voice) -> bool) {
         for voice in &mut self.voices {
-            if voice.active && voice.mode == crate::pad::PlayMode::Gate && matches(voice) {
-                voice.release();
+            if voice.sound.active() && voice.mode == crate::pad::PlayMode::Gate && matches(voice) {
+                voice.sound.release();
             }
         }
     }
@@ -133,7 +133,7 @@ impl Engine {
     pub fn choke_note(&mut self, note: Option<u8>) {
         for voice in &mut self.voices {
             if note.is_none() || voice.trigger == Some(Trigger::Note(note.unwrap_or(0))) {
-                voice.kill();
+                voice.sound.kill();
             }
         }
     }
@@ -141,7 +141,7 @@ impl Engine {
     /// Fades out every voice.
     pub fn kill_all(&mut self) {
         for voice in &mut self.voices {
-            voice.kill();
+            voice.sound.kill();
         }
     }
 
@@ -156,7 +156,7 @@ impl Engine {
         }
         let mut read = [false; PADS];
         for voice in &mut self.voices {
-            if !voice.active {
+            if !voice.sound.active() {
                 continue;
             }
             let source = voice.source;
@@ -175,7 +175,7 @@ impl Engine {
     }
 
     pub fn activity(&self) -> Activity {
-        Activity { voices: self.voices.iter().filter(|v| v.sounding()).count() }
+        Activity { voices: self.voices.iter().filter(|v| v.sound.sounding()).count() }
     }
 }
 
@@ -240,7 +240,7 @@ mod tests {
             assert!((got - want).abs() < 1e-3, "{got} vs {want}");
         }
         assert!(out[10..].iter().all(|x| *x == 0.0));
-        assert!(!engine.voices.iter().any(|v| v.active));
+        assert!(!engine.voices.iter().any(|v| v.sound.active()));
 
         kit.pads[0].set(&PadValues { reverse: true, start: 0.0, end: 0.1, ..flat() });
         engine.note_on(&kit, 0, Trigger::Note(36), 1.0, false, 8);
@@ -267,13 +267,13 @@ mod tests {
         for _ in 0..3 {
             engine.note_on(&kit, 0, Trigger::Note(36), 1.0, false, 2);
         }
-        let sounding: Vec<u64> = engine.voices.iter().filter(|v| v.sounding()).map(|v| v.age).collect();
+        let sounding: Vec<u64> = engine.voices.iter().filter(|v| v.sound.sounding()).map(|v| v.age).collect();
         assert_eq!(sounding.len(), 2);
         assert!(!sounding.contains(&1), "the oldest voice was stolen");
         // The stolen voice fades over a few milliseconds rather than stopping dead.
-        assert!(engine.voices.iter().any(|v| v.active && !v.sounding()));
+        assert!(engine.voices.iter().any(|v| v.sound.active() && !v.sound.sounding()));
         run(&mut engine, &kit, (RATE * 0.01) as usize);
-        assert_eq!(engine.voices.iter().filter(|v| v.active).count(), 2);
+        assert_eq!(engine.voices.iter().filter(|v| v.sound.active()).count(), 2);
     }
 
     #[test]
@@ -291,7 +291,7 @@ mod tests {
         let steps = after.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
         assert!(steps < 0.01, "a click of {steps}");
         assert!((after.last().unwrap() - 2.0).abs() < 1e-3);
-        let pads: Vec<usize> = engine.voices.iter().filter(|v| v.active).map(|v| v.pad).collect();
+        let pads: Vec<usize> = engine.voices.iter().filter(|v| v.sound.active()).map(|v| v.pad).collect();
         assert_eq!(pads.len(), 2);
         assert!(pads.contains(&1) && pads.contains(&2));
     }
@@ -305,7 +305,7 @@ mod tests {
         engine.note_off(Some(36));
         engine.note_off(Some(37));
         run(&mut engine, &kit, 4800);
-        let pads: Vec<usize> = engine.voices.iter().filter(|v| v.active).map(|v| v.pad).collect();
+        let pads: Vec<usize> = engine.voices.iter().filter(|v| v.sound.active()).map(|v| v.pad).collect();
         assert_eq!(pads, vec![1]);
     }
 
@@ -318,7 +318,7 @@ mod tests {
         engine.note_on(&kit, 0, Trigger::Note(36), 1.0, false, 8);
         engine.audition_off(0);
         run(&mut engine, &kit, 2000);
-        let active: Vec<(usize, Option<Trigger>)> = engine.voices.iter().filter(|v| v.active).map(|v| (v.pad, v.trigger)).collect();
+        let active: Vec<(usize, Option<Trigger>)> = engine.voices.iter().filter(|v| v.sound.active()).map(|v| (v.pad, v.trigger)).collect();
         assert_eq!(active.len(), 2);
         assert!(active.contains(&(1, Some(Trigger::Audition))));
         assert!(active.contains(&(0, Some(Trigger::Note(36)))));
@@ -344,7 +344,7 @@ mod tests {
         assert!(engine.note_on(&kit, 23, Trigger::Note(59), 1.0, false, 8));
         let level = run(&mut engine, &kit, 4)[3];
         assert!((level - 0.25).abs() < 1e-3, "{level}");
-        let voice = engine.voices.iter().find(|v| v.active).unwrap();
+        let voice = engine.voices.iter().find(|v| v.sound.active()).unwrap();
         assert_eq!((voice.pad, voice.source), (23, 5));
         engine.reset();
         // Pads outside the levels bank play as usual.

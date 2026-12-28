@@ -1,29 +1,64 @@
 # Open Exciter
 
-A harmonic exciter in VST3 and CLAP formats, written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug). It adds brightness above a crossover and
-leaves the low end alone, so it works on a bass without muddying the bass fundamental.
+A harmonic exciter that leaves the low end alone, in VST3 and CLAP formats, written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-The design is in [ADR 0001](docs/adr/0001-high-band-parallel-exciter.md).
+**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
+no window yet, so the host shows its generic controls.
 
-- **Crossover** (300 Hz to 6 kHz): below it nothing is generated.
-- **Drive**: how hard the band above the crossover is pushed into the shaper.
-- **Bias**: makes the shaper lopsided, for even harmonics.
-- **Amount**: how much of the generated harmonics are mixed back in. At zero the plugin is a bit-exact bypass.
-- **Output**: output gain.
+## What it does
 
-## Status
+It takes the band above a crossover, adds harmonics to it and mixes them back in. Nothing below the
+crossover goes into the shaper, so a bass gets brighter without getting muddy.
 
-An early skeleton: the signal path and its tests, no editor yet. Check it in a host before
-using it, and listen on a real bass.
+Mono or stereo. No latency.
 
-## Build
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Crossover** | 300 Hz to 6 kHz | 1.5 kHz | Only the sound above this makes harmonics |
+| **Drive** | 0 to 24 dB | 6 dB | The gain into the shaper |
+| **Bias** | 0 to 0.5 | 0 | Makes the shaper lopsided, for even harmonics |
+| **Amount** | 0 to 100% | 0% | How much of the harmonics to mix in |
+| **Output** | −24 to +6 dB | 0 dB | The output level |
+
+## Good to know
+
+- **Nothing changes until you turn up Amount.** At 0%, with **Output** at 0 dB, the sound passes bit
+  for bit.
+- The shaper isn't oversampled or anti-aliased, so strong settings can make some aliasing.
+
+## Building
+
+From the root of the repository:
 
 ```sh
-cargo test --lib                                # the exciter's tests
-cargo xtask bundle exciter --release            # VST3 and CLAP in target/bundled/
+cargo xtask bundle -p exciter --release
 ```
+
+This writes `target/bundled/OpenExciter.vst3` and `OpenExciter.clap`. There's also a standalone app:
+
+```sh
+cargo run -p exciter --release --bin exciter-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+## Tests
+
+```sh
+cargo test -p exciter --lib
+```
+
+The design, and what's still planned, is in
+[`docs/adr/0001-high-band-parallel-exciter.md`](docs/adr/0001-high-band-parallel-exciter.md).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 
-GPL-3.0-or-later. See [COPYING](COPYING).
+GPL-3.0-or-later; see [`COPYING`](COPYING).

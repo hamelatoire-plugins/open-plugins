@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # One set of packaging scripts, and a data file per plugin
 
-The Audio Unit, installer and Linux package scripts move to one shared folder, `packaging/`. Each plugin keeps only what is particular to it, in `plugins/<repo>/packaging.toml`. This ends the arrangement of [ADR 0012](0012-each-plugin-builds-its-own-installers.md).
+The Audio Unit, installer and Linux package scripts are in one shared folder, `packaging/`. Each plugin keeps only what is particular to it, in `plugins/<repo>/packaging.toml`. This replaces the arrangement of [ADR 0012](0012-each-plugin-builds-its-own-installers.md).
 
 The risk is a changed identity ([ADR 0010](0010-saved-identities-and-the-registry.md)): a new AU code breaks saved sessions, and a new `AppId` or package name makes an update install a second copy. So the identities are recorded in a file of their own and checked before any script moves.
 
@@ -86,14 +86,13 @@ auv3_file_access = "yes"
 
 - **A plugin without a format leaves its lines out.** Identities are written in full, never worked out from the plugin's name, so renaming something else can't change one.
 - **An unknown key, or half of a format's keys, is an error.**
-- **`macos_auv3 = "no"`** keeps an AUv3 out of the macOS installer. Only Open Guitar Tuner has it, because its installer never offered one.
 - The bundle name stays in the root `bundler.toml`, and the version in `Cargo.toml`.
 
-**`packaging/`** holds the only copy of each script: `au/` (with the clap-wrapper pin and `patches/`), `macos/`, `windows/` and `linux/`. `scripts/plugin_packaging.py` reads the data file and `scripts/plugin_installers.py` passes the values in, as `PLUGIN_*` environment variables. The patches are applied only for a plugin with an AUv3, as today.
+**`packaging/`** holds the only copy of each script: `au/` (with the clap-wrapper pin and `patches/`), `macos/`, `windows/` and `linux/`. `scripts/plugin_packaging.py` reads the data file, `scripts/plugin_root.py` gives each plugin an empty `target/` of its own to build in, and `scripts/plugin_installers.py` passes the values in, as `PLUGIN_*` environment variables. The patches are applied only for a plugin with an AUv3, as today.
 
 **What stays with the plugin:** Open Guitar Tuner's `installer/app/`, and the `aax/` folders of the two plugins that have one, which CI doesn't build. The shared Windows installer offers a signed AAX plugin when one is beside the plugin's other bundles.
 
-**`scripts/affected.py` learns the folder.** By default a change to `packaging/` would build all 74 plugins. It should build those with a `packaging.toml`.
+**A change to `packaging/`** builds the plugins with a `packaging.toml`, not all 74 (`scripts/affected.py`).
 
 ### How no identity changes
 
@@ -105,7 +104,7 @@ auv3_file_access = "yes"
    Done on 2026-12-26, by reading the installers of each plugin's last release: all 296 identities in them match the source. Open Guitar Tuner's AUv3 is the one part of a released plugin's entry that was never published.
 5. **Built packages are read back.** The comparison below reads the identities from the finished packages, not from the scripts.
 
-When the registry moves in ([ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md)), it and the record become one file.
+The record is also the family's identity registry, with every plugin's CLAP and VST3 IDs ([ADR 0010](0010-saved-identities-and-the-registry.md)).
 
 ## Order of work
 
@@ -123,6 +122,8 @@ Each step is one pull request without a release label.
 A plugin's own scripts are deleted in the pull request that switches it, so going back is one revert.
 
 ### Proving each switch
+
+This was done for all 40 plugins on 27 and 28 December 2026, and the workflow and its script were then deleted.
 
 `compare-packages.yml` builds a plugin's bundles once, then packages them twice: with the scripts on `main` and with the branch's. It runs on every pull request that gives a plugin a `packaging.toml`, for that plugin, and by hand for any. `scripts/compare_packages.py` compares the two results:
 
@@ -153,7 +154,7 @@ The user decided these on 2026-12-26. None is part of the merge, which changes n
 
 1. **The 25 plugins with only an AUv2 don't get the main-thread patch in this work.** It changes how they run and needs a check in Logic.
 2. **Four AUv3s lose the file access they don't seem to use, later:** Open Compressor, Open Flanger, Open Gate and Open Guitar Tuner, in a pull request of their own, after trying their presets in a host.
-3. **Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3, after the merge.** Each is then a few lines of data, but a new download to support. The tuner's ADR 0018 leaves the AUv3 out "yet".
+3. **Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3, after the merge.** Each is then a few lines of data, but a new download to support. Built after the merge.
 4. **Open Pitch Shifter's AU stays an `aufx`.** It takes MIDI notes, and Apple's type for an effect that takes MIDI is `aumf`, so its MIDI is to be tested in Logic. If it doesn't work, a second AU is added beside the first, because the type is a saved identity.
 
 ## Consequences

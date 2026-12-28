@@ -5,6 +5,7 @@
 //! on a log scale, and the tilt from flat to the knob's.
 
 use super::filters::{Pass, Svf, SvfCoefficients, Tilt, BUTTERWORTH_4_K};
+use super::movement::move_octaves;
 
 pub const MAX_CHANNELS: usize = 2;
 pub const OPEN_LOW_HZ: f32 = 20.0;
@@ -13,6 +14,9 @@ pub const MAX_LOW_CUT_HZ: f32 = 1_000.0;
 pub const MIN_HIGH_CUT_HZ: f32 = 1_000.0;
 pub const MAX_TILT_DB: f32 = 6.0;
 pub const TILT_PIVOT_HZ: f32 = 1_000.0;
+/// How far drift moves each cut at full, either way.
+pub const DRIFT_LOW_CUT_OCTAVES: f32 = 0.7;
+pub const DRIFT_HIGH_CUT_OCTAVES: f32 = 1.0;
 
 /// The module's settings, already smoothed and scaled by the macro.
 #[derive(Debug, Clone, Copy, Default)]
@@ -22,9 +26,25 @@ pub struct ToneSettings {
     pub low_cut_hz: f32,
     pub high_cut_hz: f32,
     pub tilt_db: f32,
+    /// 0 to 1: how far the module's settings wander, see `drifted`.
+    pub drift: f32,
 }
 
 impl ToneSettings {
+    /// The settings with the cuts moved to where `wander` (each -1 to 1) has them, within the knobs'
+    /// ranges (ADR 0019).
+    #[inline]
+    pub fn drifted(&self, [low, high]: [f32; 2]) -> Self {
+        if self.drift <= 0.0 {
+            return *self;
+        }
+        Self {
+            low_cut_hz: move_octaves(self.low_cut_hz, self.drift * low * DRIFT_LOW_CUT_OCTAVES, OPEN_LOW_HZ, MAX_LOW_CUT_HZ),
+            high_cut_hz: move_octaves(self.high_cut_hz, self.drift * high * DRIFT_HIGH_CUT_OCTAVES, MIN_HIGH_CUT_HZ, OPEN_HIGH_HZ),
+            ..*self
+        }
+    }
+
     /// The cutoffs and tilt at this amount.
     pub fn effective(&self) -> (f32, f32, f32) {
         let a = self.amount.clamp(0.0, 1.0);
@@ -87,7 +107,7 @@ mod tests {
 
     #[test]
     fn the_amount_slides_from_open() {
-        let s = ToneSettings { amount: 0.0, low_cut_hz: 400.0, high_cut_hz: 3_000.0, tilt_db: 6.0 };
+        let s = ToneSettings { amount: 0.0, low_cut_hz: 400.0, high_cut_hz: 3_000.0, tilt_db: 6.0, drift: 0.0 };
         let (low, high, tilt) = s.effective();
         assert_eq!((low, high, tilt), (OPEN_LOW_HZ, OPEN_HIGH_HZ, 0.0));
         let (low, high, tilt) = ToneSettings { amount: 1.0, ..s }.effective();
@@ -97,7 +117,7 @@ mod tests {
     #[test]
     fn a_telephone_band_removes_lows_and_highs() {
         let sr = 48_000.0;
-        let s = ToneSettings { amount: 1.0, low_cut_hz: 400.0, high_cut_hz: 3_000.0, tilt_db: 0.0 };
+        let s = ToneSettings { amount: 1.0, low_cut_hz: 400.0, high_cut_hz: 3_000.0, tilt_db: 0.0, drift: 0.0 };
         let peak = |hz: f32| {
             let mut t = Tone::new(sr);
             let mut p: f32 = 0.0;

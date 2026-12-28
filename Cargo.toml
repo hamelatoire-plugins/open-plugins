@@ -1,7 +1,7 @@
 # Every plugin and shared crate in the family, in one workspace (ADR 0004).
 [workspace]
 resolver = "2"
-# open-guitar-tuner has a second crate, its desktop app (ADR 0012).
+# open-guitar-tuner has a second crate, its desktop app (ADR 0015).
 members = ["xtask", "plugins/*", "plugins/open-guitar-tuner/tuner-mic", "crates/*"]
 
 [workspace.package]
@@ -27,6 +27,7 @@ cabinet = { path = "crates/cabinet" }
 convolution = { path = "crates/convolution" }
 crossover = { path = "crates/crossover" }
 crusher = { path = "crates/crusher" }
+di-preamp = { path = "crates/di-preamp" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
@@ -41,6 +42,7 @@ user_presets = { path = "crates/presets" }
 update_notice = { path = "crates/update-notice" }
 file_picker = { path = "crates/file-picker" }
 samples = { path = "crates/samples" }
+sample-voice = { path = "crates/sample-voice" }
 
 [profile.release]
 lto = "thin"

@@ -1,38 +1,65 @@
 # Open Bass Overdrive
 
-A bass overdrive whose low end stays dry, in VST3 and CLAP formats, written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug). A 4th-order Linkwitz-Riley crossover at
-150 Hz sends the lows straight through and only the highs go into the clipper, so a low string
-keeps its shape however hard the drive is pushed.
+A bass overdrive whose low end stays clean, in VST3 and CLAP formats, written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status:** skeleton. The DSP is ported from the bass pedalboard's overdrive (ADR 0072 there) and
-has its tests; there is no editor yet, so the controls are the host's generic ones.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
+no window yet, so the host shows its generic controls.
 
-- **Drive**, **Tone**, **Lows** (how much dry low band sits under the clipped highs), **Level**
-- **Thin** (an op-amp mid hump in the gain path, so the mids drive harder)
-- **Overdrive** footswitch: off is a bit-exact bypass
+## What it does
 
-Zero latency: the clipper uses first-order antiderivative anti-aliasing, not oversampling.
+A crossover at 150 Hz sends the lows straight through, and only the highs go into the clipper. A low
+string keeps its shape however hard you drive it. It's ported from [Open Bass
+Pedalboard](../open-bass-pedalboard).
+
+Mono or stereo. No latency: the clipper is anti-aliased without oversampling.
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Overdrive** | On or off | Off | Fades over 10 ms. Off, the sound passes bit for bit |
+| **Drive** | 0 to 100% | 50% | The gain into the clipper |
+| **Tone** | 0 to 100% | 50% | A low-pass on the driven sound, from 800 Hz to 6 kHz |
+| **Lows** | 0 to 100% | 100% | The clean lows under the drive. At 0% the whole sound is driven, as in a plain overdrive |
+| **Level** | −24 to +12 dB | 0 dB | The output level |
+| **Thin** | On or off | Off | Drives the mids harder than the lows |
+
+## Good to know
+
+- The effect is **off** when you load it. Turn on **Overdrive** first.
 
 ## Building
 
+From the root of the repository:
+
 ```sh
-cargo test --lib
-cargo xtask bundle open_bass_overdrive --release
+cargo xtask bundle -p open_bass_overdrive --release
 ```
 
-## Where things are
+This writes `target/bundled/OpenBassOverdrive.vst3` and `OpenBassOverdrive.clap`. There's also a
+standalone app:
 
-- `src/overdrive.rs`: the pedal (crossover, clipper, tone, level) and its tests.
-- `src/clip.rs`: the drive's clipper curve and its antiderivative.
-- `src/analogue.rs`: the anti-aliasing helper (`Adaa`, `ln_cosh`).
-- `src/dsp.rs`: biquads, the footswitch fade and the flush helper.
-- `src/lib.rs`: parameters and the plugin wrapper.
+```sh
+cargo run -p open_bass_overdrive --release --bin bass-overdrive-standalone -- --input-device ""
+```
 
-The design is recorded in [`docs/adr/`](docs/adr). The helpers in `src/clip.rs`, `src/analogue.rs`
-and `src/dsp.rs` are copies from the bass pedalboard, so a fix goes there too. The pedalboard's `dsp.rs` is now
-[`crates/pedal-blocks`](../../crates/pedal-blocks/src/lib.rs).
+An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+## Tests
+
+```sh
+cargo test -p open_bass_overdrive --lib
+```
+
+The design, and what's still planned, is in
+[`docs/adr/0001-port-from-the-bass-pedalboard.md`](docs/adr/0001-port-from-the-bass-pedalboard.md).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 
-GPL-3.0-or-later. See [COPYING](COPYING).
+GPL-3.0-or-later; see [`COPYING`](COPYING).

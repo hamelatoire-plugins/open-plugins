@@ -6,7 +6,7 @@
 //! `y = (A0(even) + z^-1 A1(odd)) / 2`. Its round trip is `OVERSAMPLE_LATENCY` host samples. The
 //! coefficients are the 2+2 search from the research (stopband -59.6 dB, passband ripple 0).
 
-use crate::analogue::Adaa;
+use pedal_blocks::Adaa;
 
 /// The delay the oversampler adds, round trip, in host samples. The board reports it while a
 /// clipper is on, and the dry path is delayed by the same amount.

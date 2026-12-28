@@ -129,6 +129,7 @@ cargo xtask bundle tuner --release
 
 ```sh
 cargo xtask bundle-universal tuner --release   # macOS
+../../scripts/plugin_root.py open-guitar-tuner
 ./aax/build.sh
 ```
 
@@ -170,8 +171,9 @@ It writes the installer to `target/installers/open-guitar-tuner/`.
 Download `open-guitar-tuner-<version>-macos.pkg` from the
 [latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
-`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
-so the installer asks for an administrator password. Open a newer one to update.
+`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and from the next
+release `Tuner AUv3.app` goes to `/Applications`: open it once so macOS lists the extension. The
+installer asks for an administrator password. Open a newer one to update.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first:
 
@@ -188,13 +190,36 @@ delete its bundles from the folders above, then forget its receipts:
 
 ```sh
 pkgutil --pkgs | grep com.hamelatoire.open-guitar-tuner
-sudo pkgutil --forget com.hamelatoire.open-guitar-tuner.vst3   # and .clap, .au
+sudo pkgutil --forget com.hamelatoire.open-guitar-tuner.vst3   # and .clap, .au, .auv3
 ```
 
 To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
 the package to `target/installers/open-guitar-tuner/`. See
 [ADR 0013](docs/adr/0013-macos-installer-with-pkgbuild.md). The script takes the bundle name from
 `bundler.toml` and the version from `Cargo.toml`.
+
+### Installing on Linux with a package
+
+From the next release, each release has a package for each distribution family, on the
+[latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest):
+
+- Debian and Ubuntu: `open-guitar-tuner-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
+- Fedora: `open-guitar-tuner-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
+- Arch: `open-guitar-tuner-<version>-linux-x86_64.pkg.tar.zst`, with `sudo pacman -U ./<file>`
+
+ARM64 has the same three, named `arm64` or `aarch64`. The plugins go to
+`/usr/lib/vst3/Tuner.vst3` and `/usr/lib/clap/Tuner.clap`, where hosts look by default.
+Installing needs root. Remove the plugin with the same package manager:
+`sudo apt remove open-guitar-tuner`, `sudo dnf remove open-guitar-tuner` or `sudo pacman -R open-guitar-tuner`.
+
+Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
+may list the plugin twice if the package is installed too.
+
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates tuner --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
+[ADR 0020](docs/adr/0020-linux-packages.md).
 
 ## Tests
 

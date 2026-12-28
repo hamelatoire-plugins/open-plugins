@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Cabinet Simulator: a free bass cabinet simulator plugin, in development</title>
+  <meta name="description" content="A free, open-source bass cabinet simulator with four speakers, two enclosures and four mic positions, and no file to load. In development, with no release yet.">
+  <meta property="og:title" content="Open Cabinet Simulator">
+  <meta property="og:description" content="A free, open-source bass cabinet simulator with four speakers, two enclosures and four mic positions, and no file to load. In development, with no release yet.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Cabinet Simulator</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-cabinet-simulator">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Cabinet Simulator</h1>
+        <p class="lede">A free bass cabinet for your DAW. Choose a speaker, an enclosure and where the
+          microphone stands. There's no impulse response to find or load.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-cabinet-simulator">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain
+              list or panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-cabinet-simulator#building">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need one today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-ir-loader/">Open IR
+              Loader</a> is released, and plays cabinets from impulse response files.
+              <a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open
+              Bass Pedalboard</a> is released too, and has this cabinet built in.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Speaker</h3>
+            <p>8x10, 4x10, 1x15 or 2x12. Each has its own low end, peak and top
+              roll-off.</p>
+          </div>
+          <div class="card">
+            <h3>Enclosure</h3>
+            <p>Ported has a bump in the bass, then drops off steeply below it. Sealed
+              drops off more gently.</p>
+          </div>
+          <div class="card">
+            <h3>Mic</h3>
+            <p>On-axis is brighter, off-axis is darker. Near adds some low end, far
+              doesn't.</p>
+          </div>
+          <div class="card">
+            <h3>Mix</h3>
+            <p>Blend the cabinet with the dry sound. It starts at 100%.</p>
+          </div>
+          <div class="card">
+            <h3>Level</h3>
+            <p>The output level, from -24 to +12&nbsp;dB.</p>
+          </div>
+          <div class="card">
+            <h3>Designed, not measured</h3>
+            <p>The cabinets are filters set by design. They haven't been checked against
+              a real cabinet yet.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing you play through it is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so
+          it doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Cabinet Simulator is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-cabinet-simulator/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-cabinet-simulator">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

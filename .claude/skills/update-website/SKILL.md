@@ -5,7 +5,7 @@ description: Bring one plugin's website, plugins/<repo>/site/, up to date with i
 
 # Update a plugin's website for a release
 
-A plugin's site describes the plugin and links to the downloads of its latest release. `site/download.js` finds that release's files when the page loads, so links to files the release still has need no change. What goes stale is written by hand: formats, platforms, features, install steps, download cards and the screenshot.
+A plugin's site describes the plugin and links to the downloads of its latest release. `site/download.js` finds that release's files when the page loads, so links to files the release still has need no change. A site that links to `patch-notes.html` gets that page made from its releases when it is published (ADR 0021), so never write one. What goes stale is written by hand: formats, platforms, features, install steps, download cards and the screenshot.
 
 `<repo>` below is the plugin's directory in `plugins/`, such as `open-lofi`. If the user named no plugin, take the one just released, or ask. For several plugins, do steps 1 to 3 for each and open one pull request.
 
@@ -42,7 +42,7 @@ Read `site/index.html` in full. Each of these must hold for the release, not for
 - **"Formats":** one card per format, with the hosts that need it.
 - **"Download":** one link per release file, whose name matches a real asset exactly. `data-asset="<file name>"` is for names without a version; `data-asset-pattern="<regex>"` with `data-fallback` is for names with one, such as the Windows installer. Each link's `<span>` says what's in the file.
 - **"Installing the plugins":** the folder for each format and system, and the quarantine step for macOS bundles.
-- **The screenshot:** change which file the page uses only if the README changed its own. `scripts/publish_site.py` copies `docs/screenshots/` to `screenshots/` when it publishes, so that path is missing locally.
+- **The screenshot:** change which file the page uses only if the README changed its own. `scripts/publish_site.py` copies `docs/screenshots/` to `screenshots/` when it publishes, so that path is missing locally. `scripts/publish_site.py preview <repo> <new folder>` writes the whole site as it will be published.
 
 ## 3. Edit and look at it
 
@@ -55,4 +55,4 @@ Read `site/index.html` in full. Each of these must hold for the release, not for
 - Branch from `main` and follow the root `AGENTS.md` for commits. Title: "Update <plugin>'s website for <vX.Y.Z>".
 - In the description, list each change with the release fact it comes from, and add the screenshots.
 - Leave release labels off: the site isn't part of a release.
-- Once merged, `.github/workflows/pages.yml` publishes the site. Check that its run published `<repo>`: it skips a site, with a notice, when the release home or the release App is missing (ADR 0007).
+- Once merged, `.github/workflows/pages.yml` starts the hub's build, which publishes every site in `HUB_SITES` (`scripts/publish_site.py`, ADR 0016). Check that the hub's run passed: `gh run list -R hamelatoire-plugins/hamelatoire-plugins.github.io -w Pages -L 1`. A `<repo>` not on that list isn't published there.

@@ -3,8 +3,7 @@ name: Build
 run-name: ${{ inputs.plugins && format('Unreleased installers of {0}', inputs.plugins) || '' }}
 
 # Builds and tests the plugins and shared crates a change affects (ADR 0009), builds the packaged
-# plugins' Audio Units, installers and Linux packages with the shared scripts in packaging/ (ADR 0015)
-# or, until it switches to them, each plugin's own (ADR 0012),
+# plugins' Audio Units, installers and Linux packages with the scripts in packaging/ (ADR 0015),
 # packages each plugin's release, and releases plugins to their own repositories (ADR 0007,
 # ADR 0008). The release job still refuses a plugin whose last release had a kind of asset this one
 # lacks (scripts/check_assets.py).
@@ -121,7 +120,7 @@ jobs:
             scripts/affected.py --all --github-output
           fi
 
-      # The plugins whose Audio Units, installers and Linux packages are built (ADR 0012): on a push
+      # The plugins whose Audio Units, installers and Linux packages are built (ADR 0015): on a push
       # or a tag the released ones, otherwise the affected ones, so a pull request tries the
       # scripts a release will run.
       - id: packaged
@@ -261,8 +260,7 @@ jobs:
         if: env.RUN == 'true' && env.PACKAGED != '' && runner.os == 'Windows'
         run: command -v iscc >/dev/null || choco install innosetup -y --no-progress
 
-      # The scripts in packaging/ (ADR 0015) or a plugin's own (ADR 0012), with the checks its own
-      # workflow ran: auval on the Audio Units and the macOS packages' payloads. The Audio Units
+      # The scripts in packaging/ (ADR 0015), with their checks: auval on the Audio Units and the macOS packages' payloads. The Audio Units
       # go back into the bundled folder, so they're in the macOS zip. Each plugin's Audio Unit is
       # built from scratch: clap-wrapper's build loses the AU's Info.plist entry in a reused folder.
       - name: Build the Audio Units and installers
@@ -312,10 +310,8 @@ jobs:
           retention-days: 7
 
   # The packaged plugins' Linux packages, one job per format and architecture, each with
-  # packaging/linux/build.sh (ADR 0015) or the plugin's own installer/linux/build.sh (ADR 0012). Each package is installed, checked and
-  # removed, as in the plugins' own workflows. Docker Hub has no ARM64 Arch image, so the ARM64
-  # Arch package is built in the x86_64 container and not installed. A plugin whose script builds
-  # only x86_64 packages gets no ARM64 ones, as before.
+  # packaging/linux/build.sh (ADR 0015). Each package is installed, checked and removed. Docker Hub has no ARM64 Arch image, so the ARM64
+  # Arch package is built in the x86_64 container and not installed.
   linux-packages:
     name: Linux package (${{ matrix.format }}, ${{ matrix.arch }})
     concurrency:
@@ -445,7 +441,16 @@ jobs:
             [[ "$crate" == -p ]] && continue
             name=$("$py" scripts/plugin_root.py "$crate" --describe | "$py" -c 'import json, sys; print(json.load(sys.stdin)["name"])')
             echo "::group::$name"
-            "$validator" validate "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
+            skip=()
+            if [[ "$name" == OpenCorrelationMeter ]]; then
+              # The validator divides by the number of parameters in this test, and this plugin has
+              # none. Any other result still counts.
+              if conversions=$("$validator" validate --include '^param-conversions$' "target/bundled/$name.clap" 2>&1) ||
+                [[ "$conversions" == *"attempt to divide by zero. This is a bug in the validator"* ]]; then
+                skip=(--exclude '^param-conversions$')
+              fi
+            fi
+            "$validator" validate ${skip[@]+"${skip[@]}"} "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
             if [[ -n "$pluginval" ]]; then
               "$pluginval" --strictness-level 5 "target/bundled/$name.vst3" || failed+=("$name (pluginval)")
             fi
@@ -575,3 +580,18 @@ jobs:
           REPO: ${{ matrix.repo }}
           VERSION: ${{ matrix.version }}
         run: scripts/publish_release.py tag --repo "$REPO" --version "$VERSION"
+
+  # The files that say which release is the newest (ADR 0020). updates.yml makes them from the
+  # releases that are up, so it runs even if one plugin's release failed. A release made with a
+  # workflow's token starts no workflow, but this does.
+  updates:
+    name: Start the update files
+    needs: [affected, release]
+    if: ${{ !cancelled() && needs.affected.outputs.release == 'true' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run updates.yml -R "$GITHUB_REPOSITORY" --ref main

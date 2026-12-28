@@ -9,7 +9,7 @@ pub mod presets;
 
 use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ};
 use dsp::engine::{Engine, Settings, MAX_CHANNELS, MODULES};
-use dsp::noise::{Mains, NoiseSettings};
+use dsp::noise::{Mains, NoiseKind, NoiseSettings};
 use dsp::oversampling::Factor;
 use dsp::saturate::{SaturateSettings, MAX_DRIVE_DB};
 use dsp::space::{SpaceSettings, MAX_DECAY_S, MAX_TONE_HZ, MIN_DECAY_S, MIN_TONE_HZ};
@@ -40,8 +40,14 @@ pub struct Shared {
     pub wobble_ms: [AtomicF32; MAX_CHANNELS],
     /// How much level the wear took from each channel, in dB: 0 or more.
     pub wear_db: [AtomicF32; MAX_CHANNELS],
-    /// The gain the noise follower gave the noise.
-    pub noise_follow: AtomicF32,
+    /// Where the drift had each module's settings at the end of the last block, -1 to 1, for the
+    /// settings' `drifted` functions.
+    pub saturate_wander: [AtomicF32; 1],
+    pub degrade_wander: [AtomicF32; 2],
+    pub tone_wander: [AtomicF32; 2],
+    pub space_wander: [AtomicF32; 2],
+    /// The gain the input's level gave the noise, through follow and duck.
+    pub noise_input_gain: AtomicF32,
     pub latency: AtomicUsize,
     pub sample_rate: AtomicF32,
     pub channels: AtomicUsize,
@@ -55,11 +61,21 @@ impl Default for Shared {
             module_fade: std::array::from_fn(|_| AtomicF32::new(0.0)),
             wobble_ms: std::array::from_fn(|_| AtomicF32::new(0.0)),
             wear_db: std::array::from_fn(|_| AtomicF32::new(0.0)),
-            noise_follow: AtomicF32::new(1.0),
+            saturate_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            degrade_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            tone_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            space_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
+            noise_input_gain: AtomicF32::new(1.0),
             latency: AtomicUsize::new(0),
             sample_rate: AtomicF32::new(48_000.0),
             channels: AtomicUsize::new(2),
         }
+    }
+}
+
+fn store_all<const N: usize>(atomics: &[AtomicF32; N], values: [f32; N]) {
+    for (atomic, value) in atomics.iter().zip(values) {
+        atomic.store(value, Ordering::Relaxed);
     }
 }
 
@@ -84,6 +100,26 @@ impl MainsParam {
         match self {
             Self::Hz50 => Mains::Hz50,
             Self::Hz60 => Mains::Hz60,
+        }
+    }
+}
+
+/// What the noise comes from. New kinds go at the end (ADR 0020).
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoiseKindParam {
+    #[id = "original"]
+    #[name = "Original"]
+    Original,
+    #[id = "record"]
+    #[name = "Record"]
+    Record,
+}
+
+impl NoiseKindParam {
+    pub fn kind(self) -> NoiseKind {
+        match self {
+            Self::Original => NoiseKind::Original,
+            Self::Record => NoiseKind::Record,
         }
     }
 }
@@ -212,6 +248,30 @@ pub struct LofiParams {
     #[id = "wear_link"]
     pub wear_link: BoolParam,
 
+    // How far each module's settings wander by themselves (ADR 0019). After the wear, for the same
+    // reason. The wobble's drift and the wear's are older.
+    #[id = "sat_drift"]
+    pub saturate_drift: FloatParam,
+    #[id = "deg_drift"]
+    pub degrade_drift: FloatParam,
+    #[id = "noise_drift"]
+    pub noise_drift: FloatParam,
+    #[id = "tone_drift"]
+    pub tone_drift: FloatParam,
+    #[id = "space_drift"]
+    pub space_drift: FloatParam,
+
+    // The noise settings that came after the first ones (ADR 0020).
+    /// How far the input turns the noise down.
+    #[id = "noise_duck"]
+    pub noise_duck: FloatParam,
+    #[id = "noise_kind"]
+    pub noise_kind: EnumParam<NoiseKindParam>,
+    #[id = "rumble"]
+    pub rumble: FloatParam,
+    #[id = "scratches"]
+    pub scratches: FloatParam,
+
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -322,6 +382,19 @@ impl Default for LofiParams {
             wear_flutter: percent("Wear flutter", 0.3),
             dropouts: percent("Dropouts", 0.3),
             wear_link: BoolParam::new("Wear linked", true),
+
+            // Zero, so projects and presets from before them sound the same (ADR 0019).
+            saturate_drift: percent("Saturate drift", 0.0),
+            degrade_drift: percent("Degrade drift", 0.0),
+            noise_drift: percent("Noise drift", 0.0),
+            tone_drift: percent("Tone drift", 0.0),
+            space_drift: percent("Space drift", 0.0),
+
+            // Off for the same reason (ADR 0020).
+            noise_duck: percent("Noise duck", 0.0),
+            noise_kind: EnumParam::new("Noise kind", NoiseKindParam::Original),
+            rumble: percent("Rumble", 0.0),
+            scratches: percent("Scratches", 0.0),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -370,7 +443,7 @@ impl LofiParams {
                 drift: get(&self.drift),
                 stereo: get(&self.wobble_stereo),
             },
-            saturate: SaturateSettings { amount: saturate_amount, drive_db: get(&self.drive) },
+            saturate: SaturateSettings { amount: saturate_amount, drive_db: get(&self.drive), drift: get(&self.saturate_drift) },
             wear: WearSettings {
                 amount: wear_amount,
                 drift: get(&self.wear_drift),
@@ -378,23 +451,39 @@ impl LofiParams {
                 dropouts: get(&self.dropouts),
                 linked: self.wear_link.value(),
             },
-            degrade: DegradeSettings { amount: degrade_amount, bits: get(&self.bits), rate_hz: get(&self.rate) },
+            degrade: DegradeSettings {
+                amount: degrade_amount,
+                bits: get(&self.bits),
+                rate_hz: get(&self.rate),
+                drift: get(&self.degrade_drift),
+            },
             noise: NoiseSettings {
+                kind: self.noise_kind.value().kind(),
                 amount: noise_amount,
                 density: get(&self.density),
                 crackle: get(&self.crackle),
                 hiss: get(&self.hiss),
                 hum: get(&self.hum),
+                rumble: get(&self.rumble),
+                scratches: get(&self.scratches),
                 mains: self.mains.value().mains(),
                 follow: self.follow.value(),
+                duck: get(&self.noise_duck),
+                drift: get(&self.noise_drift),
             },
             tone: ToneSettings {
                 amount: tone_amount,
                 low_cut_hz: get(&self.low_cut),
                 high_cut_hz: get(&self.high_cut),
                 tilt_db: get(&self.tilt),
+                drift: get(&self.tone_drift),
             },
-            space: SpaceSettings { amount: space_amount, decay_s: get(&self.decay), tone_hz: get(&self.space_tone) },
+            space: SpaceSettings {
+                amount: space_amount,
+                decay_s: get(&self.decay),
+                tone_hz: get(&self.space_tone),
+                drift: get(&self.space_drift),
+            },
             mix: get(&self.mix),
             output: util::db_to_gain(get(&self.output)),
         }
@@ -532,7 +621,11 @@ impl Plugin for OpenLofi {
         for (atomic, db) in shared.wear_db.iter().zip(engine.wear_db()) {
             atomic.store(db, Ordering::Relaxed);
         }
-        shared.noise_follow.store(engine.noise_follow_gain(), Ordering::Relaxed);
+        store_all(&shared.saturate_wander, engine.saturate_wander());
+        store_all(&shared.degrade_wander, engine.degrade_wander());
+        store_all(&shared.tone_wander, engine.tone_wander());
+        store_all(&shared.space_wander, engine.space_wander());
+        shared.noise_input_gain.store(engine.noise_input_gain(), Ordering::Relaxed);
         ProcessStatus::Normal
     }
 }
