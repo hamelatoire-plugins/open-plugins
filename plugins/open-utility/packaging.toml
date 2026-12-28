@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Utility"
+summary = "A utility for gain, pan, width, phase, mono and channel routing (VST3 and CLAP)"
+description = "Gain, pan with a selectable pan law, width, phase, mono and bass mono, L/R swap, channel modes, a DC filter and mute, in one fixed chain where every control glides."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Util"
+au_identifier = "com.hamelatoire.utility"
+windows_app_id = "EDAA980F-E90D-4CE9-8B77-E3F16906A2DE"
+macos_package = "com.hamelatoire.open-utility"
+linux_package = "open-utility"

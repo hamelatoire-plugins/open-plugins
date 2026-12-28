@@ -23,14 +23,14 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/spectrum.rs`, `src/display.rs`: taken from Open Parametric EQ (and before that Open Spectrum Analyzer).
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows installer (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0012) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **The bands sum flat:** every band must go through the allpasses of the splits it doesn't pass through, and the dry path through all of them. `bands_sum_to_the_allpassed_input` and `neutral_settings_are_flat_at_every_sample_rate` guard this; keep them passing.
 - **Real-time safe `process`:** allocate every buffer in `activate()` or `MultibandCompressor::new`, and only ever `try_lock` the shared spectrum on the audio thread. `assert_process_allocs` fails debug builds that allocate in `process`, and `processing_never_allocates` makes the same check in the tests.
 - **No latency:** the crossovers are IIR, so the plugin reports none. Anything that delays the audio must be reported with `set_latency_samples` and the dry path delayed to match.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s (each band's get `_1` … `_3` appended), the `DetectionParam` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0010), the installer's `AppId` (ADR 0009) and the macOS package identifiers (ADR 0012) and the Linux package names (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s (each band's get `_1` … `_3` appended), the `DetectionParam` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests

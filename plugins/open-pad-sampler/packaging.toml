@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Pad Sampler"
+summary = "A 16-pad sampler instrument (VST3 and CLAP)"
+description = "Four banks of 16 pads, each with an embedded sample, tune, filter, envelope, trim, choke groups, 16 levels, slicing and multi-out."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aumu"
+au_subtype = "Pads"
+au_identifier = "com.hamelatoire.pad-sampler"
+windows_app_id = "CDBEE942-32F0-4B29-A3AE-859CCF364EBB"
+macos_package = "com.hamelatoire.open-pad-sampler"
+linux_package = "open-pad-sampler"

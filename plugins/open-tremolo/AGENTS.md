@@ -21,7 +21,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lib.rs`: parameters, the host transport and what the editor reads. `src/editor.rs`: the window, with its simple and advanced views (ADR 0013). A new control goes in one view or the other; an advanced-only one that changes the sound also goes in `TremoloParams::hidden_changes`.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0012) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 
 ## Rules the code depends on
 
@@ -29,4 +29,4 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Click-free:** every gain goes through the 1.5 ms slew and the harmonic mode crossfades (`hard_edges_and_mode_changes_do_not_click`, `switching_harmonic_mode_crossfades`). Don't bypass them for a new shape or mode.
 - **No gain above unity:** the tremolo and the pan only turn the sound down; only Output boosts.
 - **No NaNs or denormals out:** non-finite input is treated as silence and the filter states are flushed (`no_nans_or_denormals`).
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `advanced_view` and `user-preset` persist keys (ADR 0013, ADR 0014), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifiers (ADR 0012) and the Linux package names (ADR 0015).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `advanced_view` and `user-preset` persist keys (ADR 0013, ADR 0014), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0015).
