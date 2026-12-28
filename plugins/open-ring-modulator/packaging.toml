@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Ring Modulator"
+summary = "A ring modulator and frequency shifter (VST3 and CLAP)"
+description = "A band-limited carrier multiplies the input, or a Hilbert transformer shifts every frequency by a fixed number of Hz, with LFO or envelope modulation, feedback and a dry/wet mix."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Rmfs"
+au_identifier = "com.hamelatoire.ring-modulator"
+windows_app_id = "74ECB29D-A9A9-4623-9D92-1D4564B8A8DC"
+macos_package = "com.hamelatoire.open-ring-modulator"
+linux_package = "open-ring-modulator"

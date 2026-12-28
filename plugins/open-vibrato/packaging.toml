@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Vibrato"
+summary = "A vibrato: pitch wobble from a swept delay (VST3 and CLAP)"
+description = "A delay line swept by a tempo-synced LFO, with the depth in cents, a sine or triangle shape and stereo spread."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Vibr"
+au_identifier = "com.hamelatoire.vibrato"
+windows_app_id = "D13566D9-CCDC-4060-9D85-E19603E6B2DE"
+macos_package = "com.hamelatoire.open-vibrato"
+linux_package = "open-vibrato"

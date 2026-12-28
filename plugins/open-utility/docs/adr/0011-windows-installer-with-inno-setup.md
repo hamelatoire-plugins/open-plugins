@@ -4,7 +4,7 @@ status: accepted (built)
 
 # The Windows installer is built with Inno Setup
 
-Copying bundles into `C:\Program Files\Common Files` by hand puts off users who don't know where plugins live. CI builds an installer with [Inno Setup](https://jrsoftware.org/isinfo.php) from `installer/windows/utility.iss`, with a checkbox for each format. It's the tuner's script with its own `AppId`.
+Copying bundles into `C:\Program Files\Common Files` by hand puts off users who don't know where plugins live. CI builds an installer with [Inno Setup](https://jrsoftware.org/isinfo.php) from the family's script, `packaging/windows/installer.iss` in the repository's root, with a checkbox for each format. Its `AppId` is in `packaging.toml`.
 
 ## Considered Options
 
@@ -13,5 +13,5 @@ Copying bundles into `C:\Program Files\Common Files` by hand puts off users who 
 
 ## Consequences
 
-- Never change the `AppId` in `utility.iss`: Windows uses it to find the installed copy to upgrade or uninstall.
+- Never change the `AppId` in `packaging.toml`: Windows uses it to find the installed copy to upgrade or uninstall.
 - The installer isn't signed, so SmartScreen warns about it until the project has a code-signing certificate.

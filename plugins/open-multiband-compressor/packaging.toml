@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Multiband Compressor"
+summary = "A three-band compressor with phase-coherent crossovers (VST3 and CLAP)"
+description = "Three bands, each with its own compressor, split by phase-coherent Linkwitz-Riley crossovers, with solo, mute and bypass per band and a dry mix."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Mbcp"
+au_identifier = "com.hamelatoire.multiband-compressor"
+windows_app_id = "338FE402-D344-4B77-9F85-A4D5074068CE"
+macos_package = "com.hamelatoire.open-multiband-compressor"
+linux_package = "open-multiband-compressor"

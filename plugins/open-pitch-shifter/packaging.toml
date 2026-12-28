@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Pitch Shifter"
+summary = "A granular pitch shifter for any sound (VST3 and CLAP)"
+description = "Shifts any sound by up to two octaves with granular synthesis, with Correlate to keep held notes steady, Jitter for a looser shift, MIDI control and a Mix knob."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Pshf"
+au_identifier = "com.hamelatoire.pitch-shifter"
+windows_app_id = "01EC98E8-2517-42EA-8AC2-1C640BB1EDE4"
+macos_package = "com.hamelatoire.open-pitch-shifter"
+linux_package = "open-pitch-shifter"
