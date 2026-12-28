@@ -1,0 +1,36 @@
+[package]
+name = "low_end_tools"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A rumble filter, a sub generator, harmonics for small speakers and a mono low end (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "low-end-tools-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# The switches' fades and the octaver's note tracker, shared with the pedals.
+pedal-blocks = { workspace = true }
+# The Linkwitz-Riley split for the mono low end.
+crossover = { workspace = true }
+# The family's colours and controls (ADR 0018 at the root).
+look = { workspace = true }
+# User presets: JSON files in a per-user folder.
+user_presets = { workspace = true }
+
+[dev-dependencies]
+conformance = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }
