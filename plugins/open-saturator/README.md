@@ -6,10 +6,8 @@ formats (plus Audio Unit on macOS), written in Rust with
 
 <img src="docs/screenshots/plugin-saturator.png" alt="The saturator's simple view on the Tube Vocal preset: the preset menu, the lopsided Tube transfer curve, its even and odd harmonics, input and output meters, the curve buttons with drive, output, mix and auto gain, and an orange note that bias and emphasis are set in the advanced view" width="780">
 
-The simple view (the default) has the curve, drive, output, mix and auto gain. ADVANCED adds
-the bias, the emphasis and its frequency, the DC filter and the oversampling:
-
-<img src="docs/screenshots/advanced.png" alt="The saturator's advanced view: a third row of controls with bias, emphasis, emphasis frequency and the DC filter, and the oversampling menu in the header" width="780">
+The picture shows the last release, which has a simple and an advanced view. The next one shows
+every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
 
 - **Six curves:** Soft (`tanh`), Hard clip, Tube (lopsided, with even harmonics), Tape (the
   gentlest knee), Foldback and Sine Fold. Every curve has unity gain for quiet signals, so the
@@ -37,10 +35,6 @@ the bias, the emphasis and its frequency, the DC filter and the oversampling:
   [ADR 0014](docs/adr/0014-user-presets.md).
 - **Live transfer curve** with the input level marked on it, a **harmonics view** of what the
   curve adds to a sine at the input level, and input and output meters.
-- **Simple and advanced views:** the simple view hides bias, emphasis, the DC filter and the
-  oversampling, and says so in orange when any of them is set ("Also set in Advanced: Bias");
-  click that to show them. Hidden controls keep working and stay automatable, and the view is
-  saved with the session ([ADR 0013](docs/adr/0013-simple-and-advanced-views.md)).
 - Every control is smoothed. Drag the corner to resize the window. Drag a value field up or
   right to raise it, hold Shift for fine steps, and double-click to reset it.
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a

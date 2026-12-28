@@ -32,9 +32,6 @@ const GRAPH_HALF_SPAN: f32 = 7.0;
 /// How far off the note the deviation meter reaches, in cents.
 const METER_CENTS: f32 = 50.0;
 
-/// The update menu's width: room for "New version" and the arrow.
-const UPDATE_MENU_WIDTH: f32 = update_notice::MENU_WIDTH;
-
 /// What the update notice needs to know about this plugin.
 const PRODUCT: Product = Product { repo: "open-auto-pitch", name: "OpenAutoPitch", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(920.0, 600.0);
@@ -118,14 +115,13 @@ impl AutoPitchEditor {
         };
         let setter = &gui.param_setter();
         let (params, shared, state) = (&*self.params, &*self.shared, &mut self.state);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
 
         ui.ctx().request_repaint();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, advanced, &mut self.presets);
+                top_bar(ui, gui, params, shared, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -145,12 +141,7 @@ impl AutoPitchEditor {
                 note_display(ui, note_rect, shared);
                 pitch_graph(ui, graph_rect, params, shared, state, dt);
                 scale_panel(ui, setter, scale_rect, params, shared);
-                // In the scale panel's free corner: the top bar is full (ADR 0016).
-                let corner =
-                    Rect::from_min_max(scale_rect.max - Vec2::new(UPDATE_MENU_WIDTH + 24.0, 34.0), scale_rect.max - Vec2::splat(10.0));
-                let layout = egui::Layout::right_to_left(egui::Align::Max);
-                self.updates.menu(&mut ui.new_child(egui::UiBuilder::new().max_rect(corner).layout(layout)));
-                knobs(ui, setter, knobs_rect, params, advanced);
+                knobs(ui, setter, knobs_rect, params);
             });
         });
     }
@@ -159,58 +150,25 @@ impl AutoPitchEditor {
 fn top_bar(
     ui: &mut egui::Ui,
     gui: &GuiContext,
-    setter: &ParamSetter,
     params: &AutoPitchParams,
     shared: &Shared,
-    advanced: bool,
     presets: &mut PresetMenu,
+    updates: &mut Updates,
 ) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN AUTO PITCH");
-        ui.add_space(20.0);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only: speed, amount, tolerance and mix. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: formant, detune, reference and the voice range"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 84.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(20.0);
+        ui.add_space(12.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label))
                 .on_hover_text("Sets how the voice is corrected. The range, key, scale, reference and mix stay as they are.");
             presets.ui(ui, params, gui, &PRESETS);
+            updates.menu(ui);
         });
 
         at_right(ui, |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
             ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
                 .on_hover_text("Your host delays the other tracks to match. The same for every range.");
-            ui.add_space(10.0);
-            if advanced {
-                let range = params.range.value();
-                // Right to left, so add them in reverse.
-                for option in Range::ALL.into_iter().rev() {
-                    let name = Range::variants()[option.to_index()];
-                    if choice(ui, range == option, name, option.describe(), 0.0).clicked() {
-                        set(setter, &params.range, option);
-                    }
-                }
-                ui.label(RichText::new("Range").color(THEME.label));
-            } else {
-                // The simple view hides the advanced controls, so it says when one of them is
-                // shaping the sound, and opens the advanced view when clicked.
-                let hidden = params.hidden_changes();
-                if !hidden.is_empty() {
-                    let text = format!("Also set in Advanced: {}", hidden.join(", "));
-                    let label = egui::Label::new(RichText::new(text).size(11.0).color(HEARD)).truncate().sense(Sense::click());
-                    if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked()
-                    {
-                        params.advanced_view.store(true, Ordering::Relaxed);
-                    }
-                }
-            }
         });
     });
 }
@@ -445,6 +403,18 @@ fn scale_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Aut
         _ => "Click a key to add or remove a note, which makes the scale custom.",
     };
     ui.label(RichText::new(hint).color(THEME.dim).size(12.0));
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.add_sized([44.0, 20.0], egui::Label::new(RichText::new("Range").color(THEME.label)));
+        ui.spacing_mut().item_spacing.x = 3.0;
+        let range = params.range.value();
+        for option in Range::ALL {
+            let name = Range::variants()[option.to_index()];
+            if choice(ui, range == option, name, option.describe(), 100.0).clicked() {
+                set(setter, &params.range, option);
+            }
+        }
+    });
 }
 
 /// How wide each of a row's `count` buttons is: `widest`, or less when the row has no room.
@@ -574,22 +544,18 @@ fn toggle_note(setter: &ParamSetter, params: &AutoPitchParams, notes: NoteSet, p
     }
 }
 
-/// The knobs of the simple view, and the advanced view's tuning knobs too.
-fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoPitchParams, advanced: bool) {
+/// The knobs: the correction, the tuning, the voice and the mix.
+fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoPitchParams) {
     panel(ui.painter(), rect, THEME.panel);
-    let mut knobs: Vec<(&FloatParam, &str, &str)> = vec![
+    let knobs: [(&FloatParam, &str, &str); 7] = [
         (&params.speed, "SPEED", "How long the voice takes to reach the note. 0 ms snaps at once, for the robotic effect"),
         (&params.amount, "AMOUNT", "How much of the correction is applied"),
         (&params.tolerance, "TOLERANCE", "Leaves the voice alone while it's this close to the note, so it keeps its vibrato"),
+        (&params.detune, "DETUNE", "Moves every target note up or down"),
+        (&params.reference, "REFERENCE", "The frequency of A4"),
+        (&params.formant, "FORMANT", "Moves the voice's character up or down without changing its pitch"),
+        (&params.mix, "MIX", "The corrected voice against the original"),
     ];
-    if advanced {
-        knobs.extend([
-            (&params.detune, "DETUNE", "Moves every target note up or down"),
-            (&params.reference, "REFERENCE", "The frequency of A4"),
-            (&params.formant, "FORMANT", "Moves the voice's character up or down without changing its pitch"),
-        ]);
-    }
-    knobs.push((&params.mix, "MIX", "The corrected voice against the original"));
     let cell = rect.width() / knobs.len() as f32;
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
         let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 8.0), Vec2::new(cell, rect.height() - 16.0));
@@ -663,11 +629,8 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "auto-pitch-simple"), (MIN_SIZE, true, "auto-pitch-smallest"), (WINDOW_SIZE, true, "auto-pitch")]
-        {
+        for (size, picture) in [(MIN_SIZE, "auto-pitch-smallest"), (WINDOW_SIZE, "auto-pitch")] {
             let plugin = crate::AutoPitch::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
             let mut editor = AutoPitchEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -676,8 +639,19 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["DETUNE: ", "FORMANT: "].into_iter().filter(|_| advanced);
-            for control in ["Scale keyboard", "C", "Major", "SPEED: ", "AMOUNT: ", "TOLERANCE: ", "MIX: "].into_iter().chain(hidden) {
+            for control in [
+                "Scale keyboard",
+                "C",
+                "Major",
+                "SPEED: ",
+                "AMOUNT: ",
+                "TOLERANCE: ",
+                "DETUNE: ",
+                "REFERENCE: ",
+                "FORMANT: ",
+                "MIX: ",
+                "Low voice",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

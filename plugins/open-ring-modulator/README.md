@@ -7,6 +7,9 @@ the same number of Hz with a single-sideband shifter, and watch the spectrum mov
 
 <img src="docs/screenshots/plugin.png" alt="Open Ring Modulator in ring mode: the input's spectrum in grey and the output's in orange with the carrier marked, the carrier's sine for both channels, the LFO's sweep range, and the ring, shift and output knobs in the simple view" width="760">
 
+The pictures here show the last release, which has a simple and an advanced view. The next one shows
+every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+
 - **Two modes**, switched with a 10 ms crossfade so it never clicks:
   - **Ring**: the input times a **carrier** from 0.1 Hz to 5 kHz, a **sine**, **triangle**,
     **square** or **saw** (the square and saw band-limited). Each partial splits into its sum
@@ -32,10 +35,6 @@ the same number of Hz with a single-sideband shifter, and watch the spectrum mov
 - The **input's and output's spectra**, live, with the carrier or the shift marked; the
   **carrier's waveform** or a **phasor** turning with the shift; and where the modulation has
   moved the frequency within its range.
-- **Simple and advanced views**, picked at the top. Simple shows the frequency and waveform, the
-  shift, mix and output; advanced adds fine shift, stereo, modulation and feedback. Hidden
-  controls keep shaping the sound, and the simple view names any that are changed. The preset
-  menu works in both.
 - Mono or stereo, with **no latency**. Drag the corner to resize the window. Drag a knob up or
   down to turn it, hold Shift for fine steps, and double-click to reset it.
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a
@@ -187,7 +186,7 @@ opposite shift and quarter-cycle carrier, that a zero shift keeps the level, tha
 the envelope move the frequency by the depth in octaves, that frequencies stay below Nyquist,
 stability at maximum feedback with the tail decaying to silence, no NaNs or denormals from
 extreme settings or NaN and infinite input, that switching the mode doesn't click, mono input,
-the waveforms and the polyBLEP, the envelope follower, the editor's sample ring, that the simple view names the hidden controls that are changed and the view is saved with the session, that every
+the waveforms and the polyBLEP, the envelope follower, the editor's sample ring, that sessions saved with the old simple and advanced views still open, that every
 preset names real parameters in range, sets them and is recognised once applied, that a user
 preset saves and loads back the same values (keeping the mix and output, ignoring unknown
 parameters and filling missing ones with their defaults), that bad files are skipped, that

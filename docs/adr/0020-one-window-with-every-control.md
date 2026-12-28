@@ -20,7 +20,9 @@ Only what's drawn changes. Parameters, their IDs and the sound stay the same (AD
 
 ## Done
 
-Open Phaser, Open Tremolo and Open Vibrato.
+Open Auto Pitch, Open Parametric EQ, Open Phaser, Open Ring Modulator, Open Saturator, Open Tremolo and Open Vibrato.
+
+In Open Parametric EQ, a cut has a slope and no gain, and the bell and shelves have a gain and no slope, so the two share a row under each band.
 
 ## Considered Options
 

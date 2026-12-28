@@ -45,7 +45,7 @@ The plugin name is `Plugin::NAME` ("Open Ring Modulator"). Documents is where pe
 - Loading goes through the host (`GuiContext`), one gesture per parameter, like a factory preset, so it's undoable and automatable. The `KEPT` globals (mix and output) are saved in the file but left where they are on loading, the same rule as the factory presets, so presets can be auditioned at the user's level and blend.
 - The menu shows the selected user preset's name while every parameter matches it, then the factory preset that matches, then "Custom".
 - The selected user preset's name is a `#[persist]` field (`user-preset`), so it survives closing the editor and reloading the project. It's only written from the GUI thread and by the host's state loading, never read by `process`.
-- The menu is in the top bar in both the simple and the advanced view ([ADR 0014](0014-simple-and-advanced-views.md)); the advanced view flag is not a parameter and isn't saved in preset files.
+- The menu is in the top bar.
 - Save asks for a name, prefilled with the selected preset's, and asks before replacing an existing file. The file is written to a temporary file and renamed, so a failed write never leaves half a preset. Delete asks first and removes the file.
 - Names are made safe for every system's file names: `<>:"/\|?*` and control characters become `_`, no leading dot or trailing dot or space, Windows' device names (`CON`, `NUL`, `COM1`…) get a leading `_`, and at most 64 characters.
 - All file access is on the GUI thread, when the editor opens, when the menu opens, and on Save, Delete and Folder. The audio thread never touches it.
