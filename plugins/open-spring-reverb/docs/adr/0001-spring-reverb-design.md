@@ -1,6 +1,10 @@
+---
+status: accepted (design)
+---
+
 # 0001: A spring reverb for bass, with the low end kept dry
 
-Status: accepted (design). The engine is a skeleton until the follow-up pull requests land.
+The engine is a skeleton until the follow-up pull requests land.
 
 ## Context
 

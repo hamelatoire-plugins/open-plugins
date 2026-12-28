@@ -1,6 +1,10 @@
+---
+status: proposed
+---
+
 # 0001: Tape stop design
 
-Status: proposed. Builds the engine and tests in `src/tape.rs`; the editor is not built yet.
+Builds the engine and tests in `src/tape.rs`; the editor is not built yet.
 
 ## Context
 

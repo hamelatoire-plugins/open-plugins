@@ -13,6 +13,6 @@ Open Pad Sampler ships as VST3 and CLAP plugins for Windows, macOS and Linux, pl
 
 ## Consequences
 
-- No native AU or AAX. The Audio Unit is the CLAP wrapped by clap-wrapper ([ADR 0013](0013-audio-unit-through-clap-wrapper.md)).
+- No native AU or AAX. The Audio Unit is the CLAP wrapped by clap-wrapper ([root ADR 0015](../../../../docs/adr/0015-one-set-of-packaging-scripts.md)).
 - nice-plug isn't on crates.io, so it's pinned to a git commit on Codeberg in `Cargo.toml`, the same commit as the other plugins.
 - egui is a direct dependency, kept on the version nice-plug-egui uses (0.37).

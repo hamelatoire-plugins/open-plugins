@@ -13,10 +13,19 @@ const BLOCK: usize = 512;
 /// the notes are sounding.
 const THEN: usize = 47;
 
-struct Host {
-    transport: Transport,
+pub(crate) struct Host {
+    pub(crate) transport: Transport,
     input: Vec<NoteEvent<()>>,
     sent: Vec<NoteEvent<()>>,
+}
+
+impl ActivateContext<StepSequencer> for Host {
+    fn plugin_api(&self) -> PluginApi {
+        PluginApi::Clap
+    }
+    fn execute(&self, _: ()) {}
+    fn set_latency_samples(&self, _: u32) {}
+    fn set_current_voice_capacity(&self, _: u32) {}
 }
 
 impl ProcessContext<StepSequencer> for Host {
@@ -68,38 +77,74 @@ fn add_rows(plugin: &StepSequencer) {
     }
 }
 
-/// Plays blocks at 120 BPM and returns every event with its sample. `each` runs before each block.
+/// What came out of a plugin.
+#[derive(Default)]
+pub(crate) struct Played {
+    /// Every event with its sample.
+    pub(crate) events: Vec<(usize, NoteEvent<()>)>,
+    pub(crate) left: Vec<f32>,
+    pub(crate) right: Vec<f32>,
+    /// Whether the plugin asked to be kept alive after each block.
+    pub(crate) kept_alive: Vec<bool>,
+}
+
+/// Activates the plugin and plays `samples` in blocks of `block`, at 120 BPM and 48 kHz, in the
+/// audio layout `layout`. `each` runs before each block, with its first sample.
+pub(crate) fn play_in(
+    layout: usize,
+    plugin: &mut StepSequencer,
+    samples: usize,
+    block: usize,
+    mut each: impl FnMut(usize, &mut StepSequencer, &mut Host),
+) -> Played {
+    let mut transport = Transport::new(48_000.0);
+    transport.playing = true;
+    transport.tempo = Some(120.0);
+    let mut host = Host { transport, input: Vec::with_capacity(8), sent: Vec::with_capacity(8192) };
+    let config =
+        BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: block as u32, process_mode: ProcessMode::Realtime };
+    let layout = &StepSequencer::AUDIO_IO_LAYOUTS[layout];
+    assert!(plugin.activate(layout, &config, &mut host));
+    plugin.reset();
+    let mut played = Played::default();
+    for from in (0..samples).step_by(block) {
+        let len = block.min(samples - from);
+        host.transport.pos_beats = Some(from as f64 / 24_000.0);
+        each(from, plugin, &mut host);
+        // Not zeros, so that a block the plugin doesn't fill shows.
+        let (mut left, mut right) = (vec![1.0; len], vec![1.0; len]);
+        let mut buffer = Buffer::default();
+        // SAFETY: both slices have `len` samples and outlive the buffer.
+        unsafe {
+            buffer.set_slices(len, |slices| {
+                if layout.main_output_channels.is_some() {
+                    slices.push(&mut left);
+                    slices.push(&mut right);
+                }
+            })
+        };
+        let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+        let status = nice_assert_no_alloc::assert_no_alloc(|| plugin.process(&mut buffer, &mut aux, &mut host));
+        assert!(host.sent.windows(2).all(|w| w[0].timing() <= w[1].timing()), "events out of order in the block at {from}");
+        played.events.extend(host.sent.drain(..).map(|event| (from + event.timing() as usize, event)));
+        played.left.extend(left);
+        played.right.extend(right);
+        played.kept_alive.push(status == ProcessStatus::KeepAlive);
+    }
+    played
+}
+
+/// Plays blocks without samples, checks that the output is silent, and returns every event with its
+/// sample. `each` runs before each block.
 fn play(
     plugin: &mut StepSequencer,
     blocks: usize,
     mut each: impl FnMut(usize, &mut StepSequencer, &mut Host),
 ) -> Vec<(usize, NoteEvent<()>)> {
-    let mut transport = Transport::new(48_000.0);
-    transport.playing = true;
-    transport.tempo = Some(120.0);
-    let mut host = Host { transport, input: Vec::with_capacity(8), sent: Vec::with_capacity(8192) };
-    let mut events = Vec::new();
-    for block in 0..blocks {
-        host.transport.pos_beats = Some((block * BLOCK) as f64 / 24_000.0);
-        each(block, plugin, &mut host);
-        let (mut left, mut right) = ([1.0; BLOCK], [1.0; BLOCK]);
-        let mut buffer = Buffer::default();
-        // SAFETY: both slices have `BLOCK` samples and outlive the buffer.
-        unsafe {
-            buffer.set_slices(BLOCK, |slices| {
-                slices.push(&mut left);
-                slices.push(&mut right);
-            })
-        };
-        let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
-        nice_assert_no_alloc::assert_no_alloc(|| {
-            plugin.process(&mut buffer, &mut aux, &mut host);
-        });
-        assert!(left.iter().chain(&right).all(|x| *x == 0.0), "the output isn't silent");
-        assert!(host.sent.windows(2).all(|w| w[0].timing() <= w[1].timing()), "events out of order in block {block}");
-        events.extend(host.sent.drain(..).map(|event| (block * BLOCK + event.timing() as usize, event)));
-    }
-    events
+    let played = play_in(0, plugin, blocks * BLOCK, BLOCK, |from, plugin, host| each(from / BLOCK, plugin, host));
+    assert!(played.left.iter().chain(&played.right).all(|x| *x == 0.0), "the output isn't silent");
+    assert!(!played.kept_alive.contains(&true), "kept alive without a sound");
+    played.events
 }
 
 fn channel(event: &NoteEvent<()>) -> u8 {
@@ -109,7 +154,7 @@ fn channel(event: &NoteEvent<()>) -> u8 {
     }
 }
 
-fn on_channel(events: &[(usize, NoteEvent<()>)], wanted: u8) -> Vec<(usize, NoteEvent<()>)> {
+pub(crate) fn on_channel(events: &[(usize, NoteEvent<()>)], wanted: u8) -> Vec<(usize, NoteEvent<()>)> {
     events.iter().copied().filter(|(_, event)| channel(event) == wanted).collect()
 }
 

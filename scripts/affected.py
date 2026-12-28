@@ -17,7 +17,7 @@ Runs on Python 3.10, so without tomllib.
 
 Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins`,
 `test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`) and `mac`: whether a pull
-request with this change builds macOS, which most don't.
+request with this change builds macOS, and bundles and packages at all, which most don't.
 """
 
 import argparse
@@ -35,11 +35,13 @@ IGNORED = [
     re.compile(r"(^|/)[^/]+\.md$"),
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
+    # The bundle holds no Rust: it packs the plugins' published releases (ADR 0011).
+    re.compile(r"^bundle/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
     re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint|updates)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
-    re.compile(r"^scripts/lint\.py$"),
+    re.compile(r"^scripts/(adr_)?lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
     # and those for moves, websites, release homes, the update files and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
@@ -52,7 +54,8 @@ IGNORED = [
 ]
 
 # What only a Mac can check: the Audio Units, the macOS packages and the desktop app, and the build
-# itself. A pull request that changes one of these builds macOS; any other leaves it to main.
+# itself. A pull request that changes one of these builds and packages Linux, ARM64 and macOS; any
+# other only runs the tests on Linux and leaves the builds to main.
 NEEDS_MAC = [
     re.compile(r"^plugins/[^/]+/installer/app/"),
     re.compile(r"^plugins/[^/]+/packaging\.toml$"),

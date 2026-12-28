@@ -1,3 +1,7 @@
+---
+status: accepted (built)
+---
+
 # Host tests and validators
 
 Following Open Bass Pedalboard's ADRs 0069 and 0078.

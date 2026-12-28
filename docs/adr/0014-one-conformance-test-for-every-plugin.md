@@ -26,7 +26,7 @@ The rules every plugin keeps are checked by one shared crate, `crates/conformanc
 
 ## Considered Options
 
-- **Make clap-validator a required check instead:** it tests the built plugin, wrapper included, and stays for that. But it runs only on packaged plugins, and only on Linux on a pull request, and it can't check a rule of our own.
+- **Make clap-validator a required check instead:** it tests the built plugin, wrapper included, and stays for that. But it runs only on packaged plugins, and on a pull request only if that changes packaging or the build (ADR 0009), on Linux, and it can't check a rule of our own.
 - **Fix every plugin first, then add the crate:** no exceptions, but the check that finds the faults would come last, and test code would share pull requests with changes to sound.
 - **A looser tolerance for `BlockSize`, for plugins that update once per block:** it was expected to be needed, but when measured, 72 of the 74 plugins gave the same samples at steady settings, and the differences after a change were faults.
 

@@ -3,7 +3,7 @@ use crate::oscillator::waveform_value;
 use crate::presets::{KEPT, PRESETS};
 use crate::{hz_to_string, shift_to_string, ModSourceParam, ModeParam, OpenRingModulator, RingModParams, Shared, WaveformParam};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{at_right, choice, header, panel, set, title, together, Knob, Theme};
+use look::{choice, header, panel, set, title, together, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -169,12 +169,11 @@ impl RingModEditor {
         let (params, shared) = (&*self.params, &*self.shared);
         self.spectrum.update(shared);
         let spectrum = &self.spectrum;
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
+                top_bar(ui, gui, setter, params, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -187,11 +186,7 @@ impl RingModEditor {
 
                 spectrum_view(ui, spectrum_rect, params, shared, spectrum);
                 carrier_view(ui, side, params, shared);
-                if advanced {
-                    controls(ui, setter, bottom, params, shared);
-                } else {
-                    simple_controls(ui, setter, bottom, params);
-                }
+                controls(ui, setter, bottom, params, shared);
             });
         });
     }
@@ -218,7 +213,6 @@ fn top_bar(
     gui: &GuiContext,
     setter: &ParamSetter,
     params: &RingModParams,
-    shared: &Shared,
     presets: &mut PresetMenu,
     updates: &mut Updates,
 ) {
@@ -240,27 +234,10 @@ fn top_bar(
             70.0,
         );
         ui.add_space(16.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: fine shift, stereo, modulation and feedback"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 80.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(16.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
             presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
-        });
-        at_right(ui, |ui| {
-            let text = match params.mode.value() {
-                ModeParam::Ring => format!("carrier {}", hz_to_string(shared.carrier_hz.load(Ordering::Relaxed))),
-                ModeParam::Shift => format!("shift {}", shift_to_string(shared.shift_hz.load(Ordering::Relaxed))),
-            };
-            ui.label(RichText::new(text).color(THEME.accent).monospace());
         });
     });
 }
@@ -404,7 +381,7 @@ fn carrier_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: &
             painter.text(
                 rect.right_top() + Vec2::new(-12.0, 8.0),
                 Align2::RIGHT_TOP,
-                params.waveform.to_string(),
+                format!("{}  {}", params.waveform, hz_to_string(shared.carrier_hz.load(Ordering::Relaxed))),
                 FontId::proportional(12.0),
                 THEME.text,
             );
@@ -470,6 +447,7 @@ fn carrier_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: &
             } else {
                 "still"
             };
+            let text = format!("{text}  {}", shift_to_string(hz));
             painter.text(rect.right_top() + Vec2::new(-12.0, 8.0), Align2::RIGHT_TOP, text, FontId::proportional(12.0), THEME.text);
         }
     }
@@ -516,8 +494,7 @@ fn carrier_view(ui: &mut egui::Ui, rect: Rect, params: &RingModParams, shared: &
     painter.text(Pos2::new(bar.right(), bar.bottom() + 6.0), Align2::RIGHT_TOP, "5 kHz", small, THEME.dim);
 }
 
-/// The section panels along the bottom: a row of `cells` knob widths with gaps between, so
-/// both views have knobs of the same size.
+/// The section panels along the bottom: a row of `cells` knob widths with gaps between.
 struct Sections {
     rect: Rect,
     cell: f32,
@@ -531,9 +508,9 @@ impl Sections {
         Self { rect, cell: (rect.width() - 3.0 * Self::GAP) / 12.0, left: rect.left() }
     }
 
-    /// The next panel, `cells` knobs wide, or to the right edge when `None`.
-    fn next(&mut self, cells: Option<f32>) -> Rect {
-        let right = cells.map_or(self.rect.right(), |c| self.left + c * self.cell);
+    /// The next panel, `cells` knobs wide.
+    fn next(&mut self, cells: f32) -> Rect {
+        let right = self.left + cells * self.cell;
         let r = Rect::from_min_max(Pos2::new(self.left, self.rect.top()), Pos2::new(right, self.rect.bottom()));
         self.left = r.right() + Self::GAP;
         r
@@ -594,66 +571,13 @@ fn mix_and_output(ui: &mut egui::Ui, setter: &ParamSetter, params: &RingModParam
     Knob::new(&params.output, "OUTPUT").hover("The level after the mix").origin(0.0).show(ui, setter, &THEME, output);
 }
 
-/// The simple view's knobs: the carrier or the shift, the mix and the output, and a note
-/// naming any control it hides that's shaping the sound (ADR 0013).
-fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RingModParams) {
-    let mut sections = Sections::new(rect);
-    let ring_rect = sections.next(Some(3.0));
-    let shift_rect = sections.next(Some(2.0));
-    let out_rect = sections.next(Some(3.0));
-    let note_rect = sections.next(None);
-    let cell = sections.cell;
-    let ring = params.mode.value() == ModeParam::Ring;
-
-    titled_panel(ui, ring_rect, "RING", ring);
-    titled_panel(ui, shift_rect, "SHIFT", !ring);
-    titled_panel(ui, out_rect, "OUTPUT", true);
-    titled_panel(ui, note_rect, "ADVANCED", false);
-
-    frequency_knob(ui, setter, params, ring, sections.knob(ring_rect, 0.25));
-    waveform_buttons(
-        ui,
-        setter,
-        params,
-        Rect::from_min_max(
-            Pos2::new(ring_rect.left() + cell * 1.5 + 4.0, ring_rect.top() + 28.0),
-            Pos2::new(ring_rect.right() - 10.0, ring_rect.bottom() - 10.0),
-        ),
-    );
-    shift_knob(ui, setter, params, ring, sections.knob(shift_rect, 0.5));
-    mix_and_output(ui, setter, params, sections.knob(out_rect, 0.5), sections.knob(out_rect, 1.5));
-
-    let mut child = ui.new_child(
-        egui::UiBuilder::new().max_rect(Rect::from_min_max(note_rect.min + Vec2::new(12.0, 34.0), note_rect.max - Vec2::new(12.0, 10.0))),
-    );
-    let ui = &mut child;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-    let hidden = params.hidden_changes();
-    if hidden.is_empty() {
-        ui.add(
-            egui::Label::new(
-                RichText::new("Fine shift, stereo, modulation and feedback are in Advanced. Nothing there is set.")
-                    .size(12.0)
-                    .color(THEME.dim),
-            )
-            .wrap(),
-        );
-    } else {
-        let text = format!("Also set in Advanced: {}", hidden.join(", "));
-        let label = egui::Label::new(RichText::new(text).size(12.0).color(THEME.accent)).wrap().sense(Sense::click());
-        if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-            params.advanced_view.store(true, Ordering::Relaxed);
-        }
-    }
-}
-
-/// The advanced view: the four sections of knobs along the bottom.
+/// The four sections of knobs along the bottom.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &RingModParams, shared: &Shared) {
     let mut sections = Sections::new(rect);
-    let ring_rect = sections.next(Some(2.5));
-    let shift_rect = sections.next(Some(3.0));
-    let mod_rect = sections.next(Some(3.5));
-    let out_rect = sections.next(Some(3.0));
+    let ring_rect = sections.next(2.5);
+    let shift_rect = sections.next(3.0);
+    let mod_rect = sections.next(3.5);
+    let out_rect = sections.next(3.0);
     let cell = sections.cell;
     let knob_area = |r: Rect, i: f32| sections.knob(r, i);
     let mode = params.mode.value();
@@ -754,11 +678,8 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "ring-modulator-simple"), (MIN_SIZE, true, "ring-modulator-smallest"), (WINDOW_SIZE, true, "ring-modulator")]
-        {
+        for (size, picture) in [(MIN_SIZE, "ring-modulator-smallest"), (WINDOW_SIZE, "ring-modulator")] {
             let plugin = crate::OpenRingModulator::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
             let mut editor = RingModEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -767,8 +688,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["FINE: ", "DEPTH: ", "LFO RATE: ", "FEEDBACK: "].into_iter().filter(|_| advanced);
-            for control in ["FREQUENCY: ", "SHIFT: ", "MIX: ", "OUTPUT: "].into_iter().chain(hidden) {
+            for control in ["FREQUENCY: ", "SHIFT: ", "FINE: ", "DEPTH: ", "LFO RATE: ", "FEEDBACK: ", "MIX: ", "OUTPUT: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

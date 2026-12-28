@@ -1,7 +1,7 @@
 name: Lint
 
-# Checks the workflows with actionlint, and the formatting and Clippy warnings of the packages
-# scripts/lint.py lists: xtask, the shared crates and the plugins cleaned up so far (ADR 0009).
+# Checks the workflows with actionlint, the form of the ADRs with scripts/adr_lint.py, and the
+# formatting and Clippy warnings of the packages scripts/lint.py lists: xtask, the shared crates and the plugins cleaned up so far (ADR 0009).
 # Apart from build.yml, so a change here doesn't build every plugin and a complaint shows in a
 # minute. It has no path filter: a required check that never starts blocks its pull request.
 
@@ -44,6 +44,10 @@ jobs:
           echo "$SHA256  $archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml
+
+      - name: ADRs
+        if: ${{ !cancelled() }}
+        run: scripts/adr_lint.py
 
       # build.yml's list: crates/conformance builds nice-plug, as a plugin does.
       - name: Install Linux dependencies
