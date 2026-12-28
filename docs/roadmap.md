@@ -4,9 +4,8 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 
 ## 0. Before the first plugin
 
-Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`.
+Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`; the release App, on every release home with a release and on the hub (ADR 0013).
 
-- [ ] The release App exists and has released Open De-Esser. Install it on the 16 release homes it doesn't cover yet (yours to do): open-compressor, open-multiband-compressor, open-channel-strip, open-chorus, open-flanger, open-phaser, open-vibrato, open-ring-modulator, open-pitch-shifter, open-pitch-to-midi, open-guitar-tuner, open-bitcrusher, open-ir-loader, open-nam-player, open-auto-pitch and open-bass-pedalboard (ADR 0013).
 - [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, and bundle 0.3.11 includes it (26 December 2026), but its release home still has its workflows and `dependabot.yml` (ADR 0013).
 - [ ] Release homes for the plugins with no repository, before their first release: open-amp-drive, open-octaver, open-correlation-meter, open-convolution-reverb, open-tap-tempo-midi-clock and open-tape-stop have no repository yet (ADR 0013).
 
@@ -52,7 +51,7 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 
 The goal: this repository is the only one with code, and the release homes are archived, read-only, never deleted (ADR 0013). Each step starts with one plugin.
 
-- [ ] Settle [ADR 0016](adr/0016-serving-the-websites-from-the-hub.md) (proposed), which serves each plugin's website from the hub at the same address, `hamelatoire-plugins.github.io/<repo>/`, reopening ADR 0011's choice: its questions, then its trial.
+- [ ] Settle [ADR 0016](adr/0016-serving-the-websites-from-the-hub.md) (proposed), which serves each plugin's website from the hub at the same address, `hamelatoire-plugins.github.io/<repo>/`, reopening ADR 0011's choice. Its questions are answered and its trial worked, with Open Pitch to MIDI. Accept it or not from 3 January 2027, once that site has been there a week.
 - [ ] The websites move there, one at a time, each address checked before and after.
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. Each plugin's last release in its release home carries it.

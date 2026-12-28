@@ -6,7 +6,7 @@ status: proposed
 
 Each plugin's website is served by the hub repository, `hamelatoire-plugins.github.io`, as a folder named after the plugin, once the plugin's release home has its own GitHub Pages turned off. The address stays `https://hamelatoire-plugins.github.io/<repo>/`. The source stays here, in `plugins/<repo>/site/`.
 
-This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and [step 1 of the trial](#step-1-a-throwaway-repository) is done; no plugin's site has moved.
+This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and both steps of [the trial](#the-trial) are done. Open Pitch to MIDI's site has moved, and stays alone there until 3 January 2027, a week after its move.
 
 **The move isn't needed to keep the addresses alive.** An archived repository goes on serving its site. It's needed to go on *editing* the sites, because an archived repository can't be pushed to. So if the trial fails, the sites can stay where they are.
 
@@ -131,6 +131,21 @@ gh workflow run pages.yml -R hamelatoire-plugins/open-plugins -f plugin=open-pit
 ```
 
 If it was the last one on the list, run the hub's Pages workflow by hand too, which removes its folder there.
+
+**What happened,** on 27 December 2026, with the address read about every 2 seconds. The release home's copy has a `.published-files` and the hub's doesn't, which shows who is serving:
+
+| Change | What the address served | How long it took |
+|---|---|---|
+| The hub built with the site's folder, the release home's Pages still on | the release home's site | No change |
+| Pages turned off | the release home's site, then the hub's | About 2 minutes, with no gap and no wrong page seen |
+| Pages turned on again, from `gh-pages` | the hub's, then the release home's | 44 seconds, with no gap and no wrong page seen |
+| Pages turned off again | the release home's site, then the hub's | At least 9 minutes, until GitHub's cache ran out, with no gap and no wrong page seen |
+
+- **Every file was the same** after each change, the address without its slash still redirected, and the downloads the page shows still worked.
+- **Turning Pages off takes the settings page.** The API refused: "Deactivating GitHub pages for this repository is not allowed" (422). Turning it on again through the API worked. So each move needs the owner in the browser, not a script.
+- **GitHub's cache delays the change.** It can keep serving the old copy for up to 10 minutes, by its `max-age`, which is why there is no gap.
+- **The `github-pages` environment stays.** Its rule allowing only `gh-pages` keeps the old workflow from deploying.
+- **Not done yet:** a visible change to the site, merged here, appearing at the address. The next change to the site will show it.
 
 **The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
 
