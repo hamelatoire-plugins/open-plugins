@@ -55,4 +55,4 @@ Read `site/index.html` in full. Each of these must hold for the release, not for
 - Branch from `main` and follow the root `AGENTS.md` for commits. Title: "Update <plugin>'s website for <vX.Y.Z>".
 - In the description, list each change with the release fact it comes from, and add the screenshots.
 - Leave release labels off: the site isn't part of a release.
-- Once merged, `.github/workflows/pages.yml` publishes the site. Check that its run published `<repo>`: it skips a site, with a notice, when the release home or the release App is missing (ADR 0007).
+- Once merged, `.github/workflows/pages.yml` starts the hub's build, which publishes every site in `HUB_SITES` (`scripts/publish_site.py`, ADR 0016). Check that the hub's run passed: `gh run list -R hamelatoire-plugins/hamelatoire-plugins.github.io -w Pages -L 1`. A `<repo>` not on that list isn't published there.

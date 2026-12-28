@@ -39,9 +39,48 @@ HERE = f"{OWNER}/open-plugins"
 ADDRESS = f"https://{OWNER}.github.io"
 BRANCH = "gh-pages"
 MANIFEST = ".published-files"
-# The plugins whose site the hub serves, from its own workflow (ADR 0016). Taking the last one off
+# The plugins whose site the hub serves, from its own workflow (ADR 0016): every one that's live. A
+# new plugin's site is added here when it should go live. Taking the last one off
 # the list starts nothing: run the hub's Pages workflow by hand.
-HUB_SITES = ("open-pitch-to-midi",)
+HUB_SITES = (
+    "open-auto-filter",
+    "open-auto-pitch",
+    "open-bass-pedalboard",
+    "open-bitcrusher",
+    "open-channel-strip",
+    "open-chorus",
+    "open-compressor",
+    "open-de-esser",
+    "open-delay",
+    "open-flanger",
+    "open-formant-shifter",
+    "open-gate",
+    "open-guitar-tuner",
+    "open-ir-loader",
+    "open-key-detector",
+    "open-limiter",
+    "open-lofi",
+    "open-loudness-meter",
+    "open-multiband-compressor",
+    "open-nam-player",
+    "open-pad-sampler",
+    "open-parametric-eq",
+    "open-phaser",
+    "open-pitch-shifter",
+    "open-pitch-to-midi",
+    "open-reverb",
+    "open-ring-modulator",
+    "open-saturator",
+    "open-spectrum-analyzer",
+    "open-step-sequencer",
+    "open-stereo-expander",
+    "open-stereo-scope",
+    "open-transient-shaper",
+    "open-tremolo",
+    "open-utility",
+    "open-vibrato",
+    "open-wave-editor",
+)
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 SITE_PATH = re.compile(r"plugins/([^/]+)/(?:site|docs/screenshots)/")
 NAME = re.compile(r"open-[a-z0-9-]+")
