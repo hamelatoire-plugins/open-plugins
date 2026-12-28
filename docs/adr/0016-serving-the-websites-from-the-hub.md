@@ -159,7 +159,9 @@ On 28 December 2026 the owner chose to end the trial early and move the other 36
 
 The last addresses were on the hub within about 10 minutes, the life of GitHub's cache. A visible change merged here then appeared, which the trial hadn't shown yet: Open Gate's patch notes page.
 
-Any one site can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
+Later the same day, 18 plugins with no release yet got their first websites, by joining `HUB_SITES`. Nothing had to be set in their release homes.
+
+Any one site that a release home served before can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
 
 ## What the owner settled
 
