@@ -4,10 +4,10 @@ A loudness meter plugin after ITU-R BS.1770-4 and EBU R128, in VST3 and CLAP for
 Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="The meter reading a signal 3.5 LU above a -14 LUFS target, with its loudness history" width="720">
+<img src="docs/screenshots/plugin.png" alt="The meter reading a song that is on its -14 LUFS target, with its loudness history" width="720">
 
-- Momentary (400 ms), short-term (3 s), short-term max and integrated loudness, gated as
-  BS.1770-4 specifies.
+- Integrated loudness, gated as BS.1770-4 specifies, and momentary (400 ms) and short-term (3 s)
+  loudness with their highest since the reset.
 - Loudness range (LRA) after EBU Tech 3342, drawn as the span it covers.
 - Sample peak and 4x oversampled true peak per channel, with the highest since the reset, and
   the peak-to-loudness ratio (PLR).
