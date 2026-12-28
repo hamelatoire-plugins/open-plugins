@@ -5,15 +5,10 @@ Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/
 egui: a resonant filter whose cutoff is swept by an LFO, locked to your song's tempo if you
 like, and by an envelope follower.
 
-<img src="docs/screenshots/plugin.png" alt="Open Auto Filter's simple view sweeping a resonant low-pass over a drum loop: the filter curve at the knob's cutoff in grey and at the modulated cutoff in blue, the LFO's sine with a dot where it is now, the envelope bar, input and output meters, and one row of knobs: cutoff, resonance, LFO rate and depth with the Hz and sync switches, mix and output" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Auto Filter sweeping a resonant low-pass: the filter curve at the knob's cutoff in grey, at the left channel's cutoff in blue and at the right's in dashed purple, the LFO's sine with a dot for each channel, the envelope, and input and output meters. Under them are the filter, LFO, envelope follower and output sections, with every knob and switch" width="760">
 
-- **Simple and advanced views.** The simple view shows the mode, cutoff, resonance, the LFO's
-  rate and depth, mix and output. The advanced view adds the slope, drive, the LFO's shape,
-  phase, stereo and retrigger, and the envelope follower. Hidden controls keep working, and the
-  simple view names any that are changed, so nothing shapes the sound out of sight. The view is
-  saved with the session.
-
-<img src="docs/screenshots/advanced.png" alt="Open Auto Filter's advanced view: the left and right channels' cutoffs in blue and purple, and the filter, LFO, envelope follower and output sections with every knob, the LFO shapes and the sidechain switch" width="760">
+The picture shows the next release, which has every control in one window
+([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Low-pass, high-pass, band-pass and notch** modes, at **12 or 24 dB/oct**.
 - **Cutoff** from 20 Hz to 20 kHz, **Resonance** from flat to a narrow 26 dB peak, and
@@ -27,7 +22,7 @@ like, and by an envelope follower.
   level rises, with **Attack** and **Release**, following the track or an external
   **sidechain** input.
 - **Mix** of the filtered sound with the dry one, and **Output** gain.
-- **Twelve factory presets** in the menu at the top, in both views: slow and stereo sweeps
+- **Twelve factory presets** in the menu at the top: slow and stereo sweeps
   (Slow Sweep, Wide Drift, Notch Swirl), tempo-synced wobbles and rhythms (Quarter Wobble,
   Eighth Wobble, Triplet Bounce, Sixteenth Chop, Random Steps, Four-Bar Riser) and envelope
   filters (Funk Quack, Envelope Bloom, Dark Pump). They leave the mix, output and sidechain
@@ -40,12 +35,15 @@ like, and by an envelope follower.
   `~/Library/Audio/Presets/Hamelatoire/Open Auto Filter/Presets` on macOS; **Folder** opens it.
   The menu remembers the preset with the project. See [ADR 0015](docs/adr/0015-user-presets.md).
 
-<img src="docs/screenshots/presets.png" alt="The preset menu open at the top of Open Auto Filter's simple view, listing Slow Sweep, Wide Drift, Notch Swirl, Quarter Wobble, Eighth Wobble, Triplet Bounce, Sixteenth Chop, Random Steps and Four-Bar Riser, with the mode buttons on the row below" width="760">
+<img src="docs/screenshots/presets.png" alt="The preset menu open at the top of Open Auto Filter, listing the factory presets from Slow Sweep to Random Steps" width="760">
 
 - The **filter's response** at the knob's cutoff and at each channel's cutoff as it moves now,
   with the LFO's sweep shaded (drag the handle sideways for the cutoff, up or down for the
   resonance), the **LFO's shape** with where each channel is in it, the envelope, and
   **input and output meters**.
+- **Every control in one window.** A knob that does nothing with the current settings, such as
+  the envelope's attack without any amount, is dimmed
+  ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
   Shift for fine steps, and double-click to reset it.
 - **Keyboard**: Tab moves between the controls, with a ring around the focused knob. The arrow
