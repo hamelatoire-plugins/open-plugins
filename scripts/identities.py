@@ -59,7 +59,7 @@ def shared_packaging(values):
         # As packaging/au/CMakeLists.txt names it.
         found["auv3_extension_identifier"] = f'{values["auv3_identifier"]}.extension'
     if "macos_package" in values:
-        for f in ("vst3", "clap", *(["au"] if "au_type" in values else []), *(["auv3"] if "auv3_subtype" in values and values.get("macos_auv3") != "no" else [])):
+        for f in ("vst3", "clap", *(["au"] if "au_type" in values else []), *(["auv3"] if "auv3_subtype" in values else [])):
             found[f"macos_package_{f}"] = f'{values["macos_package"]}.{f}'
     return found
 
@@ -141,9 +141,11 @@ def released(root, *records):
 
 
 def updated(record, packaged, frozen):
-    """The record with what's new in `packaged`. The plugins in `frozen` only gain identities."""
+    """The record with what's new in `packaged`, in the order it had. The plugins in `frozen` only gain identities."""
     kept = {repo: entry for repo, entry in record.items() if repo in frozen}
-    return dict(sorted({**kept, **{repo: {**entry, **kept.get(repo, {})} for repo, entry in packaged.items()}}.items()))
+    new = {**kept, **{repo: {**entry, **kept.get(repo, {})} for repo, entry in packaged.items()}}
+    return {repo: {key: entry[key] for key in dict.fromkeys([*record.get(repo, {}), *entry]) if key in entry}
+            for repo, entry in sorted(new.items())}
 
 
 def differences(packaged, record):

@@ -196,9 +196,13 @@ class Record(Case):
         self.write_record(record)
         self.assertIn("open-a: linux_package open-a isn't in packaging/identities.json", self.run_main()[1])
 
-    def test_an_auv3_left_out_of_the_macos_installer_has_no_package(self):
-        self.replace("packaging.toml", 'macos_package = ', 'macos_auv3 = "no"\nmacos_package = ')
-        self.assertIn("open-a: macos_package_auv3 is missing", self.run_main()[1])
+    def test_recording_keeps_the_order_of_what_was_there(self):
+        record = self.record()
+        record["open-a"] = dict(reversed(record["open-a"].items()))
+        del record["open-a"]["linux_package"]
+        self.write_record(record)
+        self.assertEqual(self.run_main("--record")[0], 0)
+        self.assertEqual(list(self.record()["open-a"]), [*record["open-a"], "linux_package"])
 
     def test_a_shared_package_name_fails(self):
         plugin(self.root, "open-b", "b", "com.h.b", "HamelatoireOpenB",

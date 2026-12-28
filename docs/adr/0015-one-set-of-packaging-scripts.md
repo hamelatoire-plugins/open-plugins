@@ -86,7 +86,6 @@ auv3_file_access = "yes"
 
 - **A plugin without a format leaves its lines out.** Identities are written in full, never worked out from the plugin's name, so renaming something else can't change one.
 - **An unknown key, or half of a format's keys, is an error.**
-- **`macos_auv3 = "no"`** keeps an AUv3 out of the macOS installer. Only Open Guitar Tuner has it, because its installer never offered one.
 - The bundle name stays in the root `bundler.toml`, and the version in `Cargo.toml`.
 
 **`packaging/`** holds the only copy of each script: `au/` (with the clap-wrapper pin and `patches/`), `macos/`, `windows/` and `linux/`. `scripts/plugin_packaging.py` reads the data file, `scripts/plugin_root.py` gives each plugin an empty `target/` of its own to build in, and `scripts/plugin_installers.py` passes the values in, as `PLUGIN_*` environment variables. The patches are applied only for a plugin with an AUv3, as today.
@@ -155,7 +154,7 @@ The user decided these on 2026-12-26. None is part of the merge, which changes n
 
 1. **The 25 plugins with only an AUv2 don't get the main-thread patch in this work.** It changes how they run and needs a check in Logic.
 2. **Four AUv3s lose the file access they don't seem to use, later:** Open Compressor, Open Flanger, Open Gate and Open Guitar Tuner, in a pull request of their own, after trying their presets in a host.
-3. **Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3, after the merge.** Each is then a few lines of data, but a new download to support. The tuner's ADR 0018 leaves the AUv3 out "yet".
+3. **Open Guitar Tuner and Open Wave Editor get Linux packages, and the tuner's macOS installer its AUv3, after the merge.** Each is then a few lines of data, but a new download to support. Built after the merge.
 4. **Open Pitch Shifter's AU stays an `aufx`.** It takes MIDI notes, and Apple's type for an effect that takes MIDI is `aumf`, so its MIDI is to be tested in Logic. If it doesn't work, a second AU is added beside the first, because the type is a saved identity.
 
 ## Consequences
