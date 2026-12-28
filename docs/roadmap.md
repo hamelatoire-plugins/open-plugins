@@ -78,3 +78,13 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
   - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
+
+## New plugins
+
+Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
+
+- [ ] A multi-effect whose effects all move to curves you draw, in time with the song: one window in place of a chain of a gate, a filter, a panner and a stutter. Its name isn't chosen.
+  - The effects: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
+  - Each effect has a curve of its own, drawn in the window over the sound it's shaping. It follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An envelope follower can move the effect too.
+  - Each effect can work on three bands, with a curve for each.
+  - Start with an ADR: the name, which effects the first version has, how the curves are saved, and what comes from the shared crates (`crates/crossover`, `crates/crusher` and `crates/lfo` look closest) or from plugins already here, such as open-trance-gate, open-stutter and open-auto-filter.
