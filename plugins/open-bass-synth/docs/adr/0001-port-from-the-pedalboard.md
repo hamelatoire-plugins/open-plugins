@@ -18,6 +18,8 @@ standalone plugin is wanted, following the pattern of the other `open-*` plugins
   depend on the pedalboard, as the other ports do.
 - Keep the pedalboard's `SynthVoice` order and ids, so a session that used the pedalboard's synth can
   be matched later.
+- Register it as an effect in CLAP and VST3, not as an instrument: it plays from the audio it gets
+  and takes no notes, and hosts may give an instrument no audio.
 - Leave the editor, the installers, the Audio Unit and CI for follow-up pull requests. The
   pedalboard's `build.yml`, `au/` and `installer/` are tremolo-named in the template and must be
   renamed, with new identifiers, before they are copied.

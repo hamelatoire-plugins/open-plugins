@@ -6,10 +6,12 @@ use std::sync::Arc;
 
 mod editor;
 pub mod pattern;
+pub mod rows;
 pub mod scale;
 pub mod sequencer;
 
 use pattern::{PatternBank, PatternData, LANES, PATTERNS};
+use rows::Rows;
 use scale::Scale;
 use sequencer::{Direction, Event, Rate, Sequencer, Settings, Timeline};
 
@@ -38,6 +40,9 @@ pub struct StepSequencerParams {
     /// The steps of every pattern, saved with the session.
     #[persist = "patterns"]
     pub bank: PatternBank,
+    /// The rows of steps and their samples, with the files embedded (ADR 0016). Nothing plays them yet.
+    #[persist = "rows"]
+    pub rows: Rows,
 
     /// The pattern that plays, from 1 to 8. Automate it to switch patterns.
     #[id = "pattern"]
@@ -74,6 +79,7 @@ impl Default for StepSequencerParams {
     fn default() -> Self {
         Self {
             bank: PatternBank::default(),
+            rows: Rows::default(),
             pattern: IntParam::new("Pattern", 1, IntRange::Linear { min: 1, max: PATTERNS as i32 }),
             rate: EnumParam::new("Rate", Rate::Sixteenth),
             swing: FloatParam::new("Swing", 0.5, FloatRange::Linear { min: 0.5, max: 0.75 })
@@ -270,6 +276,12 @@ impl Plugin for StepSequencer {
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
         editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
+    fn filter_state(state: &mut PluginState) {
+        // Only the keys a state has are restored, so one saved before there were rows would leave
+        // the rows already here. Every saved field has a default, so this restores none.
+        state.fields.entry(rows::PERSIST_KEY.to_owned()).or_insert_with(|| "{}".to_owned());
     }
 
     fn reset(&mut self) {

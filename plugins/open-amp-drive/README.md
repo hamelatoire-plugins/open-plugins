@@ -33,7 +33,6 @@ Mono or stereo. No latency.
 ## Good to know
 
 - **The clipper isn't oversampled yet,** so high notes and high drive make some aliasing.
-- **On** switches at once, without a fade.
 
 ## Building
 

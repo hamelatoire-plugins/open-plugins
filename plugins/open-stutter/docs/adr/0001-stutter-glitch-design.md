@@ -24,12 +24,17 @@ must not add latency to get the slice before it happens.
    level, with the phase turning around the crossover, as a Linkwitz-Riley split does.
 2. **Causal, zero-latency slices.** The engine keeps a ring of the last second of input. On every
    grid step it copies the last `slice` samples into a loop buffer and plays that loop while the
-   gate is open. Nothing is looked ahead, so `set_latency_samples(0)` and no footswitch changes
+   gate is open. While the host plays, the steps are the song's: they are counted from its position
+   in beats, and stay on it through a tempo change. Without a position they run on from where they
+   are. After a jump the stutter waits for the next step, because the slice it holds is from before
+   the jump. Nothing is looked ahead, so `set_latency_samples(0)` and no footswitch changes
    latency (the pedalboard's rule, ADR 0078).
 3. **No clicks.** Each loop ends in a 2 ms crossfade back into its own start, so the loop has no
    seam. The stutter fades in and out over 2 ms at each gate edge, and the dry highs and the
-   stutter are blended, so turning the effect on, off or changing the mix is a fade.
-4. **Bit-exact bypass.** With the effect off and the stutter faded out, the input passes bit for
+   stutter are blended, so turning the effect on, off or changing the mix is a fade. The switch also
+   fades between the input and the split over 10 ms, because around 120 Hz the all-pass copy is
+   the input's opposite.
+4. **Bit-exact bypass.** With the effect off and both fades over, the input passes bit for
    bit (the same rule as Open Bass Pedalboard's ADR 0003). With the effect on and the stutter at
    0%, the sound is the all-pass copy described above, not the input bit for bit. The filters keep running while off, so
    turning it on doesn't start with a transient.
