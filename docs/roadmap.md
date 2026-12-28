@@ -60,7 +60,7 @@ New features for plugins already here. They aren't part of the move and can be d
 
 Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005).
 
-- [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (proposed, agreed with the owner). Its steps 1 to 4 are done: `crates/samples`, `crates/sample-voice`, the rows with their saved format, and their timing and MIDI. Next: its step 5, the samples' sound. No release before its step 6.
+- [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (proposed, agreed with the owner). Its steps 1 to 5 are done: `crates/samples`, `crates/sample-voice`, the rows with their saved format, their timing and MIDI, and their sound. Next: its step 6, the window. No release before it.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
   1. Done: volume wear and dropouts, as on worn tape, in a Wear module of their own (its ADR 0018).
   2. Done: random movement in every module, with a Drift knob each (its ADR 0019).
@@ -75,10 +75,10 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Done: open-auto-filter and open-bitcrusher, both in one window without the two views.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
-- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Eighteen plugins have both views.
-  - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
-  - Then judge the other nine on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
-  - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
+- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Nine plugins still have both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
+  - Done: the seven whose simple view left out only two to four settings, and open-auto-filter and open-bitcrusher.
+  - Next, judge the other nine on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
+  - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
 ## New plugins
 

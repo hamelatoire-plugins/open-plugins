@@ -1,6 +1,8 @@
-# 0001. Test-tone and noise generator: design
+---
+status: proposed
+---
 
-Status: proposed
+# 0001. Test-tone and noise generator: design
 
 ## Context
 

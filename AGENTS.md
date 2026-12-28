@@ -21,6 +21,7 @@ cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundl
 python3 -m unittest discover -s scripts          # the scripts' tests, and that no identity is shared or changed
 actionlint .github/workflows/*.yml               # the workflows
 scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
+scripts/adr_lint.py                              # the ADRs' names, status, titles and links
 scripts/affected.py --base main                  # what CI would build for this branch
 ```
 
@@ -34,7 +35,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
-- **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
+- **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` and, for the ADRs, `scripts/adr_lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Retiring a release home** after its plugin's first release from here: `scripts/retire_home.py <repo>`, a dry run unless it's given `--apply`, which only the owner decides (ADR 0007).
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
@@ -65,5 +66,5 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Stage files by exact path.**
 - **Keep the [project board](https://github.com/orgs/hamelatoire-plugins/projects/1) in step with `docs/roadmap.md`,** which is the source: one card per open item. Add a card when you add an item, and change it when the item changes. Set its status as the work moves: `In progress` when you start, `In review` when the pull request opens, `Done` when it merges. Use `gh project item-list`, `item-create` and `item-edit` (project 1, owner `hamelatoire-plugins`). If you can't reach the board, say so in the pull request.
 - **Show visible changes with screenshots** in the description, or say there's nothing visible.
-- **`Build windows` and `Build macos-universal` pass on a pull request without building** (ADR 0009). macOS is built if the pull request changes the Audio Unit, macOS packaging or build files, or has the `build:all` label. For any other change that could break either, run `build.yml` by hand on the branch; that builds every plugin.
+- **A pull request only runs the tests, on Linux** (ADR 0009): `Build windows` and `Build macos-universal` pass without building, and nothing is bundled. Linux, ARM64 and macOS are built and packaged if the pull request changes packaging, scripts or build files, or has the `build:all` label. For any other change that could break a platform, run `build.yml` by hand on the branch; that builds every plugin.
 - **The "Protect main" ruleset requires `Build windows`, `Build linux` and `Build macos-universal` by name.** Renaming one of those jobs means updating the ruleset.

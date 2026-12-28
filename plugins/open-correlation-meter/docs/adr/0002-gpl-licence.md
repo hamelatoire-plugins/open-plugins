@@ -10,4 +10,4 @@ nih-plug itself is ISC-licensed, but the VST3 bindings behind `nih_export_vst3!(
 
 - Selling a closed-source build would mean writing new VST3 bindings or leaving nih-plug.
 
-Since [ADR 0012](0012-nice-plug-instead-of-nih-plug.md) the plugin uses nice-plug, whose VST3 bindings are MIT/Apache-2.0. The GPL is now a choice rather than a requirement, and the project keeps it.
+Following the [root ADR 0001](../../../../docs/adr/0001-rust-and-nice-plug-on-one-pin.md), the plugin uses nice-plug, whose VST3 bindings are MIT/Apache-2.0. The GPL is now a choice rather than a requirement, and the project keeps it.

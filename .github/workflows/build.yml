@@ -8,6 +8,9 @@ run-name: ${{ inputs.plugins && format('Unreleased installers of {0}', inputs.pl
 # ADR 0008). The release job still refuses a plugin whose last release had a kind of asset this one
 # lacks (scripts/check_assets.py).
 #
+# A pull request only runs the tests, on Linux. One that changes packaging or the build itself, or has
+# the build:all label, also builds and packages Linux, ARM64 Linux and macOS (ADR 0009).
+#
 # A manual run that names plugins makes their installers and Linux packages to try, from any branch,
 # and releases nothing (ADR 0009). They are the run's unreleased-installers-* downloads:
 #   gh workflow run build.yml --ref <branch> -f plugins="open-limiter" [-f macos=true]
@@ -60,10 +63,12 @@ jobs:
       releases: ${{ steps.plan.outputs.releases }}
       release: ${{ steps.plan.outputs.any }}
       any: ${{ steps.affected.outputs.any }}
-      plugins: ${{ steps.affected.outputs.plugins }}
+      plugins: ${{ steps.packaged.outputs.plugins }}
       packaged: ${{ steps.packaged.outputs.packaged }}
       test_args: ${{ steps.affected.outputs.test_args }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
+      arm64: ${{ steps.runners.outputs.arm64 }}
+      arm64_runner: ${{ steps.runners.outputs.arm64_runner }}
       mac: ${{ steps.runners.outputs.mac }}
       mac_runner: ${{ steps.runners.outputs.mac_runner }}
     steps:
@@ -120,26 +125,32 @@ jobs:
             scripts/affected.py --all --github-output
           fi
 
-      # The plugins whose Audio Units, installers and Linux packages are built (ADR 0015): on a push
-      # or a tag the released ones, otherwise the affected ones, so a pull request tries the
-      # scripts a release will run.
+      # The plugins that are bundled, and those whose Audio Units, installers and Linux packages are
+      # built (ADR 0015): on a push or a tag the released ones, otherwise the affected ones. A pull
+      # request does neither, only the tests, unless it changes packaging or the build
+      # (affected.py's `mac`), so that it tries the scripts a release will run (ADR 0009).
       - id: packaged
         env:
           PLUGINS: ${{ steps.affected.outputs.plugins }}
           RELEASES: ${{ steps.plan.outputs.releases }}
+          NEEDS_MAC: ${{ steps.affected.outputs.mac }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$NEEDS_MAC" != true ]]; then
+            PLUGINS=
+          fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             packaged=$(python3 -c 'import json, os; print(" ".join("-p " + r["crate"] for r in json.loads(os.environ["RELEASES"])))')
           else
             packaged=$PLUGINS
           fi
-          echo "packaged=$packaged" >> "$GITHUB_OUTPUT"
+          { echo "plugins=$PLUGINS"; echo "packaged=$packaged"; } >> "$GITHUB_OUTPUT"
+          echo "Bundled: ${PLUGINS:-nothing}"
           echo "Packaged: ${packaged:-nothing}"
 
-      # Where the Windows and macOS builds run. A pull request doesn't build Windows, and builds
-      # macOS only if it changes what a Mac checks (affected.py) or has the build:all label
-      # (ADR 0009). A manual run that names plugins builds macOS only if asked. Otherwise their
-      # checks pass on ubuntu-latest.
+      # Where the Windows, ARM64 and macOS builds run. A pull request doesn't build Windows, and
+      # builds ARM64 and macOS only if it changes what a Mac checks (affected.py) or has the
+      # build:all label (ADR 0009). A manual run that names plugins builds macOS only if asked.
+      # Otherwise their checks pass on ubuntu-latest.
       - id: runners
         env:
           NEEDS_MAC: ${{ steps.affected.outputs.mac }}
@@ -147,11 +158,15 @@ jobs:
           MACOS: ${{ inputs.macos }}
         run: |
           windows='"windows-latest"'
+          arm64=true
+          arm64_runner='"ubuntu-22.04-arm"'
           mac=true
           mac_runner='"macos-26"'
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             windows='"ubuntu-latest"'
             if [[ "$NEEDS_MAC" != true ]]; then
+              arm64=false
+              arm64_runner='"ubuntu-latest"'
               mac=false
               mac_runner='"ubuntu-latest"'
             fi
@@ -159,8 +174,14 @@ jobs:
             mac=false
             mac_runner='"ubuntu-latest"'
           fi
-          { echo "windows_runner=$windows"; echo "mac=$mac"; echo "mac_runner=$mac_runner"; } >> "$GITHUB_OUTPUT"
-          echo "Windows on $windows, macOS on $mac_runner"
+          {
+            echo "windows_runner=$windows"
+            echo "arm64=$arm64"
+            echo "arm64_runner=$arm64_runner"
+            echo "mac=$mac"
+            echo "mac_runner=$mac_runner"
+          } >> "$GITHUB_OUTPUT"
+          echo "Windows on $windows, ARM64 on $arm64_runner, macOS on $mac_runner"
 
   # One job per platform builds every affected plugin in one cargo invocation, so the shared
   # dependencies compile once per job (ADR 0009). With nothing affected, every step is skipped and
@@ -179,9 +200,9 @@ jobs:
     concurrency:
       group: build-job-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
-    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.mac_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.mac_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && needs.affected.outputs.arm64_runner || '"ubuntu-22.04"') }}
     env:
-      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
+      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') && (matrix.name != 'linux-arm64' || needs.affected.outputs.arm64 == 'true') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}

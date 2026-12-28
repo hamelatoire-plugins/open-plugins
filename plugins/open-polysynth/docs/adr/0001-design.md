@@ -1,6 +1,10 @@
+---
+status: accepted for the first version
+---
+
 # 0001: A simple polysynth, first version
 
-Status: accepted for the first version. Later items are marked as such.
+Later items are marked as such.
 
 ## Context
 
