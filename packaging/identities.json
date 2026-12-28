@@ -367,6 +367,10 @@
     "linux_package": "open-loudness-meter",
     "checked_release": "0.4.0"
   },
+  "open-low-end-tools": {
+    "clap_id": "com.hamelatoire.low-end-tools",
+    "vst3_class_id": "HamelatoireLowEn"
+  },
   "open-midi-humanizer": {
     "clap_id": "com.hamelatoire.open-midi-humanizer",
     "vst3_class_id": "HamelatoireMidHu",

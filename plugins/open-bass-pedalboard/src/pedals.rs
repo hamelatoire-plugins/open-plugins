@@ -16,7 +16,7 @@ pub use crate::pitch_shift::PitchSettings;
 use crate::pitch_shift::PitchShifter;
 use di_preamp::DiPreamp;
 pub use di_preamp::Settings as DiSettings;
-use pedal_blocks::{db_to_gain, drive_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Trail};
+use pedal_blocks::{db_to_gain, drive_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, NoteTracker, Svf, Trail};
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
@@ -528,9 +528,6 @@ pub fn filter_q(res: f32) -> f32 {
 
 // ------------------------------------------------------------------- octaver
 
-/// The tracked mode's dead time after a detected upward crossing, as a fraction of the tracked
-/// period (ADR 0030).
-const OCT_LOCK: f32 = 0.6;
 /// The tracked mode's gate opens while the level is above this fraction of its slow peak (-40 dB).
 const OCT_GATE_RATIO: f32 = 0.01;
 /// The gate's slow peak falls by this factor per sample (about 21 s to 1/e at 48 kHz).
@@ -547,48 +544,19 @@ const OCT_PEAK_DECAY: f32 = 0.999_999;
 /// the note has gone. The old untracked flip was removed in the next major version.
 #[derive(Clone, Copy)]
 struct OctaveChannel {
-    pre: [Biquad; 2],
+    tracker: NoteTracker,
     level: Biquad,
     post: Biquad,
     post2: Biquad,
     up_pre: Biquad,
     up_post: Biquad,
-    positive: bool,
     flip: bool,
     flip2: bool,
-    floor: f32,
-    /// Samples so far, and the sample of the last crossing seen and of the last one accepted.
-    n: u64,
-    seen: u64,
-    last: u64,
-    /// The tracked period in samples, 0 until two crossings have been accepted.
-    t_est: f32,
     gate_peak: f32,
     gate_lp: Biquad,
 }
 
 impl OctaveChannel {
-    /// Whether an upward crossing at the current sample is accepted, and if so updates the
-    /// period estimate. A note that has stopped for more than two periods starts
-    /// the tracker again.
-    fn accept_crossing(&mut self) -> bool {
-        let since_seen = (self.n - self.seen) as f32;
-        self.seen = self.n;
-        if self.t_est > 0.0 && (self.n - self.last) as f32 > 2.0 * self.t_est {
-            self.t_est = 0.0;
-        }
-        let blocked = self.t_est > 0.0 && since_seen < OCT_LOCK * self.t_est;
-        if blocked {
-            return false;
-        }
-        if self.last > 0 {
-            let p = (self.n - self.last) as f32;
-            self.t_est = if self.t_est == 0.0 { p } else { 0.8 * self.t_est + 0.2 * p };
-        }
-        self.last = self.n;
-        true
-    }
-
     /// 1 while the level is above the gate's threshold, smoothed, else 0.
     fn gate(&mut self, level: f32) -> f32 {
         self.gate_peak = level.max(self.gate_peak * OCT_PEAK_DECAY);
@@ -608,22 +576,15 @@ struct Octaver {
 
 impl Octaver {
     fn new(sr: f32) -> Self {
-        let pre = Biquad::new(Coeffs::lowpass(sr, 260.0, 0.707));
         let channel = OctaveChannel {
-            pre: [pre, pre],
+            tracker: NoteTracker::new(sr),
             level: Biquad::new(Coeffs::lowpass(sr, 60.0, 0.707)),
             post: Biquad::new(Coeffs::lowpass(sr, 140.0, 0.707)),
             post2: Biquad::new(Coeffs::lowpass(sr, 90.0, 0.707)),
             up_pre: Biquad::new(Coeffs::lowpass(sr, 1_500.0, 0.707)),
             up_post: Biquad::new(Coeffs::highpass(sr, 50.0, 0.707)),
-            positive: false,
             flip: false,
             flip2: false,
-            floor: 0.0,
-            n: 0,
-            seen: 0,
-            last: 0,
-            t_est: 0.0,
             gate_peak: 0.0,
             gate_lp: Biquad::new(Coeffs::lowpass(sr, 20.0, 0.707)),
         };
@@ -644,20 +605,7 @@ impl Octaver {
             return;
         }
         for (x, c) in frame[..n].iter_mut().zip(&mut self.channels) {
-            let first = c.pre[0].process(*x);
-            let low = c.pre[1].process(first);
-            c.floor = flush(c.floor * 0.9995).max(low.abs() * 0.05);
-            let h = c.floor + 1e-5;
-            c.n += 1;
-            let rise = if !c.positive && low > h {
-                c.positive = true;
-                c.accept_crossing()
-            } else {
-                if c.positive && low < -h {
-                    c.positive = false;
-                }
-                false
-            };
+            let (low, rise) = c.tracker.process(*x);
             if rise {
                 c.flip = !c.flip;
                 if c.flip {
@@ -680,23 +628,15 @@ impl Octaver {
 
     fn reset(&mut self) {
         for c in &mut self.channels {
-            for b in &mut c.pre {
-                b.reset();
-            }
+            c.tracker.reset();
             c.level.reset();
             c.post.reset();
             c.post2.reset();
             c.up_pre.reset();
             c.up_post.reset();
             c.gate_lp.reset();
-            c.positive = false;
             c.flip = false;
             c.flip2 = false;
-            c.floor = 0.0;
-            c.n = 0;
-            c.seen = 0;
-            c.last = 0;
-            c.t_est = 0.0;
             c.gate_peak = 0.0;
         }
     }

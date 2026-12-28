@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Releases are published here, and one address per plugin says which is newest
@@ -164,19 +164,21 @@ Each step is one small pull request, or one for each batch of plugins.
 
 Step 2 is worth doing soon, before more of the 24 plugins are released with the old check. Steps 4 and 5 can swap. Step 8 needs the plugin's site settled first, by ADR 0016 or by its last edit in the release home.
 
-## Questions for the owner
+## What the owner settled
 
-1. **The address.** Is `hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json` right? It's in every copy for good. *Recommended: yes. It works whatever becomes of ADR 0016.*
-2. **How long to publish in both places?** *Recommended: until each release home is archived. For the 12 plugins with the old check, that is a year after their first release with the new one, as ADR 0013 says. The other 24 have no old check to wait for, so theirs can go as soon as their site, downloads and the bundle no longer need it.* This replaces ADR 0013's "last release" followed by a year's wait.
-3. **Should new plugins skip the release home?** 38 plugins have never been released, and six have no repository. *Recommended: yes, after step 5. The six repositories in roadmap stage 0 then aren't needed if ADR 0016 is accepted. If it's turned down, a new plugin still needs a repository for its site.*
-4. **Immutable releases?** A mistake in a release's files then always means a new version. *Recommended: yes, at step 6.*
-5. **Is Open De-Esser the right first plugin, and can other releases wait until it's checked?** *Recommended: yes to both. It has the old check, so it tries both paths, and it was the first released from here. A fix that can't wait still goes out.*
+On 27 December 2026:
+
+1. **The address** is `hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json`. It's in every copy for good.
+2. **Released plugins are published in both places until their release home is archived.** For the 12 plugins with the old check, that is a year after their first release with the new one. The other 24 have no old check to wait for, so theirs can go as soon as their site, downloads and the bundle no longer need it. This replaces ADR 0013's "last release" followed by a year's wait.
+3. **New plugins skip the release home,** once the bundle reads the new address (step 5). 38 plugins have never been released, and six have no repository. Those six repositories, in roadmap stage 0, aren't needed if ADR 0016 is accepted. If it's turned down, a new plugin still needs a repository for its site.
+4. **Immutable releases are turned on** at step 6. A mistake in a release's files then always means a new version.
+5. **Open De-Esser goes first, and other releases wait until it's checked.** It has the old check, so it tries both paths, and it was the first released from here. A fix that can't wait still goes out.
 
 ## Considered Options
 
 For the address:
 
-- **This repository's Pages (recommended).**
+- **This repository's Pages (chosen).**
 - **The hub's `/<repo>/latest.json`,** as ADR 0013 and ADR 0016 suggested: the tidiest address, but it works only after a plugin's site has moved, and ties update checks to the hub's build.
 - **Another folder in the hub,** such as `/updates/<repo>/latest.json`: also free of ADR 0016, but releases would need a second repository's workflow, and a bad hub build would hold them up.
 - **One list of every plugin on every release,** read from `releases/latest/download/`: no Pages, but it depends on GitHub's "Latest" mark, and a withdrawal has to change a published file, which immutable releases forbid.
@@ -187,13 +189,13 @@ For the address:
 
 For the changeover:
 
-- **Both places until the archive (recommended).** It costs a second upload for each release.
+- **Both places until the archive (chosen).** It costs a second upload for each release.
 - **One last release in the release home, then only here:** less to upload, but an old copy is sent to an old version first, and going back needs another release.
 - **Move every plugin at once:** done sooner, but it's 36 update notices for a change nobody can hear, which ADR 0013 rules out.
 
 ## Consequences
 
-- If this is accepted, the pull requests that build it change ADRs 0007, 0008, 0013, 0016 and 0017 to match, along with `AGENTS.md`, the glossary, `docs/new-plugin.md` and the `update-website` skill. The bundle's ADRs 0004, 0007 and 0011 change too.
+- The pull requests that build this change ADRs 0007, 0008, 0013, 0016 and 0017 to match, along with `AGENTS.md`, the glossary, `docs/new-plugin.md` and the `update-website` skill. The bundle's ADRs 0004, 0007 and 0011 change too.
 - This repository's releases page lists every plugin's releases together, and anyone watching them hears of all of them. The sites link to one plugin's.
 - Update checks depend on this repository's Pages staying on. If it goes off, copies show nothing new until it's back. Nothing else breaks.
 - The addresses in the new check can't change again without doing all this once more.
