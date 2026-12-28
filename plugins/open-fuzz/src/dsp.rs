@@ -303,6 +303,7 @@ impl Fade {
     }
 
     #[inline]
+    #[allow(clippy::should_implement_trait)] // It never ends, so it isn't an iterator.
     pub fn next(&mut self) -> f32 {
         if self.value < self.target {
             self.value = (self.value + self.step).min(self.target);
