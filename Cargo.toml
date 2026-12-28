@@ -27,6 +27,7 @@ cabinet = { path = "crates/cabinet" }
 convolution = { path = "crates/convolution" }
 crossover = { path = "crates/crossover" }
 crusher = { path = "crates/crusher" }
+di-preamp = { path = "crates/di-preamp" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }

@@ -17,6 +17,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `crusher` (built) | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard, Open Lo-fi (the quantizer) |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `pedal-blocks` (built) | `dsp.rs` | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator |
+| `di-preamp` (built) | the DI preamp of `effects.rs` | Open Bass Pedalboard, Open Bass DI Preamp |
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter (its two-way split) |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
@@ -34,6 +35,7 @@ More copies differ only a little. Those are merged one at a time, with a listeni
 - `notes`: one version was the other plus `parse_note`, and neither touches audio. Open Formant Shifter's copy had the same code as the crate. Open Guitar Tuner keeps its own, different `notes.rs`.
 - `convolution`: the copies of `convolver.rs` and `ir.rs` differed only in comments and a test's file name. `filters.rs` stays in Open IR Loader and Open Convolution Reverb, where the two differ.
 - `sample-voice`: it renders what Open Pad Sampler rendered before, bit for bit, over 648 combinations of sample rate, pitch, filter, trim and direction, with chokes, steals and releases.
+- `di-preamp`: the pedalboard renders what it rendered before, bit for bit, over 408 renders: 64 settings of the pedal, each switched while a note plays, and four boards with the other drives, at three sample rates, in mono and stereo.
 - `crusher`: `crusher.rs` and `filter.rs` differed by Open Bitcrusher's steep filter, a setting that's off by default. With it off, the crate gives the pedalboard's old output bit for bit.
 
 ## Rules for a shared crate
