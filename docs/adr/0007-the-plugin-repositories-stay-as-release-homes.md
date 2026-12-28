@@ -7,7 +7,7 @@ status: proposed
 A moved plugin's repository, `hamelatoire-plugins/open-<name>`, keeps everything users and other code find there:
 
 - **Its releases.** Installed plugins with the update check (Open Bass Pedalboard ADR 0051) read `https://github.com/hamelatoire-plugins/<repo>/releases/latest/download/latest.json`, and refuse a release URL outside that repository. The bundle reads `<repo>-plugins-<platform>.zip` from each repository's latest release (Open Plugins Bundle ADR 0007, 0009, 0010). Each website's `download.js` reads the same. So the release job here publishes each plugin's release **in the plugin's repository**, tagged `vX.Y.Z`, with the same assets as today, `latest.json` included.
-- **Its website.** `plugins/<repo>/site/` is pushed to the `gh-pages` branch of the plugin's repository, which serves it at the same address as today. See [Publishing the websites](#publishing-the-websites).
+- **Its website's address,** though the hub now serves it ([ADR 0016](0016-serving-the-websites-from-the-hub.md)). Before that, the plugin's repository served the site from its `gh-pages` branch, which stays there as the way back. See [Publishing the websites](#publishing-the-websites).
 - **Its history.** The old `main` is kept as the branch `history`. `main` becomes a README that says where the code is, plus `COPYING`.
 
 The release job uses a GitHub App installed on the organisation, with contents write access to the plugin repositories, through a secret here. A personal token would work, but would break when it expires and act as a person.
@@ -15,6 +15,8 @@ The release job uses a GitHub App installed on the organisation, with contents w
 A release home isn't archived: an archived repository can't take a new release. Its ruleset blocks pushes to `main` and pull requests are turned off.
 
 ## Publishing the websites
+
+[ADR 0016](0016-serving-the-websites-from-the-hub.md) replaced this for every site in `HUB_SITES`, which is all the live ones. It's still how a site taken off that list is published.
 
 `.github/workflows/pages.yml` publishes the sites a merge to `main` changed, and a manual run publishes the plugin it names. `scripts/publish_site.py` assembles the site as the plugins' own workflows did, `site/` with the images of `docs/screenshots/` under `screenshots/`, and adds a commit to `gh-pages`. It never forces a push, does nothing when the site is the same, and replaces or removes only the files listed in the branch's `.published-files`, which it writes. A plugin with no `site/` or no release home is skipped with a notice, and so is everything while the App's client ID isn't set.
 
