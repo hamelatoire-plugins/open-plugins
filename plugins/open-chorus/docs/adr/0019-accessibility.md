@@ -1,3 +1,7 @@
+---
+status: accepted (built)
+---
+
 # Keyboard control, contrast and colour vision in the editor
 
 Following Open Bass Pedalboard's ADR 0068, which audits an egui editor that paints its own controls.

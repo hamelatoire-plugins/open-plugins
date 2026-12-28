@@ -1,10 +1,10 @@
 //! Plays the rows (ADR 0016): finds each row's hits on the steps the note line plays, and sends
-//! each one's MIDI note. The samples make no sound yet.
+//! each one's MIDI note. It hands every hit to `row_sampler.rs`, which plays the sample.
 //!
 //! The hits come from the song position, like the note line's (ADR 0003), and every note sent is
 //! tracked until its note-off (ADR 0005). Nothing here allocates or locks after construction.
 
-use crate::pattern::MAX_RATCHET;
+use crate::pattern::{raw_to_pitch, MAX_RATCHET};
 use crate::rows::{RowLane, Rows, ROWS};
 use crate::sequencer::{hash, lane_step, Event, Settings, Stretch};
 
@@ -21,13 +21,26 @@ const CHANCE_PURPOSE: u64 = 16;
 /// How many MIDI keys there are.
 const KEYS: usize = 128;
 
+/// A hit of a row, for its sample.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RowHit {
+    /// Its sample in the block.
+    pub timing: u32,
+    pub row: usize,
+    pub velocity: u8,
+    /// From the recorded pitch.
+    pub semitones: i32,
+}
+
 /// One hit of a row inside a stretch.
 #[derive(Debug, Clone, Copy, Default)]
 struct Hit {
     /// Counted from the start of the stretch.
     sample: i64,
+    row: usize,
     note: u8,
     velocity: u8,
+    semitones: i32,
     /// When its MIDI note ends.
     end_beat: f64,
 }
@@ -89,27 +102,33 @@ impl RowPlayer {
         }
     }
 
-    /// Plays the rows of `pattern` over a stretch the note line has just played.
-    pub fn run(&mut self, stretch: &Stretch, settings: &Settings, pattern: usize, rows: &Rows) {
+    /// Plays the rows of `pattern` over a stretch the note line has just played. `on_hit` gets every
+    /// hit, whether or not the rows send MIDI, in time order, and in the rows' order on one sample.
+    pub fn run(&mut self, stretch: &Stretch, settings: &Settings, pattern: usize, rows: &Rows, mut on_hit: impl FnMut(RowHit)) {
         if !stretch.continuous {
             self.all_notes_off(stretch.offset);
             self.last_hit_beat = [f64::NEG_INFINITY; ROWS];
         }
+        let midi = rows.midi();
         for (n, start, next) in stretch.steps(settings) {
             let mut hits = [Hit::default(); MAX_HITS];
             let len = self.hits_of_step(n, start, next, stretch, settings, pattern, rows, &mut hits);
             // Rows with different ratchets interleave, and notes have to be tracked in time order.
             let hits = &mut hits[..len];
-            hits.sort_unstable_by_key(|hit| (hit.sample, hit.note));
+            hits.sort_unstable_by_key(|hit| (hit.sample, hit.row));
             for hit in hits {
                 self.release_until(stretch, hit.sample, true);
-                self.play(hit, stretch);
+                if midi {
+                    self.play(hit, stretch);
+                }
+                let timing = stretch.offset + hit.sample as u32;
+                on_hit(RowHit { timing, row: hit.row, velocity: hit.velocity, semitones: hit.semitones });
             }
         }
         self.release_until(stretch, stretch.len as i64, false);
     }
 
-    /// Fills `hits` with those of the song's step `n` that fall in the stretch and send a note, and
+    /// Fills `hits` with those of the song's step `n` that fall in the stretch and are heard, and
     /// says how many there are.
     #[allow(clippy::too_many_arguments)]
     fn hits_of_step(
@@ -124,13 +143,12 @@ impl RowPlayer {
         hits: &mut [Hit; MAX_HITS],
     ) -> usize {
         let heard = rows.heard();
-        let midi = rows.midi();
         let mut len = 0;
         for (row, last_hit_beat) in self.last_hit_beat.iter_mut().enumerate().filter(|(row, _)| rows.exists(*row)) {
             let step = lane_step(settings.direction, n, rows.length(pattern, row), settings.seed);
             let at = |lane| rows.step(pattern, row, lane, step);
             let chance = at(RowLane::Chance) as u64;
-            let plays = midi && heard[row] && at(RowLane::On) != 0 && hash(settings.seed, n, CHANCE_PURPOSE + row as u64) % 100 < chance;
+            let plays = heard[row] && at(RowLane::On) != 0 && hash(settings.seed, n, CHANCE_PURPOSE + row as u64) % 100 < chance;
             let ratchets = at(RowLane::Ratchet).max(1);
             let hit_len = (next - start) / ratchets as f64;
             for k in 0..ratchets {
@@ -142,7 +160,8 @@ impl RowPlayer {
                 *last_hit_beat = beat;
                 if plays && len < MAX_HITS {
                     let (note, velocity) = (rows.settings(row).note, at(RowLane::Velocity));
-                    hits[len] = Hit { sample, note, velocity, end_beat: beat + hit_len * GATE };
+                    let semitones = raw_to_pitch(at(RowLane::Pitch));
+                    hits[len] = Hit { sample, row, note, velocity, semitones, end_beat: beat + hit_len * GATE };
                     len += 1;
                 }
             }

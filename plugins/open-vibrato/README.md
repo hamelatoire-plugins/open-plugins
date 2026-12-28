@@ -6,18 +6,12 @@ that an LFO sweeps up and down, so the pitch wobbles. The depth is in cents, so 
 size at any speed, and the LFO can lock to your song's tempo. Free software under the
 GPL-3.0-or-later.
 
-<img src="docs/screenshots/plugin.png" alt="Open Vibrato's simple view: the pitch change over time as a wave in cents, the LFO's sine with a dot on it, input and output meters, and the Rate and Depth knobs">
+<img src="docs/screenshots/plugin.png" alt="Open Vibrato with the Wide Shimmer preset: the pitch change over time on both channels as waves in cents, the LFO's sine with a dot for the left channel and a ring for the right, input and output meters, and the Rate, Depth, Spread and Output knobs with the Hz/Sync and shape switches">
+
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 ## Features
-
-Two views, picked at the top of the window. The **simple** view has the Rate and Depth knobs;
-the **advanced** view adds the Hz/Sync switch, Spread and Output. Hidden controls keep working,
-and the simple view names any that are away from their defaults
-([ADR 0013](docs/adr/0013-simple-and-advanced-views.md)).
-
-<img src="docs/screenshots/advanced.png" alt="Open Vibrato's advanced view: the Rate, Depth and Spread knobs with the Hz/Sync switch, and the Output knob">
-
-<img src="docs/screenshots/simple-with-hidden-settings.png" alt="Open Vibrato's simple view with the Wide Shimmer preset, and an orange line reading Also set in Advanced: Spread">
 
 - **Depth in cents** (0 to 100, the peak pitch change upwards; 100 is a semitone). It holds at
   every rate, because the plugin works out how far to sweep the delay from the speed of the
