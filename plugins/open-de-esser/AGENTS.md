@@ -22,10 +22,10 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/update-notice`, at the root: the opt-in update notice (ADR 0016, and ADR 0017 at the root). `src/accessibility.rs`: contrast maths (ADR 0019). `src/host_tests.rs`: block-size and sample-rate checks (ADR 0017).
 - `src/spectrum.rs` and `src/display.rs`: taken from Open Spectrum Analyzer.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows installer (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0012) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Units (ADR 0010, ADR 0018), the Windows wizard (ADR 0009), the macOS package (ADR 0012) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **Transparent at no reduction:** split-band mode is `x - (1 - g) * band(x)`, so with no reduction the output is the input sample for sample (ADR 0003). Keep that form when changing the filters; the tests check it, and that split-band never boosts.
 - **Real-time safe `process`:** the DSP and, while the window is open, two FFTs run on the audio thread (ADR 0006). Allocate every buffer in `activate()`, and only ever `try_lock` the shared spectrum there.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `#[persist]` keys (`advanced_view`, `user-preset`), the `Filter` and `Mode` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes and bundle identifiers in `au/CMakeLists.txt` (`Hmlt`/`Dess`, ADR 0010; the AUv3's `Des3`, ADR 0018), the installer's `AppId` (ADR 0009) and the macOS package identifiers (ADR 0012) and the Linux package names (ADR 0015).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `#[persist]` keys (`advanced_view`, `user-preset`), the `Filter` and `Mode` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0010, ADR 0018), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0015).

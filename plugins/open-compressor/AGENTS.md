@@ -21,14 +21,14 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `crates/presets`: user presets as JSON files (ADR 0015). The editor's `PresetMenu` and the `user-preset` persist field are the only plugin-side parts.
 - `src/host_tests.rs`: the plugin driven as a host drives it (ADRs 0017 and 0018). `crates/update-notice`, at the root: the opt-in update notice (ADR 0019, and ADR 0017 at the root). `src/accessibility.rs`: contrast arithmetic (ADR 0021); a new knob or switch needs the keyboard and screen-reader handling in `src/editor.rs`.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/linux/build.sh`: the Linux packages (.deb, .rpm and Arch, ADR 0016) that install the plugins system-wide to `/usr/lib/vst3` and `/usr/lib/clap`. Its dependency lists must match the table in ADR 0016; a change to one goes to all three formats.
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Units (ADR 0011, ADR 0020), the Windows wizard (ADR 0010), the macOS package (ADR 0014) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0016) from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **Real-time safe `process`:** allocate every buffer in `Compressor::new`, and never lock on the audio thread. `assert_process_allocs` fails debug builds that allocate in `process`, and `processing_never_allocates` makes the same check in the tests; keep it passing.
 - **The latency is the lookahead** (ADR 0007), reported only from `activate()` (ADR 0017): `process` never changes it, and a new Lookahead asks the host to restart. Anything else that delays the audio must be added to `Compressor::latency`.
 - **The curve the editor draws is the one applied:** both use `GainComputer`, and `static_curve_matches_the_formula` checks it against the published formula.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `DetectionParam` variant `#[id]`s, the `advanced_view` and `user-preset` persist keys (ADRs 0012 and 0015), the user preset files' `plugin` ID, `CLAP_ID`, `VST3_CLASS_ID`, the AU and AUv3 manufacturer, subtype and bundle identifiers in `au/CMakeLists.txt` (ADRs 0011 and 0020), the installer's `AppId` (ADR 0010) and the macOS package identifiers (ADR 0014). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `DetectionParam` variant `#[id]`s, the `advanced_view` and `user-preset` persist keys (ADRs 0012 and 0015), the user preset files' `plugin` ID, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0011, ADR 0020), the installer's `AppId` (ADR 0010), the macOS package identifier (ADR 0014) and the Linux package name (ADR 0016). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests
