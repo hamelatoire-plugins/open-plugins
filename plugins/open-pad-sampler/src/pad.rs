@@ -231,11 +231,6 @@ impl PadValues {
         PadValues { note: self.note, start: self.start, end: self.end, output: self.output, ..sound.sanitized() }
     }
 
-    /// The playback rate before the sample-rate conversion, with `extra` semitones on top.
-    pub fn pitch_ratio(&self, extra: f32) -> f64 {
-        2f64.powf((self.tune + extra + self.cents / 100.0) as f64 / 12.0)
-    }
-
     /// The gain for a note of `velocity` (0 to 1), before the envelope and the pan.
     pub fn gain(&self, velocity: f32) -> f32 {
         let velocity = velocity.clamp(0.0, 1.0);

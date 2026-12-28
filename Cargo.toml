@@ -41,6 +41,7 @@ user_presets = { path = "crates/presets" }
 update_notice = { path = "crates/update-notice" }
 file_picker = { path = "crates/file-picker" }
 samples = { path = "crates/samples" }
+sample-voice = { path = "crates/sample-voice" }
 
 [profile.release]
 lto = "thin"
