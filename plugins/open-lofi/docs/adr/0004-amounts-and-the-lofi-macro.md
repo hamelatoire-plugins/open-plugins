@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Each module's amount slides from clean to its settings, and one macro scales them all
 
-Every module has an amount from 0 to 100%. At 0 the module is clean; at 100% it does exactly what its other knobs say. In between it slides: the wobble's depth, the noise's level, the saturation's blend and the room's level scale linearly; Degrade slides its bit depth from 24 bits to the knob's and its rate from the host's to the knob's on a log scale; Tone slides its cuts from 20 Hz and 20 kHz to the knobs' on a log scale and its tilt from flat.
+Every module has an amount from 0 to 100%. At 0 the module is clean; at 100% it does exactly what its other knobs say. In between it slides: the wobble's depth, the noise's level, the saturation's blend and the room's level scale linearly; Wear scales its losses in dB; Degrade slides its bit depth from 24 bits to the knob's and its rate from the host's to the knob's on a log scale; Tone slides its cuts from 20 Hz and 20 kHz to the knobs' on a log scale and its tilt from flat.
 
 The Lo-fi macro multiplies every amount, so one knob takes the whole sound from clean to the full setting while each module's own settings decide the character. It's an ordinary automatable parameter.
 

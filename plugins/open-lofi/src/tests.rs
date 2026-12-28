@@ -48,9 +48,10 @@ fn assert_delayed(out: &[[f32; 2]], latency: usize, what: &str) {
 fn everything_on() -> Settings {
     let params = LofiParams::default();
     let mut s = params.settings();
-    s.enabled = [true; 6];
+    s.enabled = [true; MODULES];
     s.wobble.amount = 1.0;
     s.saturate.amount = 1.0;
+    s.wear.amount = 1.0;
     s.degrade.amount = 1.0;
     s.noise.amount = 1.0;
     s.tone.amount = 1.0;
@@ -62,7 +63,7 @@ fn everything_on() -> Settings {
 fn every_module_off_is_a_pure_delay() {
     for factor in [Factor::X1, Factor::X2, Factor::X4] {
         let mut s = everything_on();
-        s.enabled = [false; 6];
+        s.enabled = [false; MODULES];
         let (engine, out) = run(&s, factor, 4_000);
         assert_delayed(&out, engine.latency(), &format!("{factor:?}"));
     }
@@ -73,6 +74,7 @@ fn every_module_at_zero_amount_is_a_pure_delay() {
     let mut s = everything_on();
     s.wobble.amount = 0.0;
     s.saturate.amount = 0.0;
+    s.wear.amount = 0.0;
     s.degrade.amount = 0.0;
     s.noise.amount = 0.0;
     s.tone.amount = 0.0;
@@ -84,7 +86,9 @@ fn every_module_at_zero_amount_is_a_pure_delay() {
 #[test]
 fn the_lofi_macro_at_zero_is_a_pure_delay() {
     let params = LofiParams::default();
-    for p in [&params.wobble_on, &params.noise_on, &params.degrade_on, &params.saturate_on, &params.tone_on, &params.space_on] {
+    for p in
+        [&params.wobble_on, &params.noise_on, &params.degrade_on, &params.saturate_on, &params.wear_on, &params.tone_on, &params.space_on]
+    {
         set_plain(p, true);
     }
     set_plain(&params.lofi, 0.0);
@@ -96,11 +100,12 @@ fn the_lofi_macro_at_zero_is_a_pure_delay() {
 fn each_module_alone_at_zero_amount_is_a_pure_delay() {
     for (i, module) in Module::ALL.iter().enumerate() {
         let mut s = everything_on();
-        s.enabled = [false; 6];
+        s.enabled = [false; MODULES];
         s.enabled[i] = true;
         match module {
             Module::Wobble => s.wobble.amount = 0.0,
             Module::Saturate => s.saturate.amount = 0.0,
+            Module::Wear => s.wear.amount = 0.0,
             Module::Degrade => s.degrade.amount = 0.0,
             Module::Noise => s.noise.amount = 0.0,
             Module::Tone => s.tone.amount = 0.0,
@@ -122,7 +127,7 @@ fn the_dry_mix_is_exact() {
 #[test]
 fn the_wobble_depth_is_bounded() {
     let mut s = everything_on();
-    s.enabled = [true, false, false, false, false, false];
+    s.enabled = [true, false, false, false, false, false, false];
     s.wobble.wow = 1.0;
     s.wobble.flutter = 1.0;
     s.wobble.drift = 1.0;
@@ -143,8 +148,8 @@ fn the_wobble_depth_is_bounded() {
 #[test]
 fn noise_is_silent_when_off() {
     let mut s = everything_on();
-    s.enabled = [false; 6];
-    s.enabled[3] = false;
+    s.enabled = [false; MODULES];
+    s.enabled[4] = false;
     let mut engine = Engine::new(SR, Factor::X2);
     engine.reset(&s);
     for _ in 0..48_000 {
@@ -153,7 +158,7 @@ fn noise_is_silent_when_off() {
         assert_eq!(y, [0.0, 0.0]);
     }
     // Switched on, the same silence turns into noise.
-    s.enabled[3] = true;
+    s.enabled[4] = true;
     let mut energy = 0.0;
     for _ in 0..48_000 {
         let mut y = [0.0; 2];
@@ -166,7 +171,7 @@ fn noise_is_silent_when_off() {
 #[test]
 fn following_noise_is_silent_on_a_silent_input() {
     let mut s = everything_on();
-    s.enabled = [false, false, false, true, false, false];
+    s.enabled = [false, false, false, false, true, false, false];
     s.noise.follow = true;
     let mut engine = Engine::new(SR, Factor::X2);
     engine.reset(&s);
@@ -183,7 +188,7 @@ fn following_noise_is_silent_on_a_silent_input() {
 #[test]
 fn degrade_quantizes_to_the_bit_depth() {
     let mut s = everything_on();
-    s.enabled = [false, false, true, false, false, false];
+    s.enabled = [false, false, false, true, false, false, false];
     s.degrade.bits = 4.0;
     s.degrade.rate_hz = 48_000.0;
     let (engine, out) = run(&s, Factor::X1, 4_000);
@@ -216,6 +221,9 @@ fn no_nans_or_denormals_even_at_the_extremes() {
     s.space.decay_s = MAX_DECAY_S;
     s.wobble.wow = 1.0;
     s.wobble.drift = 1.0;
+    s.wear.drift = 1.0;
+    s.wear.flutter = 1.0;
+    s.wear.dropouts = 1.0;
     let mut engine = Engine::new(SR, Factor::X4);
     engine.reset(&s);
     for i in 0..(SR as usize * 2) {
@@ -230,7 +238,7 @@ fn no_nans_or_denormals_even_at_the_extremes() {
         assert!(y.iter().all(|&v| healthy(v)), "{i}: {y:?}");
     }
     // The tails of everything but the noise, with the noise off.
-    s.enabled[3] = false;
+    s.enabled[4] = false;
     for i in 0..(SR as usize * 30) {
         let mut y = [0.0; 2];
         engine.process(&s, &[0.0, 0.0], &mut y);
@@ -266,6 +274,49 @@ fn nan_free_through_every_preset() {
         assert!(out.iter().flatten().all(|&v| healthy(v)), "{}", preset.name);
         assert!(out.iter().flatten().any(|&v| v != 0.0));
     }
+}
+
+/// Projects and presets from before the wear leave its parameters at their defaults.
+#[test]
+fn the_wear_is_off_by_default_and_in_every_preset_from_before_it() {
+    let params = LofiParams::default();
+    assert!(!params.wear_on.value());
+    for preset in &PRESETS {
+        assert!(!preset.values.iter().any(|(id, _)| id.starts_with("wear") || *id == "dropouts"), "{}", preset.name);
+    }
+}
+
+#[test]
+fn the_wear_switched_off_changes_no_bit_whatever_its_knobs_say() {
+    let mut s = everything_on();
+    s.enabled[Module::Wear as usize] = false;
+    s.wear = Default::default();
+    let (_, without) = run(&s, Factor::X2, 48_000);
+    s.wear = dsp::wear::WearSettings { amount: 1.0, drift: 1.0, flutter: 1.0, dropouts: 1.0, linked: false };
+    let (_, with) = run(&s, Factor::X2, 48_000);
+    assert!(without == with);
+    s.enabled[Module::Wear as usize] = true;
+    let (_, worn) = run(&s, Factor::X2, 48_000);
+    assert!(without != worn);
+}
+
+#[test]
+fn the_wear_leaves_the_noise_alone() {
+    let mut s = everything_on();
+    s.enabled = [false, false, false, false, true, false, false];
+    let silent = |s: &Settings| {
+        let mut engine = Engine::new(SR, Factor::X1);
+        engine.reset(s);
+        let mut out = vec![[0.0; 2]; 48_000];
+        for y in &mut out {
+            engine.process(s, &[0.0; 2], y);
+        }
+        out
+    };
+    let without = silent(&s);
+    s.enabled[Module::Wear as usize] = true;
+    s.wear.dropouts = 1.0;
+    assert!(without == silent(&s));
 }
 
 #[test]
@@ -312,6 +363,9 @@ fn state_round_trips() {
     set_plain(&params.tilt, -3.5);
     set_plain(&params.oversampling, OversamplingParam::X4);
     set_plain(&params.lofi, 0.7);
+    set_plain(&params.wear_on, true);
+    set_plain(&params.dropouts, 0.85);
+    set_plain(&params.wear_link, false);
     *params.user_preset.write().unwrap() = "My Tape".to_owned();
     let saved = save(&params);
 
@@ -323,6 +377,7 @@ fn state_round_trips() {
     assert_eq!(loaded.oversampling.value(), OversamplingParam::X4);
     assert!((loaded.rate.value() - 11_025.0).abs() < 0.5);
     assert!((loaded.bits.value() - 6.5).abs() < 1e-4);
+    assert!(loaded.wear_on.value() && !loaded.wear_link.value());
     assert!(loaded.follow.value() && loaded.degrade_on.value());
     assert_eq!(*loaded.user_preset.read().unwrap(), "My Tape");
 }
