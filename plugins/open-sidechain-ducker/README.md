@@ -29,7 +29,11 @@ the cut for both. No latency.
 
 ## Good to know
 
-- **It needs the sidechain.** With nothing sent to it, the plugin does nothing.
+- **With nothing sent to the sidechain, the main input makes the cut:** the bass ducks itself. The
+  plugin can't tell a sidechain that isn't connected from one that is silent. So the main input also
+  makes the cut until the sidechain's first sound, for example in an intro before the kick comes in.
+  After that, only the sidechain does.
+- If you disconnect the sidechain, the main input takes over again once the host restarts the plugin.
 
 ## Building
 
