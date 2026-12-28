@@ -11,7 +11,7 @@ use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ
 use dsp::engine::{Engine, Settings, MAX_CHANNELS, MODULES};
 use dsp::noise::{Mains, NoiseKind, NoiseSettings};
 use dsp::oversampling::Factor;
-use dsp::saturate::{SaturateSettings, MAX_DRIVE_DB};
+use dsp::saturate::{Kind, SaturateSettings, MAX_DRIVE_DB};
 use dsp::space::{SpaceSettings, MAX_DECAY_S, MAX_TONE_HZ, MIN_DECAY_S, MIN_TONE_HZ};
 use dsp::tone::{ToneSettings, MAX_LOW_CUT_HZ, MAX_TILT_DB, MIN_HIGH_CUT_HZ, OPEN_HIGH_HZ, OPEN_LOW_HZ};
 use dsp::wear::WearSettings;
@@ -120,6 +120,29 @@ impl NoiseKindParam {
         match self {
             Self::Original => NoiseKind::Original,
             Self::Record => NoiseKind::Record,
+        }
+    }
+}
+
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DistortionParam {
+    #[id = "tape"]
+    #[name = "Tape"]
+    Tape,
+    #[id = "speaker"]
+    #[name = "Broken speaker"]
+    Speaker,
+    #[id = "four_track"]
+    #[name = "Four-track"]
+    FourTrack,
+}
+
+impl DistortionParam {
+    pub fn kind(self) -> Kind {
+        match self {
+            Self::Tape => Kind::Tape,
+            Self::Speaker => Kind::Speaker,
+            Self::FourTrack => Kind::FourTrack,
         }
     }
 }
@@ -272,6 +295,10 @@ pub struct LofiParams {
     #[id = "scratches"]
     pub scratches: FloatParam,
 
+    /// What Saturate distorts like (ADR 0021). Last, for the same reason.
+    #[id = "sat_kind"]
+    pub saturate_kind: EnumParam<DistortionParam>,
+
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -395,6 +422,8 @@ impl Default for LofiParams {
             noise_kind: EnumParam::new("Noise kind", NoiseKindParam::Original),
             rumble: percent("Rumble", 0.0),
             scratches: percent("Scratches", 0.0),
+            // The tape, the only kind there was before it (ADR 0021).
+            saturate_kind: EnumParam::new("Distortion", DistortionParam::Tape),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -443,7 +472,12 @@ impl LofiParams {
                 drift: get(&self.drift),
                 stereo: get(&self.wobble_stereo),
             },
-            saturate: SaturateSettings { amount: saturate_amount, drive_db: get(&self.drive), drift: get(&self.saturate_drift) },
+            saturate: SaturateSettings {
+                amount: saturate_amount,
+                drive_db: get(&self.drive),
+                drift: get(&self.saturate_drift),
+                kind: self.saturate_kind.value().kind(),
+            },
             wear: WearSettings {
                 amount: wear_amount,
                 drift: get(&self.wear_drift),

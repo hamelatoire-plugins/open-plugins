@@ -65,7 +65,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   1. Done: volume wear and dropouts, as on worn tape, in a Wear module of their own (its ADR 0018).
   2. Done: random movement in every module, with a Drift knob each (its ADR 0019).
   3. A choice of noises with a character of their own, starting with vinyl: louder and more varied crackle, the rumble the Vinyl preset's description already promises, and scratches that come round once per turn. Noise can also duck under the input, not only follow it. The design is in [its ADR 0020](../plugins/open-lofi/docs/adr/0020-noises-with-a-character-of-their-own.md) (accepted): it stays synthesised, in kinds. Duck and Record, with Rumble and Scratches, are done. Next: Radio.
-  4. More kinds of distortion, starting with a broken speaker and a cassette four-track.
+  4. Done: more kinds of distortion in Saturate, a broken speaker and a cassette four-track (its ADR 0021).
   5. Many more factory presets, built around the four targets, and a default sound that shows what the plugin does.
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.

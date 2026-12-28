@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::dsp::engine::Module;
+use crate::dsp::saturate::Kind;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::PRESETS;
 use crusher::quantize::{quantize, QuantizeMode};
@@ -523,7 +524,7 @@ fn a_project_from_before_the_new_noise_settings_loads_with_none_of_them() {
 
 #[test]
 fn processing_never_allocates() {
-    let s = everything_drifting_on_a_record();
+    let mut s = everything_drifting_on_a_record();
     let mut engine = Engine::new(96_000.0, Factor::X4);
     engine.reset(&s);
     nice_assert_no_alloc::assert_no_alloc(|| {
@@ -531,6 +532,7 @@ fn processing_never_allocates() {
             if i == 10_000 {
                 engine.set_oversampling(Factor::X2);
             }
+            s.saturate.kind = Kind::ALL[i / 3_000 % 3];
             engine.process(&s, &signal(i), &mut [0.0; 2]);
         }
     });
@@ -573,6 +575,7 @@ fn state_round_trips() {
     set_plain(&params.noise_kind, NoiseKindParam::Record);
     set_plain(&params.rumble, 0.35);
     set_plain(&params.scratches, 0.55);
+    set_plain(&params.saturate_kind, DistortionParam::FourTrack);
     *params.user_preset.write().unwrap() = "My Tape".to_owned();
     let saved = save(&params);
 
@@ -716,4 +719,173 @@ fn a_latency_change_while_processing_restarts_a_clap_host() {
         }
         assert!(host.latency.get().is_some_and(|after| after != before), "the new latency is reported");
     }
+}
+
+/// Only Saturate, at full amount, with this kind and drive.
+fn only_saturate(kind: Kind, drive_db: f32) -> Settings {
+    let mut s = everything_on();
+    s.enabled = [false; MODULES];
+    s.enabled[Module::Saturate as usize] = true;
+    s.saturate.kind = kind;
+    s.saturate.drive_db = drive_db;
+    s
+}
+
+/// A second of a sine through `s`, once it has settled.
+fn sine_through(s: &Settings, hz: f32, level: f32) -> Vec<f32> {
+    let mut engine = Engine::new(SR, Factor::X2);
+    engine.reset(s);
+    let mut out = Vec::with_capacity(72_000);
+    for i in 0..72_000 {
+        let mut y = [0.0];
+        engine.process(s, &[level * (i as f32 / SR * hz * std::f32::consts::TAU).sin()], &mut y);
+        out.push(y[0]);
+    }
+    out.split_off(24_000)
+}
+
+fn rms_db(out: &[f32]) -> f32 {
+    gain_to_db((out.iter().map(|v| v * v).sum::<f32>() / out.len() as f32).sqrt())
+}
+
+/// Projects and presets from before the other kinds have no value for the choice.
+#[test]
+fn the_distortion_is_the_tape_by_default_and_in_every_preset_from_before_the_others() {
+    let params = LofiParams::default();
+    assert_eq!(params.saturate_kind.value(), DistortionParam::Tape);
+    assert_eq!(params.settings().saturate.kind, Kind::Tape);
+    for preset in &PRESETS {
+        assert!(!preset.values.iter().any(|(id, _)| *id == "sat_kind"), "{}", preset.name);
+    }
+    let mut old = save(&params);
+    assert!(old.0.remove("sat_kind").is_some());
+    let loaded = LofiParams::default();
+    load(&loaded, &old);
+    assert_eq!(loaded.saturate_kind.value(), DistortionParam::Tape);
+}
+
+#[test]
+fn every_kind_is_about_as_loud_as_the_tape() {
+    for drive in [0.0, 6.0, 12.0, 24.0] {
+        let tape = rms_db(&sine_through(&only_saturate(Kind::Tape, drive), 440.0, 0.35));
+        for kind in [Kind::Speaker, Kind::FourTrack] {
+            let level = rms_db(&sine_through(&only_saturate(kind, drive), 440.0, 0.35));
+            assert!((level - tape).abs() < 3.0, "{kind:?} at {drive} dB: {level} against {tape}");
+        }
+    }
+}
+
+/// A quiet signal is only made louder, by the same at every frequency.
+#[test]
+fn every_kind_leaves_a_quiet_signals_tone_alone() {
+    for kind in Kind::ALL {
+        let gain = |hz| rms_db(&sine_through(&only_saturate(kind, 0.0), hz, 0.003));
+        for hz in [100.0, 3_000.0, 10_000.0] {
+            assert!((gain(hz) - gain(1_000.0)).abs() < 0.2, "{kind:?} at {hz} Hz: {} against {}", gain(hz), gain(1_000.0));
+        }
+    }
+}
+
+#[test]
+fn the_four_track_crushes_loud_highs_more_than_loud_mids() {
+    let lost = |kind| {
+        let level = |hz| rms_db(&sine_through(&only_saturate(kind, 6.0), hz, 0.5));
+        level(440.0) - level(6_000.0)
+    };
+    assert!(lost(Kind::Tape).abs() < 0.5, "{}", lost(Kind::Tape));
+    assert!(lost(Kind::FourTrack) > 4.0, "{}", lost(Kind::FourTrack));
+}
+
+/// The level above about 2 kHz: twice differenced, which takes a low note's own waveform out.
+fn buzz_db(out: &[f32]) -> f32 {
+    let bent: Vec<f32> = out.windows(3).map(|w| w[2] - 2.0 * w[1] + w[0]).collect();
+    rms_db(&bent)
+}
+
+#[test]
+fn the_speaker_rattles_on_loud_low_notes_and_not_on_quiet_ones() {
+    let s = only_saturate(Kind::Speaker, 6.0);
+    let push = dsp::distortion::Push::speaker(10f32.powf(6.0 / 20.0));
+    let curve_only = |level: f32| -> Vec<f32> {
+        let sine = |i: usize| level * (i as f32 / SR * 80.0 * std::f32::consts::TAU).sin();
+        (0..48_000).map(|i| dsp::distortion::speaker_curve(sine(i), &push)).collect()
+    };
+    let (loud, loud_curve) = (buzz_db(&sine_through(&s, 80.0, 0.7)), buzz_db(&curve_only(0.7)));
+    assert!(loud > loud_curve + 6.0, "{loud} against {loud_curve}");
+    let (quiet, quiet_curve) = (buzz_db(&sine_through(&s, 80.0, 0.03)), buzz_db(&curve_only(0.03)));
+    assert!((quiet - quiet_curve).abs() < 1.0, "{quiet} against {quiet_curve}");
+}
+
+#[test]
+fn an_uneven_curve_leaves_no_offset() {
+    for kind in Kind::ALL {
+        let out = sine_through(&only_saturate(kind, MAX_DRIVE_DB), 100.0, 0.8);
+        let offset = out.iter().sum::<f32>() / out.len() as f32;
+        assert!(offset.abs() < 0.002, "{kind:?}: {offset}");
+    }
+}
+
+#[test]
+fn a_mono_signal_stays_in_the_middle_with_every_kind() {
+    for kind in Kind::ALL {
+        let s = only_saturate(kind, 12.0);
+        let mut engine = Engine::new(SR, Factor::X2);
+        engine.reset(&s);
+        for i in 0..48_000 {
+            let mut y = [0.0; 2];
+            engine.process(&s, &[signal(i)[0]; 2], &mut y);
+            assert_eq!(y[0], y[1], "{kind:?}: sample {i}");
+        }
+    }
+}
+
+#[test]
+fn every_kind_stays_finite_and_falls_silent() {
+    for kind in Kind::ALL {
+        for factor in [Factor::X1, Factor::X2, Factor::X4] {
+            let s = only_saturate(kind, MAX_DRIVE_DB);
+            let mut engine = Engine::new(SR, factor);
+            engine.reset(&s);
+            let mut y = [0.0; 2];
+            for i in 0..(SR as usize * 4) {
+                let x = match i {
+                    0..=12_000 => signal(i).map(|v| v * 100.0),
+                    12_001..=24_000 => signal(i).map(|v| v * 1e-30),
+                    _ => [0.0; 2],
+                };
+                engine.process(&s, &x, &mut y);
+                assert!(y.iter().all(|&v| healthy(v) && v.abs() < 4.0), "{kind:?} {factor:?} {i}: {y:?}");
+            }
+            assert_eq!(y, [0.0; 2], "{kind:?} {factor:?}");
+        }
+    }
+}
+
+/// The fade moves the output by at most the kinds' distance apart, a 960th of it a sample.
+#[test]
+fn changing_the_kind_fades_instead_of_clicking() {
+    let steepest = |change: bool| {
+        let mut s = only_saturate(Kind::Tape, 6.0);
+        let mut most = [0.0f32; 3];
+        let kinds: &[usize] = if change { &[0] } else { &[0, 1, 2] };
+        for &first in kinds {
+            s.saturate.kind = Kind::ALL[first];
+            let mut engine = Engine::new(SR, Factor::X2);
+            engine.reset(&s);
+            let mut last = 0.0;
+            for i in 0..96_000 {
+                if change {
+                    // Sometimes before the last change has finished.
+                    s.saturate.kind = Kind::ALL[(i / 700) % 3];
+                }
+                let mut y = [0.0];
+                engine.process(&s, &[0.5 * (i as f32 / SR * 100.0 * std::f32::consts::TAU).sin()], &mut y);
+                most[first] = most[first].max((y[0] - last).abs());
+                last = y[0];
+            }
+        }
+        most.into_iter().fold(0.0, f32::max)
+    };
+    let (still, changing) = (steepest(false), steepest(true));
+    assert!(changing < still + 2.0 / 960.0, "{changing} against {still}");
 }
