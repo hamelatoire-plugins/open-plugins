@@ -107,8 +107,10 @@ def prepare(plugin, bundled, root=ROOT):
     shutil.rmtree(target, ignore_errors=True)
     out = target / "bundled"
     out.mkdir(parents=True)
-    for part in (f"{name}.vst3", f"{name}.clap"):
+    for part in (f"{name}.vst3", f"{name}.clap", f"{name}.aaxplugin"):
         source = Path(bundled) / part
+        if part.endswith(".aaxplugin") and not source.exists():
+            continue  # Only a signed one, which CI doesn't build, goes in the Windows installer.
         if not source.exists():
             raise SystemExit(f"{source} is missing: run cargo xtask bundle -p {crate} --release first")
         if source.is_dir():

@@ -52,7 +52,7 @@ cargo run -p formant_shifter --release --bin formant-shifter-standalone -- --inp
 An empty `--input-device` lists the available inputs. Pass one of the names to play through it. The
 standalone can't report its latency, so its output is late by that much.
 
-The scripts for the Audio Unit (`au/`) and the installers (`installer/`) are here too. The root
+The shared scripts in the root `packaging/` build the Audio Unit and the installers. The root
 [`AGENTS.md`](../../AGENTS.md) says how to run them by hand.
 
 ## Tests

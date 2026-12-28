@@ -86,11 +86,12 @@ auv3_file_access = "yes"
 
 - **A plugin without a format leaves its lines out.** Identities are written in full, never worked out from the plugin's name, so renaming something else can't change one.
 - **An unknown key, or half of a format's keys, is an error.**
+- **`macos_auv3 = "no"`** keeps an AUv3 out of the macOS installer. Only Open Guitar Tuner has it, because its installer never offered one.
 - The bundle name stays in the root `bundler.toml`, and the version in `Cargo.toml`.
 
 **`packaging/`** holds the only copy of each script: `au/` (with the clap-wrapper pin and `patches/`), `macos/`, `windows/` and `linux/`. `scripts/plugin_packaging.py` reads the data file and `scripts/plugin_installers.py` passes the values in, as `PLUGIN_*` environment variables. The patches are applied only for a plugin with an AUv3, as today.
 
-**What stays with the plugin:** Open Guitar Tuner's `installer/app/`, and the `aax/` folders of the two plugins that have one, which CI doesn't build.
+**What stays with the plugin:** Open Guitar Tuner's `installer/app/`, and the `aax/` folders of the two plugins that have one, which CI doesn't build. The shared Windows installer offers a signed AAX plugin when one is beside the plugin's other bundles.
 
 **`scripts/affected.py` learns the folder.** By default a change to `packaging/` would build all 74 plugins. It should build those with a `packaging.toml`.
 
@@ -116,7 +117,7 @@ Each step is one pull request without a release label.
 4. **Switch Open Gate,** which has everything: an AUv3, file access and ARM64 packages.
 5. **Switch the other plugins with no AUv3,** in groups of about eight.
 6. **Switch the other plugins with an AUv3,** in two groups.
-7. **Switch the special cases last:** Open Guitar Tuner, Open Loudness Meter, Open Pitch to MIDI, Open Wave Editor and the unreleased three.
+7. **Switch the special cases last:** Open Guitar Tuner, Open Loudness Meter, Open Pitch to MIDI, Open Wave Editor and the four that aren't released.
 8. **Remove the old path:** the code in `plugin_root.py` that reads each plugin's scripts, the generated `bundler.toml` and the comparison workflow. Mark ADR 0012 superseded.
 
 A plugin's own scripts are deleted in the pull request that switches it, so going back is one revert.
@@ -133,7 +134,7 @@ A plugin's own scripts are deleted in the pull request that switches it, so goin
 | Linux packages | All metadata, file list, permissions, file contents |
 
 - **The files won't match byte for byte,** because of timestamps, signatures and build paths. The comparison ignores only a named list of those.
-- **Any other difference fails,** unless the pull request lists it as expected. Two are expected: ARM64 packages for Open Lo-fi and Open Convolution Reverb, and the list of file types the Windows installer watches in the two AAX plugins.
+- **Any other difference fails,** unless the pull request lists it as expected. One is expected: ARM64 packages for Open Lo-fi and Open Convolution Reverb.
 - **Updates are tried for real** for every plugin that switches and has a release: install the last public release, then the new package, and check that there is one receipt, one uninstall entry or one package.
 - **Windows needs this workflow,** since `build.yml` doesn't build it on a pull request (ADR 0009).
 

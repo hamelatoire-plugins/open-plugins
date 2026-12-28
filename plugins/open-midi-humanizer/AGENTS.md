@@ -15,10 +15,11 @@ The tests cover the offsets, not the MIDI. Check changes to `process` in a real 
 
 - `src/humanize.rs`: `offset`, the hash every random value comes from, and its purpose tags (ADR 0002).
 - `src/lib.rs`: the parameters, `process` and the plugin's identities.
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **Offsets are deterministic** (ADR 0002): every one comes from `offset(seed, note, count, purpose)`, never from a generator that advances on its own or from the clock. A new kind of jitter gets its own `PURPOSE_` tag, so it doesn't move with the velocity.
 - **Timing jitter will be late only** (ADR 0003): a note pulled early needs look-ahead, which is latency. A note-off is delayed as much as its note-on.
 - **No placeholder controls** (ADR 0003): a control appears when what it does is built.
-- **Saved identities are permanent:** the parameter `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID` and the AU's type, manufacturer and subtype codes in `au/CMakeLists.txt`.
+- **Saved identities are permanent:** the parameter `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID` and in `packaging.toml` the AU's codes and identifier.

@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Linux installers are .deb, .rpm and Arch packages that install system-wide
 
-From a zip, Linux users have to copy the bundles into `~/.vst3` and `~/.clap` by hand. So CI also builds one package per distribution family from the same bundles: `open-formant-shifter-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-formant-shifter-<version>-linux-x86_64.rpm` for Fedora, and `open-formant-shifter-<version>-linux-x86_64.pkg.tar.zst` for Arch. A release carries them next to the zips and the Windows installer. The packages are built by `installer/linux/build.sh`.
+From a zip, Linux users have to copy the bundles into `~/.vst3` and `~/.clap` by hand. So CI also builds one package per distribution family from the same bundles: `open-formant-shifter-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-formant-shifter-<version>-linux-x86_64.rpm` for Fedora, and `open-formant-shifter-<version>-linux-x86_64.pkg.tar.zst` for Arch. A release carries them next to the zips and the Windows installer. The packages are built by the family's `packaging/linux/build.sh`, in the repository's root.
 
 ## Where the files go
 
@@ -43,7 +43,7 @@ Installing a package needs root, as every package manager does. A per-user insta
 
 ## ARM64
 
-The packages are also built for ARM64 Linux. `installer/linux/build.sh` takes `--arch x86_64|aarch64`, and by default reads the architecture from the `.clap`'s ELF header. The ARM64 files are `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`, built from the `linux-arm64` bundles. The package names don't change. The `.deb` and `.rpm` are built and installed on GitHub's ARM runner. The Arch package is built in the x86_64 `archlinux` container, since Docker Hub has no ARM64 image, and isn't installed there.
+The packages are also built for ARM64 Linux. The script is given the architecture, and checks it against the `.clap`'s ELF header. The ARM64 files are `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`, built from the `linux-arm64` bundles. The package names don't change. The `.deb` and `.rpm` are built and installed on GitHub's ARM runner. The Arch package is built in the x86_64 `archlinux` container, since Docker Hub has no ARM64 image, and isn't installed there.
 
 ## Considered Options
 

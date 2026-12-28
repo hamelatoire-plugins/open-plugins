@@ -13,5 +13,5 @@ Copying bundles into `C:\Program Files\Common Files` needs administrator rights 
 
 ## Consequences
 
-- The `AppId` in `installer/windows/pitch-to-midi.iss` is permanent. Windows uses it to find the installed copy to upgrade or uninstall.
+- The `AppId` in `packaging.toml` is permanent. Windows uses it to find the installed copy to upgrade or uninstall.
 - The installer isn't signed, so SmartScreen warns about it.

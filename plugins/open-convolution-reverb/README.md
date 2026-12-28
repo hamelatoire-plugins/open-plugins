@@ -51,7 +51,7 @@ An empty `--input-device` lists the available inputs. Pass one of the names to p
 On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops
 provide.
 
-The scripts for the Audio Unit (`au/`) and the installers (`installer/`) are here too. The root
+The shared scripts in the root `packaging/` build the Audio Unit and the installers. The root
 [`AGENTS.md`](../../AGENTS.md) says how to run them by hand.
 
 ## Tests

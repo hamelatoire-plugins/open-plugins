@@ -50,8 +50,8 @@ parts left out, in order of how much they'd add:
 
 The sibling MIDI plugins are `open-step-sequencer` (the same transport and note tracking) and
 `open-pitch-to-midi`. The chord generator reuses the sequencer's packaging: the Windows
-installer, the macOS package and `au/` through clap-wrapper, the Linux packages, and the
-`.github` build. Those files are copied from the sequencer with the names changed; the
+installer, the macOS package, the Audio Unit through clap-wrapper and the Linux packages. The
+shared scripts in the root `packaging/` build them from `packaging.toml` (root ADR 0015); the
 sequencer's ADRs 0011 to 0015 record why each one is the way it is.
 
 ## Open questions
