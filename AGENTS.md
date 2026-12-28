@@ -21,6 +21,7 @@ cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundl
 python3 -m unittest discover -s scripts          # the scripts' tests, and that no identity is shared or changed
 actionlint .github/workflows/*.yml               # the workflows
 scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
+scripts/adr_lint.py                              # the ADRs' names, status, titles and links
 scripts/affected.py --base main                  # what CI would build for this branch
 ```
 
@@ -33,7 +34,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
-- **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
+- **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` and, for the ADRs, `scripts/adr_lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Retiring a release home** after its plugin's first release from here: `scripts/retire_home.py <repo>`, a dry run unless it's given `--apply`, which only the owner decides (ADR 0007).
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).

@@ -1,6 +1,10 @@
+---
+status: proposed
+---
+
 # 0001: Looper design (proposed)
 
-Status: proposed. Not built on `main`.
+Not built on `main`.
 
 ## Context
 

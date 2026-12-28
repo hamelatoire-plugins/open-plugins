@@ -1,3 +1,7 @@
+---
+status: accepted (built)
+---
+
 # An opt-in check for a newer version
 
 The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017). The menu is a button after the preset menu, no longer the plugin's title.

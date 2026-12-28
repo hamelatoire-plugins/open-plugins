@@ -39,7 +39,7 @@ IGNORED = [
     re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint|updates)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
-    re.compile(r"^scripts/lint\.py$"),
+    re.compile(r"^scripts/(adr_)?lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
     # and those for moves, websites, release homes, the update files and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),

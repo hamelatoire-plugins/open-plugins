@@ -108,7 +108,7 @@ class Affected(unittest.TestCase):
         self.assertFalse(needs_mac([
             "plugins/open-gate/src/lib.rs", "crates/presets/src/lib.rs", "Cargo.toml", "Cargo.lock", "bundler.toml",
             "plugins/open-guitar-tuner/aax/build.sh",
-            "scripts/lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
+            "scripts/lint.py", "scripts/adr_lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
         self.assertFalse(needs_mac([]))
 
     def test_no_change_affects_nothing(self):
