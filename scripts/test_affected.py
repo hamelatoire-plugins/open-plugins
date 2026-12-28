@@ -50,6 +50,7 @@ class Affected(unittest.TestCase):
         self.check(["README.md", "docs/adr/0001-x.md", "plugins/open-chorus/site/index.html",
                     "plugins/open-chorus/docs/screenshots/a.png", "plugins/open-chorus/AGENTS.md",
                     ".github/workflows/pages.yml", ".github/workflows/auto-author-assign.yml",
+                    ".github/workflows/updates.yml",
                     "plugins/.gitkeep"], False, [])
 
     def test_the_linters_affect_nothing(self):
@@ -57,10 +58,9 @@ class Affected(unittest.TestCase):
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])
 
     def test_scripts_no_build_runs_affect_nothing(self):
-        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
+        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/update_files.py", "scripts/publish_release.py", "scripts/patch_notes.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
-                    "scripts/wire_manifest.py", "scripts/move-plugin.sh", "packaging/identities.json",
-                    "scripts/compare_packages.py", ".github/workflows/compare-packages.yml"], False, [])
+                    "scripts/wire_manifest.py", "scripts/retire_home.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
 
     def test_the_shared_packaging_scripts_affect_the_plugins_that_use_them(self):
         with patch.object(module, "packaged_here", lambda directory: directory == "plugins/open-chorus"):
@@ -100,15 +100,14 @@ class Affected(unittest.TestCase):
         self.assertEqual(affected(packages, ["crates/conformance/src/lib.rs"]), (False, {"conformance", "chorus"}))
 
     def test_a_pull_request_builds_macos_only_for_what_a_mac_checks(self):
-        for path in ["plugins/open-gate/au/build.sh", "plugins/open-gate/installer/macos/build.sh",
-                     "plugins/open-guitar-tuner/installer/app/package.sh", "packaging/au/build.sh",
+        for path in ["plugins/open-guitar-tuner/installer/app/package.sh", "packaging/au/build.sh",
                      "plugins/open-limiter/packaging.toml", "scripts/plugin_installers.py", "scripts/something_new.py", "xtask/src/main.rs",
                      ".github/workflows/build.yml"]:
             with self.subTest(path=path):
                 self.assertTrue(needs_mac(["docs/roadmap.md", path]))
         self.assertFalse(needs_mac([
             "plugins/open-gate/src/lib.rs", "crates/presets/src/lib.rs", "Cargo.toml", "Cargo.lock", "bundler.toml",
-            "plugins/open-gate/installer/linux/build.sh", "plugins/open-gate/installer/windows/build.ps1",
+            "plugins/open-guitar-tuner/aax/build.sh",
             "scripts/lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
         self.assertFalse(needs_mac([]))
 

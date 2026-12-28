@@ -7,9 +7,11 @@
 //! with the buzz of its second and third harmonics, the same on both channels.
 //!
 //! With "follow" on, everything scales with an envelope of the input, so the noise rises with
-//! the music and sinks away in the gaps, the way a noisy channel only shows while it plays.
+//! the music and sinks away in the gaps, the way a noisy channel only shows while it plays. Duck
+//! uses the same envelope the other way round: the noise falls as the music rises (ADR 0020).
 
 use super::delay::{flush, OnePoleLowPass};
+use super::movement::move_octaves;
 use crusher::quantize::Noise;
 use std::f64::consts::TAU;
 
@@ -35,8 +37,14 @@ const HISS_TONE_HZ: f32 = 9_000.0;
 const FOLLOW_ATTACK_S: f32 = 0.005;
 const FOLLOW_RELEASE_S: f32 = 0.25;
 const FOLLOW_FULL: f32 = 0.25;
+/// How far ducking at full turns the noise down under an input at `FOLLOW_FULL`, in dB.
+pub const MAX_DUCK_DB: f32 = 24.0;
 /// How long the follow switch takes to fade.
 const FOLLOW_FADE_S: f32 = 0.05;
+/// How far drift moves the knobs at full, either way. Both are squared on their way to the sound, so
+/// this is about four times as many clicks or a quarter, and 6 dB of hiss and hum.
+pub const DRIFT_DENSITY_OCTAVES: f32 = 1.0;
+pub const DRIFT_LEVEL_OCTAVES: f32 = 0.5;
 
 /// The mains frequency.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -68,6 +76,27 @@ pub struct NoiseSettings {
     pub hum: f32,
     pub mains: Mains,
     pub follow: bool,
+    /// 0 to 1: how far the input turns the noise down.
+    pub duck: f32,
+    /// 0 to 1: how far the module's settings wander, see `drifted`.
+    pub drift: f32,
+}
+
+impl NoiseSettings {
+    /// The settings with the density, the hiss and the hum moved to where `wander` (each -1 to 1) has
+    /// them, within the knobs' ranges (ADR 0019). What's at zero stays silent.
+    #[inline]
+    pub fn drifted(&self, [density, hiss, hum]: [f32; 3]) -> Self {
+        if self.drift <= 0.0 {
+            return *self;
+        }
+        Self {
+            density: move_octaves(self.density, self.drift * density * DRIFT_DENSITY_OCTAVES, 0.0, 1.0),
+            hiss: move_octaves(self.hiss, self.drift * hiss * DRIFT_LEVEL_OCTAVES, 0.0, 1.0),
+            hum: move_octaves(self.hum, self.drift * hum * DRIFT_LEVEL_OCTAVES, 0.0, 1.0),
+            ..*self
+        }
+    }
 }
 
 /// One channel's crackle: clicks and pops.
@@ -118,6 +147,8 @@ pub struct NoiseSource {
     hum_phase: f64,
     envelope: f32,
     follow: f32,
+    /// What the input's level does to the noise, from `track`.
+    input_gain: f32,
     click_decay: f32,
     pop_decay: f32,
     attack: f32,
@@ -136,6 +167,7 @@ impl NoiseSource {
             hum_phase: 0.0,
             envelope: 0.0,
             follow: 0.0,
+            input_gain: 1.0,
             click_decay: decay(CLICK_TAU_S),
             pop_decay: decay(POP_TAU_S),
             attack: 1.0 - decay(FOLLOW_ATTACK_S),
@@ -155,29 +187,34 @@ impl NoiseSource {
         self.envelope = 0.0;
     }
 
-    /// The gain the follower currently gives the noise, 1 when follow is off.
-    pub fn follow_gain(&self) -> f32 {
-        let tracked = (self.envelope / FOLLOW_FULL).min(1.0);
-        1.0 + (tracked - 1.0) * self.follow
+    /// The gain the input's level gives the noise now: 1 with follow off and no ducking.
+    pub fn input_gain(&self) -> f32 {
+        self.input_gain
     }
 
     /// Tracks the input's level. Runs every sample, even while the module is off, so the
     /// follower is ready when it comes on.
     #[inline]
-    pub fn track(&mut self, input: &[f32], follow: bool) {
+    pub fn track(&mut self, input: &[f32], follow: bool, duck: f32) {
         let level = input.iter().fold(0.0f32, |m, x| m.max(x.abs()));
         let coef = if level > self.envelope { self.attack } else { self.release };
         self.envelope = flush(self.envelope + coef * (level - self.envelope));
         let target = if follow { 1.0 } else { 0.0 };
         self.follow =
             if self.follow < target { (self.follow + self.follow_step).min(target) } else { (self.follow - self.follow_step).max(target) };
+        let tracked = (self.envelope / FOLLOW_FULL).min(1.0);
+        self.input_gain = 1.0 + (tracked - 1.0) * self.follow;
+        // Skipped at zero, so the noise is then exactly what it was without ducking.
+        if duck > 0.0 {
+            self.input_gain *= 10f32.powf(-MAX_DUCK_DB * duck.min(1.0) * tracked / 20.0);
+        }
     }
 
     /// The next frame of noise, scaled by `gain` (the module's fade).
     #[inline]
     pub fn next(&mut self, s: &NoiseSettings, gain: f32, out: &mut [f32]) {
         let channels = out.len().min(MAX_CHANNELS);
-        let level = s.amount.clamp(0.0, 1.0) * gain * self.follow_gain();
+        let level = s.amount.clamp(0.0, 1.0) * gain * self.input_gain;
         let density = s.density.clamp(0.0, 1.0);
         let rate = MIN_CRACKLE_RATE + (MAX_CRACKLE_RATE - MIN_CRACKLE_RATE) * density * density;
         let probability = if density > 0.0 && s.crackle > 0.0 { rate / self.sample_rate } else { 0.0 };
@@ -204,7 +241,17 @@ mod tests {
     use super::*;
 
     fn settings() -> NoiseSettings {
-        NoiseSettings { amount: 1.0, density: 0.5, crackle: 1.0, hiss: 1.0, hum: 1.0, mains: Mains::Hz50, follow: false }
+        NoiseSettings {
+            amount: 1.0,
+            density: 0.5,
+            crackle: 1.0,
+            hiss: 1.0,
+            hum: 1.0,
+            mains: Mains::Hz50,
+            follow: false,
+            duck: 0.0,
+            drift: 0.0,
+        }
     }
 
     #[test]
@@ -257,14 +304,66 @@ mod tests {
         let mut n = NoiseSource::new(48_000.0);
         let mut out = [0.0; 2];
         for _ in 0..48_000 {
-            n.track(&[0.0, 0.0], true);
+            n.track(&[0.0, 0.0], true, 0.0);
         }
-        assert_eq!(n.follow_gain(), 0.0);
+        assert_eq!(n.input_gain(), 0.0);
         n.next(&settings(), 1.0, &mut out);
         assert_eq!(out, [0.0, 0.0]);
         for _ in 0..48_000 {
-            n.track(&[0.5, 0.5], true);
+            n.track(&[0.5, 0.5], true, 0.0);
         }
-        assert!((n.follow_gain() - 1.0).abs() < 1e-3);
+        assert!((n.input_gain() - 1.0).abs() < 1e-3);
+    }
+
+    /// The noise's gain in dB once an input at `level` has settled.
+    fn settled_db(level: f32, follow: bool, duck: f32) -> f32 {
+        let mut n = NoiseSource::new(48_000.0);
+        for _ in 0..96_000 {
+            n.track(&[level, -level], follow, duck);
+        }
+        20.0 * n.input_gain().log10()
+    }
+
+    #[test]
+    fn ducking_turns_the_noise_down_under_the_input_and_not_in_silence() {
+        for duck in [0.25, 0.5, 1.0] {
+            // Full depth from -12 dBFS up, half of it 6 dB below that, none in silence.
+            assert!((settled_db(FOLLOW_FULL, false, duck) + MAX_DUCK_DB * duck).abs() < 0.1);
+            assert!((settled_db(1.0, false, duck) + MAX_DUCK_DB * duck).abs() < 0.1);
+            assert!((settled_db(FOLLOW_FULL / 2.0, false, duck) + MAX_DUCK_DB * duck / 2.0).abs() < 0.1);
+            assert_eq!(settled_db(0.0, false, duck), 0.0);
+        }
+        assert_eq!(settled_db(1.0, false, 0.0), 0.0);
+        // With follow on as well, the two gains multiply.
+        assert!((settled_db(FOLLOW_FULL / 2.0, true, 1.0) + 6.02 + MAX_DUCK_DB / 2.0).abs() < 0.1);
+    }
+
+    /// Samples of the noise as v0.4.0 made it: saved projects must keep it. Without the hum, whose sine
+    /// may differ in its last bits between systems.
+    #[test]
+    fn the_original_noise_is_what_it_was_before_the_kinds() {
+        const BEFORE: [(usize, [f32; 2]); 9] = [
+            (1, [1.2272775e-1, 3.1115863e-4]),
+            (6_273, [3.785081e-2, -1.2208169e-3]),
+            (23_224, [-1.3270184e-3, -8.869594e-2]),
+            (23_740, [-4.2339724e-2, -6.577727e-4]),
+            (43_887, [4.0920176e-2, -1.549606e-3]),
+            (51_474, [-3.411344e-2, 1.292798e-3]),
+            (75_496, [-7.8099765e-2, -2.292488e-3]),
+            (88_418, [-8.6399907e-4, -5.8872994e-2]),
+            (93_239, [3.8565777e-2, -6.2335574e-4]),
+        ];
+        let s = NoiseSettings { amount: 0.7, density: 0.45, crackle: 0.6, hiss: 0.15, hum: 0.0, ..settings() };
+        let mut n = NoiseSource::new(48_000.0);
+        let mut out = [0.0; 2];
+        let mut next = BEFORE.iter().peekable();
+        for i in 0..96_000 {
+            n.track(&[0.5, 0.5], false, 0.0);
+            n.next(&s, 1.0, &mut out);
+            if let Some((_, before)) = next.next_if(|(at, _)| *at == i) {
+                assert!((0..2).all(|c| (out[c] - before[c]).abs() < 1e-6), "sample {i}: {out:?} isn't {before:?}");
+            }
+        }
+        assert!(next.peek().is_none());
     }
 }

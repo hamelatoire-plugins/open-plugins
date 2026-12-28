@@ -230,6 +230,26 @@ mod tests {
     }
 
     #[test]
+    fn switching_on_or_off_does_not_click() {
+        let mut d = AmpDrive::new(SR);
+        let mut last = 0.0_f32;
+        let mut jump = 0.0_f32;
+        for i in 0..48_000 {
+            // A 50 Hz sine, switched near its peaks.
+            let x = 0.5 * (std::f32::consts::TAU * 50.0 * i as f32 / SR).sin();
+            let on = !(20_250..30_250).contains(&i);
+            d.set(SR, &DriveSettings { on, drive: 0.0, blend: 0.0, ..DriveSettings::default() });
+            let mut frame = [x, x];
+            d.process(&mut frame);
+            if i > 10_000 {
+                jump = jump.max((frame[0] - last).abs());
+            }
+            last = frame[0];
+        }
+        assert!(jump < 0.02, "a jump of {jump}");
+    }
+
+    #[test]
     fn tone_stack_moves_its_bands() {
         let d = DriveSettings::default();
         let at = |s: DriveSettings, band: usize, f: f32| drive_tone_stack(SR, &s)[band].magnitude_db(SR, f);

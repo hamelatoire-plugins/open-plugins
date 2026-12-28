@@ -134,6 +134,8 @@ name = "OpenABComparator"
 name = "ConvolutionReverb"
 [tap_tempo_clock]
 name = "Tap Tempo Clock"
+[low_end_tools]
+name = "OpenLowEndTools"
 [tape-stop]
 name = "OpenTapeStop"
 [tuner]

@@ -6,7 +6,7 @@
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
-/// The parameters, one per control in the design note. Only `Mix` does anything yet.
+/// The parameters, one per control in the design note that exists so far. None does anything yet.
 #[derive(Params)]
 pub struct GranularParams {
     /// Dry/wet. At 0 the output is the input, bit for bit.

@@ -55,8 +55,14 @@ class Merge(unittest.TestCase):
         self.assertEqual(released(["crates/presets/src/lib.rs"], ["release:patch", "release:all-affected"]),
                          [("open-chorus", "1.10.1"), ("open-compressor", "0.4.2")])
 
-    def test_all_affected_with_a_workspace_change_releases_every_plugin(self):
-        self.assertEqual(len(released(["Cargo.lock"], ["release:patch", "release:all-affected"])), 3)
+    def test_all_affected_with_a_workspace_change_releases_every_plugin_released_before(self):
+        self.assertEqual(released(["Cargo.lock"], ["release:patch", "release:all-affected"]),
+                         [("open-chorus", "1.10.1"), ("open-compressor", "0.4.2")])
+
+    def test_all_affected_never_makes_a_first_release_but_a_plugins_own_change_does(self):
+        labels = ["release:patch", "release:all-affected"]
+        self.assertNotIn("open-guitar-tuner", dict(released(["Cargo.lock"], labels)))
+        self.assertEqual(dict(released(["Cargo.lock", "plugins/open-guitar-tuner/src/lib.rs"], labels))["open-guitar-tuner"], "0.1.0")
 
     def test_all_affected_releases_only_the_plugins_whose_entries_changed(self):
         plan = plan_for_merge(PACKAGES, ["bundler.toml"], {"release:patch", "release:all-affected"}, TAGS,
@@ -81,6 +87,11 @@ class ReleasedButNotTagged(unittest.TestCase):
         with self.assertRaises(SystemExit) as stopped:
             self.plan({"open-chorus": "0.7.0", "open-guitar-tuner": "0.5.0"}, tags=[])
         self.assertIn("open-chorus (v0.7.0), open-guitar-tuner (v0.5.0)", stopped.exception.code)
+
+    def test_all_affected_stops_on_such_a_plugin_too(self):
+        with self.assertRaises(SystemExit) as stopped:
+            plan_for_merge(PACKAGES, ["Cargo.lock"], {"release:patch", "release:all-affected"}, TAGS, at_home={"open-guitar-tuner": "0.5.0"}.get)
+        self.assertIn("open-guitar-tuner (v0.5.0)", stopped.exception.code)
 
     def test_a_plugin_never_released_still_starts_at_0_1_0(self):
         self.assertEqual(self.plan({}), [("open-chorus", "1.10.1"), ("open-guitar-tuner", "0.1.0")])
@@ -115,11 +126,14 @@ class DevDependencies(unittest.TestCase):
         "user 0.1.0": ["filters"],
     }
 
+    # Every plugin has been released, or release:all-affected would leave it out.
+    TAGS = [f"open-{name}/v0.1.0" for name in ("tester", "user", "both", "indirect")]
+
     def check(self, changed, released, built, after=None):
         """`changed` releases the plugins `released`, and affects the packages `built` in CI."""
         packages = packages_from_metadata(self.METADATA)
         versions = lambda _: [lock(entries, own=packages) for entries in (self.LOCK, after or self.LOCK)]
-        plan = plan_for_merge(packages, changed, {"release:patch", "release:all-affected"}, [], versions=versions,
+        plan = plan_for_merge(packages, changed, {"release:patch", "release:all-affected"}, self.TAGS, versions=versions,
                               ignored=dev_only(self.METADATA))
         self.assertEqual([e["crate"] for e in plan], released)
         self.assertEqual(affected(packages, changed, versions), (False, set(built)))
