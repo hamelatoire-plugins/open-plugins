@@ -3,7 +3,10 @@
 A three-band compressor in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust
 with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/simple.png" alt="Open Multiband Compressor's simple view: the spectrum with the two crossover handles and each band's filter shape, input and output meters, three band strips with solo, mute and bypass, a gain reduction meter and Threshold, Ratio and Makeup knobs, and Output and Mix, with an orange line naming the advanced controls the preset set" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Multiband Compressor on a drum loop with the Drum Bus Punch preset: the spectrum with the two crossover handles and each band's filter shape, input and output meters, three band strips with solo, mute and bypass, a gain reduction meter and six knobs, and the global controls" width="760">
+
+The picture shows the next release, which has every control in one window. The last one has a simple
+and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Three bands** split by **Linkwitz-Riley 24 dB/oct crossovers** that add back up flat (to
   within 0.1 dB) when nothing is compressing. Drag the crossovers on the spectrum, from 20 Hz
@@ -28,13 +31,9 @@ with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
   `~/Library/Audio/Presets/Hamelatoire/Open Multiband Compressor/Presets` on macOS; **Folder**
   opens it. The menu remembers the preset with the project. See
   [ADR 0014](docs/adr/0014-user-presets.md).
-- **Simple and advanced views**, picked at the top. The simple view (the default) has the
-  crossovers, each band's Threshold, Ratio, Makeup, solo, mute and bypass, and Output and Mix.
-  The advanced view adds each band's Knee, Attack and Release, and Input, Stereo link and
-  Detection. Hidden controls keep working, and the simple view names any that are changed in an
-  orange line; click it to open the advanced view. The view is saved with the session.
-
-  <img src="docs/screenshots/advanced.png" alt="The advanced view: each band strip has a second row of knobs for Knee, Attack and Release, and the global panel has Input, Output, Mix, Stereo link and Peak or RMS detection" width="760">
+- **Every control in one window:** each band's Threshold, Ratio and Makeup come first, with its
+  Attack, Release and Knee under them.
+- **Keyboard control:** Tab to a knob or a crossover, then the arrows or Page Up and Down.
 - No latency. Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to
   turn it, hold Shift for fine steps, and double-click to reset it.
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a

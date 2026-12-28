@@ -471,7 +471,7 @@ mod tests {
         let noise = (hash ^ (hash >> 13)) as i32 as f32 / 2_147_483_648.0;
         let (kick, snare, hat) = (since(0.5, 0.0), since(1.0, 0.5), since(0.25, 0.0));
         let body = (std::f32::consts::TAU * (50.0 * kick + 4.0 * (1.0 - (-30.0 * kick).exp()))).sin() * (-9.0 * kick).exp();
-        0.5 * body + noise * (0.25 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
+        0.4 * body + noise * (0.2 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
     }
 
     /// Applies a factory preset, the way a host does.
@@ -551,9 +551,19 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "gate-smallest"), (WINDOW_SIZE, "gate")] {
+        for (size, preset, picture) in [
+            (MIN_SIZE, "Snare with Room", "gate-smallest"),
+            (WINDOW_SIZE, "Snare with Room", "gate"),
+            (WINDOW_SIZE, "Gentle Expander", "gate-expander"),
+        ] {
             let mut plugin = crate::GatePlugin::default();
-            load(&*plugin.params, "Snare with Room");
+            load(&*plugin.params, preset);
+            if preset == "Gentle Expander" {
+                // The preset's threshold is for a voice: raised, so the expander works on these drums.
+                let threshold = &plugin.params.threshold;
+                // SAFETY: as in `load`.
+                unsafe { threshold.as_ptr()._internal_set_normalized_value(threshold.preview_normalized(-15.0)) };
+            }
             let mut editor = GateEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());

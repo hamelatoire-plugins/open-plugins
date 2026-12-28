@@ -660,7 +660,7 @@ mod tests {
         let noise = (hash ^ (hash >> 13)) as i32 as f32 / 2_147_483_648.0;
         let (kick, snare, hat) = (since(0.5, 0.0), since(1.0, 0.5), since(0.25, 0.0));
         let body = (std::f32::consts::TAU * (50.0 * kick + 4.0 * (1.0 - (-30.0 * kick).exp()))).sin() * (-9.0 * kick).exp();
-        0.5 * body + noise * (0.25 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
+        0.4 * body + noise * (0.2 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
     }
 
     /// Applies a factory preset, the way a host does.
