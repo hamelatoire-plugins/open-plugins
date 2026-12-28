@@ -4,10 +4,11 @@
     scripts/retire_home.py open-gate open-de-esser   # check, and print what it would change
     scripts/retire_home.py open-gate --apply         # change it: the owner's decision, one at a time
 
-A release home keeps its releases, tags, latest.json, gh-pages branch and Pages. What goes is the
-code in its `main`, with the workflows that could still release it. Without --apply nothing is
-changed, and the script exits with 1 if a release home isn't ready. With it, the same checks come
-first, and any problem stops it before the first change.
+A release home keeps its releases, tags, latest.json and gh-pages branch, and its Pages stays on or
+off as it was: the hub serves the website once it's off (ADR 0016). What goes is the code in its
+`main`, with the workflows that could still release it. Without --apply nothing is changed, and the
+script exits with 1 if a release home isn't ready. With it, the same checks come first, and any
+problem stops it before the first change.
 
 The changes, in an order that leaves a working repository wherever it stops:
   1. the branch `history`, at the old `main`;
@@ -303,7 +304,7 @@ def drop_builds(home):
 
 
 def lock(home):
-    # The release job needs neither branch: it pushes a tag, and the site goes to gh-pages.
+    # The release job needs neither branch: it pushes a tag, and a site that isn't served by the hub goes to gh-pages.
     put_ruleset(home, [{"type": rule} for rule in LOCKED_RULES], LOCKED_REFS)
 
 
