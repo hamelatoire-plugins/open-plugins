@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Formant Shifter: a free plugin in development, not released yet</title>
-  <meta name="description" content="A free, open-source plugin that is meant to become a formant shifter and harmoniser for bass. Today it only shifts pitch, and there's no release yet.">
+  <title>Open Formant Shifter: a free formant shifter and harmoniser for bass, in development</title>
+  <meta name="description" content="A free, open-source formant shifter and harmoniser for bass, with a low end that stays dry. In development, with no release yet.">
   <meta property="og:title" content="Open Formant Shifter">
-  <meta property="og:description" content="A free, open-source plugin that is meant to become a formant shifter and harmoniser for bass. Today it only shifts pitch, and there's no release yet.">
+  <meta property="og:description" content="A free, open-source formant shifter and harmoniser for bass, with a low end that stays dry. In development, with no release yet.">
   <meta property="og:image" content="screenshots/plugin.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -25,8 +25,9 @@
     <div class="wrap hero">
       <div>
         <h1>Open Formant Shifter</h1>
-        <p class="lede">Meant to become a free formant shifter and harmoniser for bass. It isn't one
-          yet: today it shifts pitch, and the formants move along with it.</p>
+        <p class="lede">A free formant shifter and harmoniser for bass. Give a note a bigger or
+          smaller body without changing its pitch, and add two harmony voices over a low end that
+          stays as you played it.</p>
         <ul class="tags">
           <li>Not released yet</li>
           <li>Free and open source (GPL)</li>
@@ -36,28 +37,28 @@
         </div>
       </div>
       <figure class="shot">
-        <img src="screenshots/plugin.png" width="1320" height="778"
-             alt="Open Formant Shifter shifting a plucked tone a fifth up: a large shift readout, a five-second graph of the waveform with the shift drawn over it, and the Pitch, Fine, Grain size, Jitter and Mix knobs">
-        <figcaption>The development version, shifting a plucked tone a fifth up</figcaption>
+        <img src="screenshots/plugin.png" width="1800" height="1200"
+             alt="Open Formant Shifter playing a bass line: a readout of the shift and the formants, a five-second graph of the waveform with the lead and two harmony voices over it, and the controls for the lead, the low end, MIDI, the voices and the scale">
+        <figcaption>The development version, with a third and a fifth in key over a bass line</figcaption>
       </figure>
     </div>
 
     <section id="status">
       <div class="wrap">
         <h2>Still in development</h2>
-        <p class="sub">There's nothing to download yet, and no formant control or harmoniser.</p>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
         <div class="grid">
           <div class="card">
-            <h3>Need a pitch shifter now?</h3>
-            <p><a href="https://hamelatoire-plugins.github.io/open-pitch-shifter/">Open Pitch Shifter</a>
-              is released, and does everything this plugin does today with the same engine.</p>
+            <h3>Chords, drums or a whole mix?</h3>
+            <p>This plugin is for one note at a time. For anything else,
+              <a href="https://hamelatoire-plugins.github.io/open-pitch-shifter/">Open Pitch Shifter</a>
+              is released and shifts any sound.</p>
           </div>
           <div class="card">
-            <h3>What's planned</h3>
-            <p>Moving a bass note's body without its pitch, up to two harmony voices, and a low end
-              that stays dry. The
+            <h3>What's left</h3>
+            <p>Listening on real basses and voices before the first release. The
               <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-formant-shifter/docs/adr/0015-formant-shifter-and-harmoniser-design.md">design</a>
-              is written, and none of it is built.</p>
+              says how it works.</p>
           </div>
           <div class="card">
             <h3>Try it from source</h3>
@@ -74,19 +75,24 @@
         <p class="sub">What the source code does now, before any release.</p>
         <div class="grid">
           <div class="card">
-            <h3>Two octaves either way</h3>
-            <p>Pitch in semitones from &minus;24 to +24, and Fine in cents. Formants move with the
-              pitch, so a voice shifted up sounds smaller.</p>
+            <h3>Formant</h3>
+            <p>Move the body of a note by up to 30% either way. Lower is larger and heavier, higher is
+              smaller and lighter, and the pitch doesn't move.</p>
           </div>
           <div class="card">
-            <h3>Grain size</h3>
-            <p>From 10&nbsp;ms, which keeps drums and plucks tight, to 200&nbsp;ms, which keeps held
-              notes smooth.</p>
+            <h3>Pitch</h3>
+            <p>Up to an octave either way, with the body left where it was, so a voice shifted up
+              doesn't turn into a chipmunk.</p>
           </div>
           <div class="card">
-            <h3>Correlate and Jitter</h3>
-            <p>Correlate lines each grain up with the last so held notes don't flutter. Turn it off
-              and add Jitter for a looser, chorus-like shift.</p>
+            <h3>Two harmony voices</h3>
+            <p>Each has its interval, cents, level and pan. Snap them to a key and scale, and a third
+              stays a third of the song.</p>
+          </div>
+          <div class="card">
+            <h3>A dry low end</h3>
+            <p>Everything below a crossover from 80 to 200&nbsp;Hz stays as you played it. Turn that off
+              to shift the whole sound, as for a voice or drop tuning.</p>
           </div>
           <div class="card">
             <h3>MIDI control</h3>
@@ -95,21 +101,21 @@
           </div>
           <div class="card">
             <h3>Mix</h3>
-            <p>Blend the shifted sound with the original.</p>
+            <p>Blend the shifted sound and its voices with the original.</p>
           </div>
           <div class="card">
             <h3>Presets</h3>
-            <p>Eleven factory presets, and your own saved as files you can copy.</p>
+            <p>Thirteen factory presets, and your own saved as files you can copy.</p>
           </div>
           <div class="card">
             <h3>See the shift</h3>
-            <p>A large readout with the ratio and interval, and five seconds of the waveform with the
-              shift drawn over it. Drag the readout to change the pitch.</p>
+            <p>The note it hears, and five seconds of the waveform with the lead and both voices drawn
+              over it. Drag the readout to change the pitch.</p>
           </div>
           <div class="card">
             <h3>Latency, reported</h3>
-            <p>About 40&nbsp;ms at the default grain size, reported to your DAW so the sound stays in
-              time with the other tracks.</p>
+            <p>80&nbsp;ms whatever the settings, reported to your DAW so the sound stays in time with
+              the other tracks. That's too long to play live through.</p>
           </div>
           <div class="card">
             <h3>Free, for good</h3>
