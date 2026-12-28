@@ -5,7 +5,7 @@ use crate::presets::{current, KEPT, PRESETS};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, choice, header, panel, set, title, together, Knob, Theme, BLUE};
+use look::{at_right, choice, header, level_meter, panel, set, title, together, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -456,41 +456,12 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     panel(&painter, rect, THEME.panel);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
     let bars = Rect::from_min_max(rect.min + Vec2::new(16.0, 34.0), rect.max - Vec2::new(16.0, 30.0));
-    let column = bars.width() / 2.0;
     let y_of_level = |db: f32| bars.bottom() - ((db - METER_MIN) / (METER_MAX - METER_MIN)).clamp(0.0, 1.0) * bars.height();
-
-    let level_meter = |index: usize, title: &str, values: &[f32; 2]| {
-        let area = Rect::from_min_size(Pos2::new(bars.left() + column * index as f32, bars.top()), Vec2::new(column, bars.height()));
-        let width = (column - 30.0) / channels as f32;
-        for (c, &db) in values[..channels].iter().enumerate() {
-            let left = area.left() + 10.0 + c as f32 * (width + 4.0);
-            let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            painter.rect_filled(bar, 2.0, THEME.graph);
-            let fill = Rect::from_min_max(Pos2::new(bar.left(), y_of_level(db)), bar.max);
-            let color = THEME.level_color(db);
-            painter.rect_filled(fill, 2.0, color);
-        }
-        let y0 = y_of_level(0.0);
-        painter.line_segment([Pos2::new(area.left() + 6.0, y0), Pos2::new(area.right() - 16.0, y0)], Stroke::new(1.0, THEME.label));
-        painter.text(
-            Pos2::new(area.center().x - 6.0, rect.top() + 12.0),
-            Align2::CENTER_TOP,
-            title,
-            FontId::proportional(12.0),
-            THEME.label,
-        );
-        let peak = values[..channels].iter().copied().fold(FLOOR_DB, f32::max);
-        let text = if peak <= METER_MIN { "-∞".to_owned() } else { format!("{peak:.1}") };
-        painter.text(
-            Pos2::new(area.center().x - 6.0, rect.bottom() - 10.0),
-            Align2::CENTER_BOTTOM,
-            text,
-            FontId::proportional(12.0),
-            THEME.text,
-        );
-    };
-    level_meter(0, "IN", &meters.input);
-    level_meter(1, "OUT", &meters.output);
+    // Room between the two for the scale.
+    let (left, right) = bars.split_left_right_at_fraction(0.5);
+    let level_area = |half: Rect| Rect::from_min_max(half.min + Vec2::new(5.0, 0.0), half.max - Vec2::new(10.0, 0.0));
+    level_meter(&painter, &THEME, level_area(left), METER_MIN..=METER_MAX, "IN", &meters.input[..channels]);
+    level_meter(&painter, &THEME, level_area(right), METER_MIN..=METER_MAX, "OUT", &meters.output[..channels]);
     for db in [-6.0, -12.0, -24.0, -48.0] {
         let y = y_of_level(db);
         painter.text(Pos2::new(rect.center().x - 6.0, y), Align2::CENTER_CENTER, format!("{db:.0}"), FontId::proportional(9.0), THEME.dim);

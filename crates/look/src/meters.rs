@@ -4,27 +4,30 @@ use crate::{level_bar, Theme};
 use egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, Vec2};
 use std::ops::RangeInclusive;
 
-/// The input's and the output's levels, side by side in `bars`, on a scale of `range` dB: a bar for
-/// each channel, a line at 0 dB, the name above and the louder channel's level below. The texts go
-/// outside `bars`, up to 20 points above it and below it.
+/// The input's and the output's [`level_meter`]s, side by side in `bars`.
 pub fn in_out_meters(painter: &Painter, theme: &Theme, bars: Rect, range: RangeInclusive<f32>, input: &[f32], output: &[f32]) {
-    let column = Vec2::new(bars.width() / 2.0, bars.height());
-    for (left, name, levels) in [(bars.left(), "IN", input), (bars.left() + column.x, "OUT", output)] {
-        let area = Rect::from_min_size(Pos2::new(left, bars.top()), column);
-        let width = (area.width() - 14.0) / levels.len() as f32;
-        for (channel, &db) in levels.iter().enumerate() {
-            let left = area.left() + 5.0 + channel as f32 * (width + 3.0);
-            let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
-            level_bar(painter, theme, bar, range.clone(), db);
-        }
-        let zero = area.bottom() - (-range.start() / (range.end() - range.start())) * area.height();
-        painter.line_segment([Pos2::new(area.left() + 3.0, zero), Pos2::new(area.right() - 3.0, zero)], Stroke::new(1.0, theme.label));
-        name_and_value(painter, theme, area, name, &peak_text(levels, *range.start()));
+    let (left, right) = bars.split_left_right_at_fraction(0.5);
+    level_meter(painter, theme, left, range.clone(), "IN", input);
+    level_meter(painter, theme, right, range, "OUT", output);
+}
+
+/// One signal's level on a scale of `range` dB: a bar for each channel, a line at 0 dB, the name
+/// above and the louder channel's level below. The texts go outside `area`, up to 20 points above
+/// it and below it.
+pub fn level_meter(painter: &Painter, theme: &Theme, area: Rect, range: RangeInclusive<f32>, name: &str, levels: &[f32]) {
+    let width = (area.width() - 14.0) / levels.len() as f32;
+    for (channel, &db) in levels.iter().enumerate() {
+        let left = area.left() + 5.0 + channel as f32 * (width + 3.0);
+        let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
+        level_bar(painter, theme, bar, range.clone(), db);
     }
+    let zero = area.bottom() - (-range.start() / (range.end() - range.start())) * area.height();
+    painter.line_segment([Pos2::new(area.left() + 3.0, zero), Pos2::new(area.right() - 3.0, zero)], Stroke::new(1.0, theme.label));
+    name_and_value(painter, theme, area, name, &peak_text(levels, *range.start()));
 }
 
 /// How far the effect is pushed down, from 0 to 1, hanging from the top of `area`. Its texts go
-/// where [`in_out_meters`]' do, so it can stand beside them.
+/// where a [`level_meter`]'s do, so it can stand beside them.
 pub fn duck_meter(painter: &Painter, theme: &Theme, area: Rect, reduction: f32) {
     let bar = area.shrink2(Vec2::new(8.0, 0.0));
     painter.rect_filled(bar, 2.0, theme.graph);

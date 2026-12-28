@@ -15,5 +15,5 @@ mod theme;
 pub use controls::{at_right, choice, header, level_bar, lit_choice, panel, panel_title, section, set, title, together, toggle};
 pub use keyboard::{keep_arrows, key_step, turn_with_keys};
 pub use knob::{Knob, KNOB_SIZE};
-pub use meters::{duck_meter, in_out_meters, mix_bar};
+pub use meters::{duck_meter, in_out_meters, level_meter, mix_bar};
 pub use theme::{contrast, mix, Theme, AMBER, BLUE};
