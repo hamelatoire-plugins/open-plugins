@@ -27,6 +27,19 @@ A release home can only be archived once nothing needs to write to it. In order:
 
 Until step 3, every release home stays live and takes each plugin's releases, as above.
 
+### A plugin that was never released can go first
+
+No installed copy, download link or bundle reads the repository of a plugin that never had a release, so it doesn't wait for the steps above. The owner decided this on 28 December 2026. Before the archive:
+
+1. Everything in its `main` and its other branches is in this repository, but for the files the workspace replaces, such as its workflows and `Cargo.lock`.
+2. It has no release, and no open issue or pull request.
+3. Its own Pages is off, so the hub can serve its website.
+4. Its README points here. The old code stays below it as it was.
+
+The plugin is then released only here, which waits until the bundle reads the new address ([ADR 0020](0020-publishing-releases-here.md), step 7). Unarchiving the repository undoes all of this.
+
+Open Fuzz was the first, on 28 December 2026, as a trial. Its website kept answering.
+
 ## Considered Options
 
 - **Keep each release home's own workflow alive as a fallback:** two places that can release one plugin would race for the same version, and the old one builds code that is no longer its `main`.
