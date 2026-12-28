@@ -13,8 +13,8 @@ if (-not $env:AAX_SDK_ROOT -or -not (Test-Path "$env:AAX_SDK_ROOT\Interfaces\AAX
     throw 'Set AAX_SDK_ROOT to the AAX SDK from Avid (the folder holding Interfaces\AAX.h)'
 }
 
-$bundler = Get-Content "$root\bundler.toml" -Raw
-if ($bundler -notmatch '(?m)^\s*name\s*=\s*"([^"]+)"') { throw 'No name in bundler.toml' }
+$bundler = Get-Content "$root\..\..\bundler.toml" -Raw
+if ($bundler -notmatch '(?ms)^\[loudness\][^\[]*?^name\s*=\s*"([^"]+)"') { throw 'No name in bundler.toml' }
 $name = $Matches[1]
 $cargo = Get-Content "$root\Cargo.toml" -Raw
 if ($cargo -notmatch '(?ms)^\[package\].*?^version\s*=\s*"([^"]+)"') { throw 'No version in Cargo.toml' }

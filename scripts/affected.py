@@ -36,14 +36,14 @@ IGNORED = [
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    re.compile(r"^\.github/workflows/(pages|auto-author-assign|compare-packages|lint)\.yml$"),
+    re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
     re.compile(r"^scripts/lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
     # and those for moves, websites and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
-    re.compile(r"^scripts/(check_assets|compare_packages|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
+    re.compile(r"^scripts/(check_assets|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
     # The record of the packaging identities: only scripts/identities.py reads it.
     re.compile(r"^packaging/identities\.json$"),
@@ -54,7 +54,7 @@ IGNORED = [
 # What only a Mac can check: the Audio Units, the macOS packages and the desktop app, and the build
 # itself. A pull request that changes one of these builds macOS; any other leaves it to main.
 NEEDS_MAC = [
-    re.compile(r"^plugins/[^/]+/(au|installer/(macos|app))/"),
+    re.compile(r"^plugins/[^/]+/installer/app/"),
     re.compile(r"^plugins/[^/]+/packaging\.toml$"),
     re.compile(r"^(packaging|scripts|xtask)/"),
     re.compile(r"^\.github/workflows/build\.yml$"),

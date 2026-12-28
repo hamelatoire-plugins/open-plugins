@@ -129,6 +129,7 @@ cargo xtask bundle tuner --release
 
 ```sh
 cargo xtask bundle-universal tuner --release   # macOS
+../../scripts/plugin_root.py open-guitar-tuner
 ./aax/build.sh
 ```
 

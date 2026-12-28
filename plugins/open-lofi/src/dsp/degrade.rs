@@ -5,6 +5,7 @@
 //! the knob's (fractional bits in between, so the slide is smooth), and the held rate from the
 //! host's down to the knob's on a log scale.
 
+use super::movement::move_octaves;
 use crusher::quantize::{quantize, QuantizeMode};
 
 pub const MAX_CHANNELS: usize = 2;
@@ -14,6 +15,9 @@ pub const MIN_BITS: f32 = 2.0;
 pub const MAX_BITS: f32 = 16.0;
 pub const MIN_RATE_HZ: f32 = 1_000.0;
 pub const MAX_RATE_HZ: f32 = 48_000.0;
+/// How far drift moves the bit depth and the rate at full, either way.
+pub const DRIFT_BITS: f32 = 2.0;
+pub const DRIFT_RATE_OCTAVES: f32 = 1.0;
 
 /// The module's settings, already smoothed and scaled by the macro.
 #[derive(Debug, Clone, Copy, Default)]
@@ -22,9 +26,25 @@ pub struct DegradeSettings {
     pub amount: f32,
     pub bits: f32,
     pub rate_hz: f32,
+    /// 0 to 1: how far the module's settings wander, see `drifted`.
+    pub drift: f32,
 }
 
 impl DegradeSettings {
+    /// The settings with the bits and the rate moved to where `wander` (each -1 to 1) has them, within
+    /// the knobs' ranges (ADR 0019).
+    #[inline]
+    pub fn drifted(&self, [bits, rate]: [f32; 2]) -> Self {
+        if self.drift <= 0.0 {
+            return *self;
+        }
+        Self {
+            bits: (self.bits + self.drift * bits * DRIFT_BITS).clamp(MIN_BITS, MAX_BITS),
+            rate_hz: move_octaves(self.rate_hz, self.drift * rate * DRIFT_RATE_OCTAVES, MIN_RATE_HZ, MAX_RATE_HZ),
+            ..*self
+        }
+    }
+
     /// The bit depth the quantizer uses at this amount.
     pub fn effective_bits(&self) -> f32 {
         let amount = self.amount.clamp(0.0, 1.0);
@@ -79,7 +99,7 @@ mod tests {
 
     #[test]
     fn full_amount_quantizes_to_the_knobs_bits() {
-        let s = DegradeSettings { amount: 1.0, bits: 4.0, rate_hz: MAX_RATE_HZ };
+        let s = DegradeSettings { amount: 1.0, bits: 4.0, rate_hz: MAX_RATE_HZ, drift: 0.0 };
         let mut d = Degrade::new(48_000.0);
         let mut levels = std::collections::BTreeSet::new();
         for i in 0..10_000 {
@@ -96,7 +116,7 @@ mod tests {
     #[test]
     fn the_rate_holds_samples() {
         // A quarter of 48 kHz: each sample is held for four.
-        let s = DegradeSettings { amount: 1.0, bits: MAX_BITS, rate_hz: 12_000.0 };
+        let s = DegradeSettings { amount: 1.0, bits: MAX_BITS, rate_hz: 12_000.0, drift: 0.0 };
         let mut d = Degrade::new(48_000.0);
         let out: Vec<f32> = (0..16)
             .map(|i| {
@@ -113,7 +133,7 @@ mod tests {
 
     #[test]
     fn the_amount_slides_from_clean() {
-        let s = DegradeSettings { amount: 0.0, bits: 4.0, rate_hz: 2_000.0 };
+        let s = DegradeSettings { amount: 0.0, bits: 4.0, rate_hz: 2_000.0, drift: 0.0 };
         assert_eq!(s.effective_bits(), CLEAN_BITS);
         assert_eq!(s.effective_ratio(48_000.0), 1.0);
         let half = DegradeSettings { amount: 0.5, ..s };
