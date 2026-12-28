@@ -10,7 +10,7 @@ From Open Bass Pedalboard's delay research (its ADR 0042), taken as general-purp
 - **Modulation** (`mod_depth` 0 to 2 ms, off; `mod_rate` 0.1 to 5 Hz): a sine on the read point, peaking at about `1731 × depth(s) × 2π × rate` cents. It only lengthens the delay, from the set time to twice the depth past it, like the wow, so the read never runs ahead of the line.
 - **Duck release** (`duck_release`, 50 ms to 2 s, 250 ms): the ducker's release, which was fixed.
 
-The editor's advanced view has a BBD switch in the FEEDBACK section, a MOD section and a RELEASE knob. The drawn echoes are unchanged, since they show the level from the feedback alone (ADR 0006); the BBD's filters and hold add under a millisecond.
+The editor has a BBD switch in the FEEDBACK section, a MODULATION section and a RELEASE knob beside DUCK. The drawn echoes are unchanged, since they show the level from the feedback alone (ADR 0006); the BBD's filters and hold add under a millisecond.
 
 ## Already here
 

@@ -74,7 +74,9 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
+  - Done: open-chorus, open-flanger, open-delay and open-reverb.
 - [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Eighteen plugins have both views.
   - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
   - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
+  - Done of those: open-chorus, open-flanger, open-delay and open-reverb, each now one window. In Delay and Reverb, whose 15 and 16 controls were tight in one row, the less used ones sit in a slim second row.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).

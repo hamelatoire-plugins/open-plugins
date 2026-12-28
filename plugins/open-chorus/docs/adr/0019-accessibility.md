@@ -15,4 +15,4 @@ Screen readers still see nothing: egui-baseview does not pass egui's AccessKit t
 
 ## Layout
 
-The header was already wider than the window before this work: the Delete and folder buttons and the meters were clipped. The "PRESET" label is gone, the gaps are tighter and the tempo moved to the LFO panel, so everything fits at the 960 × 580 minimum.
+The header was already wider than the window before this work: the Delete and folder buttons and the meters were clipped. The "PRESET" label is gone, the gaps are tighter and the tempo moved to the LFO panel, so everything fits at the 960 × 580 minimum. The label came back once the SIMPLE and ADVANCED buttons left the header (the root's ADR 0022).

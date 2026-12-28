@@ -3,7 +3,7 @@ use crate::presets::{KEPT, PRESETS};
 use crate::{CharacterParam, ChorusParams, ModeParam, OpenChorus, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
-use look::{choice, in_out_meters, mix_bar, panel, set, title, Knob, Theme};
+use look::{choice, header, in_out_meters, mix_bar, panel, panel_title, set, title, together, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -26,8 +26,8 @@ const PRODUCT: Product = Product { repo: "open-chorus", name: "OpenChorus", vers
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
 
-/// The bottom row's grid, in knob cells: Modulation 6, Delay 4 and Output 3 in the advanced view.
-const CELLS: f32 = 13.0;
+/// The row of knobs along the bottom.
+const CONTROLS_HEIGHT: f32 = 124.0;
 
 const METER_MIN: f32 = -60.0;
 const METER_MAX: f32 = 6.0;
@@ -166,7 +166,7 @@ impl ChorusEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - CONTROLS_HEIGHT), full.max);
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
                 let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
                 let lfo_rect = Rect::from_min_max(
@@ -178,11 +178,7 @@ impl ChorusEditor {
                 motion_view(ui, motion_rect, params, shared, history);
                 lfo_view(ui, lfo_rect, params, shared, history.back());
                 level_meters(ui, meters_rect, meters, shared, params);
-                if params.advanced_view.load(Ordering::Relaxed) {
-                    controls(ui, setter, bottom, params, shared);
-                } else {
-                    simple_controls(ui, setter, bottom, params, shared);
-                }
+                controls(ui, setter, bottom, params, shared);
             });
         });
     }
@@ -196,67 +192,51 @@ fn top_bar(
     presets: &mut PresetMenu,
     updates: &mut Updates,
 ) {
-    ui.horizontal(|ui| {
-        // Tight, so the preset menu and the update menu both fit at the minimum width.
-        ui.spacing_mut().item_spacing.x = 4.0;
+    header(ui, |ui| {
         title(ui, &THEME, "OPEN CHORUS");
-        ui.add_space(4.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: tempo sync, spread, delay, feedback, low cut and output"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 58.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(4.0);
+        ui.add_space(14.0);
         let mode = params.mode.value();
         for (m, text, hover) in [
             (ModeParam::Classic, "CLASSIC", "A sine LFO with every voice around the same delay"),
             (ModeParam::Ensemble, "ENSEMBLE", "Subtle and wide: a triangle LFO with a faster shimmer on top, and a darker wet sound"),
             (ModeParam::Lush, "LUSH", "Thick: each voice sits at a longer delay than the one before"),
         ] {
-            if choice(ui, mode == m, text, hover, 58.0).clicked() && mode != m {
+            if choice(ui, mode == m, text, hover, 76.0).clicked() && mode != m {
                 set(setter, &params.mode, m);
             }
         }
-        ui.add_space(4.0);
-        // No "PRESET" label, so the menu and its buttons fit at the minimum width.
-        presets.ui(ui, params, gui, &PRESETS);
-        ui.add_space(4.0);
-        updates.menu(ui);
+        ui.add_space(14.0);
+        together(ui, "preset", |ui| {
+            ui.label(RichText::new("PRESET").color(THEME.label));
+            presets.ui(ui, params, gui, &PRESETS);
+            updates.menu(ui);
+        });
     });
 }
 
-/// The two characters (ADR 0020), as two stacked buttons in `area`.
-fn character_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &ChorusParams, area: Rect) {
+/// Two switches, one above the other, as wide as `area`. Returns the one just picked.
+fn stacked_choice(ui: &mut egui::Ui, area: Rect, options: [(&str, &str, bool); 2]) -> Option<usize> {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
     child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-    let w = area.width();
-    let character = params.character.value();
-    for (c, text, hover) in [
-        (CharacterParam::Clean, "CLEAN", "A clean, interpolated delay line: every harmonic, and the stereo as set"),
-        (
-            CharacterParam::BucketBrigade,
-            "BBD",
-            "Bucket brigade, like an analogue chorus pedal: a darker top, a steeper low cut, and the left and right voices a little apart",
-        ),
-    ] {
-        if choice(&mut child, character == c, text, hover, w).clicked() && character != c {
-            set(setter, &params.character, c);
+    let mut picked = None;
+    for (i, (text, hover, selected)) in options.into_iter().enumerate() {
+        if choice(&mut child, selected, text, hover, area.width()).clicked() && !selected {
+            picked = Some(i);
         }
     }
+    picked
 }
 
 /// The range of delays the trace shows, in ms, and its grid step: from a little under the
-/// knob's delay to a little over the longest delay any active voice can reach.
-fn scale(params: &ChorusParams) -> (f32, f32, f32) {
+/// shortest delay any active voice can reach to a little over the longest. The bucket brigade
+/// puts the left voices below the knob's delay and the right ones above it.
+fn scale(params: &ChorusParams, channels: usize) -> (f32, f32, f32) {
     let mode = params.mode.value().mode();
     let voices = params.voices.value().max(1) as usize;
-    let delay = params.delay.value();
-    let most = voice_delay_ms(mode, voices - 1, voices, delay, params.depth.value(), 1.0, 1.0);
-    let span = most - delay;
+    let character = params.character.value().character();
+    let [least, longest] = [0, channels - 1].map(|c| character.channel_delay_ms(params.delay.value(), c, channels));
+    let most = voice_delay_ms(mode, voices - 1, voices, longest, params.depth.value(), 1.0, 1.0);
+    let span = most - least;
     let step = if span > 12.0 {
         5.0
     } else if span > 5.0 {
@@ -266,7 +246,7 @@ fn scale(params: &ChorusParams) -> (f32, f32, f32) {
     } else {
         0.5
     };
-    let bottom = (((delay - step) / step).floor() * step).max(0.0);
+    let bottom = (((least - step) / step).floor() * step).max(0.0);
     let top = ((most + step * 0.5) / step).ceil() * step;
     (bottom, top, step)
 }
@@ -276,7 +256,8 @@ fn motion_view(ui: &mut egui::Ui, rect: Rect, params: &ChorusParams, shared: &Sh
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(40.0, 32.0), rect.max - Vec2::new(14.0, 24.0));
-    let (bottom, top, step) = scale(params);
+    let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
+    let (bottom, top, step) = scale(params, channels);
     let y_of = |ms: f32| plot.bottom() - ((ms - bottom) / (top - bottom)).clamp(0.0, 1.0) * plot.height();
     let mut ms = bottom;
     while ms <= top + 0.01 {
@@ -293,7 +274,7 @@ fn motion_view(ui: &mut egui::Ui, rect: Rect, params: &ChorusParams, shared: &Sh
     let (delay, depth) = (params.delay.value(), params.depth.value());
     painter.rect_filled(Rect::from_x_y_ranges(plot.x_range(), y_of(delay + depth)..=y_of(delay)), 0.0, THEME.accent.gamma_multiply(0.06));
 
-    let stereo = shared.channels.load(Ordering::Relaxed) > 1;
+    let stereo = channels > 1;
     let n = history.len();
     if n >= 2 {
         let x_of = |i: usize| plot.right() - (n - 1 - i) as f32 / (HISTORY - 1) as f32 * plot.width();
@@ -420,180 +401,78 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
 /// The three sections of knobs along the bottom.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &ChorusParams, shared: &Shared) {
     let gap = 10.0;
-    let cell = (rect.width() - 2.0 * gap) / CELLS;
+    let cell = (rect.width() - 2.0 * gap) / 12.0;
     let mut left = rect.left();
-    let mut section = |cells: f32| {
+    let mut section = |cells: f32, title: &str| {
         let r = Rect::from_min_max(Pos2::new(left, rect.top()), Pos2::new(left + cells * cell, rect.bottom()));
         left = r.right() + gap;
+        panel(ui.painter(), r, THEME.panel);
+        panel_title(ui.painter(), &THEME, r, title);
         r
     };
-    let mod_rect = section(6.0);
-    let delay_rect = section(4.0);
-    let out_rect = section(3.0);
+    let mod_rect = section(5.0, "MODULATION");
+    let delay_rect = section(4.0, "DELAY");
+    let out_rect = section(3.0, "OUTPUT");
     let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
-
-    for (r, title) in [(mod_rect, "MODULATION"), (delay_rect, "DELAY"), (out_rect, "OUTPUT")] {
-        panel(ui.painter(), r, THEME.panel);
-        ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
-    }
+    let switch_area =
+        |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32 + 4.0, r.top() + 34.0), Vec2::new(cell - 8.0, 66.0));
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
 
     let sync = params.sync.value();
     if sync {
-        Knob::new(&params.division, "RATE").hover("The LFO's cycle as a note length at the host's tempo. A bar is four beats").show(
-            ui,
-            setter,
-            &THEME,
-            knob_area(mod_rect, 0),
-        );
+        let hover = "The LFO's cycle as a note length at the host's tempo. A bar is four beats";
+        Knob::new(&params.division, "RATE").hover(hover).show(ui, setter, &THEME, knob_area(mod_rect, 0));
     } else {
         Knob::new(&params.rate, "RATE").hover("The LFO's speed in cycles per second").show(ui, setter, &THEME, knob_area(mod_rect, 0));
     }
-    Knob::new(&params.depth, "DEPTH").hover("How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy").show(
+    // What the rate counts in, beside the knob it changes.
+    let picked = stacked_choice(
         ui,
-        setter,
-        &THEME,
-        knob_area(mod_rect, 1),
+        switch_area(mod_rect, 1),
+        [
+            ("Hz", "A free rate in Hz", !sync),
+            ("SYNC", "Lock the rate to the host's tempo, and the LFO to the song position while it plays", sync),
+        ],
     );
-    Knob::new(&params.voices, "VOICES").hover("How many delayed copies, spread evenly through the LFO's cycle").show(
+    if let Some(i) = picked {
+        set(setter, &params.sync, i == 1);
+    }
+    let hover = "How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy";
+    Knob::new(&params.depth, "DEPTH").hover(hover).show(ui, setter, &THEME, knob_area(mod_rect, 2));
+    let hover = "How many delayed copies, spread evenly through the LFO's cycle";
+    Knob::new(&params.voices, "VOICES").hover(hover).show(ui, setter, &THEME, knob_area(mod_rect, 3));
+    let hover = "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions";
+    Knob::new(&params.spread, "SPREAD").hover(hover).active(stereo).show(ui, setter, &THEME, knob_area(mod_rect, 4));
+
+    let hover = "The shortest delay the voices sweep up from, in ms";
+    Knob::new(&params.delay, "DELAY").hover(hover).show(ui, setter, &THEME, knob_area(delay_rect, 0));
+    let hover = "Feeds the voices back into the delay, through a high-cut. Negative flips the polarity";
+    Knob::new(&params.feedback, "FEEDBACK").hover(hover).origin(0.0).show(ui, setter, &THEME, knob_area(delay_rect, 1));
+    let hover = "A high-pass on the chorused sound only, so the low end stays tight and mono. 12 dB/octave, 24 with BBD";
+    Knob::new(&params.low_cut, "LOW CUT").hover(hover).show(ui, setter, &THEME, knob_area(delay_rect, 2));
+    // What carries the delay (ADR 0020).
+    let character = params.character.value();
+    let picked = stacked_choice(
         ui,
-        setter,
-        &THEME,
-        knob_area(mod_rect, 2),
+        switch_area(delay_rect, 3),
+        [
+            ("CLEAN", "A clean, interpolated delay line: every harmonic, and the stereo as set", character == CharacterParam::Clean),
+            (
+                "BBD",
+                "Bucket brigade, like an analogue chorus pedal: a darker top, a steeper low cut, and the left and right voices a little apart",
+                character == CharacterParam::BucketBrigade,
+            ),
+        ],
     );
-    Knob::new(&params.spread, "SPREAD")
-        .hover("How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions")
-        .active(stereo)
-        .show(ui, setter, &THEME, knob_area(mod_rect, 3));
-    {
-        let area = Rect::from_min_max(
-            Pos2::new(mod_rect.left() + cell * 4.0 + 8.0, mod_rect.top() + 34.0),
-            Pos2::new(mod_rect.right() - 12.0, mod_rect.top() + 100.0),
-        );
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-        let w = area.width();
-        if choice(&mut child, !sync, "Hz", "A free rate in Hz", w).clicked() && sync {
-            set(setter, &params.sync, false);
-        }
-        if choice(&mut child, sync, "SYNC", "Lock the rate to the host's tempo, and the LFO to the song position while it plays", w)
-            .clicked()
-            && !sync
-        {
-            set(setter, &params.sync, true);
-        }
+    if let Some(i) = picked {
+        set(setter, &params.character, if i == 0 { CharacterParam::Clean } else { CharacterParam::BucketBrigade });
     }
 
-    Knob::new(&params.delay, "DELAY").hover("The shortest delay the voices sweep up from, in ms").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(delay_rect, 0),
-    );
-    Knob::new(&params.feedback, "FEEDBACK")
-        .hover("Feeds the voices back into the delay, through a high-cut. Negative flips the polarity")
-        .origin(0.0)
-        .show(ui, setter, &THEME, knob_area(delay_rect, 1));
-    Knob::new(&params.low_cut, "LOW CUT")
-        .hover("A high-pass on the chorused sound only, so the low end stays tight and mono. 12 dB/octave, 24 with BBD")
-        .show(ui, setter, &THEME, knob_area(delay_rect, 2));
-    character_buttons(
-        ui,
-        setter,
-        params,
-        Rect::from_min_max(
-            Pos2::new(delay_rect.left() + cell * 3.0 + 4.0, delay_rect.top() + 34.0),
-            Pos2::new(delay_rect.right() - 12.0, delay_rect.top() + 100.0),
-        ),
-    );
-
-    Knob::new(&params.width, "WIDTH")
-        .hover("The chorused sound's stereo width. 0% is mono, 200% twice as wide")
-        .origin(1.0)
-        .active(stereo)
-        .show(ui, setter, &THEME, knob_area(out_rect, 0));
-    Knob::new(&params.mix, "MIX").hover("The chorused sound against the dry one. 0% is the dry signal untouched").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(out_rect, 1),
-    );
+    let hover = "The chorused sound against the dry one. 0% is the dry signal untouched";
+    Knob::new(&params.mix, "MIX").hover(hover).show(ui, setter, &THEME, knob_area(out_rect, 0));
+    let hover = "The chorused sound's stereo width. 0% is mono, 200% twice as wide";
+    Knob::new(&params.width, "WIDTH").hover(hover).origin(1.0).active(stereo).show(ui, setter, &THEME, knob_area(out_rect, 1));
     Knob::new(&params.output, "OUTPUT").hover("The level after the mix").origin(0.0).show(ui, setter, &THEME, knob_area(out_rect, 2));
-}
-
-/// The simple view's knobs, and a note on what the advanced view adds, in orange when a
-/// control it hides is shaping the sound.
-fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &ChorusParams, shared: &Shared) {
-    let gap = 10.0;
-    // The same knob spacing as the advanced view, so knobs don't jump when switching.
-    let cell = (rect.width() - 2.0 * gap) / CELLS;
-    let mod_rect = Rect::from_min_max(rect.min, Pos2::new(rect.left() + 3.0 * cell, rect.bottom()));
-    let out_rect =
-        Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), Pos2::new(mod_rect.right() + gap + 2.0 * cell, rect.bottom()));
-    let char_rect =
-        Rect::from_min_max(Pos2::new(out_rect.right() + gap, rect.top()), Pos2::new(out_rect.right() + gap + 1.6 * cell, rect.bottom()));
-    let note_rect = Rect::from_min_max(Pos2::new(char_rect.right() + gap, rect.top()), rect.max);
-    let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
-
-    for (r, title) in [(mod_rect, "MODULATION"), (out_rect, "OUTPUT"), (char_rect, "CHARACTER"), (note_rect, "ADVANCED")] {
-        panel(ui.painter(), r, THEME.panel);
-        ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
-    }
-    let stereo = shared.channels.load(Ordering::Relaxed) > 1;
-
-    if params.sync.value() {
-        Knob::new(&params.division, "RATE").hover("The LFO's cycle as a note length at the host's tempo. A bar is four beats").show(
-            ui,
-            setter,
-            &THEME,
-            knob_area(mod_rect, 0),
-        );
-    } else {
-        Knob::new(&params.rate, "RATE").hover("The LFO's speed in cycles per second").show(ui, setter, &THEME, knob_area(mod_rect, 0));
-    }
-    Knob::new(&params.depth, "DEPTH").hover("How far the LFO sweeps each voice's delay, in ms. 0 is a plain delayed copy").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(mod_rect, 1),
-    );
-    Knob::new(&params.voices, "VOICES").hover("How many delayed copies, spread evenly through the LFO's cycle").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(mod_rect, 2),
-    );
-    Knob::new(&params.width, "WIDTH")
-        .hover("The chorused sound's stereo width. 0% is mono, 200% twice as wide")
-        .origin(1.0)
-        .active(stereo)
-        .show(ui, setter, &THEME, knob_area(out_rect, 0));
-    Knob::new(&params.mix, "MIX").hover("The chorused sound against the dry one. 0% is the dry signal untouched").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(out_rect, 1),
-    );
-    character_buttons(
-        ui,
-        setter,
-        params,
-        Rect::from_min_max(char_rect.min + Vec2::new(12.0, 34.0), Pos2::new(char_rect.right() - 12.0, char_rect.top() + 100.0)),
-    );
-
-    let area = Rect::from_min_max(note_rect.min + Vec2::new(12.0, 34.0), note_rect.max - Vec2::new(12.0, 12.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    let ui = &mut child;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-    ui.label(RichText::new("Tempo sync, spread, delay, feedback, low cut and output are in the advanced view.").color(THEME.dim));
-    let hidden = params.hidden_changes();
-    if !hidden.is_empty() {
-        let text = format!("Also set in Advanced: {}", hidden.join(", "));
-        let label = egui::Label::new(RichText::new(text).color(THEME.negative)).truncate().sense(Sense::click());
-        if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-            params.advanced_view.store(true, Ordering::Relaxed);
-        }
-    }
 }
 
 #[cfg(test)]
@@ -644,22 +523,71 @@ mod tests {
     }
 
     #[test]
+    fn the_voices_stay_inside_the_graph() {
+        for character in [CharacterParam::Clean, CharacterParam::BucketBrigade] {
+            for channels in [1, 2] {
+                let params = ChorusParams::default();
+                // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+                unsafe { params.character.as_ptr()._internal_set_normalized_value(params.character.preview_normalized(character)) };
+                let (bottom, top, _) = scale(&params, channels);
+                for c in 0..channels {
+                    let base = character.character().channel_delay_ms(params.delay.value(), c, channels);
+                    assert!(base > bottom, "{character:?}, channel {c}: {base} ms is under {bottom} ms");
+                    assert!(base + params.depth.value() < top, "{character:?}, channel {c}: over {top} ms");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "chorus-simple"), (MIN_SIZE, true, "chorus-smallest"), (WINDOW_SIZE, true, "chorus")]
-        {
+        for (size, picture) in [(MIN_SIZE, "chorus-smallest"), (WINDOW_SIZE, "chorus")] {
             let plugin = crate::OpenChorus::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
-            let mut editor = ChorusEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let (params, shared) = (plugin.params.clone(), plugin.shared.clone());
+            shared.channels.store(2, Ordering::Relaxed);
+            shared.tempo.store(120.0, Ordering::Relaxed);
+            let mut editor = ChorusEditor::new(params.clone(), shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());
+            let mode = params.mode.value().mode();
+            let voices = params.voices.value() as usize;
             window.frame(vec![], |ui| editor.draw(ui));
+            editor.history.clear();
+            for i in 0..HISTORY {
+                for v in 0..voices {
+                    let phase = i as f32 / 60.0 * params.rate.value() + v as f32 / voices as f32;
+                    shared.voice_gain[v].store(1.0, Ordering::Relaxed);
+                    shared.voice_phase[v].store(phase.fract(), Ordering::Relaxed);
+                    for (c, delay) in shared.voice_delay[v].iter().enumerate() {
+                        let lfo = shape_value(mode.shape(), (phase + c as f32 * params.spread.value() / 360.0).fract() as f64);
+                        let ms = voice_delay_ms(mode, v, voices, params.delay.value(), params.depth.value(), lfo, 0.0);
+                        delay.store(ms, Ordering::Relaxed);
+                    }
+                }
+                editor.history.push_back(Snapshot::read(&shared));
+            }
+            for (peak, db) in shared.input_peak.iter().chain(&shared.output_peak).zip([-12.0, -9.0, -10.0, -5.0]) {
+                peak.store(db, Ordering::Relaxed);
+            }
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["CLEAN", "DELAY: ", "FEEDBACK: ", "OUTPUT: "].into_iter().filter(|_| advanced);
-            for control in ["CLASSIC", "RATE: ", "DEPTH: ", "WIDTH: ", "MIX: "].into_iter().chain(hidden) {
+            for control in [
+                "CLASSIC",
+                "RATE: ",
+                "SYNC",
+                "DEPTH: ",
+                "VOICES: ",
+                "SPREAD: ",
+                "DELAY: ",
+                "FEEDBACK: ",
+                "LOW CUT: ",
+                "BBD",
+                "MIX: ",
+                "WIDTH: ",
+                "OUTPUT: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

@@ -5,19 +5,11 @@ A delay in VST3 and CLAP formats (plus Audio Units, AUv2 and AUv3, on macOS), wr
 song's tempo, in stereo, ping-pong or with separate left and right times, with filters and tape
 character in the feedback loop, ducking, and a display that draws every echo.
 
-<img src="docs/screenshots/plugin.png" alt="Open Delay's simple view in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat; input, output and duck meters with a dry/wet bar; and the time, feedback, low cut, high cut, mix and output knobs" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Delay in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat; input, output and duck meters with a dry/wet bar; the time, feedback and output knobs; and a slim row under them with the tape, modulation and ducking" width="760">
 
-- **Simple and advanced views.** The simple view shows the mode, the time, feedback, low and
-  high cut, mix and output. The advanced view adds the tape (wow and drive), the BBD switch, modulation,
-  duck and release, width and trails.
-  Hidden controls keep working, and the simple view names any that are changed, so nothing
-  shapes the sound out of sight; click the note to show them. The view is saved with the
-  session.
-
-<img src="docs/screenshots/advanced.png" alt="Open Delay's advanced view: the same echoes, with a BBD switch beside feedback, the tape section (wow, drive), the modulation section (depth, rate), duck, release, width and a trails switch added to the row of knobs" width="760">
-
-<img src="docs/screenshots/simple-with-hidden-settings.png" alt="Open Delay's simple view with wow, drive and duck set: an orange note at the top of the echoes display reads Also set in Advanced: Wow & flutter, Tape drive, Duck" width="760">
-
+- **Every control in one window**: the time, feedback and output in the main row, and the tape,
+  modulation and ducking, all off by default, in a slim row under it
+  ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 - **Factory presets** in the top bar: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub
   Feedback, Ambient Wash and Short Doubler. A preset sets everything but Mix, Output, Trails and Bypass, goes
   through the host so it can be undone, and the menu shows "Custom" once you move a knob.

@@ -6,18 +6,10 @@ LFO, locked to your song's tempo if you like, blended with the dry sound into a 
 filter, with feedback for the jet-plane whoosh and a through-zero mode for the tape-flange
 sound.
 
-<img src="docs/screenshots/simple.png" alt="Open Flanger in Flange mode in the simple view: the comb filter's response, the swept delay over time, the LFO, input and output meters with a dry/wet bar, and the rate, depth, feedback, mix and output knobs with the Hz or SYNC switch" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Flanger in Flange mode: the comb filter's response across the spectrum with its notches, the swept delay over time for the left and right channels, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, and one row of modulation, delay and output controls" width="760">
 
-The advanced view, with the shape, manual, stereo phase and invert, is the same window with the
-bottom row widened:
-
-<img src="docs/screenshots/plugin.png" alt="Open Flanger in Flange mode in the advanced view: the comb filter's response across the spectrum with its notches, the swept delay over time for the left and right channels, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, and the modulation, delay and output controls" width="760">
-
-- **Simple and advanced views**: SIMPLE (the default) shows the rate, depth, feedback, mix and
-  output, with the Hz or SYNC switch. ADVANCED adds the LFO shape, manual, stereo phase,
-  invert and the sweep law. The view only changes what's drawn: hidden settings keep working as set, and the
-  simple view says which ones are away from their defaults. See
-  [ADR 0012](docs/adr/0012-simple-and-advanced-views.md).
+- **Every control in one window**, with the mode and preset in the header
+  ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 - **Two modes**: **Flange** (the swept delay against the dry signal) and **Through-zero** (the
   swept delay against a fixed reference delay in the middle of the sweep, so the delay between
   them passes through zero, as when two tape machines pass each other). Through-zero sounds
@@ -55,7 +47,7 @@ bottom row widened:
   plugin asks GitHub at most once a day whether a newer release is out. It sends your IP address
   and the plugin's version, and downloads nothing. See [ADR 0015](docs/adr/0015-update-notice.md).
 
-<img src="docs/screenshots/through-zero.png" alt="Open Flanger in Through-zero mode with Invert at 100% mix: the response with deep notches, and the sweep crossing a dashed reference line marked as the zero point" width="760">
+<img src="docs/screenshots/through-zero.png" alt="Open Flanger in Through-zero mode with Invert at 100% mix: the response with deep notches, and the sweep crossing a dashed reference line that is the zero point" width="760">
 
 ## How it works
 
@@ -205,8 +197,7 @@ infinite input and the tail decays to silence, that it stays bounded at maximum 
 negative feedback, the soft clip, the synced rates and the phase locked to the song position,
 mono input, that switching mode or polarity doesn't click, that every preset names real
 parameters in range, sets them when applied and is recognised until a knob moves, that
-processing never allocates, that the simple view names the advanced settings that are away from
-their defaults, and that the view is saved with the session. They also check that the output doesn't depend on
+processing never allocates, and that a session saved when the window had two views still opens. They also check that the output doesn't depend on
 the host's block size, the log sweep, the update check without any network request, the text
 contrast and the keyboard steps.
 
