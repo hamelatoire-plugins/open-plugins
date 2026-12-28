@@ -26,8 +26,9 @@ silent, or absent in hosts that accept that.
 ## Good to know
 
 - A note never drops to velocity 0, which would silence it.
-- **The amounts follow the count of notes since the plugin was loaded.** The same seed gives the
-  same result from a fresh load, but playing a part twice in one session gives two results.
+- **The amounts follow the count of notes since playback started.** The same seed gives the same
+  result each time you play from the same place, and each time round a loop. Starting from another
+  place gives other amounts.
 
 ## Building
 

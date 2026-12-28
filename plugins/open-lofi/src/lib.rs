@@ -9,7 +9,7 @@ pub mod presets;
 
 use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ};
 use dsp::engine::{Engine, Settings, MAX_CHANNELS, MODULES};
-use dsp::noise::{Mains, NoiseSettings};
+use dsp::noise::{Mains, NoiseKind, NoiseSettings};
 use dsp::oversampling::Factor;
 use dsp::saturate::{Kind, SaturateSettings, MAX_DRIVE_DB};
 use dsp::space::{SpaceSettings, MAX_DECAY_S, MAX_TONE_HZ, MIN_DECAY_S, MIN_TONE_HZ};
@@ -46,8 +46,8 @@ pub struct Shared {
     pub degrade_wander: [AtomicF32; 2],
     pub tone_wander: [AtomicF32; 2],
     pub space_wander: [AtomicF32; 2],
-    /// The gain the noise follower gave the noise.
-    pub noise_follow: AtomicF32,
+    /// The gain the input's level gave the noise, through follow and duck.
+    pub noise_input_gain: AtomicF32,
     pub latency: AtomicUsize,
     pub sample_rate: AtomicF32,
     pub channels: AtomicUsize,
@@ -65,7 +65,7 @@ impl Default for Shared {
             degrade_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
             tone_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
             space_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
-            noise_follow: AtomicF32::new(1.0),
+            noise_input_gain: AtomicF32::new(1.0),
             latency: AtomicUsize::new(0),
             sample_rate: AtomicF32::new(48_000.0),
             channels: AtomicUsize::new(2),
@@ -100,6 +100,26 @@ impl MainsParam {
         match self {
             Self::Hz50 => Mains::Hz50,
             Self::Hz60 => Mains::Hz60,
+        }
+    }
+}
+
+/// What the noise comes from. New kinds go at the end (ADR 0020).
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoiseKindParam {
+    #[id = "original"]
+    #[name = "Original"]
+    Original,
+    #[id = "record"]
+    #[name = "Record"]
+    Record,
+}
+
+impl NoiseKindParam {
+    pub fn kind(self) -> NoiseKind {
+        match self {
+            Self::Original => NoiseKind::Original,
+            Self::Record => NoiseKind::Record,
         }
     }
 }
@@ -264,6 +284,17 @@ pub struct LofiParams {
     #[id = "space_drift"]
     pub space_drift: FloatParam,
 
+    // The noise settings that came after the first ones (ADR 0020).
+    /// How far the input turns the noise down.
+    #[id = "noise_duck"]
+    pub noise_duck: FloatParam,
+    #[id = "noise_kind"]
+    pub noise_kind: EnumParam<NoiseKindParam>,
+    #[id = "rumble"]
+    pub rumble: FloatParam,
+    #[id = "scratches"]
+    pub scratches: FloatParam,
+
     /// What Saturate distorts like (ADR 0021). Last, for the same reason.
     #[id = "sat_kind"]
     pub saturate_kind: EnumParam<DistortionParam>,
@@ -385,6 +416,12 @@ impl Default for LofiParams {
             noise_drift: percent("Noise drift", 0.0),
             tone_drift: percent("Tone drift", 0.0),
             space_drift: percent("Space drift", 0.0),
+
+            // Off for the same reason (ADR 0020).
+            noise_duck: percent("Noise duck", 0.0),
+            noise_kind: EnumParam::new("Noise kind", NoiseKindParam::Original),
+            rumble: percent("Rumble", 0.0),
+            scratches: percent("Scratches", 0.0),
             // The tape, the only kind there was before it (ADR 0021).
             saturate_kind: EnumParam::new("Distortion", DistortionParam::Tape),
             user_preset: Arc::new(RwLock::new(String::new())),
@@ -455,13 +492,17 @@ impl LofiParams {
                 drift: get(&self.degrade_drift),
             },
             noise: NoiseSettings {
+                kind: self.noise_kind.value().kind(),
                 amount: noise_amount,
                 density: get(&self.density),
                 crackle: get(&self.crackle),
                 hiss: get(&self.hiss),
                 hum: get(&self.hum),
+                rumble: get(&self.rumble),
+                scratches: get(&self.scratches),
                 mains: self.mains.value().mains(),
                 follow: self.follow.value(),
+                duck: get(&self.noise_duck),
                 drift: get(&self.noise_drift),
             },
             tone: ToneSettings {
@@ -618,7 +659,7 @@ impl Plugin for OpenLofi {
         store_all(&shared.degrade_wander, engine.degrade_wander());
         store_all(&shared.tone_wander, engine.tone_wander());
         store_all(&shared.space_wander, engine.space_wander());
-        shared.noise_follow.store(engine.noise_follow_gain(), Ordering::Relaxed);
+        shared.noise_input_gain.store(engine.noise_input_gain(), Ordering::Relaxed);
         ProcessStatus::Normal
     }
 }

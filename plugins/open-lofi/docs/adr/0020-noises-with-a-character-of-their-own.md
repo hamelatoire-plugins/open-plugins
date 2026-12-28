@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (Duck and Record built)
 ---
 
 # The noises get kinds, starting with a record, and stay synthesised
@@ -11,7 +11,7 @@ The noise is still made on the fly, as [ADR 0006](0006-noise-sources-and-follow.
 | Kind | Crackle and density | Hiss | Built |
 | --- | --- | --- | --- |
 | **Original**, the default | as today, bit for bit | as today | now |
-| **Record** | dust: many tiny ticks, a few big ones, more on the dirty parts of the turn | the groove's surface noise | first |
+| **Record** | dust: many tiny ticks, a few big ones, more on the dirty parts of the turn | the groove's surface noise | now |
 | **Radio** | static crashes: lightning, in strokes | hiss in a receiver's narrow band, swelling slowly as reception fades | second |
 | **Tape** | sparse, dull ticks | tape hiss, brighter than white | third, if it earns its place |
 
@@ -40,9 +40,11 @@ One check on the balance: a very good LP's noise measures -46 dB flat and -61 dB
 
 The playback curve goes with the surface noise only. The ticks are shaped directly.
 
-At the Vinyl preset's amount, the dusty setting is about 5 dB louder than today's noise, A-weighted, and its largest ticks 10 dB higher. The prototype runs at under 1% of one core, with fixed pools of voices and no allocation.
+At the Vinyl preset's amount, the dusty setting is about 5 dB louder than today's noise, A-weighted, and its largest ticks 10 dB higher. Built in the plugin (`src/dsp/record.rs`), it measures within 1 dB of the prototype in every band, and takes 0.7% of one core at that setting and 1.6% with every knob at 100%.
 
-**Its peaks need a ceiling.** With every knob and the amount at 100%, the prototype peaks at 4.5 dB over full scale.
+Rumble and Scratches come from the same code in every kind. Turned to zero, the last scratch rings out before it stops.
+
+**Its peaks have a ceiling.** With every knob and the amount at 100%, the prototype peaked at 4.5 dB over full scale. The plugin bends anything above 0.6 so it never passes 0.9. The dusty setting stays almost entirely below that.
 
 ## How the others are made
 
@@ -140,27 +142,30 @@ The licences are what each page showed on 28 December 2026. None has been downlo
 - With Original the module costs what it does now.
 - The noise still comes after Degrade ([ADR 0003](0003-module-chain-and-fixed-latency.md)), so a dusty sampler's crackle isn't crushed with the music.
 - The Drift knob from the roadmap's step 2 moves the density, hiss and hum of every kind. It doesn't move the new knobs.
-- The Noise panel is full: Kind and three knobs need a new layout, settled on screen with screenshots.
+- The Noise panel is wider than the others in its row, which give up a little width. The window keeps its size. The kinds are buttons beside the module's switch, and a third or a fourth needs a menu there.
 
 ## Order of work
 
 After the movement step has merged, each a pull request:
 
-1. Listen to the prototypes beside the real things, and agree the questions below.
-2. **Duck,** in every kind.
-3. **Record,** with Rumble and Scratches and the new panel. Tests: Original gives the same samples as before, zero is silent, marks return after 1.8 s, peaks stay below full scale at full amount, nothing allocates, and it's the same at every block size.
+1. Done: the owner heard the prototypes and answered the questions below.
+2. Done: **Duck,** in every kind.
+3. Done: **Record,** with Rumble and Scratches and the new panel.
 4. **Radio,** then **Tape** if it's wanted.
 
 The factory presets use the new noises in the roadmap's step 5.
 
-## Questions for the owner
+## What the owner decided
 
-1. **Synthesise, or use recordings?** Recommended: synthesise, if the prototype's dusty record passes by ear. If only the ticks fail, use short recorded ticks.
-2. **What is wrong with the prototype by ear?** The ticks' tone and number, the rumble's level and the scratches' strength are quick to change now.
-3. **Are Record, Radio and Tape the right kinds?** Recommended: Record, then Radio. Build Tape only if its worn clip sounds better by ear than today's hiss, because it measures much the same.
-4. **May the CC0 recordings be downloaded to compare with?** Recommended: the first two and the first cassette, 43 MB, kept out of the repository.
-5. **Should the Vinyl preset change?** Its description promises rumble it doesn't have. Recommended: leave it until step 5, and give the new noises presets of their own. Changing it wouldn't touch saved projects, but would change what the name loads.
-6. **Should Radio's noise be the same on both channels?** The music stays stereo. Recommended: yes, because a cheap radio has one speaker.
+On 28 December 2026, with the prototypes' clips to listen to:
+
+1. **Synthesise,** with no recordings.
+2. **Record is built as prototyped,** with a ceiling on its peaks. Nothing about its sound was asked to change.
+3. **Record first, then Radio.** Tape only if its worn clip sounds better than today's hiss, because it measures much the same.
+4. **The Vinyl preset waits for step 5.** The new noises get presets of their own there.
+5. **Radio's noise is the same on both channels,** and the music stays stereo.
+
+Still open: whether the CC0 recordings may be downloaded to compare with. Recommended: the first two and the first cassette, 43 MB, kept out of the repository.
 
 ## Sources
 

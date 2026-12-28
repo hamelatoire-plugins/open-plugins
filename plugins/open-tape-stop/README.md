@@ -19,7 +19,7 @@ Mono or stereo. No latency.
 | --- | --- | --- | --- |
 | **Stop** | On or off | Off | On stops the tape. Off spins it back up |
 | **Stop time** | 0.2 to 4 s | 1.5 s | How long the tape takes to halt |
-| **Curve** | 0 to 1 | 0.3 | The shape of the stop. 0 slows down evenly, and higher values lose speed sooner |
+| **Curve** | 0 to 1 | 0.3 | The shape of the stop. 0 slows down evenly. Higher values hold the speed up for longer, then drop it quickly |
 | **Spin-up time** | 0.1 to 2 s | 0.6 s | How long it takes to get back to speed |
 | **Output** | −24 to +12 dB | 0 dB | The output level |
 

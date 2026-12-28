@@ -19,7 +19,10 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
   level, decay and tone. It's at 0% until you turn it up.
 - **Noise**: vinyl **crackle and pops** (density and level), tape **hiss** and mains **hum**
   at 50 or 60 Hz. **Follow** makes the noise rise and fall with the input and stop in the
-  gaps; off, it plays all the time.
+  gaps; off, it plays all the time. **Duck** does the opposite: the noise drops by up to 24 dB
+  while the input plays, and comes back in the gaps. Set to **Record**, the crackle is dust,
+  thicker on some parts of each turn, and the hiss is the groove's own noise. **Scratches** come
+  round once per turn, and **Rumble** is the turntable's.
 - **Degrade**: a lower **sample rate** (1 to 48 kHz, aliasing on purpose) and **bit depth**
   (2 to 16 bits).
 - **Saturate**: three kinds of distortion with **drive** up to 24 dB. **Tape** is soft, **Speaker**
@@ -58,7 +61,7 @@ Tone, Space. Wobble writes each channel into a delay line and reads it back at a
 around 6 ms; Saturate runs Open Saturator's tape curve inside Open Saturator's half-band
 oversampler, or one of two other distortions built for this plugin; Wear turns each channel down by random amounts, which start again from the same
 point whenever the host resets the plugin; Degrade is a sample and hold with Open Bitcrusher's quantizer; Noise adds
-synthesised crackle, pops, hiss and hum; Tone is a pair of Butterworth cuts and a tilt; Space
+synthesised crackle, pops, hiss, rumble, scratches and hum; Tone is a pair of Butterworth cuts and a tilt; Space
 is a four-line feedback delay network with damping. Drift moves a module's settings before the module
 uses them, never past the knobs' ranges, and starts again from the same point too. Switching a module fades it over 10 ms, and
 a module that's off or at zero amount is skipped, so with everything off the output is the
@@ -196,7 +199,9 @@ that the wobble's delay never leaves its bounds at any sample rate and a still l
 delay; that the wear only turns down, by a bounded amount, the same way after every
 reset, with the channels together when linked and apart when not, and changes nothing while
 it's off; that a drift at zero changes no setting, and turned up moves each by a bounded amount,
-smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input;
+smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input,
+and sounds as it did before the newer settings came while they're off; that scratches come round
+once per turn, and the record never passes its ceiling;
 that every kind of distortion is about as loud as the tape, leaves a quiet signal's tone alone, and
 fades in when chosen; that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
 rate; the Butterworth cuts' slopes, the telephone band and the tilt; that the room's tail

@@ -44,13 +44,6 @@ class Parse(unittest.TestCase):
         self.refuses(GATE + AUV3.replace("Gat3", "Gate"), "auv3_subtype must differ")
         self.refuses(GATE + AUV3.replace('"no"', '"No"'), "auv3_file_access can't be")
 
-    def test_only_a_macos_installer_can_leave_an_auv3_out(self):
-        macos = 'macos_package = "com.h.open-gate"\n'
-        self.assertEqual(parse(GATE + AUV3 + macos + 'macos_auv3 = "no"\n')["macos_auv3"], "no")
-        self.refuses(GATE + macos + 'macos_auv3 = "no"\n', "macos_auv3 is for a plugin with both")
-        self.refuses(GATE + AUV3 + 'macos_auv3 = "no"\n', "macos_auv3 is for a plugin with both")
-        self.refuses(GATE + AUV3 + macos + 'macos_auv3 = "yes"\n', "macos_auv3 can't be")
-
     def test_a_plugin_without_a_title_is_refused(self):
         self.refuses(GATE.replace("title", "# title"), "the plugin has no title")
 

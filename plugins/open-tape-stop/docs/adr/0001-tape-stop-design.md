@@ -17,7 +17,7 @@ records the live input at the sample rate.
 - **Running** (footswitch off, at rest): speed is exactly 1, the read head sits on the live
   sample, and the output is the input bit for bit. No latency.
 - **Stop** (footswitch on): the transport's phase slews from 0 to 1 over the stop time. Speed is
-  `(1 - phase) ^ (1 + 2 * curve)`, so 0 is a linear brake and 1 holds the speed up and then
+  `1 - phase ^ (1 + 2 * curve)`, so 0 is a linear brake and 1 holds the speed up and then
   drops it. The read head falls behind the write head, which is the pitch falling (a half
   speed is an octave down). At speed 0.05 or below the output fades to silence and the head is
   put back on the live sample, so the tape cannot lag further than the stop time.

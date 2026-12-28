@@ -8,9 +8,9 @@ Mac users had to copy each bundle from the zip into the right folder and clear t
 
 ## The package
 
-- One component package per format, built with `pkgbuild` from `target/bundled`, installed to `/Library/Audio/Plug-Ins/VST3`, `/CLAP` and `/Components`: the system-wide folders, as the Windows installer uses `Common Files`.
+- One component package per format, built with `pkgbuild` from `target/bundled`, installed to `/Library/Audio/Plug-Ins/VST3`, `/CLAP` and `/Components`, and to `/Applications` for the AUv3's host app: the system-wide folders, as the Windows installer uses `Common Files`.
 - `productbuild` joins them with a generated `distribution.xml` that has one choice per format under **Customize**, like the Windows installer's checkboxes. The Audio Unit choice is there whenever the build has one.
-- **Package identifiers are `com.hamelatoire.open-guitar-tuner.<format>`**, with `<format>` one of `vst3`, `clap` and `au`. macOS keeps a receipt under that identifier and upgrades it in place, so never change one, like the `AppId` of the Windows installer. The bundle installs the same files under `com.hamelatoire.bundle.open-guitar-tuner.<format>`; whichever ran last owns the files.
+- **Package identifiers are `com.hamelatoire.open-guitar-tuner.<format>`**, with `<format>` one of `vst3`, `clap`, `au` and `auv3`. macOS keeps a receipt under that identifier and upgrades it in place, so never change one, like the `AppId` of the Windows installer. The bundle installs the same files under `com.hamelatoire.bundle.open-guitar-tuner.<format>`; whichever ran last owns the files.
 - The bundles are neither relocatable nor version-checked: the installer writes to the folders above even if the user moved an older copy elsewhere, and replaces the installed copy even if it is newer, as the Windows installer does.
 - CI installs the package on the runner, once with CLAP unticked and once whole, and fails if a bundle doesn't land in its folder.
 

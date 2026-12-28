@@ -13,6 +13,9 @@ const SR: f32 = 48_000.0;
 /// The drifts that came after the wobble's and the wear's (ADR 0019).
 const NEW_DRIFTS: [&str; 5] = ["sat_drift", "deg_drift", "noise_drift", "tone_drift", "space_drift"];
 
+/// The noise settings that came after the drifts (ADR 0020).
+const NEW_NOISE: [&str; 4] = ["noise_duck", "noise_kind", "rumble", "scratches"];
+
 /// Sets a parameter the way a host does.
 fn set_plain<P: Param>(param: &P, value: P::Plain) {
     // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
@@ -71,6 +74,18 @@ fn everything_drifting() -> Settings {
     s.noise.drift = 1.0;
     s.tone.drift = 1.0;
     s.space.drift = 1.0;
+    s.noise.duck = 1.0;
+    s
+}
+
+/// Every module on with its drift at full, and the noise a record with every knob up.
+fn everything_drifting_on_a_record() -> Settings {
+    let mut s = everything_drifting();
+    s.noise.kind = NoiseKind::Record;
+    s.noise.density = 1.0;
+    s.noise.crackle = 1.0;
+    s.noise.rumble = 1.0;
+    s.noise.scratches = 1.0;
     s
 }
 
@@ -226,7 +241,7 @@ fn healthy(v: f32) -> bool {
 
 #[test]
 fn no_nans_or_denormals_even_at_the_extremes() {
-    let mut s = everything_drifting();
+    let mut s = everything_drifting_on_a_record();
     s.saturate.drive_db = MAX_DRIVE_DB;
     s.degrade.bits = MIN_BITS;
     s.degrade.rate_hz = MIN_RATE_HZ;
@@ -487,9 +502,29 @@ fn the_drift_never_clicks() {
     }
 }
 
+/// Projects and presets from before the new noise settings have no value for them, so they load at
+/// the defaults, which change nothing.
+#[test]
+fn a_project_from_before_the_new_noise_settings_loads_with_none_of_them() {
+    let params = LofiParams::default();
+    set_plain(&params.hiss, 0.9);
+    let mut old = save(&params);
+    old.0.retain(|id, _| !NEW_NOISE.contains(&id.as_str()));
+    assert_eq!(old.0.len(), params.param_map().len() - NEW_NOISE.len());
+
+    let loaded = LofiParams::default();
+    load(&loaded, &old);
+    assert_eq!(save(&loaded), save(&params));
+    let noise = loaded.settings().noise;
+    assert_eq!((noise.kind, noise.duck, noise.rumble, noise.scratches), (NoiseKind::Original, 0.0, 0.0, 0.0));
+    for preset in &PRESETS {
+        assert!(!preset.values.iter().any(|(id, _)| NEW_NOISE.contains(id)), "{}", preset.name);
+    }
+}
+
 #[test]
 fn processing_never_allocates() {
-    let mut s = everything_drifting();
+    let mut s = everything_drifting_on_a_record();
     let mut engine = Engine::new(96_000.0, Factor::X4);
     engine.reset(&s);
     nice_assert_no_alloc::assert_no_alloc(|| {
@@ -536,6 +571,10 @@ fn state_round_trips() {
     set_plain(&params.dropouts, 0.85);
     set_plain(&params.wear_link, false);
     set_plain(&params.tone_drift, 0.65);
+    set_plain(&params.noise_duck, 0.8);
+    set_plain(&params.noise_kind, NoiseKindParam::Record);
+    set_plain(&params.rumble, 0.35);
+    set_plain(&params.scratches, 0.55);
     set_plain(&params.saturate_kind, DistortionParam::FourTrack);
     *params.user_preset.write().unwrap() = "My Tape".to_owned();
     let saved = save(&params);

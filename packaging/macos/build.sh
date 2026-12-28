@@ -39,9 +39,7 @@ format_folder() {
 format_bundle() { case $1 in au) echo "$name.component" ;; auv3) echo "$name AUv3.app" ;; *) echo "$name.$1" ;; esac; }
 xml() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<< "$1"; }
 
-# The AUv3's subtype if this installer offers it: macos_auv3 = "no" keeps it out.
 auv3=${PLUGIN_AUV3_SUBTYPE:-}
-[[ ${PLUGIN_MACOS_AUV3:-} != no ]] || auv3=
 outline=()
 choices=()
 pkg_refs=()
