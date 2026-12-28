@@ -1,5 +1,4 @@
-//! The window: the speed switch, the knobs, and a picture of the horn's turn. Skeleton only:
-//! the design in docs/adr/0001 has the full layout still to come.
+//! The window: the speed switch, the knobs, and a picture of the horn's turn.
 
 use crate::{RotaryParams, Shared, SpeedParam};
 use egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};

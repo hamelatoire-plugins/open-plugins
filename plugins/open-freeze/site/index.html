@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Freeze: a free freeze plugin for bass, in development</title>
+  <meta name="description" content="A free, open-source freeze for bass that holds the note you just played while you play over it, with no latency. In development, with no release yet.">
+  <meta property="og:title" content="Open Freeze">
+  <meta property="og:description" content="A free, open-source freeze for bass that holds the note you just played while you play over it, with no latency. In development, with no release yet.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Freeze</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-freeze">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Freeze</h1>
+        <p class="lede">A free freeze for bass. Switch it on to hold the note you just played, then play over
+          it.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-freeze">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain
+              list or panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-freeze#building">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need one today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open
+              Bass Pedalboard</a> is released, and has the freeze this one was taken
+              from.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Freeze</h3>
+            <p>Loops about a quarter of a second of what you just played, for as long as
+              it's on.</p>
+          </div>
+          <div class="card">
+            <h3>No ripple</h3>
+            <p>It finds the note's cycle and loops a whole number of them, so a held
+              note stays steady. It looks for notes from 25 to 400&nbsp;Hz.</p>
+          </div>
+          <div class="card">
+            <h3>Swell</h3>
+            <p>How long the held sound takes to fade in, from 10&nbsp;ms to 2&nbsp;s.</p>
+          </div>
+          <div class="card">
+            <h3>Level and dry</h3>
+            <p>Set the held sound and what you play over it separately.</p>
+          </div>
+          <div class="card">
+            <h3>Octave layer</h3>
+            <p>Adds the same loop an octave down or an octave up. It starts at 0%.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing you play through it is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so
+          it doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Freeze is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-freeze/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-freeze">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>
