@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Bass Overdrive: a free bass overdrive plugin, in development</title>
+  <meta name="description" content="A free, open-source bass overdrive that drives the highs and keeps the low end clean, with no latency. In development, with no release yet.">
+  <meta property="og:title" content="Open Bass Overdrive">
+  <meta property="og:description" content="A free, open-source bass overdrive that drives the highs and keeps the low end clean, with no latency. In development, with no release yet.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Bass Overdrive</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-overdrive">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Bass Overdrive</h1>
+        <p class="lede">A free overdrive for bass. Only the highs are driven, and the lows go straight through,
+          so a low string keeps its shape however hard you push it.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-overdrive">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain
+              list or panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-overdrive#building">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need one today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open
+              Bass Pedalboard</a> is released, and has the overdrive this one was taken
+              from.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Clean lows</h3>
+            <p>Everything below 150&nbsp;Hz stays out of the clipper.</p>
+          </div>
+          <div class="card">
+            <h3>Lows</h3>
+            <p>How much of the clean low end sits under the drive. At 0% the whole sound
+              is driven, as in a plain overdrive.</p>
+          </div>
+          <div class="card">
+            <h3>Drive</h3>
+            <p>How hard the sound is pushed into the clipper.</p>
+          </div>
+          <div class="card">
+            <h3>Tone</h3>
+            <p>A low-pass on the driven sound, from 800&nbsp;Hz to 6&nbsp;kHz.</p>
+          </div>
+          <div class="card">
+            <h3>Thin</h3>
+            <p>A second voice that drives the mids harder than the lows.</p>
+          </div>
+          <div class="card">
+            <h3>Level</h3>
+            <p>The output level, from -24 to +12&nbsp;dB.</p>
+          </div>
+          <div class="card">
+            <h3>A footswitch</h3>
+            <p>It starts switched off: turn on Overdrive to hear it. It fades in and
+              out, so switching doesn't click.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing you play through it is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so
+          it doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Bass Overdrive is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-bass-overdrive/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-overdrive">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>
