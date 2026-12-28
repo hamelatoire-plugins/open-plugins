@@ -1,5 +1,5 @@
 //! The rows of steps that play samples, and how they're saved with the host's session (ADR 0016).
-//! `row_player.rs` plays them, as MIDI only so far.
+//! `row_player.rs` plays them, and `row_sampler.rs` makes their samples heard.
 //!
 //! What the audio thread reads is in atomics, as the patterns are (ADR 0004), and the samples
 //! in a [`Table`]. Only the names and the samples take a lock, off the audio thread.
@@ -9,7 +9,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use nice_plug::params::persist::PersistentField;
 use nice_plug::prelude::AtomicF32;
-use samples::{Sample, Table};
+use samples::{Sample, Slots, Table};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -216,6 +216,11 @@ impl Rows {
         self.lengths[pattern * ROWS + row].store(length.clamp(1, MAX_STEPS) as u8, Ordering::Relaxed);
     }
 
+    /// Brings the audio thread's copy of the samples up to date, as [`Table::sync`] does.
+    pub fn sync_samples(&self, local: &mut Slots<ROWS>, seen: &mut u32) {
+        self.samples.sync(local, seen);
+    }
+
     /// Whether the rows send MIDI notes.
     pub fn midi(&self) -> bool {
         self.midi.load(Ordering::Relaxed)
@@ -228,6 +233,11 @@ impl Rows {
 
 /// What only the window and the host's threads can call: these lock and allocate.
 impl Rows {
+    /// Readies the samples for the audio thread, as [`Table::prepare`] does. Call it from `activate`.
+    pub fn prepare(&self) {
+        self.samples.prepare();
+    }
+
     /// Adds a row in the first free place, and says which. `None` when there are [`ROWS`].
     pub fn add(&self) -> Option<usize> {
         let _changing = lock(&self.changing);

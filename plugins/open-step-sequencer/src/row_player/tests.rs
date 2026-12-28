@@ -63,7 +63,7 @@ impl Run {
         self.line.begin_block();
         self.player.begin_block();
         match self.line.run(&timeline, 0, len, &self.settings, &PatternData::default()) {
-            Some(stretch) => self.player.run(&stretch, &self.settings, pattern, rows),
+            Some(stretch) => self.player.run(&stretch, &self.settings, pattern, rows, |_| {}),
             None => self.player.all_notes_off(0),
         }
         self.events.extend(self.player.events().map(|event| (self.played + event.timing() as u64, event)));
@@ -387,7 +387,7 @@ fn processing_never_allocates() {
             line.begin_block();
             player.begin_block();
             match line.run(&timeline, 0, len, &settings, &pattern) {
-                Some(stretch) => player.run(&stretch, &settings, 0, &rows),
+                Some(stretch) => player.run(&stretch, &settings, 0, &rows, |_| {}),
                 None => player.all_notes_off(0),
             }
             count += player.events().count();
