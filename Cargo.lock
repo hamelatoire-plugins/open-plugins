@@ -2428,6 +2428,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "metronome"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "egui",
+ "look",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+]
+
+[[package]]
 name = "midi-consts"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3339,6 +3351,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]

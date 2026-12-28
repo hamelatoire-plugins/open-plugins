@@ -19,7 +19,9 @@ so "A = the signal before an effect, B = after it" can't be done from a single i
 One plugin holds two states, A and B, and switches which one is audible. It measures the loudness
 of the audible state over each block (RMS in dB) and keeps the last loudness measured for the
 other state. With level match on, the audible state is turned by the difference, limited to
-±24 dB, so both sound equally loud. The gain steps are smoothed so switching doesn't click.
+±24 dB, so both sound equally loud. Until both have been heard there is nothing to match, so the
+gain is 0 dB. A silent block isn't a measurement: a pause keeps the last loudness. The gain steps
+will be smoothed so switching doesn't click; the skeleton doesn't do that yet.
 
 The skeleton in this repository implements the measurement and the matching with passthrough
 audio. The states' own processing is not decided yet.

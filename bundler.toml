@@ -20,6 +20,8 @@ name = "OpenFreeze"
 name = "OpenFuzz"
 [midi_humanizer]
 name = "MidiHumanizer"
+[metronome]
+name = "OpenMetronome"
 [polysynth]
 name = "OpenPolysynth"
 [trance-gate]

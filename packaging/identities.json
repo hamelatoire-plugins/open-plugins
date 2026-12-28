@@ -371,6 +371,10 @@
     "clap_id": "com.hamelatoire.low-end-tools",
     "vst3_class_id": "HamelatoireLowEn"
   },
+  "open-metronome": {
+    "clap_id": "com.hamelatoire.metronome",
+    "vst3_class_id": "HamelatoireMetro"
+  },
   "open-midi-humanizer": {
     "clap_id": "com.hamelatoire.open-midi-humanizer",
     "vst3_class_id": "HamelatoireMidHu",

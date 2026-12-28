@@ -19,7 +19,8 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
   level, decay and tone. It's at 0% until you turn it up.
 - **Noise**: vinyl **crackle and pops** (density and level), tape **hiss** and mains **hum**
   at 50 or 60 Hz. **Follow** makes the noise rise and fall with the input and stop in the
-  gaps; off, it plays all the time.
+  gaps; off, it plays all the time. **Duck** does the opposite: the noise drops by up to 24 dB
+  while the input plays, and comes back in the gaps.
 - **Degrade**: a lower **sample rate** (1 to 48 kHz, aliasing on purpose) and **bit depth**
   (2 to 16 bits).
 - **Saturate**: soft tape saturation with **drive** up to 24 dB, level-compensated, and
@@ -194,7 +195,8 @@ that the wobble's delay never leaves its bounds at any sample rate and a still l
 delay; that the wear only turns down, by a bounded amount, the same way after every
 reset, with the channels together when linked and apart when not, and changes nothing while
 it's off; that a drift at zero changes no setting, and turned up moves each by a bounded amount,
-smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input;
+smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input,
+and sounds as it did before the newer settings came while they're at zero;
 that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
 rate; the Butterworth cuts' slopes, the telephone band and the tilt; that the room's tail
 decays; that nothing produces NaNs or denormals at extreme settings, from NaN and infinite

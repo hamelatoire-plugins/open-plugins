@@ -12,7 +12,7 @@ It is a sibling of `open-auto-filter` (ADR 0007 there: sidechain on an auxiliary
 
 A **stereo-linked bell cut** whose gain is the negative of a reduction computed from a key envelope. Concretely:
 
-1. **Key.** The sidechain input's peak envelope when a sidechain is connected, otherwise the main input's (so the plugin still works on an insert with no sidechain routed). Both channels are summed to mono for detection, so the cut is the same on left and right.
+1. **Key.** The sidechain input's peak envelope when a sidechain is connected, otherwise the main input's (so the plugin still works on an insert with no sidechain routed). A sidechain counts as connected once it has carried any sound, and stays so until the plugin is activated again: a host that routes nothing to it sends silence, which looks the same. So the main input is also the key before the sidechain's first sound. The louder channel drives the detection, so the cut is the same on left and right.
 2. **Envelope.** A peak follower with attack and release in ms, the same shape as `open-auto-filter`'s envelope follower (ADR 0005 there: the follower works in dB).
 3. **Reduction.** A soft gain computer: 0 dB below the threshold, rising linearly over a fixed 12 dB knee to the **Max cut** at 12 dB over. The reduction is `max_cut_db × fraction`.
 4. **Cut.** An RBJ peaking filter at **Frequency** with width **Q** and gain `-reduction` dB, applied to the main signal. With no reduction the filter is the identity (not a near-identity), so a quiet key leaves the signal bit-exact.

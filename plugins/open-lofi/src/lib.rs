@@ -46,8 +46,8 @@ pub struct Shared {
     pub degrade_wander: [AtomicF32; 2],
     pub tone_wander: [AtomicF32; 2],
     pub space_wander: [AtomicF32; 2],
-    /// The gain the noise follower gave the noise.
-    pub noise_follow: AtomicF32,
+    /// The gain the input's level gave the noise, through follow and duck.
+    pub noise_input_gain: AtomicF32,
     pub latency: AtomicUsize,
     pub sample_rate: AtomicF32,
     pub channels: AtomicUsize,
@@ -65,7 +65,7 @@ impl Default for Shared {
             degrade_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
             tone_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
             space_wander: std::array::from_fn(|_| AtomicF32::new(0.0)),
-            noise_follow: AtomicF32::new(1.0),
+            noise_input_gain: AtomicF32::new(1.0),
             latency: AtomicUsize::new(0),
             sample_rate: AtomicF32::new(48_000.0),
             channels: AtomicUsize::new(2),
@@ -241,6 +241,10 @@ pub struct LofiParams {
     #[id = "space_drift"]
     pub space_drift: FloatParam,
 
+    /// How far the input turns the noise down (ADR 0020).
+    #[id = "noise_duck"]
+    pub noise_duck: FloatParam,
+
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -358,6 +362,9 @@ impl Default for LofiParams {
             noise_drift: percent("Noise drift", 0.0),
             tone_drift: percent("Tone drift", 0.0),
             space_drift: percent("Space drift", 0.0),
+
+            // Zero for the same reason (ADR 0020).
+            noise_duck: percent("Noise duck", 0.0),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -428,6 +435,7 @@ impl LofiParams {
                 hum: get(&self.hum),
                 mains: self.mains.value().mains(),
                 follow: self.follow.value(),
+                duck: get(&self.noise_duck),
                 drift: get(&self.noise_drift),
             },
             tone: ToneSettings {
@@ -584,7 +592,7 @@ impl Plugin for OpenLofi {
         store_all(&shared.degrade_wander, engine.degrade_wander());
         store_all(&shared.tone_wander, engine.tone_wander());
         store_all(&shared.space_wander, engine.space_wander());
-        shared.noise_follow.store(engine.noise_follow_gain(), Ordering::Relaxed);
+        shared.noise_input_gain.store(engine.noise_input_gain(), Ordering::Relaxed);
         ProcessStatus::Normal
     }
 }

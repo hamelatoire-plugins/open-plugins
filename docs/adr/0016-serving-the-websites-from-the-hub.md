@@ -1,12 +1,12 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The websites move to the hub, and keep their addresses
 
 Each plugin's website is served by the hub repository, `hamelatoire-plugins.github.io`, as a folder named after the plugin, once the plugin's release home has its own GitHub Pages turned off. The address stays `https://hamelatoire-plugins.github.io/<repo>/`. The source stays here, in `plugins/<repo>/site/`.
 
-This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and both steps of [the trial](#the-trial) are done. Open Pitch to MIDI's site has moved, and stays alone there until 3 January 2027, a week after its move.
+This replaces the part of [ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md) that serves the sites from the release homes, and is step 1 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). The hub's workflow is built and both steps of [the trial](#the-trial) are done. The owner accepted this on 28 December 2026 without waiting out the trial's last week, and all 37 live sites moved that day: see [Moving the rest](#moving-the-rest).
 
 **The move isn't needed to keep the addresses alive.** An archived repository goes on serving its site. It's needed to go on *editing* the sites, because an archived repository can't be pushed to. So if the trial fails, the sites can stay where they are.
 
@@ -122,7 +122,7 @@ It has the smallest site, four files and 37 KB, and the live files match the one
    - the download button gets the release's files;
    - the hub's card still opens the site;
    - a visible change to the site, merged here, appears. Only this shows that the hub is serving it.
-5. **Leave it a week** before moving another.
+5. **Leave it a week** before moving another. Cut short after a day (see [Moving the rest](#moving-the-rest)).
 
 **To undo it:** in the release home's Pages settings, set the branch back to `gh-pages`, `/ (root)`. Its files are still there. The release home's site takes the address back once it deploys, whatever the hub holds, and the address may be a 404 until then (step 1). It needs no self-hosted runner. Then take the plugin off `HUB_SITES`, so `pages.yml` publishes later changes to `gh-pages` again. That doesn't publish what changed while the hub served it, so do that by hand:
 
@@ -145,24 +145,36 @@ If it was the last one on the list, run the hub's Pages workflow by hand too, wh
 - **Turning Pages off takes the settings page.** The API refused: "Deactivating GitHub pages for this repository is not allowed" (422). Turning it on again through the API worked. So each move needs the owner in the browser, not a script.
 - **GitHub's cache delays the change.** It can keep serving the old copy for up to 10 minutes, by its `max-age`, which is why there is no gap.
 - **The `github-pages` environment stays.** Its rule allowing only `gh-pages` keeps the old workflow from deploying.
-- **Not done yet:** a visible change to the site, merged here, appearing at the address. The next change to the site will show it.
+- **Not done in the trial:** a visible change to the site, merged here, appearing at the address. [Moving the rest](#moving-the-rest) showed it.
 
-**The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. The others then follow in batches, with the same checks. Plugins that have no site yet need no trial: their release homes never turn Pages on.
+**The trial passes** if every file is the same, the gap is one the owner accepts, and the undo has been done once and worked. Plugins that have no site yet need no trial: their release homes never turn Pages on.
+
+## Moving the rest
+
+On 28 December 2026 the owner chose to end the trial early and move the other 36 sites at once, not in batches. That day all 243 files of the sites were fetched: every file of the 37 live ones was the same as here, so the hub's copies change nothing a visitor sees.
+
+1. **All 37 are in `HUB_SITES`.** Merging that publishes the hub's copies, which nobody sees while a release home's own Pages is on.
+2. **Pages was turned off in each of the 36 release homes,** in its Pages settings with the owner's login, Open Vibrato's first and the others in four groups.
+3. **Every file was fetched and compared again,** after each group and until the hub served all 37. The release home's copy has a `.published-files` and the hub's doesn't, which shows who is serving. No fetch found a missing or wrong file, and every address without its slash still redirected.
+
+The last addresses were on the hub within about 10 minutes, the life of GitHub's cache. A visible change merged here then appeared, which the trial hadn't shown yet: Open Gate's patch notes page.
+
+Any one site can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
 
 ## What the owner settled
 
-On 27 December 2026, for the trial:
+On 27 December 2026, for the trial, and unchanged for the rest:
 
 - **One point of failure is acceptable.** The checks cover bad content. A problem with the hub's settings or the account would still take every site down.
 - **An address may be down for up to a minute** while it switches.
 - **The release App covers the hub.** That lets it write to the hub's branches other than `main`.
-- **Pages is turned off in each release home with the owner's own login,** one approved batch at a time. The App doesn't have the rights for it and shouldn't get them.
+- **Pages is turned off in each release home with the owner's own login,** never by the App. The App doesn't have the rights for it and shouldn't get them.
 
 The other release homes were switched to `gh-pages` (ADR 0007) before the trial, so all 37 sites are published from here already.
 
 ## Considered Options
 
-- **The hub, deployed by a workflow (recommended):** no address changes, the sites stay editable after the archive, and every site is checked together before it goes out. It makes one deployment out of 74.
+- **The hub, deployed by a workflow (chosen):** no address changes, the sites stay editable after the archive, and every site is checked together before it goes out. It makes one deployment out of 74.
 - **The hub, with the sites committed to its branch:** each publish would touch only its own folder, and `publish_site.py` could nearly do it as it is. But the App would have to get past the ruleset on the hub's `main`, every screenshot would be stored in a second history, the hourly limit applies, and nothing checks the whole before it's live.
 - **Leave the sites in the release homes and archive them:** nothing to build and no shared failure. But every edit would mean unarchiving, pushing and archiving again, with an App that has administration rights. It also relies on something GitHub doesn't document. It's the fallback if the trial fails.
 - **Leave the sites there and never archive:** what ADR 0007 does now. It works, but gives up the goal of stage 6.
@@ -171,7 +183,6 @@ The other release homes were switched to `gh-pages` (ADR 0007) before the trial,
 
 ## Consequences
 
-- If this is accepted, ADR 0007, ADR 0011 and ADR 0013 are changed to match in the pull request that builds it, along with `AGENTS.md` and the `update-website` skill if their steps change.
-- Until a plugin moves, its site is published as it is now. Both ways work side by side.
+- `pages.yml` can still publish a site to its release home's `gh-pages`, for one that has to go back.
 - A new plugin's site needs no setting in its release home, only a line in `HUB_SITES`.
 - Each release home keeps its old site's files, so any one site can go back until its repository is archived, and after that by unarchiving it.
