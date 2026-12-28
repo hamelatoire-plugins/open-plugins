@@ -1,5 +1,5 @@
-//! A decoded sample, with the bytes of the file it came from so the plugin's state and a saved
-//! kit can carry it (ADR 0004).
+//! A decoded sample, with the bytes of the file it came from, so that a plugin's state can carry it.
+//! Nothing here is for the audio thread.
 
 use std::io::Cursor;
 use std::path::Path;
@@ -12,7 +12,7 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
-/// The longest sample that loads, in seconds. A pad sampler plays hits and loops, and this keeps
+/// The longest sample that loads, in seconds. These plugins play hits and loops, and this keeps
 /// a wrongly chosen hour-long file from filling the memory and the saved project.
 pub const MAX_SECONDS: f64 = 600.0;
 
@@ -23,13 +23,14 @@ pub const EXTENSIONS: &[&str] = &["wav", "wave", "aif", "aiff", "aifc", "flac"];
 pub const PEAK_POINTS: usize = 1024;
 
 pub struct Sample {
-    /// The file's name, shown on the pad.
+    /// The file's name, for the window to show.
     pub name: String,
     /// Where it was loaded from, if it came from a file. Only shown: the audio comes from
     /// [`bytes`](Self::bytes).
     pub path: String,
-    /// The original file, as read. This is what the state and a kit save.
+    /// The original file, as read. This is what a plugin saves.
     pub bytes: Arc<[u8]>,
+    /// In Hz, as recorded.
     pub sample_rate: f32,
     /// The left and right channels. A mono file has the same data in both, so playback is the
     /// same for both; [`stereo`](Self::stereo) says which it was.
@@ -52,10 +53,12 @@ impl std::fmt::Debug for Sample {
 }
 
 impl Sample {
+    /// The length in frames, at [`sample_rate`](Self::sample_rate).
     pub fn frames(&self) -> usize {
         self.left.len()
     }
 
+    /// The length in seconds, played at its recorded pitch.
     pub fn seconds(&self) -> f64 {
         self.frames() as f64 / self.sample_rate as f64
     }
@@ -165,7 +168,7 @@ fn peaks(left: &[f32], right: &[f32]) -> Vec<f32> {
 }
 
 /// A 32-bit float WAV file.
-pub fn wav_bytes(sample_rate: u32, left: &[f32], right: Option<&[f32]>) -> Vec<u8> {
+fn wav_bytes(sample_rate: u32, left: &[f32], right: Option<&[f32]>) -> Vec<u8> {
     let channels: u16 = if right.is_some() { 2 } else { 1 };
     let data_len = left.len() as u32 * channels as u32 * 4;
     let mut out = Vec::with_capacity(44 + data_len as usize);

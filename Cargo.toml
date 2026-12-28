@@ -40,6 +40,7 @@ user_presets = { path = "crates/presets" }
 # The update notice (ADR 0017).
 update_notice = { path = "crates/update-notice" }
 file_picker = { path = "crates/file-picker" }
+samples = { path = "crates/samples" }
 
 [profile.release]
 lto = "thin"

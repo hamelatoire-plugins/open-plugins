@@ -1,7 +1,7 @@
 //! One playing sound: a sample read at a pitch through a filter and an amp envelope.
 
 use crate::pad::{FilterMode, PadValues, PlayMode};
-use crate::sample::Sample;
+use samples::Sample;
 use std::f32::consts::PI;
 use std::sync::Arc;
 

@@ -10,7 +10,6 @@ pub mod engine;
 pub mod kit;
 pub mod pad;
 pub mod presets;
-pub mod sample;
 pub mod user_presets;
 pub mod voice;
 
