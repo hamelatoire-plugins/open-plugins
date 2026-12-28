@@ -19,7 +19,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 
 ## Releases
 
-- **Release label:** `release:patch`, `release:minor` or `release:major` on a pull request. Merged, it releases the plugins whose directories it changed. `release:all-affected` releases the users of a changed shared crate too (ADR 0008).
+- **Release label:** `release:patch`, `release:minor` or `release:major` on a pull request. Merged, it releases the plugins whose directories it changed. `release:all-affected` releases the users of a changed shared crate too, except those never released (ADR 0008).
 - **Tag:** here `<repo>/vX.Y.Z`; in the release home `vX.Y.Z`.
 - **Release assets:** the zips the bundle and the websites read, `<repo>-plugins-windows.zip`, `-macos-universal.zip` and `-linux.zip`, plus the installers and `latest.json`. Their names and layout are a contract (Open Plugins Bundle ADR 0007).
 - **`latest.json`:** the small file on every release that a plugin's opt-in update check reads (Open Bass Pedalboard ADR 0051).
