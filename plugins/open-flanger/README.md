@@ -8,8 +8,10 @@ sound.
 
 <img src="docs/screenshots/plugin.png" alt="Open Flanger in Flange mode: the comb filter's response across the spectrum with its notches, the swept delay over time for the left and right channels, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, and one row of modulation, delay and output controls" width="760">
 
-- **Every control in one window**, with the mode and preset in the header
-  ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+
+- **Every control in one window**, with the mode and preset in the header.
 - **Two modes**: **Flange** (the swept delay against the dry signal) and **Through-zero** (the
   swept delay against a fixed reference delay in the middle of the sweep, so the delay between
   them passes through zero, as when two tape machines pass each other). Through-zero sounds

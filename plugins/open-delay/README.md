@@ -7,9 +7,11 @@ character in the feedback loop, ducking, and a display that draws every echo.
 
 <img src="docs/screenshots/plugin.png" alt="Open Delay in Ping-pong mode synced to a dotted eighth: the echoes drawn as bars alternating above (left) and below (right) a centre line, fading with each repeat; input, output and duck meters with a dry/wet bar; the time, feedback and output knobs; and a slim row under them with the tape, modulation and ducking" width="760">
 
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+
 - **Every control in one window**: the time, feedback and output in the main row, and the tape,
-  modulation and ducking, all off by default, in a slim row under it
-  ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+  modulation and ducking, all off by default, in a slim row under it.
 - **Factory presets** in the top bar: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub
   Feedback, Ambient Wash and Short Doubler. A preset sets everything but Mix, Output, Trails and Bypass, goes
   through the host so it can be undone, and the menu shows "Custom" once you move a knob.

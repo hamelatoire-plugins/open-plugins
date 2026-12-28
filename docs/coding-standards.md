@@ -55,7 +55,7 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 ## Docs and writing
 
 - **An ADR for every decision someone might undo by accident:** a saved identity, a latency, a voicing choice, a dependency, a workflow rule. Read the ADR before changing what it covers, and change the ADR in the same pull request.
-- **ADRs are short:** the decision first, then "Considered Options" and "Consequences". Status in the front matter: `proposed`, `accepted` or `accepted (built)`.
+- **ADRs are short:** the decision first, then "Considered Options" and "Consequences". Status in the front matter: `proposed`, `accepted`, `accepted (built)` or `superseded by ADR NNNN`. Each has the next free number in its folder. CI checks the form (`scripts/adr_lint.py`).
 - **Plain, British English** (licence, colour, normalise), short sentences, the active voice. Name the file, function or test rather than describing it.
 - **Comments say why,** not what the next line does.
 - **Commits** are in the imperative ("Add the octave down to the freeze"). Pull requests land as merge commits, so tidy a branch's commits before merging. A pull request's title is its merge commit on `main` and its line in the release notes (ADR 0013).

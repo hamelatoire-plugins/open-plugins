@@ -5,6 +5,9 @@ macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plu
 
 <img src="docs/screenshots/plugin.png" alt="Open Auto Pitch correcting a sung melody to C major: the heard pitch wavers around the notes and the corrected pitch steps onto them" width="720">
 
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+
 - Pulls a voice onto the notes of a **key and scale**: chromatic, major, minor, harmonic minor,
   major and minor pentatonic, blues, or a **custom** set of notes. Click a key on the keyboard
   to add or remove a note.
@@ -33,11 +36,6 @@ macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plu
 - The note being corrected to, how far off the voice is before and after, and a scrolling graph
   of the last five seconds of the pitch heard and the pitch played over a piano roll of the
   scale.
-- **Simple and advanced views**, picked with SIMPLE and ADVANCED at the top. The simple view
-  has Speed, Amount, Tolerance and Mix, with the key, scale, note and graph. The advanced view adds
-  the Range selector, Detune, Reference and Formant. A simple view that's hiding a setting away from
-  its default says so in orange, and a click opens the advanced view. See
-  [ADR 0013](docs/adr/0013-simple-and-advanced-views.md).
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
   Shift for fine steps, and double-click to reset it.
 - **From the keyboard:** Tab to a control. The arrows turn a knob (Page Up and Down in bigger
@@ -189,8 +187,8 @@ right notes, that the correction reaches the note at the Speed and respects Amou
 Detune and Reference, that the shifter moves the pitch to within 5 cents and keeps the level
 within 2 dB and the formant shift keeps the pitch, that a flat voice comes out in tune and a
 slide comes out as steps, that every preset names real parameters in range, is recognised once
-applied and corrects a voice without NaNs, that processing never allocates, and that the simple
-view names the hidden settings that are away from their defaults and the view is saved with the session.
+applied and corrects a voice without NaNs, that processing never allocates, and that sessions
+saved with the old simple and advanced views still open.
 
 ## Releases
 

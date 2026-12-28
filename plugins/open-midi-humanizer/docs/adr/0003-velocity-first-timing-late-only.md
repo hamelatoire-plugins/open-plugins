@@ -1,6 +1,8 @@
-# 0003: Velocity first; timing only later, and late only
+---
+status: proposed (not built yet)
+---
 
-Status: proposed (not built yet)
+# 0003: Velocity first; timing only later, and late only
 
 The first version humanises velocity only. It is the one jitter that needs no look-ahead and
 adds no latency, so it can ship on its own and be checked against a real keyboard.

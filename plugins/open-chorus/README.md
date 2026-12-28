@@ -7,8 +7,10 @@ the dry sound.
 
 <img src="docs/screenshots/plugin.png" alt="Open Chorus in Classic mode with two voices: the delay of each voice over time as cyan and purple waves, the LFO's sine with a dot for each voice, input and output meters with a dry/wet bar, and one row of controls: the modulation knobs with the Hz/Sync switch, the delay, feedback and low cut knobs with the Clean/BBD switch, and the mix, width and output knobs" width="760">
 
-- **Every control in one window**, with the mode and preset in the header
-  ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+
+- **Every control in one window**, with the mode and preset in the header.
 - **Three modes**: **Classic** (a sine LFO, every voice around the same delay), **Ensemble**
   (subtle and wide: a triangle LFO with a faster shimmer on top and a darker wet sound) and
   **Lush** (each voice at a longer delay than the one before, for a thick sound).

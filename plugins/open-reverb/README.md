@@ -7,9 +7,11 @@ a decay that follows its knob, a lossless freeze, ducking, and a display that dr
 
 <img src="docs/screenshots/plugin.png" alt="Open Reverb in Concert Hall mode: the mode and preset menus in the header; the decay display with the early reflections as stems after the pre-delay and the late reverb falling in a straight line in dB, with a steeper line for the highs; input, output and duck meters with a dry/wet bar; the space, decay, tone and output controls; and a slim row under them with the diffusion, early/late balance, modulation and ducking" width="760">
 
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+
 - **Every control in one window**: the space, decay, tone and output in the main row, and what
-  refines a mode's own character in a slim row under it
-  ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+  refines a mode's own character in a slim row under it.
 - **8 factory presets** from the header's menu: Small Room, Short Ambience, Drum Room, Gated
   Drums, Vocal Plate, Concert Hall, Cathedral and Dark Ambient Tail. A preset sets everything
   but the mix and output, goes through the host so it can be undone, and the menu shows

@@ -1,6 +1,8 @@
-# 0002: Seeded jitter from a hash
+---
+status: accepted
+---
 
-Status: accepted
+# 0002: Seeded jitter from a hash
 
 Humanising is random, but the plugin must sound the same on every replay, bounce and host
 render. So every offset comes from a hash of `(seed, note, note count, purpose)`, never from a

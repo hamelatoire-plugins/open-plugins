@@ -12,6 +12,8 @@ pub const BUTTERWORTH_4_K: [f32; 2] = [1.0 / 0.541_196_1, 1.0 / 1.306_563];
 pub enum Pass {
     Low,
     High,
+    /// Around the cutoff, at unity gain there.
+    Band,
 }
 
 /// The coefficients of a TPT state-variable filter (Zavalishin's topology-preserving
@@ -53,6 +55,7 @@ impl Svf {
         match pass {
             Pass::Low => v2,
             Pass::High => x - c.k * v1 - v2,
+            Pass::Band => c.k * v1,
         }
     }
 

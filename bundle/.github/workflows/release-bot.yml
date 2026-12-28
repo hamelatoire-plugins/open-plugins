@@ -1,0 +1,143 @@
+name: Release bot
+
+# Catches a family plugin that has a release but isn't in plugins.json (ADR 0011).
+# A plugin already listed needs nothing here: the daily run in build.yml releases the bundle
+# with its new version (ADR 0004). A new one needs a row with a name and a description, so the
+# bot opens an issue for it, and, if CLAUDE_CODE_OAUTH_TOKEN is set, Claude drafts the row in a
+# pull request left for review. A plugin missing from the identity registry (ADR 0008) is only
+# reported: the registry change comes first.
+# Runs every hour, by hand, or when a plugin's release sends a plugin-released dispatch.
+#
+# Needs the organization secrets RELEASE_BOT_APP_ID and RELEASE_BOT_PRIVATE_KEY, from the
+# release bot GitHub App: pull requests opened with the default token don't start the
+# required Build windows check.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [plugin-released]
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release-bot
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: Find new plugins
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.find.outputs.ready }}
+    steps:
+      - name: Check the App secrets
+        env:
+          APP_ID: ${{ secrets.RELEASE_BOT_APP_ID }}
+          KEY: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$APP_ID" || -z "$KEY" ]]; then
+            echo "::error::Set the organization secrets RELEASE_BOT_APP_ID and RELEASE_BOT_PRIVATE_KEY (the release bot App)."
+            exit 1
+          fi
+
+      - id: token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - uses: actions/checkout@v4
+
+      - id: find
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          python3 installer/find_new_plugins.py --report "$RUNNER_TEMP/report.json"
+          echo "ready=$(jq -c '[.new[] | select(.in_registry) | .repo]' "$RUNNER_TEMP/report.json")" >> "$GITHUB_OUTPUT"
+          python3 - "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, sys
+          new = json.load(open(sys.argv[1]))["new"]
+          print("### Release bot")
+          if not new:
+              print("- Every released plugin is in plugins.json.")
+          for p in new:
+              extra = "" if p["in_registry"] else " and has no row in the identity registry"
+              print(f"- {p['repo']} {p['tag']} isn't in plugins.json{extra}")
+          EOF
+
+      - name: Open an issue for each new plugin
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          jq -c '.new[]' "$RUNNER_TEMP/report.json" | while read -r p; do
+            repo=$(jq -r .repo <<< "$p")
+            tag=$(jq -r .tag <<< "$p")
+            title="Add $repo to the bundle"
+            if [[ -n "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]]; then
+              continue
+            fi
+            if [[ "$(jq -r .in_registry <<< "$p")" == true ]]; then
+              body="$repo has a release ($tag) but isn't in plugins.json, so the bundle doesn't install it. It needs a row with its display name and a short description (AGENTS.md, rule 4)."
+            else
+              body="$repo has a release ($tag) but isn't in plugins.json, and its identities aren't in docs/adr/0008-identity-registry.md. Add the registry row from the plugin's own repository first (never guess an ID), then the plugins.json row."
+            fi
+            gh issue create --title "$title" --body "$body"
+          done
+
+  draft-rows:
+    name: Draft plugins.json rows
+    needs: find
+    if: needs.find.outputs.ready != '[]' && needs.find.outputs.ready != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check for a Claude token
+        id: claude
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: echo "enabled=$([[ -n "$TOKEN" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - id: token
+        if: steps.claude.outputs.enabled == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - uses: actions/checkout@v4
+        if: steps.claude.outputs.enabled == 'true'
+        with:
+          token: ${{ steps.token.outputs.token }}
+
+      - uses: anthropics/claude-code-action@v1
+        if: steps.claude.outputs.enabled == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.token.outputs.token }}
+          claude_args: --allowedTools "Read,Edit,Bash(git:*),Bash(gh:*),Bash(python3:*),Bash(jq:*)"
+          prompt: |
+            These plugins of the ${{ github.repository_owner }} org have a GitHub release and a row in
+            the identity registry, but aren't in plugins.json: ${{ needs.find.outputs.ready }}.
+            Read AGENTS.md first and follow its rules.
+
+            For each one, add a row to plugins.json at the end of the list, with "repo", "name" (the
+            display name the plugin's README uses, for example "Open Vibrato") and a short
+            "description" in the style of the other rows. Then regenerate the README table from
+            plugins.json: it runs from the "| Plugin | What it does |" header to the blank line before
+            "A plugin joins the bundle", one row per plugin as
+            | [<name>](https://github.com/hamelatoire-plugins/<repo>) | <description> |
+            and keep the file's line endings.
+
+            Commit plugins.json and README.md on a branch named release-bot/new-plugins, push it, and
+            open a pull request titled "Add <names> to the bundle" listing each plugin with its release,
+            which closes the matching "Add <repo> to the bundle" issues. Don't add a release label and
+            don't merge it: a person reviews new plugins.
