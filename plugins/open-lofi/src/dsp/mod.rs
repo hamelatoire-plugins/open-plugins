@@ -4,6 +4,7 @@ pub mod degrade;
 pub mod delay;
 pub mod engine;
 pub mod filters;
+pub mod movement;
 pub mod noise;
 pub mod oversampling;
 pub mod saturate;
