@@ -1,6 +1,10 @@
+---
+status: proposed
+---
+
 # 0001: Bass vocoder design
 
-Status: proposed. Not built on `main` yet; the skeleton only passes the input through with its output gain.
+Not built on `main` yet; the skeleton only passes the input through with its output gain.
 
 ## Context
 

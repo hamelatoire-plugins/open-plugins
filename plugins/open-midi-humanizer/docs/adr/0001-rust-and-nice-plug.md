@@ -1,6 +1,8 @@
-# 0001: Rust and nice-plug, a MIDI effect with a silent output
+---
+status: accepted
+---
 
-Status: accepted
+# 0001: Rust and nice-plug, a MIDI effect with a silent output
 
 The plugin is written in Rust with nice-plug and egui, the same stack as the other open
 plugins, pinned to the same nice-plug revision as `open-step-sequencer`.
