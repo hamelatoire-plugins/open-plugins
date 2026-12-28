@@ -118,8 +118,8 @@ fn percent(name: &str, default: f32) -> FloatParam {
         .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
-fn decibels(name: &str, min: f32, max: f32) -> FloatParam {
-    FloatParam::new(name, 0.0, FloatRange::Linear { min, max })
+fn decibels(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min, max })
         .with_smoother(SmoothingStyle::Linear(30.0))
         .with_step_size(0.1)
         .with_unit(" dB")
@@ -127,15 +127,16 @@ fn decibels(name: &str, min: f32, max: f32) -> FloatParam {
 }
 
 impl Default for PreampParams {
-    /// The pedal's defaults, with the mid at its lower position.
+    /// The pedal's defaults, with the mid at its lower position, and the level lowered to about the
+    /// input's (ADR 0001).
     fn default() -> Self {
         Self {
             bypass: BoolParam::new("Bypass", false).make_bypass(),
             drive: percent("Drive", 0.5),
             voicing: EnumParam::new("Voicing", Voicing::Tight),
             low_cut: EnumParam::new("Low cut", LowCut::Hz120),
-            grunt: decibels("Grunt", -TONE_DB, TONE_DB),
-            mid: decibels("Mid", -TONE_DB, TONE_DB),
+            grunt: decibels("Grunt", 0.0, -TONE_DB, TONE_DB),
+            mid: decibels("Mid", 0.0, -TONE_DB, TONE_DB),
             mid_freq: FloatParam::new(
                 "Mid frequency",
                 500.0,
@@ -145,10 +146,10 @@ impl Default for PreampParams {
             .with_step_size(1.0)
             .with_unit(" Hz")
             .with_value_to_string(formatters::v2s_f32_rounded(0)),
-            attack: decibels("Attack", -TONE_DB, TONE_DB),
-            presence: decibels("Presence", -TONE_DB, TONE_DB),
+            attack: decibels("Attack", 0.0, -TONE_DB, TONE_DB),
+            presence: decibels("Presence", 0.0, -TONE_DB, TONE_DB),
             blend: percent("Blend", 0.0),
-            level: decibels("Level", -24.0, 12.0),
+            level: decibels("Level", -12.0, -24.0, 12.0),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -364,8 +365,8 @@ mod tests {
     }
 
     #[test]
-    fn param_defaults_are_the_pedals_defaults() {
-        // Open Bass Pedalboard's `Settings::default`, but on.
+    fn param_defaults_are_the_pedals_but_for_the_level() {
+        // Open Bass Pedalboard's `Settings::default`, but on, and with its level of 0 dB lowered.
         let pedal = Settings {
             on: true,
             blend: 0.0,
@@ -377,7 +378,7 @@ mod tests {
             mid_hz: 500.0,
             attack_db: 0.0,
             presence_db: 0.0,
-            level_db: 0.0,
+            level_db: -12.0,
         };
         assert_eq!(PreampParams::default().settings(), pedal);
     }
@@ -402,20 +403,23 @@ mod tests {
     }
 
     #[test]
-    fn every_preset_is_about_as_loud_as_the_bass_it_is_given() {
+    fn the_defaults_and_every_preset_are_about_as_loud_as_the_bass_they_are_given() {
         let input = bass_line();
         let dry = loudness_db(&input);
         let mut wrong = Vec::new();
-        for preset in &PRESETS {
+        for preset in std::iter::once(None).chain(PRESETS.iter().map(Some)) {
             let params = PreampParams::default();
-            load(&params, preset);
+            if let Some(preset) = preset {
+                load(&params, preset);
+            }
+            let name = preset.map_or("The defaults", |p| p.name);
             let y = play(&params.settings(), &input);
-            assert!(y.iter().all(|v| v.is_finite()), "{}", preset.name);
+            assert!(y.iter().all(|v| v.is_finite()), "{name}");
             let over = loudness_db(&y) - dry;
             let peak = y.iter().fold(0f32, |a, v| a.max(v.abs()));
-            println!("{:<20} {over:+.1} dB, peak {peak:.2}", preset.name);
+            println!("{name:<20} {over:+.1} dB, peak {peak:.2}");
             if over.abs() > 1.0 || peak > 1.0 {
-                wrong.push(format!("{}: {over:+.1} dB, peak {peak:.2}", preset.name));
+                wrong.push(format!("{name}: {over:+.1} dB, peak {peak:.2}"));
             }
         }
         assert!(wrong.is_empty(), "{wrong:?}");

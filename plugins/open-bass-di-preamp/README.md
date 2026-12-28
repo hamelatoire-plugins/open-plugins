@@ -34,13 +34,15 @@ Mono or stereo. No latency. The window can be resized.
 | **Attack** | −12 to +12 dB | 0 dB | A peak at 1.8 kHz: fingers and pick |
 | **Presence** | −12 to +12 dB | 0 dB | A shelf at 3 kHz: air and string noise |
 | **Blend** | 0 to 100% | 0% | The clean bass in place of the driven one. At 100% the bass is untouched |
-| **Level** | −24 to +12 dB | 0 dB | The level of the driven sound |
+| **Level** | −24 to +12 dB | −12 dB | The level of the driven sound |
 | **Bypass** | On or off | Off | Passes the bass through untouched |
 
 ## Good to know
 
-- **It starts louder than the bass you give it,** by about 12 dB on our test bass line. Turn
-  **Level** down, or pick a preset: they're set to about the level of the input.
+- **It starts at about the level of the bass you give it,** and so do the presets, measured on our
+  test bass line. More **Drive** makes it louder: turn **Level** down to match.
+- **To start from the pedalboard's DI preamp pedal,** set **Level** to 0 dB. The other controls start
+  where the pedal's do.
 - **The low cut also thins the driven sound.** Turn **Blend** up to bring the clean lows back.
 - The driven sound rolls off above 6 kHz, as through a bass cabinet. **Blend**'s clean bass doesn't.
 - The clipper is anti-aliased but not oversampled, so very high notes at full drive can still alias

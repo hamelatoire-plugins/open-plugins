@@ -3,7 +3,8 @@
 //! A preset is a list of parameter values by ID, in plain units (the voicing by its index: 0 Tight,
 //! 1 Valve; the low cut too: 0 Off, 1 90 Hz, 2 120 Hz, 3 160 Hz). Any parameter a preset leaves out
 //! goes back to its default. Each sets the level, so that a preset is about as loud as the bass it
-//! is given (`every_preset_is_about_as_loud_as_the_bass_it_is_given`).
+//! is given
+//! (`the_defaults_and_every_preset_are_about_as_loud_as_the_bass_they_are_given`).
 
 use user_presets::Preset;
 
