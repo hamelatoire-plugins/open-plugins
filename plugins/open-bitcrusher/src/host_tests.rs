@@ -141,15 +141,11 @@ fn the_plugin_never_reports_a_latency() {
 /// fresh instance. Every field must come back as it was saved, and every id must be unique.
 #[test]
 fn the_session_state_round_trips() {
-    use std::sync::atomic::Ordering;
-
     let params = BitcrusherParams::default();
-    params.advanced_view.store(true, Ordering::Relaxed);
     *params.user_preset.write().unwrap() = "My Crunch".to_owned();
     let saved = params.serialize_fields();
     let restored = BitcrusherParams::default();
     restored.deserialize_fields(&saved);
-    assert!(restored.advanced_view.load(Ordering::Relaxed));
     assert_eq!(*restored.user_preset.read().unwrap(), "My Crunch");
     let map = params.param_map();
     let mut ids: Vec<_> = map.iter().map(|(id, _, _)| id.clone()).collect();

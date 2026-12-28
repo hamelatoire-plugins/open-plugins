@@ -3,7 +3,7 @@ use crate::presets::{KEPT, PRESETS};
 use crate::{bits_to_string, BitcrusherParams, Shared, SCOPE_LEN};
 use crusher::quantize::quantize;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, section, set, title, toggle, Knob, Theme};
+use look::{choice, panel, panel_title, set, title, toggle, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -26,6 +26,10 @@ const METER_WIDTH: f32 = 170.0;
 const SCOPE_RANGE: f32 = 1.1;
 /// Quantizer levels are drawn behind the waveform up to this many bits.
 const MAX_GRID_BITS: f64 = 6.0;
+/// The strip over the waveform, for its names and its own controls.
+const SCOPE_HEADER: f32 = 28.0;
+/// The knobs and the two rows of switches under them.
+const CONTROLS_HEIGHT: f32 = 172.0;
 
 /// How many samples the display spans.
 const ZOOMS: [(usize, &str); 4] = [(256, "256"), (1024, "1k"), (4096, "4k"), (16384, "16k")];
@@ -199,18 +203,15 @@ impl BitcrusherEditor {
 
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
-                // The simple view has one row of knobs, so the waveform gets the rest.
-                let advanced = params.advanced_view.load(Ordering::Relaxed);
-                let controls_height = if advanced { 190.0 } else { 100.0 };
-                let upper = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - controls_height - 10.0));
+                let upper = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - CONTROLS_HEIGHT - 10.0));
                 let meter_rect = Rect::from_min_max(Pos2::new(upper.right() - METER_WIDTH, upper.top()), upper.max);
                 let scope_rect = Rect::from_min_max(upper.min, Pos2::new(meter_rect.left() - 10.0, upper.bottom()));
-                let controls = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - controls_height), full.max);
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - CONTROLS_HEIGHT), full.max);
                 scope(ui, scope_rect, params, state);
                 view_controls(ui, scope_rect, state);
                 meters(ui, meter_rect, state);
-                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
-                controls_panel(&mut child, setter, params, advanced);
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(bottom));
+                controls(&mut child, setter, params);
             });
         });
     }
@@ -219,17 +220,7 @@ impl BitcrusherEditor {
 fn top_bar(ui: &mut egui::Ui, params: &BitcrusherParams, gui: &GuiContext, presets: &mut PresetMenu, updates: &mut Updates) {
     ui.horizontal(|ui| {
         title(ui, &THEME, "OPEN BITCRUSHER");
-        ui.add_space(8.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: jitter, rate mode, quantizer, dither and the filters"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 76.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(8.0);
+        ui.add_space(16.0);
         ui.label(RichText::new("PRESET").size(12.0).color(THEME.label));
         presets.ui(ui, params, gui, &PRESETS);
         ui.add_space(8.0);
@@ -237,8 +228,7 @@ fn top_bar(ui: &mut egui::Ui, params: &BitcrusherParams, gui: &GuiContext, prese
     });
 }
 
-/// The waveform's own controls, in its top right corner: the span, Sync and Freeze. They sit
-/// here because the header has no room for them beside the presets and the Updates menu.
+/// The waveform's own controls, at the right of the strip over it: the span, Sync and Freeze.
 fn view_controls(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     let row = Rect::from_min_max(Pos2::new(rect.left() + 220.0, rect.top() + 3.0), Pos2::new(rect.right() - 8.0, rect.top() + 25.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row));
@@ -257,7 +247,7 @@ fn view_controls(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
                 state.zoom = zoom;
             }
         }
-        ui.label(RichText::new("VIEW").size(12.0).color(THEME.label));
+        ui.label(RichText::new("SAMPLES").size(12.0).color(THEME.label));
     });
 }
 
@@ -282,123 +272,123 @@ fn effective_bits(params: &BitcrusherParams) -> f32 {
     }
 }
 
-fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherParams, advanced: bool) {
+/// The knobs and switches in three sections: the two that crush, then the levels. Each section's
+/// switches are in two rows under its knobs.
+fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherParams) {
     let rect = ui.max_rect();
-    panel(ui.painter(), rect, THEME.panel);
+    let gap = 10.0;
+    let width = rect.width() - 2.0 * gap;
+    let mut left = rect.left();
+    let mut section = |title: &str, share: f32| {
+        let r = Rect::from_min_size(Pos2::new(left, rect.top()), Vec2::new(width * share, rect.height()));
+        left = r.right() + gap;
+        panel(ui.painter(), r, THEME.panel);
+        panel_title(ui.painter(), &THEME, r, title);
+        r
+    };
+    let bits_rect = section("BIT DEPTH", 0.32);
+    let rate_rect = section("SAMPLE RATE", 0.36);
+    let level_rect = section("LEVEL", 0.32);
+    // The `i`th of `n` places for a knob in a section.
+    let place = |r: Rect, i: usize, n: usize| {
+        let cell = (r.width() - 8.0) / n as f32;
+        Rect::from_min_size(Pos2::new(r.left() + 4.0 + cell * i as f32, r.top() + 26.0), Vec2::new(cell, 84.0))
+    };
 
-    let knob_row = Rect::from_min_size(rect.min + Vec2::new(0.0, 10.0), Vec2::new(rect.width(), 52.0));
-    let hertz = params.rate_mode.value() == RateMode::Hertz;
-    let snap_bits = !params.fractional.value();
-    let bits_text = bits_to_string(effective_bits(params));
-    let mut knobs: Vec<(&FloatParam, &str, f32, Option<String>, bool)> = vec![
-        (&params.drive, "DRIVE", 0.0, None, false),
-        (&params.bits, "BITS", crusher::quantize::MAX_BITS, Some(bits_text), snap_bits),
-        if hertz { (&params.rate, "RATE", crate::MAX_RATE_HZ, None, false) } else { (&params.downsample, "RATE", 1.0, None, false) },
-        (&params.mix, "MIX", 0.0, None, false),
-        (&params.output, "OUTPUT", 0.0, None, false),
-    ];
-    if advanced {
-        knobs.insert(3, (&params.jitter, "JITTER", 0.0, None, false));
-    }
-    let cell = knob_row.width() / knobs.len() as f32;
-    for (i, (param, label, neutral, text, snap)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(knob_row.left() + cell * i as f32 + 10.0, knob_row.top()), Vec2::new(cell - 14.0, 48.0));
-        let shown = text.unwrap_or_else(|| param.to_string());
-        Knob::new(param, label).beside().origin(neutral).value(&shown).whole_units(snap).show(ui, setter, &THEME, area);
-    }
-
-    if !advanced {
-        hidden_warning(
-            ui,
-            params,
-            Rect::from_min_max(Pos2::new(rect.left() + 14.0, knob_row.bottom() + 6.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 4.0)),
-        );
-        return;
-    }
-
-    let below =
-        Rect::from_min_max(Pos2::new(rect.left() + 14.0, knob_row.bottom() + 16.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 10.0));
-    let half = below.width() / 2.0;
-    let left = Rect::from_min_size(below.min, Vec2::new(half - 10.0, below.height()));
-    let right = Rect::from_min_size(below.min + Vec2::new(half, 0.0), Vec2::new(half, below.height()));
-
-    let mut ui_left = ui.new_child(egui::UiBuilder::new().max_rect(left));
-    let ui = &mut ui_left;
-    ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-    section(ui, &THEME, "BIT DEPTH");
-    ui.horizontal(|ui| {
-        choices(
-            ui,
-            setter,
-            &params.quantize,
-            &[
-                (QuantizeMode::MidTread, "A level at zero, like an integer converter: silence stays silent"),
-                (QuantizeMode::MidRise, "Levels either side of zero, symmetric: even quiet signals toggle between two levels"),
-            ],
-        );
-        ui.separator();
-        toggle(
-            ui,
-            setter,
-            &THEME,
-            &params.fractional,
-            "Fractional",
-            "Lets the bit depth fall between whole bits, for smooth sweeps",
-            THEME.accent,
-        );
+    let snap = !params.fractional.value();
+    let shown = bits_to_string(effective_bits(params));
+    Knob::new(&params.bits, "BITS")
+        .hover("How many bits each sample keeps: 2 to this power is the number of levels")
+        .origin(crusher::quantize::MAX_BITS)
+        .value(&shown)
+        .whole_units(snap)
+        .show(ui, setter, &THEME, place(bits_rect, 0, 2));
+    // Beside the knob, since it changes how it turns.
+    let beside = Rect::from_center_size(place(bits_rect, 1, 2).center_top() + Vec2::new(0.0, 22.0), Vec2::new(90.0, 22.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(beside).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    let hover = "Lets the bit depth fall between whole bits, for smooth sweeps";
+    toggle(&mut child, setter, &THEME, &params.fractional, "Fractional", hover, THEME.accent);
+    switch_row(ui, bits_rect, 0, "QUANTIZER", |ui| {
+        let options = [
+            (QuantizeMode::MidTread, "A level at zero, like an integer converter: silence stays silent"),
+            (QuantizeMode::MidRise, "Levels either side of zero, symmetric: even quiet signals toggle between two levels"),
+        ];
+        choices(ui, setter, &params.quantize, &options);
     });
-    ui.add_space(4.0);
-    section(ui, &THEME, "DITHER (no noise shaping)");
-    ui.horizontal(|ui| {
-        choices(
-            ui,
-            setter,
-            &params.dither,
-            &[
-                (Dither::Off, "No dither: the error follows the signal, the gritty sound"),
-                (Dither::Tpdf, "Triangular dither of one step: turns the distortion into steady hiss"),
-            ],
-        );
+    switch_row(ui, bits_rect, 1, "DITHER", |ui| {
+        let options = [
+            (Dither::Off, "No dither: the error follows the signal, the gritty sound"),
+            (Dither::Tpdf, "Triangular dither of one step, without noise shaping: turns the distortion into steady hiss"),
+        ];
+        choices(ui, setter, &params.dither, &options);
     });
 
-    let mut ui_right = ui_left.new_child(egui::UiBuilder::new().max_rect(right));
-    let ui = &mut ui_right;
-    ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
-    section(ui, &THEME, "SAMPLE RATE");
-    ui.horizontal(|ui| {
-        choices(
-            ui,
-            setter,
-            &params.rate_mode,
-            &[
-                (RateMode::Factor, "Holds each sample for a number of host samples"),
-                (RateMode::Hertz, "Holds samples at a rate in hertz, the same at any host rate"),
-            ],
-        );
+    let area = place(rate_rect, 0, 2);
+    if params.rate_mode.value() == RateMode::Hertz {
+        Knob::new(&params.rate, "RATE").hover("The rate the samples are held at").origin(crate::MAX_RATE_HZ).show(ui, setter, &THEME, area);
+    } else {
+        Knob::new(&params.downsample, "DOWNSAMPLE")
+            .hover("How many host samples each one is held for")
+            .origin(1.0)
+            .show(ui, setter, &THEME, area);
+    }
+    Knob::new(&params.jitter, "JITTER").hover("Varies the length of each hold at random, like a wobbly converter clock").show(
+        ui,
+        setter,
+        &THEME,
+        place(rate_rect, 1, 2),
+    );
+    switch_row(ui, rate_rect, 0, "SET BY", |ui| {
+        let options = [
+            (RateMode::Factor, "Holds each sample for a number of host samples"),
+            (RateMode::Hertz, "Holds samples at a rate in hertz, the same at any host rate"),
+        ];
+        choices(ui, setter, &params.rate_mode, &options);
     });
-    ui.add_space(4.0);
-    section(ui, &THEME, "FILTERS");
-    ui.horizontal(|ui| {
-        toggle(ui, setter, &THEME, &params.pre_filter, "Anti-alias", "Low-passes the input below the reduced rate's Nyquist frequency, so nothing folds back", THEME.accent);
-        toggle(ui, setter, &THEME, &params.steep_filter, "Steep", "Adds an eighth-order low pass to the anti-alias filter: about 40 dB less aliasing, a little less top end. Only heard with Anti-alias on", THEME.accent);
-        toggle(ui, setter, &THEME, &params.post_filter, "Smooth", "Low-passes the held steps at the same frequency, rounding them off", THEME.accent);
-        toggle(ui, setter, &THEME, &params.dc_blocker, "DC Blocker", "Removes the offset low bit depths leave (5 Hz high pass)", THEME.accent);
+    switch_row(ui, rate_rect, 1, "FILTERS", |ui| {
+        let hover = "Low-passes the input below the reduced rate's Nyquist frequency, so nothing folds back";
+        toggle(ui, setter, &THEME, &params.pre_filter, "Anti-alias", hover, THEME.accent);
+        steep_switch(ui, setter, params);
+        let hover = "Low-passes the held steps at the same frequency, rounding them off";
+        toggle(ui, setter, &THEME, &params.post_filter, "Smooth", hover, THEME.accent);
+    });
+
+    let hover = "The level into the crusher. It clips at full scale";
+    Knob::new(&params.drive, "DRIVE").hover(hover).origin(0.0).show(ui, setter, &THEME, place(level_rect, 0, 3));
+    let hover = "The crushed sound against the dry one";
+    Knob::new(&params.mix, "MIX").hover(hover).show(ui, setter, &THEME, place(level_rect, 1, 3));
+    let hover = "The level after the mix";
+    Knob::new(&params.output, "OUTPUT").hover(hover).origin(0.0).show(ui, setter, &THEME, place(level_rect, 2, 3));
+    switch_row(ui, level_rect, 0, "", |ui| {
+        let hover = "Removes the offset low bit depths leave (5 Hz high pass)";
+        toggle(ui, setter, &THEME, &params.dc_blocker, "DC Blocker", hover, THEME.accent);
     });
 }
 
-/// In the simple view, a warning when a control it hides is shaping the sound. Clicking it
-/// opens the advanced view.
-fn hidden_warning(ui: &mut egui::Ui, params: &BitcrusherParams, rect: Rect) {
-    let hidden = params.hidden_changes();
-    if hidden.is_empty() {
-        return;
+/// Steep, dimmed while Anti-alias is off, since it only adds to that filter.
+fn steep_switch(ui: &mut egui::Ui, setter: &ParamSetter, params: &BitcrusherParams) {
+    let active = params.pre_filter.value();
+    ui.scope(|ui| {
+        if !active && !params.steep_filter.value() {
+            ui.visuals_mut().override_text_color = Some(THEME.dim);
+        }
+        let hover = "Adds an eighth-order low pass to the anti-alias filter: about 40 dB less aliasing, a little less top end. Only heard with Anti-alias on";
+        toggle(ui, setter, &THEME, &params.steep_filter, "Steep", hover, if active { THEME.accent } else { THEME.off });
+    });
+}
+
+/// One of the two rows of switches under a section's knobs, with its `name` at the left if it
+/// has one.
+fn switch_row(ui: &mut egui::Ui, section: Rect, row: usize, name: &str, add: impl FnOnce(&mut egui::Ui)) {
+    let top = section.top() + 116.0 + 26.0 * row as f32;
+    let area = Rect::from_min_max(Pos2::new(section.left() + 12.0, top), Pos2::new(section.right() - 10.0, top + 22.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.spacing_mut().item_spacing.x = 4.0;
+    if !name.is_empty() {
+        child.label(RichText::new(name).size(12.0).color(THEME.label));
+        child.add_space(4.0);
     }
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    let text = format!("Also set in Advanced: {}", hidden.join(", "));
-    let label = egui::Label::new(RichText::new(text).size(11.0).color(THEME.accent)).truncate().sense(Sense::click());
-    if child.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-        params.advanced_view.store(true, Ordering::Relaxed);
-    }
+    add(&mut child);
 }
 
 /// The waveform: the input after the drive in blue, the crushed signal in orange, over the
@@ -406,12 +396,19 @@ fn hidden_warning(ui: &mut egui::Ui, params: &BitcrusherParams, rect: Rect) {
 fn scope(ui: &mut egui::Ui, rect: Rect, params: &BitcrusherParams, state: &State) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
-    let plot = rect.shrink2(Vec2::new(8.0, 10.0));
+    let plot = Rect::from_min_max(rect.min + Vec2::new(24.0, SCOPE_HEADER), rect.max - Vec2::new(8.0, 4.0));
     let y_for = |v: f32| plot.center().y - (v / SCOPE_RANGE).clamp(-1.0, 1.0) * plot.height() / 2.0;
 
     // Full scale and zero.
     for v in [-1.0, 0.0, 1.0] {
         painter.line_segment([Pos2::new(plot.left(), y_for(v)), Pos2::new(plot.right(), y_for(v))], Stroke::new(1.0_f32, THEME.grid));
+        painter.text(
+            Pos2::new(plot.left() - 6.0, y_for(v)),
+            Align2::RIGHT_CENTER,
+            format!("{v:.0}"),
+            FontId::proportional(10.0),
+            THEME.label,
+        );
     }
     // The quantizer's levels.
     let bits = effective_bits(params) as f64;
@@ -436,8 +433,8 @@ fn scope(ui: &mut egui::Ui, rect: Rect, params: &BitcrusherParams, state: &State
     draw_trace(&painter, plot, &state.input, INPUT.gamma_multiply(0.8), 1.2, false, &y_for);
     draw_trace(&painter, plot, &state.crushed, THEME.accent, 1.6, true, &y_for);
 
-    painter.text(plot.left_top() + Vec2::new(4.0, 2.0), Align2::LEFT_TOP, "Input (after drive)", FontId::proportional(12.0), INPUT);
-    painter.text(plot.left_top() + Vec2::new(130.0, 2.0), Align2::LEFT_TOP, "Crushed", FontId::proportional(12.0), THEME.accent);
+    painter.text(rect.left_top() + Vec2::new(12.0, 7.0), Align2::LEFT_TOP, "Input (after drive)", FontId::proportional(12.0), INPUT);
+    painter.text(rect.left_top() + Vec2::new(130.0, 7.0), Align2::LEFT_TOP, "Crushed", FontId::proportional(12.0), THEME.accent);
     if state.frozen {
         painter.text(plot.right_bottom() + Vec2::new(-4.0, -2.0), Align2::RIGHT_BOTTOM, "FROZEN", FontId::proportional(12.0), THEME.text);
     }
@@ -558,6 +555,7 @@ fn meters(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 mod tests {
     use super::*;
     use crate::accessibility::{contrast, delta_e, linear, simulate};
+    use crate::tests::set_plain;
     use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
@@ -604,25 +602,99 @@ mod tests {
         assert!(include_str!("editor.rs").contains(&["\"CL", "IP\""].concat()));
     }
 
+    /// Plays a sine through the crusher and leaves what it shows in `shared`, as `process` does,
+    /// so a picture shows it at work.
+    fn play(params: &BitcrusherParams, shared: &Shared) {
+        let sample_rate = 48_000.0;
+        let settings = params.settings(sample_rate);
+        let mut crusher = crusher::Crusher::new(sample_rate, &settings);
+        let mut peaks = [0.0_f32; 2];
+        for n in 0..SCOPE_LEN {
+            let x = 0.8 * (std::f32::consts::TAU * 100.0 * n as f32 / sample_rate).sin();
+            let mut frame = [x; 2];
+            let tap = crusher.process(&settings, &mut frame);
+            shared.scope.input[n].store(tap.input, Ordering::Relaxed);
+            shared.scope.crushed[n].store(tap.crushed, Ordering::Relaxed);
+            peaks = [peaks[0].max(x.abs()), peaks[1].max(frame[0].abs())];
+        }
+        shared.scope.written.store(SCOPE_LEN, Ordering::Release);
+        for c in 0..2 {
+            shared.input_peaks[c].store(peaks[0], Ordering::Relaxed);
+            shared.output_peaks[c].store(peaks[1], Ordering::Relaxed);
+        }
+    }
+
+    /// The window with `set_up` applied, after the two frames egui needs to settle its layout.
+    fn window(size: LogicalSize<f32>, set_up: impl FnOnce(&crate::BitcrusherPlugin)) -> (BitcrusherEditor, Headless) {
+        let plugin = crate::BitcrusherPlugin::default();
+        set_up(&plugin);
+        let mut editor = BitcrusherEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(size.width, size.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        (editor, window)
+    }
+
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "bitcrusher-simple"), (MIN_SIZE, true, "bitcrusher-smallest"), (WINDOW_SIZE, true, "bitcrusher")]
-        {
-            let plugin = crate::BitcrusherPlugin::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
-            let mut editor = BitcrusherEditor::new(plugin.params.clone(), plugin.shared.clone());
-            let mut window = Headless::new(size.width, size.height);
-            THEME.apply(window.ctx());
-            editor.gui = Some(window.gui());
-            window.frame(vec![], |ui| editor.draw(ui));
-            window.frame(vec![], |ui| editor.draw(ui));
+        for (size, picture) in [(MIN_SIZE, "bitcrusher-smallest"), (WINDOW_SIZE, "bitcrusher")] {
+            let (mut editor, mut window) = window(size, |_| ());
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["JITTER: ", "Fractional"].into_iter().filter(|_| advanced);
-            for control in ["DRIVE: ", "BITS: ", "RATE: ", "MIX: ", "OUTPUT: ", "Freeze"].into_iter().chain(hidden) {
+            for control in [
+                "BITS: ",
+                "Fractional",
+                "Mid-tread",
+                "Mid-rise",
+                "Off",
+                "TPDF",
+                "DOWNSAMPLE: ",
+                "JITTER: ",
+                "Factor",
+                "Hz",
+                "Anti-alias",
+                "Steep",
+                "Smooth",
+                "DRIVE: ",
+                "MIX: ",
+                "OUTPUT: ",
+                "DC Blocker",
+                "Sync",
+                "Freeze",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The longest values, and the rate in hertz. `picture` fails if any texts overlap.
+    #[test]
+    fn the_smallest_window_has_room_for_the_longest_texts() {
+        let (_editor, window) = window(MIN_SIZE, |plugin| {
+            let params = &plugin.params;
+            set_plain(&params.fractional, true);
+            set_plain(&params.bits, 12.34);
+            set_plain(&params.rate_mode, RateMode::Hertz);
+            set_plain(&params.rate, 44_100.0);
+            set_plain(&params.jitter, 1.0);
+            set_plain(&params.steep_filter, true);
+            set_plain(&params.drive, crate::DRIVE_MAX_DB);
+            set_plain(&params.output, crate::OUTPUT_MIN_DB);
+            play(params, &plugin.shared);
+        });
+        window.picture("bitcrusher-longest");
+    }
+
+    /// The README's and the website's picture: 3 bits, held 24 samples.
+    #[test]
+    fn the_window_shows_a_crusher_at_work() {
+        let (_editor, window) = window(WINDOW_SIZE, |plugin| {
+            set_plain(&plugin.params.bits, 3.0);
+            set_plain(&plugin.params.downsample, 24.0);
+            play(&plugin.params, &plugin.shared);
+        });
+        window.picture("bitcrusher-playing");
     }
 }
