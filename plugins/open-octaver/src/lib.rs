@@ -238,6 +238,37 @@ mod tests {
         assert!(right as f32 > 0.9 * hz.len() as f32, "{right} of {}", hz.len());
     }
 
+    /// The share of the sub's cycles that are right, an octave below `note`, from `from` seconds, and
+    /// how many there are.
+    fn right_cycles(out: &[f32], note: f32, from: f32) -> (f32, usize) {
+        let hz = cycle_hz(out, from);
+        let right = hz.iter().filter(|&&f| (1200.0 * (2.0 * f / note).log2()).abs() < 50.0).count();
+        (right as f32 / hz.len().max(1) as f32, hz.len())
+    }
+
+    /// One note straight after another, half a second in, with no gap.
+    #[test]
+    fn octaver_follows_a_leap_up_or_down() {
+        for (first, second) in [(41.2, 55.0), (41.2, 73.4), (41.2, 82.4), (41.2, 98.0), (55.0, 110.0), (98.0, 41.2), (110.0, 30.87)] {
+            let mut input = plucks(&[first], 1.0, 24_000);
+            input.extend(plucks(&[second], 1.0, 48_000));
+            let (right, cycles) = right_cycles(&run(&sub_only(), &input), second, 0.65);
+            assert!(cycles >= 10 && right > 0.9, "{first} to {second} Hz: {right} of {cycles} cycles");
+        }
+    }
+
+    /// The same note again after silence, as a muted note or a gate leaves it.
+    #[test]
+    fn octaver_comes_back_after_a_rest() {
+        for rest in [0.1, 0.5, 2.0] {
+            let mut input = plucks(&[55.0], 1.0, 24_000);
+            input.extend(vec![0.0; (rest * SR) as usize]);
+            input.extend(plucks(&[55.0], 1.0, 48_000));
+            let (right, cycles) = right_cycles(&run(&sub_only(), &input), 55.0, 0.5 + rest + 0.15);
+            assert!(cycles >= 10 && right > 0.9, "after {rest} s: {right} of {cycles} cycles");
+        }
+    }
+
     /// The sub closes once a decaying note has gone (about 1.5 s after a 0.3 s pluck).
     #[test]
     fn octaver_gates_the_sub_after_the_note_stops() {

@@ -372,8 +372,7 @@ impl NoteTracker {
     }
 
     /// Forgets the period and keeps listening, so the next crossing is accepted whenever it comes.
-    /// Without it, a leap up of more than about nine semitones is taken for harmonics of the old
-    /// note. The octavers don't call it, so they keep the sound they had.
+    /// The tracker does this itself after two periods with no cycle. Call it to give up sooner.
     pub fn restart(&mut self) {
         self.last = 0;
         self.period = 0.0;
@@ -385,7 +384,8 @@ impl NoteTracker {
         let since_seen = (self.n - self.seen) as f32;
         self.seen = self.n;
         if self.period > 0.0 && (self.n - self.last) as f32 > 2.0 * self.period {
-            self.period = 0.0;
+            // The gap isn't a cycle. Taken for one, it would block every cycle of the next note.
+            self.restart();
         }
         let blocked = self.period > 0.0 && since_seen < Self::LOCK * self.period;
         if blocked {
@@ -571,6 +571,28 @@ mod tests {
             }
         }
         assert!(starts.len() > 40 && starts.windows(2).all(|w| (w[1] - w[0]).abs_diff(490) <= 2), "{starts:?}");
+    }
+
+    #[test]
+    fn the_tracker_finds_the_next_note_after_a_leap_or_a_rest() {
+        for (rest, second) in [(0, 98.0f32), (0, 30.0), (4_800, 41.0), (48_000, 41.0)] {
+            let mut tracker = NoteTracker::new(48_000.0);
+            let mut starts = Vec::new();
+            for i in 0..72_000 + rest {
+                let sine = |hz: f32, n: usize| 0.3 * (std::f32::consts::TAU * hz * n as f32 / 48_000.0).sin();
+                let x = match i {
+                    0..24_000 => sine(41.0, i),
+                    _ if i < 24_000 + rest => 0.0,
+                    _ => sine(second, i - 24_000 - rest),
+                };
+                if tracker.process(x).1 && i > 24_000 + rest + 7_200 {
+                    starts.push(i);
+                }
+            }
+            let period = (48_000.0 / second) as usize;
+            assert!(starts.len() > 20, "{second} Hz after {rest}: {starts:?}");
+            assert!(starts.windows(2).all(|w| (w[1] - w[0]).abs_diff(period) <= 2), "{second} Hz after {rest}: {starts:?}");
+        }
     }
 
     #[test]
