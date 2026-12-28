@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Auto Gain: a free automatic gain matching plugin, in development</title>
+  <meta name="description" content="A free, open-source plugin that keeps the level after your effects as loud as the signal before them, with no latency. In development, with no release yet.">
+  <meta property="og:title" content="Open Auto Gain">
+  <meta property="og:description" content="A free, open-source plugin that keeps the level after your effects as loud as the signal before them, with no latency. In development, with no release yet.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Auto Gain</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-auto-gain">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Auto Gain</h1>
+        <p class="lede">A free level matcher for your DAW. Put it after your effects, and switching one on
+          changes the tone and not the volume.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-auto-gain">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain
+              list or panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-auto-gain#building">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need it today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open
+              Bass Pedalboard</a> is released, and has this auto gain built in for its
+              own pedals.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>It needs a sidechain</h3>
+            <p>Send the signal from before your effects to its sidechain input, called
+              Dry reference. With nothing sent there, it doesn't match anything.</p>
+          </div>
+          <div class="card">
+            <h3>Up to 18 dB</h3>
+            <p>It compares the two levels and turns the sound up or down by up to
+              18&nbsp;dB.</p>
+          </div>
+          <div class="card">
+            <h3>Quick down, slow up</h3>
+            <p>It can turn down by 24&nbsp;dB a second, but up by only 6&nbsp;dB a
+              second, so nothing jumps out at you.</p>
+          </div>
+          <div class="card">
+            <h3>It leaves quiet alone</h3>
+            <p>It holds its gain through silence, tails and mutes, so they aren't pumped
+              up.</p>
+          </div>
+          <div class="card">
+            <h3>One switch</h3>
+            <p>Auto gain is on from the start. Turn it off, and the level glides back to
+              where it was.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing that passes through it is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so
+          it doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Auto Gain is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-auto-gain/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-auto-gain">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>
