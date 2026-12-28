@@ -59,7 +59,7 @@ class Affected(unittest.TestCase):
     def test_scripts_no_build_runs_affect_nothing(self):
         self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
-                    "scripts/wire_manifest.py", "scripts/move-plugin.sh", "packaging/identities.json",
+                    "scripts/wire_manifest.py", "scripts/retire_home.py", "scripts/move-plugin.sh", "packaging/identities.json",
                     "scripts/compare_packages.py", ".github/workflows/compare-packages.yml"], False, [])
 
     def test_the_shared_packaging_scripts_affect_the_plugins_that_use_them(self):

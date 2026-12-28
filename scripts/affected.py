@@ -41,9 +41,9 @@ IGNORED = [
     re.compile(r"^\.github/actionlint\.yaml$"),
     re.compile(r"^scripts/lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
-    # and those for moves, websites and the release job. A script not listed affects everything.
+    # and those for moves, websites, release homes and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
-    re.compile(r"^scripts/(check_assets|compare_packages|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
+    re.compile(r"^scripts/(check_assets|compare_packages|hub_site|identities|publish_release|publish_site|release_plan|retire_home|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
     # The record of the packaging identities: only scripts/identities.py reads it.
     re.compile(r"^packaging/identities\.json$"),
