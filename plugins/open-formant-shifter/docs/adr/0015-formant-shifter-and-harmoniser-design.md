@@ -1,108 +1,117 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # A formant shifter and harmoniser for bass, with the low end kept dry
 
-Open Formant Shifter moves a bass's pitch and its formants (the spectral envelope, the body and the
-vowel of the note) independently, and can add up to two harmony voices beside the dry sound. It's a
-standalone effect plugin (VST3, CLAP, AU), built on the template of Open Pitch Shifter.
+Open Formant Shifter moves a note's pitch and its formants (the spectral envelope, the body and the
+vowel of the note) independently, and adds up to two harmony voices. It's made for bass, and works on
+any single note, a voice included. The engine is pitch-synchronous overlap-add (PSOLA), in
+`src/psola.rs`; `src/engine.rs` puts the crossover, the voices and the mix around it.
 
-This note is the design. Nothing here is built on `main` yet except the skeleton, which is the
-granular shifter of Open Pitch Shifter ([its ADR 0003](https://github.com/hamelatoire-plugins/open-pitch-shifter/blob/main/docs/adr/0003-granular-pitch-shifting.md)) renamed. It doesn't have the formant control yet.
+It hasn't been listened to on a real bass or voice yet, only measured on synthetic notes. That's due
+before the first release.
 
-## What it has to do
+## What it does
 
-- **Formant shift:** change the body of a bass without changing its pitch, from about -30% to +30%
-  on the envelope, so a bass can sound lighter or heavier with the same note.
-- **Harmoniser:** up to two voices at a set interval (semitones, with cents), each with level and
-  pan, mixed under the dry bass. Optional scale snap, so an interval stays in key.
-- **Low end stays solid:** the fundamental of a bass note, below the crossover, is never shifted.
-  The shifted voices only carry the content above it, so a harmony can't smear the bottom octave.
-- **Track down to 25 Hz** (the tracker's lowest note in the pedalboard, `MIN_FREQ`), so the low
-  string of a 5-string bass is followed.
+- **Formants:** -30% to +30% on the envelope, for the lead and the voices together.
+- **Lead:** an octave either way, by knob or by MIDI note ([ADR 0006](0006-midi-notes-shift-the-pitch.md)).
+- **Two harmony voices,** each with an interval of up to an octave either way, cents, level and pan.
+- **Low end:** below the crossover, the sound is the dry input. A switch turns that off.
+- **Tracks down to 25 Hz** (`MIN_FREQ` of `crates/pitch-detect`), so the low string of a 5-string
+  bass is followed.
 
-## Options considered
+## The formant stage
 
-- **Granular shifting (the Open Pitch Shifter engine):** the simplest, but formants move with the
-  pitch (ADR 0003 there), so it can't change the body on its own. Kept only as the skeleton.
-- **Phase vocoder with a cepstral envelope warp:** handles chords and gives a clean formant warp, but
-  its FFT adds a fixed latency of about 40 to 85 ms and smears attacks. The pedalboard measured this
-  (its ADR 0057: 85 ms for the phase vocoder against about a third of that for PSOLA).
-- **Pitch-synchronous overlap-add (TD-PSOLA), chosen:** the pedalboard's pitch shifter already uses it
-  (its ADR 0057), tracked on the pitch of the note, with latency of about one period of the lowest note
-  (24 ms at E1, 32 ms at B0 by its measurement). Bass is nearly always one note at a time, where PSOLA
-  is at its best. It gives the formant control almost free: each grain can be resampled before it's
-  placed, which moves the envelope without moving the pitch. The cost is that chords and drums come
-  out rough, so the harmoniser is for single notes.
+Marks sit one period apart on the input. A grain is the input around one mark, faded in from the mark
+before it and out to the mark after. For a pitch ratio `r` and a formant ratio `f`:
 
-## The formant stage (to validate in a spike)
+1. Each grain is read `f` times as fast, so its envelope moves by `f`.
+2. The grains are laid one period divided by `r` apart, which sets the pitch at `r` times the input.
 
-Each PSOLA grain is one period-length slice of the input, two periods long. For a pitch ratio `r`
-and a formant ratio `f`:
+The two don't touch each other. On synthetic notes from B0 to G2 the envelope lands within 3% of `f`
+and the pitch within 1 cent (`formants_move_and_the_pitch_stays`,
+`the_pitch_moves_and_the_formants_stay`).
 
-1. Resample each grain by `f` (read it `f` times as fast). Its harmonics and its envelope both move
-   by `f`.
-2. Place the grains so the pitch lands at `r` times the input, which changes the spacing by `f / r`.
+What makes it work, and is easy to undo by accident:
 
-Net: the pitch moves by `r` and the envelope by `f`, independently. This is the derivation to check
-numerically before anything else is built. The acceptance test is on synthetic bass: a tone through
-a known formant filter, with the envelope's centroid measured before and after, so `f` lands within
-a few percent and the pitch within a few cents.
+- **The fades follow the marks, not the period.** Each mark's fade-out is the next one's fade-in, and
+  they sum to one wherever the marks are. So at no shift the grains add back up to the input exactly,
+  for any sound, chords and noise included (`neutral_settings_pass_any_input_through`). A voice that
+  comes back to no shift drifts onto the marks, over a few periods, to be exact again.
+- **Marks are placed by matching the waveform,** not by the loudest sample as in the pedalboard: the
+  last period is lined up with the one before the previous mark, to a fraction of a sample. Then they
+  are pulled, a little each period, towards the middle of the period's energy. A mark between two
+  pulses would put half of each in the grain, and the formants would not move as one.
+- **The windows aren't divided by their sum.** At an octave down that would undo the fades and give
+  the input back.
+- **Each grain's constant offset is taken out** once anything is shifted. A stretched or cut part of a
+  low harmonic has one, and it added up to a DC offset in the output
+  (`moving_the_formants_leaves_no_constant_offset`).
+- **A grain read slower than the input isn't made longer,** which would need more latency.
 
 ## The low end
 
-- A Linkwitz-Riley crossover (the same as Open Multiband Compressor's, phase-coherent) at a set
-  frequency, 80 to 200 Hz, default 120 Hz.
-- The low band is the dry input, delayed by the PSOLA latency so the two bands stay aligned.
-- Only the high band goes through the shifter and the harmoniser. The crossover's slope keeps the
-  shifted voices from reaching under the frequency the bass is tuned by.
-- Tests: the low band's level and phase against the dry input (`low_band_is_the_dry_input`), and the
-  shifted voices' level under the crossover (`harmony_stays_above_the_crossover`).
+- A Linkwitz-Riley crossover (`TwoWay` in `crates/crossover`), 80 to 200 Hz, 120 Hz by default.
+- The low band is delayed by the engine's latency and never shifted (`low_band_is_the_dry_input`).
+- **At neutral settings the output is the input, one latency late, with the crossover's phase shift.**
+  Its level is flat, and it isn't bit exact. The dry side of Mix goes through the same crossover, so
+  mixing never combs.
+- **What's shifted down is high-passed again** at the crossover, or a voice an octave down would land
+  in the dry band (`harmony_stays_above_the_crossover`). The lead only gets this second high-pass when
+  its pitch moves: at its own pitch it has to add back up to the input with the low band, and the
+  extra phase shift would cut a notch at the crossover.
+- **Keep dry can be turned off,** which the first design didn't have. With it on, shifting the lead
+  leaves a low note's fundamental where it was, under harmonics that moved. That is right for a
+  harmony over a bass, and wrong for drop tuning or for a voice, whose fundamental is near the
+  crossover. Off, everything is shifted.
 
 ## Latency
 
-- The reported latency is the PSOLA latency, a constant set by the lowest note tracked, as the
-  pedalboard's pitch shifter does (its ADR 0057). It's reported from `activate` and doesn't move with
-  the notes or the controls, so the host's delay compensation stays right.
-- The dry low band is delayed by the same amount, so the crossover doesn't add a second latency.
-- No control changes the latency. This is the rule the pedalboard learned from CLAP (its ADR 0078):
-  a host can't be told about a change outside `activate`.
+- **Two periods of the lowest note tracked, 80 ms,** the same as the pedalboard's pitch shifter (its
+  ADR 0057). A grain needs one period before its centre and one after. The 24 to 32 ms in that ADR's
+  first table was an estimate of one period, not what was built.
+- It's reported from `activate`, and no note, control or preset changes it, since a CLAP host can't be
+  told outside `activate` (the pedalboard's ADR 0078).
 
-## Harmoniser voices
+## The harmony voices
 
-- Two voices, each with semitones (-12 to +12, cents fine), level and pan.
-- Scale snap is off by default. When on, the interval moves to the nearest note of a chosen scale
-  and root, read from the tracked note. Key comes from the user; it's not detected in this plugin.
-- Voices use the same PSOLA engine, so they share the tracker: one pitch detection per block, not
-  one per voice.
+- An interval counts from the lead, so shifting the lead moves the whole chord.
+- The voices share the lead's marks: one pitch reading, 100 times a second, serves all three.
+- A voice is the mono sum of the shifted sound, panned with equal power, at full level in the middle.
+- **Scale snap** is off by default. On, the interval moves to the nearest note of the scale, counted
+  from the note the lead plays. Halfway between two notes it takes the lower, so four semitones up is
+  a third on every note of a major scale. The tracked note changes once the pitch is 0.6 semitones
+  away, so vibrato doesn't flip the interval. The key comes from the user.
+- The scales are Open Auto Pitch's, without Chromatic and Custom.
+
+## Considered Options
+
+- **Granular shifting, the Open Pitch Shifter engine** ([ADR 0003](0003-granular-pitch-shifting.md)):
+  handles any sound, but the formants move with the pitch.
+- **A phase vocoder with a cepstral envelope warp:** handles chords and gives a clean warp, but smears
+  attacks, and needs 85 ms at the frame size bass asks for (the pedalboard's ADR 0057).
+- **A shorter latency with a higher lowest note, as a setting:** the latency would change with it,
+  which asks a CLAP host to restart. 80 ms rules out playing live through it, as in the pedalboard.
+- **Formants on the lead only, or a control per voice:** more to set, and voices with the lead's body
+  sound like one instrument. A per-voice control can be added beside this one.
 
 ## Consequences
 
-- The formant stage costs one resample per grain, which is cheap. The PSOLA engine's cost dominates
-  and is measured in the spike.
-- Formant shifting is for single notes. Chords and drums through the formant stage will sound rough,
-  and the editor should say so next to the control.
-- The name "Formant shifter" is the plugin's, and its harmoniser is a second use of the same engine.
-- Everything the template defined as saved identity (the CLAP id, the VST3 class id, the AU codes,
-  the installer AppId, the package names) is still the template's. Before the first release, new
-  identities must be generated for this plugin so it doesn't install over Open Pitch Shifter.
-
-## Plan
-
-1. **Skeleton (this PR):** the renamed template. It builds and runs the granular shifter as-is.
-   Nothing about formants yet. Done when `cargo test --lib` passes and the bundle builds.
-2. **Formant spike:** the grain resample in `shifter`'s PSOLA port, with the envelope-centroid and
-   pitch tests above. Done when `f` and `r` are both within their tolerance on synthetic bass.
-3. **Low end:** the crossover, the dry low band and its delay, and the latency reporting. Done when
-   the low-band and crossover tests pass and the reported latency is constant.
-4. **Harmoniser:** two voices, pan, scale snap. Done when the voices' intervals are within a few
-   cents on synthetic bass.
-5. **Editor and release:** the controls, a window at 900 x 600, new identities, the installers and
-   the CI from the template. Listen on a real bass before the first release.
+- **It's for single notes.** A chord or drums at no shift pass through, but shifted they come out
+  rough, and the editor says so by the lead's knobs. Nothing detects chords.
+- **On a new note, the period follows the tracker,** which reads the last 100 ms. The first few periods
+  of a note use a mix of the old period and the new.
+- **A sound that is mostly its fundamental gets quieter when shifted far up,** because the envelope
+  stays and there is little of it at the new pitch: up to 10 dB at an octave up on the tests' notes.
+  With the low end kept dry, the fundamental isn't shifted, so this is mostly heard with it off.
+- The parameters are `pitch`, `fine`, `formant`, `keep_low`, `crossover`, `mix`, `v1_` and `v2_` with
+  `on`, `interval`, `cents`, `level` and `pan`, then `snap`, `key`, `scale`, `midi` and `root`. The
+  first release makes them permanent. The granular engine's `grain`, `jitter` and `correlate` were
+  never released, so they're gone rather than hidden.
 
 ## Not in scope
 
 - Polyphonic formant shifting (chords, a mix), which needs the phase vocoder.
-- Octave-down and sub-harmonic generation: the Octaver pedal does that in the pedalboard.
+- Octave-down and sub-harmonic generation, which Open Octaver does.
 - Key or chord detection: the user sets the key.

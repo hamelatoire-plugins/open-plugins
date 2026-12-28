@@ -1,8 +1,10 @@
 ---
-status: proposed
+status: superseded by ADR 0015
 ---
 
 # Each plugin's own scripts build its Audio Unit and installers, for now
+
+Every plugin with packages now uses the shared scripts of [ADR 0015](0015-one-set-of-packaging-scripts.md). This is how it worked until then.
 
 A plugin keeps its `au/` and `installer/` folders when it moves in, unchanged, and `build.yml` runs them. These folders hold `au/build.sh`, `au/build-auv3.sh`, `installer/macos/build.sh`, `installer/windows/build.ps1` and `installer/linux/build.sh`. The scripts were written for a repository of their own: they read the bundle name from `$root/bundler.toml` and the bundles from `$root/target/bundled`. So before running them, `scripts/plugin_root.py` gives each plugin's folder what they expect:
 
@@ -25,4 +27,4 @@ The third-party validators (clap-validator, and pluginval on Windows) run for th
 - A move stays code-free, and a moved plugin releases the same assets as before.
 - About 70 copies of the scripts keep drifting until they're merged. The merge comes later, in one pull request, like a shared crate (ADR 0005), once most plugins are here and the differences can be compared side by side. It's on the roadmap.
 - Running a plugin's scripts by hand needs the same preparation: `scripts/plugin_root.py <repo>` after `cargo xtask bundle`.
-- A pull request still doesn't build Windows (ADR 0009), so a broken Windows installer is first seen by the weekly run, a manual run or a release.
+- A pull request still doesn't build Windows (ADR 0009), so a broken Windows installer is first seen by the weekly run, a manual run or a release. One that changes a macOS script does build macOS, but one that breaks an Audio Unit from the plugin's code is seen as late as Windows.

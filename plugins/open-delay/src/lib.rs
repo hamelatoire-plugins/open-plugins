@@ -13,7 +13,6 @@ pub mod line;
 pub mod presets;
 pub mod sync;
 pub mod tape;
-pub mod update_check;
 
 use echo::{
     BlockSettings, Echo, Mode, SampleSettings, DUCK_RELEASE_MS, HIGH_CUT_OFF_HZ, LOW_CUT_OFF_HZ, MAX_CHANNELS, MAX_DUCK_RELEASE_MS,
@@ -581,13 +580,9 @@ mod tests {
     }
 
     /// Sets every parameter a preset sets, the way the host does when the editor applies it.
-    fn load_preset(params: &DelayParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+    fn load_preset(params: &DelayParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -648,17 +643,17 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = DelayParams::default();
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
         for preset in &presets::PRESETS {
             load_preset(&params, preset);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
             // The global controls don't count.
             set_plain(&params.mix, 0.8);
             set_plain(&params.output, -3.0);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.feedback, 0.9);
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     #[test]

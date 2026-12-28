@@ -15,6 +15,8 @@ in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 - Optional pitch bend that follows your bends and vibrato, with a bend range to match the synth.
 - Transpose by up to three octaves, and pick the MIDI channel.
 - Passes your guitar through, or mutes it so only the synth is heard.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## Hosts
 
@@ -87,15 +89,15 @@ close it. To remove the plugins, uninstall Pitch to MIDI from Settings > Apps > 
 The installer isn't signed, so SmartScreen may warn about it. Choose "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6
-(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then run
-`installer/windows/build.ps1`:
+(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then
+run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle pitch_to_midi --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates pitch_to_midi --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-pitch-to-midi/`.
 
 ### Installing on macOS with the installer
 
@@ -123,8 +125,10 @@ pkgutil --pkgs | grep com.hamelatoire.open-pitch-to-midi
 sudo pkgutil --forget com.hamelatoire.open-pitch-to-midi.vst3   # and .clap
 ```
 
-To build the package yourself on a Mac, bundle the plugin as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run
+`scripts/plugin_installers.py macos --crates pitch_to_midi --out target/installers` after
+`cargo xtask bundle-universal pitch_to_midi --release`, both from the repository's root. It writes the package
+to `target/installers/open-pitch-to-midi/`. See
 [ADR 0011](docs/adr/0011-macos-installer-with-pkgbuild.md). The script takes the bundle name from
 `bundler.toml` and the version from `Cargo.toml`.
 
@@ -145,9 +149,10 @@ hosts look by default. Installing needs root. Remove the plugin with the same pa
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates pitch_to_midi --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0012](docs/adr/0012-linux-packages.md).
 
 ## Tests

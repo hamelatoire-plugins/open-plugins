@@ -12,9 +12,8 @@ pub const BEATS_PER_BAR: f64 = 4.0;
 
 /// The straight factory pattern: open on the first and third eighths of each beat's pulse, a
 /// rhythm most trance gates start from.
-pub const STRAIGHT: [bool; STEPS] = [
-    true, false, true, false, true, false, true, false, true, false, true, false, true, false, true, false,
-];
+pub const STRAIGHT: [bool; STEPS] =
+    [true, false, true, false, true, false, true, false, true, false, true, false, true, false, true, false];
 
 /// Which pattern step the song is on, from the song position in beats. Positions before the
 /// bar line count from the bar's start, so a negative position still lands on a step.

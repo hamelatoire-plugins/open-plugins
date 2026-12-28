@@ -23,11 +23,7 @@ impl Preset {
 }
 
 pub const PRESETS: [Preset; 10] = [
-    Preset {
-        name: "Init",
-        description: "Every setting at its default: the whole sample, one shot, no filter",
-        change: |_| {},
-    },
+    Preset { name: "Init", description: "Every setting at its default: the whole sample, one shot, no filter", change: |_| {} },
     Preset {
         name: "Punchy Hit",
         description: "A drum hit that plays through, a little softer when played softly, with a short release",

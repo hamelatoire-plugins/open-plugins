@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Stereo Scope"
+summary = "A stereo scope and correlation meter (VST3 and CLAP)"
+description = "A goniometer and polar view of the stereo image, with correlation, balance, peak and width meters, and a monitor to listen to the input, left, right, mid or side."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Ster"
+au_identifier = "com.hamelatoire.stereo-scope"
+windows_app_id = "84654C08-FCCA-4CEE-BD02-96CB980CA77F"
+macos_package = "com.hamelatoire.open-stereo-scope"
+linux_package = "open-stereo-scope"

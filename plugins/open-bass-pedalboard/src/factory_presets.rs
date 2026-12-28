@@ -10,11 +10,11 @@
 //! kept in `user-preset` as `factory:<name>`: `:` isn't a character a file name can hold, so no
 //! user preset can have that name.
 
-use user_presets::{UserPreset, FORMAT};
 use nice_plug::prelude::ClapPlugin;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
+use user_presets::{UserPreset, FORMAT};
 
 /// The factory preset files, in menu order.
 const FILES: [&str; 13] = [
@@ -83,17 +83,34 @@ mod tests {
     use super::*;
     use crate::chain::{Layout, Pedal, KINDS};
     use crate::preset_menu::{apply_board, board_from_values, board_matches, KEPT};
-    use user_presets::sanitize;
     use crate::{BassPedalboardParams, OpenBassPedalboard};
     use nice_plug::prelude::*;
     use std::collections::BTreeSet;
+    use user_presets::sanitize;
 
     /// Parameters a factory preset may not hold: the removed modes, hidden since v0.6.0 (ADR 0063).
     /// Loading ignores them, so a preset that set one would silently get the new default.
     const RETIRED: &[&str] = &[
-        "comp_sustain", "comp_detect", "comp_release_mode", "oct_track", "filter_mode", "filter_range",
-        "filter_mix", "drive_tone", "eq_b50", "eq_b120", "eq_b400", "eq_b500", "eq_b800", "eq_b4k5", "eq_b10k",
-        "eq_low", "eq_mid", "eq_high", "phaser_character", "reverb_engine",
+        "comp_sustain",
+        "comp_detect",
+        "comp_release_mode",
+        "oct_track",
+        "filter_mode",
+        "filter_range",
+        "filter_mix",
+        "drive_tone",
+        "eq_b50",
+        "eq_b120",
+        "eq_b400",
+        "eq_b500",
+        "eq_b800",
+        "eq_b4k5",
+        "eq_b10k",
+        "eq_low",
+        "eq_mid",
+        "eq_high",
+        "phaser_character",
+        "reverb_engine",
     ];
 
     /// Sets a parameter the way a host does, without a host.

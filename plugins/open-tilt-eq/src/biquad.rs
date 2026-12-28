@@ -105,11 +105,7 @@ mod tests {
     #[test]
     fn zero_gain_is_exactly_unity() {
         // Unity means the numerator equals the denominator, so the feedback cancels the feed-forward.
-        for c in [
-            Coeffs::low_shelf(FS, 500.0, 0.0),
-            Coeffs::high_shelf(FS, 500.0, 0.0),
-            Coeffs::bell(FS, 80.0, 0.7, 0.0),
-        ] {
+        for c in [Coeffs::low_shelf(FS, 500.0, 0.0), Coeffs::high_shelf(FS, 500.0, 0.0), Coeffs::bell(FS, 80.0, 0.7, 0.0)] {
             assert_eq!(c.b0, 1.0);
             assert_eq!(c.b1, c.a1);
             assert_eq!(c.b2, c.a2);

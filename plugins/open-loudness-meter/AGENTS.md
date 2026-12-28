@@ -12,8 +12,14 @@ cargo run --release --bin loudness-standalone -- --input-device ""
 
 Check changes to the editor in a host or the standalone, since the tests only cover the measurement.
 
+The opt-in update notice is `crates/update-notice`, at the root (the root's ADR 0017).
+
+The window's colours and controls are `crates/look`, at the root, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+
+`packaging.toml` holds what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0013) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0014) from (root ADR 0015).
+
 ## Rules the code depends on
 
 - **Real-time safe `process`:** the meter runs on the audio thread, all the time (ADR 0004). Allocate every buffer in `Meter::new`.
 - **Standard readings:** the Tech 3341 and 3342 tests in `src/meter.rs` must keep passing (ADR 0003). Don't loosen their tolerances to make a change pass.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Scale` and `Units` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects. The AU's manufacturer and subtype codes in `au/CMakeLists.txt`, the installer's `AppId` and the macOS package identifiers (ADR 0013) are permanent too. The Linux package names (ADR 0014) are permanent as well, since the package manager upgrades and removes by them. The AAX build hashes the plugin's `VENDOR` and `CLAP_ID` into its Pro Tools IDs (ADR 0011), so those are permanent too.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Scale` and `Units` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects. In `packaging.toml` the AU's codes and identifiers (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0013) and the Linux package name (ADR 0014) are permanent too. The AAX build hashes the plugin's `VENDOR` and `CLAP_ID` into its Pro Tools IDs (ADR 0011), so those are permanent too.

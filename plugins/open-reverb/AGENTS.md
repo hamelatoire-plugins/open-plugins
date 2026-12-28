@@ -21,7 +21,9 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/presets.rs`: the factory presets (ADR 0016). Choices are stored by index, so reordering the modes means updating its constants.
 - `crates/presets`: user presets, shared by the family (ADR 0018). Its `user-preset` persisted field is the name of the last one loaded or saved.
 - `src/lib.rs`: parameters, the host tempo, what the editor reads and which hidden controls the simple view names (`hidden_changes`). `src/editor.rs`: the window, its simple and advanced views (ADR 0017) and the decay display.
-- `installer/`: the Windows wizard (`windows/`, ADR 0014), the macOS package (`macos/`, ADR 0017) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0019).
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0015), the Windows wizard (ADR 0014), the macOS package (ADR 0017) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0019) from (root ADR 0015).
 
 ## Rules the code depends on
 
@@ -31,5 +33,5 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Freeze is lossless and bounded:** frozen, the gains are exactly 1, the damping is open and the wander stops, so reads are whole-sample and exact; every state is held within `LIMIT` (`freeze_sustains_without_blowing_up`, `freeze_stays_bounded_with_loud_input_and_every_setting`, ADR 0007).
 - **The display matches the sound:** the early reflections, the gated taps, the damping and the decay are drawn from the same functions the engine uses (`early_taps`, `gated_taps`, `Voicing::damping`, `high_decay_s`). Change both together.
 - **No NaNs or denormals out:** non-finite input and settings are treated as silence or defaults, and every state is flushed (`no_nans_or_denormals_at_extreme_settings_or_sample_rates`).
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the mode `#[id]`s in `src/space.rs`, the note lengths' in `src/sync.rs`, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0015), the installer's `AppId` (ADR 0014) and the macOS package identifiers (ADR 0017) and the Linux package names (ADR 0019).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the mode `#[id]`s in `src/space.rs`, the note lengths' in `src/sync.rs`, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0015), the installer's `AppId` (ADR 0014), the macOS package identifier (ADR 0017) and the Linux package name (ADR 0019).
 - **Mode names are generic:** describe the sound, never a product or a brand (ADR 0004).

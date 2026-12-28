@@ -59,11 +59,7 @@ impl Default for DynamicEqParams {
             freq: FloatParam::new(
                 "Frequency",
                 defaults.freq,
-                FloatRange::Skewed {
-                    min: MIN_FREQ,
-                    max: MAX_FREQ,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: MIN_FREQ, max: MAX_FREQ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_unit(" Hz")
             .with_step_size(1.0),
@@ -74,10 +70,14 @@ impl Default for DynamicEqParams {
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1))
                 .with_step_size(0.1),
-            ratio: FloatParam::new("Ratio", defaults.ratio, FloatRange::Skewed { min: 1.0, max: 20.0, factor: FloatRange::skew_factor(-1.5) })
-                .with_value_to_string(formatters::v2s_compression_ratio(1))
-                .with_string_to_value(formatters::s2v_compression_ratio())
-                .with_step_size(0.1),
+            ratio: FloatParam::new(
+                "Ratio",
+                defaults.ratio,
+                FloatRange::Skewed { min: 1.0, max: 20.0, factor: FloatRange::skew_factor(-1.5) },
+            )
+            .with_value_to_string(formatters::v2s_compression_ratio(1))
+            .with_string_to_value(formatters::s2v_compression_ratio())
+            .with_step_size(0.1),
             range: FloatParam::new("Range", defaults.range_db, FloatRange::Linear { min: 0.0, max: 24.0 })
                 .with_unit(" dB")
                 .with_step_size(0.1),
@@ -174,12 +174,7 @@ impl Plugin for DynamicEqPlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(band) = self.band.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -206,12 +201,8 @@ impl ClapPlugin for DynamicEqPlugin {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A dynamic EQ band that cuts or boosts with its own level");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Equalizer,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Equalizer, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for DynamicEqPlugin {

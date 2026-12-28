@@ -5,6 +5,7 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 ## Read before you start
 
 - **Changing a plugin:** `plugins/<repo>/AGENTS.md`. Its rules add to these.
+- **Creating a plugin:** `docs/new-plugin.md`.
 - **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`, and one in the bundle's files is the bundle's, in `bundle/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
 - **Writing code, tests, an ADR or other docs:** `docs/coding-standards.md`.
 - **Picking what to do next, or finishing something on the plan:** `docs/roadmap.md`. Its opening line says how to record a finished item.
@@ -27,7 +28,7 @@ scripts/affected.py --base main                  # what CI would build for this 
 
 Each script's docstring and each workflow's opening comment say what it does and how to run it.
 
-- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, `au/` and `installer/` (ADR 0004).
+- `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, and a `packaging.toml` if it has packages (ADR 0004, ADR 0015).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
 - `bundle/`: the bundle's source, with its own `AGENTS.md` and `docs/adr/`. It's still built and released from `open-plugins-bundle`, so its workflows in `bundle/.github/` don't run here and a change has to be made in both places (ADR 0011).
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
@@ -35,20 +36,23 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
-- **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
-- **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
-- **A plugin's own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.
+- **Retiring a release home** after its plugin's first release from here: `scripts/retire_home.py <repo>`, a dry run unless it's given `--apply`, which only the owner decides (ADR 0007).
+- **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
+- **The identity registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, checked by `scripts/identities.py` (ADR 0010). For a new or never released plugin, `scripts/identities.py --record` updates it.
+- **Which release is each plugin's newest:** `updates.yml` with `scripts/update_files.py`, served as this repository's Pages (ADR 0020).
+- **Websites:** the hub serves them (ADR 0016). `pages.yml` starts its build, which runs `scripts/hub_site.py`, for the sites in `HUB_SITES` in `scripts/publish_site.py`. `scripts/patch_notes.py` makes a site's patch notes page from its releases (ADR 0021). After a release, the `update-website` skill brings a plugin's `site/` up to date.
+- **Packaging scripts:** `packaging/` builds every Audio Unit, installer and Linux package, for the plugins with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015).
 
 ## Rules
 
 - **The audio thread is real-time safe:** nothing in `process` allocates, locks, waits or does I/O.
 - **Saved identities never change,** in a move or after it: CLAP and VST3 IDs, AU codes, parameter, enum variant and persist IDs, preset keys, installer `AppId`s, package identifiers (ADR 0010). Renaming one breaks saved sessions and installs, so add new ones beside the old ones.
-- **User presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
+- **Presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins; a plugin's own `src/presets.rs` holds only its factory presets and its `KEPT` list. User presets are in the crate too: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
 - **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). Once a plugin is released from here, only this repository releases it (ADR 0013).
 - **Release homes stay live:** installed plugins check them for updates. They are never deleted, and archived only at roadmap stage 6 (ADR 0013).
-- **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate (ADR 0008). Leave labels to the user unless they name one.
+- **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate, except those never released (ADR 0008). Leave labels to the user unless they name one.
 - **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/` (ADR 0011).
 - **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).
 - **GPL-3.0-or-later**, and only GPL-compatible dependencies (ADR 0002).
@@ -59,6 +63,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Every `gh pr merge` sets the author:** `--author-email "$(git config user.email)"`. GitHub otherwise authors the merge with the account's commit email, which put a work address in public commits.
 - **Commit with the owner's address in `git config user.email`,** not the GitHub noreply address. This replaces the noreply rule in the plugins' own files. The repository is public: any other personal address, local paths and credentials stay out of commits.
 - **Stage files by exact path.**
+- **Keep the [project board](https://github.com/orgs/hamelatoire-plugins/projects/1) in step with `docs/roadmap.md`,** which is the source: one card per open item. Add a card when you add an item, and change it when the item changes. Set its status as the work moves: `In progress` when you start, `In review` when the pull request opens, `Done` when it merges. Use `gh project item-list`, `item-create` and `item-edit` (project 1, owner `hamelatoire-plugins`). If you can't reach the board, say so in the pull request.
 - **Show visible changes with screenshots** in the description, or say there's nothing visible.
-- **`Build windows` passes on a pull request without building Windows** (ADR 0012). For a change that could break it, run `build.yml` by hand on the branch; that builds every plugin.
+- **`Build windows` and `Build macos-universal` pass on a pull request without building** (ADR 0009). macOS is built if the pull request changes the Audio Unit, macOS packaging or build files, or has the `build:all` label. For any other change that could break either, run `build.yml` by hand on the branch; that builds every plugin.
 - **The "Protect main" ruleset requires `Build windows`, `Build linux` and `Build macos-universal` by name.** Renaming one of those jobs means updating the ruleset.

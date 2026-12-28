@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Bass Pedalboard"
+summary = "A bass pedalboard: nineteen bass-voiced effects in any order (VST3 and CLAP)"
+description = "Any seven of nineteen bass-voiced effects, from compressor, drive and synth to a NAM amp and a cabinet IR, in any order, with two parallel paths, presets and auto gain."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Bpdl"
+au_identifier = "com.hamelatoire.bass-pedalboard"
+auv3_subtype = "Bpd3"
+auv3_identifier = "com.hamelatoire.bass-pedalboard-auv3"
+windows_app_id = "259F39B7-13A9-4069-A48B-9301DF201E7A"
+macos_package = "com.hamelatoire.open-bass-pedalboard"
+linux_package = "open-bass-pedalboard"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "yes"

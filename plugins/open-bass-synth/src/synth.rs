@@ -202,27 +202,137 @@ struct Voice {
 
 const VOICES: [Voice; SYNTH_VOICES] = [
     // Saw: a classic filtered saw that opens as you dig in.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 3.0, resonance: 1.5, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 3.0,
+        resonance: 1.5,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Square: hollow and round.
-    Voice { wave: Wave::Square, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 2.5, resonance: 1.2, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Square,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 2.5,
+        resonance: 1.2,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Sub pulse: a narrow pulse an octave down, for weight.
-    Voice { wave: Wave::Pulse, octave_down: 1, detune_cents: 0.0, sub: 0.0, env_octaves: 2.0, resonance: 1.0, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Pulse,
+        octave_down: 1,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 2.0,
+        resonance: 1.0,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Twin saw: two saws a little apart, wide and thick.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 12.0, sub: 0.0, env_octaves: 2.5, resonance: 1.2, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 12.0,
+        sub: 0.0,
+        env_octaves: 2.5,
+        resonance: 1.2,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Octave stack: a saw with a square sub.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.8, env_octaves: 2.5, resonance: 1.4, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.8,
+        env_octaves: 2.5,
+        resonance: 1.4,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Squelch: a big resonant sweep.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 4.5, resonance: 7.0, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 4.5,
+        resonance: 7.0,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Wobble: the cutoff swings on an LFO.
-    Voice { wave: Wave::Square, octave_down: 0, detune_cents: 0.0, sub: 0.5, env_octaves: 0.0, resonance: 4.0, lfo: true, glide: false, raw: false },
+    Voice {
+        wave: Wave::Square,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.5,
+        env_octaves: 0.0,
+        resonance: 4.0,
+        lfo: true,
+        glide: false,
+        raw: false,
+    },
     // Chip: a raw square, no filter.
-    Voice { wave: Wave::Square, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: 0.0, resonance: 0.7, lfo: false, glide: false, raw: true },
+    Voice {
+        wave: Wave::Square,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 0.0,
+        resonance: 0.7,
+        lfo: false,
+        glide: false,
+        raw: true,
+    },
     // Sweep down: the filter closes as you play harder.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.0, env_octaves: -3.0, resonance: 3.0, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: -3.0,
+        resonance: 3.0,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
     // Glide: a saw that slides between notes.
-    Voice { wave: Wave::Saw, octave_down: 0, detune_cents: 0.0, sub: 0.3, env_octaves: 2.0, resonance: 1.5, lfo: false, glide: true, raw: false },
+    Voice {
+        wave: Wave::Saw,
+        octave_down: 0,
+        detune_cents: 0.0,
+        sub: 0.3,
+        env_octaves: 2.0,
+        resonance: 1.5,
+        lfo: false,
+        glide: true,
+        raw: false,
+    },
     // Ghost: a soft sine an octave down.
-    Voice { wave: Wave::Sine, octave_down: 1, detune_cents: 0.0, sub: 0.0, env_octaves: 1.0, resonance: 0.8, lfo: false, glide: false, raw: false },
+    Voice {
+        wave: Wave::Sine,
+        octave_down: 1,
+        detune_cents: 0.0,
+        sub: 0.0,
+        env_octaves: 1.0,
+        resonance: 0.8,
+        lfo: false,
+        glide: false,
+        raw: false,
+    },
 ];
 
 /// A polyBLEP correction for a step at phase 0, so the saw and square don't alias much.
@@ -325,7 +435,7 @@ impl Mpm {
         self.dec_sum = 0.0;
         self.dec_count = 0;
         self.decimated += 1;
-        if self.decimated % self.every == 0 {
+        if self.decimated.is_multiple_of(self.every) {
             // Six periods of the zero-crossing pitch, 512 to 1024 samples. It must hold the lag of a
             // 25 Hz fundamental, so it can't shrink with a pitch that is an octave high.
             let window = ((6.0 * self.fs / zc_hz).round() as usize).clamp(MPM_MIN_WINDOW, MPM_RING);
@@ -373,7 +483,7 @@ fn mpm_pick(buf: &[f32], fs: f32, prefix: &mut [f32], nsdf: &mut [f32], peaks: &
         }
         let mut best: Option<(usize, f32)> = None;
         while t < n && nsdf[t] > 0.0 {
-            if best.map_or(true, |(_, v)| nsdf[t] > v) {
+            if best.is_none_or(|(_, v)| nsdf[t] > v) {
                 best = Some((t, nsdf[t]));
             }
             t += 1;

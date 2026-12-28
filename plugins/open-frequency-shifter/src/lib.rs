@@ -44,11 +44,7 @@ impl Default for FrequencyShifterParams {
             crossover: FloatParam::new(
                 "Lows below",
                 150.0,
-                FloatRange::Skewed {
-                    min: MIN_CROSSOVER_HZ,
-                    max: MAX_CROSSOVER_HZ,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: MIN_CROSSOVER_HZ, max: MAX_CROSSOVER_HZ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_unit(" Hz")
             .with_value_to_string(formatters::v2s_f32_rounded(1)),
@@ -139,12 +135,7 @@ impl Plugin for FrequencyShifter {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };

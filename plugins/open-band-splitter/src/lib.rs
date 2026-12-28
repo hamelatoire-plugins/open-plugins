@@ -1,7 +1,7 @@
 //! Open Band Splitter: a crossover that splits the signal into three bands, each with its own
 //! gain, solo and mute, and sums them back together (ADR 0001).
 //!
-//! The split is `crossover.rs`, copied from Open Multiband Compressor (ADR 0003 there). Zero
+//! The split is the shared crate `crossover` (`crates/crossover`). Zero
 //! latency. No allocation on the audio thread.
 
 use nice_plug::prelude::*;
@@ -108,13 +108,7 @@ const fn layout(channels: u32) -> AudioIOLayout {
     AudioIOLayout {
         main_input_channels: NonZeroU32::new(channels),
         main_output_channels: NonZeroU32::new(channels),
-        names: PortNames {
-            layout: None,
-            main_input: Some("Input"),
-            main_output: Some("Output"),
-            aux_inputs: &[],
-            aux_outputs: &[],
-        },
+        names: PortNames { layout: None, main_input: Some("Input"), main_output: Some("Output"), aux_inputs: &[], aux_outputs: &[] },
         ..AudioIOLayout::const_default()
     }
 }
@@ -161,12 +155,7 @@ impl Plugin for OpenBandSplitter {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut crossover) = self.crossover.take() else {
             return ProcessStatus::Normal;
         };
@@ -228,7 +217,7 @@ mod tests {
     #[test]
     fn unity_gains_sum_back_to_an_allpass_with_flat_magnitude() {
         // With every band at unity, the three bands sum to the input's allpass: the magnitude
-        // stays flat (crossover.rs), so a steady sine keeps its level.
+        // stays flat (`crates/crossover`), so a steady sine keeps its level.
         let mut crossover: Crossover<1> = Crossover::new(48_000.0, [150.0, 1_500.0]);
         let mut peak = 0.0f32;
         for n in 0..48_000 {

@@ -1,10 +1,16 @@
 name: Build
+# Empty, so GitHub's own title, on every run but one that makes installers to try.
+run-name: ${{ inputs.plugins && format('Unreleased installers of {0}', inputs.plugins) || '' }}
 
 # Builds and tests the plugins and shared crates a change affects (ADR 0009), builds the packaged
-# plugins' Audio Units, installers and Linux packages with each plugin's own scripts (ADR 0012),
+# plugins' Audio Units, installers and Linux packages with the scripts in packaging/ (ADR 0015),
 # packages each plugin's release, and releases plugins to their own repositories (ADR 0007,
 # ADR 0008). The release job still refuses a plugin whose last release had a kind of asset this one
 # lacks (scripts/check_assets.py).
+#
+# A manual run that names plugins makes their installers and Linux packages to try, from any branch,
+# and releases nothing (ADR 0009). They are the run's unreleased-installers-* downloads:
+#   gh workflow run build.yml --ref <branch> -f plugins="open-limiter" [-f macos=true]
 
 on:
   push:
@@ -14,6 +20,14 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      plugins:
+        description: Make unreleased installers of these plugins, such as "open-limiter open-gate". Empty builds everything.
+        type: string
+      macos:
+        description: With plugins named, build macOS too. It can wait hours for a Mac.
+        type: boolean
+        default: false
   # Every plugin, every week, so one nothing has touched still builds on the current toolchain.
   schedule:
     - cron: '0 4 * * 1'
@@ -26,9 +40,10 @@ defaults:
 # older one, and the release its label asked for is lost (ADR 0008). GitHub refuses `queue: max` with
 # `cancel-in-progress: true`, and doesn't say whether an expression counts, so nothing here has both.
 # A pull request's runs each get a group of their own here, and its jobs have one per job instead,
-# where a newer run's job cancels the older run's. On other runs those groups are unique.
+# where a newer run's job cancels the older run's. On other runs those groups are unique. A manual run
+# that names plugins releases nothing, so it doesn't wait in main's queue either.
 concurrency:
-  group: build-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  group: build-${{ (github.event_name == 'pull_request' || inputs.plugins) && github.run_id || github.ref }}
   queue: max
 
 jobs:
@@ -49,6 +64,8 @@ jobs:
       packaged: ${{ steps.packaged.outputs.packaged }}
       test_args: ${{ steps.affected.outputs.test_args }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
+      mac: ${{ steps.runners.outputs.mac }}
+      mac_runner: ${{ steps.runners.outputs.mac_runner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,13 +77,15 @@ jobs:
         run: python3 -m unittest discover -s scripts
 
       # Which plugins this releases (ADR 0008): a pushed <repo>/vX.Y.Z tag, or a push to main from
-      # a pull request with a release label. Anything else releases nothing.
+      # a pull request with a release label. Anything else releases nothing, and nor does a manual run
+      # that names plugins, even on a tag.
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
+          NAMED: ${{ inputs.plugins }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/* && -z "$NAMED" ]]; then
             scripts/release_plan.py --tag "${GITHUB_REF#refs/tags/}" --github-output
           elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
             scripts/release_plan.py --base "$BEFORE" --repository "$GITHUB_REPOSITORY" --github-output
@@ -77,14 +96,18 @@ jobs:
 
       # A pull request compares with its base (the checkout is the pull request merged into it, so
       # HEAD^1 is the base), a push with the commit before it. The weekly run, a manual run, the
-      # build:all label and a push with no commit before it build everything.
+      # build:all label and a push with no commit before it build everything. A manual run that names
+      # plugins builds those.
       - id: affected
         env:
           BEFORE: ${{ github.event.before }}
           BUILD_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'build:all') }}
           RELEASES: ${{ steps.plan.outputs.releases }}
+          NAMED: ${{ inputs.plugins }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [[ -n "$NAMED" ]]; then
+            scripts/affected.py --plugins "$NAMED" --github-output
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             # A tag builds the plugin it releases, and nothing else.
             crates=$(python3 -c 'import json, os; print(" ".join("-p " + r["crate"] for r in json.loads(os.environ["RELEASES"])))')
             { echo "any=true"; echo "plugins=$crates"; echo "test_args=$crates"; } >> "$GITHUB_OUTPUT"
@@ -97,7 +120,7 @@ jobs:
             scripts/affected.py --all --github-output
           fi
 
-      # The plugins whose Audio Units, installers and Linux packages are built (ADR 0012): on a push
+      # The plugins whose Audio Units, installers and Linux packages are built (ADR 0015): on a push
       # or a tag the released ones, otherwise the affected ones, so a pull request tries the
       # scripts a release will run.
       - id: packaged
@@ -113,15 +136,31 @@ jobs:
           echo "packaged=$packaged" >> "$GITHUB_OUTPUT"
           echo "Packaged: ${packaged:-nothing}"
 
-      # Where the Windows build runs. A pull request doesn't build Windows: its check passes on
-      # ubuntu-latest.
+      # Where the Windows and macOS builds run. A pull request doesn't build Windows, and builds
+      # macOS only if it changes what a Mac checks (affected.py) or has the build:all label
+      # (ADR 0009). A manual run that names plugins builds macOS only if asked. Otherwise their
+      # checks pass on ubuntu-latest.
       - id: runners
+        env:
+          NEEDS_MAC: ${{ steps.affected.outputs.mac }}
+          NAMED: ${{ inputs.plugins }}
+          MACOS: ${{ inputs.macos }}
         run: |
           windows='"windows-latest"'
+          mac=true
+          mac_runner='"macos-26"'
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             windows='"ubuntu-latest"'
+            if [[ "$NEEDS_MAC" != true ]]; then
+              mac=false
+              mac_runner='"ubuntu-latest"'
+            fi
+          elif [[ -n "$NAMED" && "$MACOS" != true ]]; then
+            mac=false
+            mac_runner='"ubuntu-latest"'
           fi
-          echo "windows_runner=$windows" >> "$GITHUB_OUTPUT"
+          { echo "windows_runner=$windows"; echo "mac=$mac"; echo "mac_runner=$mac_runner"; } >> "$GITHUB_OUTPUT"
+          echo "Windows on $windows, macOS on $mac_runner"
 
   # One job per platform builds every affected plugin in one cargo invocation, so the shared
   # dependencies compile once per job (ADR 0009). With nothing affected, every step is skipped and
@@ -140,9 +179,9 @@ jobs:
     concurrency:
       group: build-job-${{ matrix.name }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
-    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && '"macos-26"' || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
+    runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.mac_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && '"ubuntu-22.04-arm"' || '"ubuntu-22.04"') }}
     env:
-      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') }}
+      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
@@ -221,8 +260,7 @@ jobs:
         if: env.RUN == 'true' && env.PACKAGED != '' && runner.os == 'Windows'
         run: command -v iscc >/dev/null || choco install innosetup -y --no-progress
 
-      # Each packaged plugin's own au/ and installer/ scripts (ADR 0012), with the checks its own
-      # workflow ran: auval on the Audio Units and the macOS packages' payloads. The Audio Units
+      # The scripts in packaging/ (ADR 0015), with their checks: auval on the Audio Units and the macOS packages' payloads. The Audio Units
       # go back into the bundled folder, so they're in the macOS zip. Each plugin's Audio Unit is
       # built from scratch: clap-wrapper's build loses the AU's Info.plist entry in a reused folder.
       - name: Build the Audio Units and installers
@@ -247,6 +285,14 @@ jobs:
           "$py" scripts/plugin_installers.py app --crates "$PACKAGED" --releases "$RELEASES" \
             --bundled "$CARGO_TARGET_DIR/bundled" --out "$RUNNER_TEMP/installers"
 
+      # Their file names say version 0.1.0, which can also be a release's (ADR 0009).
+      - name: Mark the installers as unreleased
+        if: env.RUN == 'true' && inputs.plugins
+        run: |
+          [[ -d "$RUNNER_TEMP/installers" ]] || exit 0
+          cd "$RUNNER_TEMP/installers"
+          for file in */*; do mv "$file" "${file%%/*}/unreleased-${GITHUB_SHA:0:7}-${file#*/}"; done
+
       - uses: actions/upload-artifact@v7
         if: env.RUN == 'true' && env.PLUGINS != ''
         with:
@@ -258,16 +304,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: env.RUN == 'true' && env.PACKAGED != ''
         with:
-          name: open-installers-${{ matrix.name }}
+          name: ${{ inputs.plugins && 'unreleased' || 'open' }}-installers-${{ matrix.name }}
           path: ${{ runner.temp }}/installers/
           if-no-files-found: ignore
           retention-days: 7
 
-  # The packaged plugins' Linux packages, one job per format and architecture, each with the
-  # plugin's own installer/linux/build.sh (ADR 0012). Each package is installed, checked and
-  # removed, as in the plugins' own workflows. Docker Hub has no ARM64 Arch image, so the ARM64
-  # Arch package is built in the x86_64 container and not installed. A plugin whose script builds
-  # only x86_64 packages gets no ARM64 ones, as before.
+  # The packaged plugins' Linux packages, one job per format and architecture, each with
+  # packaging/linux/build.sh (ADR 0015). Each package is installed, checked and removed. Docker Hub has no ARM64 Arch image, so the ARM64
+  # Arch package is built in the x86_64 container and not installed.
   linux-packages:
     name: Linux package (${{ matrix.format }}, ${{ matrix.arch }})
     concurrency:
@@ -318,9 +362,16 @@ jobs:
           python3 scripts/plugin_installers.py linux --format ${{ matrix.format }} --arch ${{ matrix.arch }} --check \
             --crates "$PACKAGED" --releases "$RELEASES" --bundled "$RUNNER_TEMP/bundled" --out "$RUNNER_TEMP/installers"
 
+      - name: Mark the installers as unreleased
+        if: inputs.plugins
+        run: |
+          [[ -d "$RUNNER_TEMP/installers" ]] || exit 0
+          cd "$RUNNER_TEMP/installers"
+          for file in */*; do mv "$file" "${file%%/*}/unreleased-${GITHUB_SHA:0:7}-${file#*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-installers-linux-${{ matrix.format }}-${{ matrix.arch }}
+          name: ${{ inputs.plugins && 'unreleased' || 'open' }}-installers-linux-${{ matrix.format }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/installers/
           if-no-files-found: ignore
           retention-days: 7
@@ -390,7 +441,16 @@ jobs:
             [[ "$crate" == -p ]] && continue
             name=$("$py" scripts/plugin_root.py "$crate" --describe | "$py" -c 'import json, sys; print(json.load(sys.stdin)["name"])')
             echo "::group::$name"
-            "$validator" validate "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
+            skip=()
+            if [[ "$name" == OpenCorrelationMeter ]]; then
+              # The validator divides by the number of parameters in this test, and this plugin has
+              # none. Any other result still counts.
+              if conversions=$("$validator" validate --include '^param-conversions$' "target/bundled/$name.clap" 2>&1) ||
+                [[ "$conversions" == *"attempt to divide by zero. This is a bug in the validator"* ]]; then
+                skip=(--exclude '^param-conversions$')
+              fi
+            fi
+            "$validator" validate ${skip[@]+"${skip[@]}"} "target/bundled/$name.clap" || failed+=("$name (clap-validator)")
             if [[ -n "$pluginval" ]]; then
               "$pluginval" --strictness-level 5 "target/bundled/$name.vst3" || failed+=("$name (pluginval)")
             fi
@@ -410,6 +470,7 @@ jobs:
 
   # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
   # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
+  # Installers to try get no release files, so a manual run that names plugins skips this.
   package:
     name: Package
     concurrency:
@@ -418,7 +479,7 @@ jobs:
     needs: [affected, build, linux-packages]
     # The Linux packages are skipped when nothing is packaged, which mustn't skip this.
     if: >-
-      always() && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
+      always() && !inputs.plugins && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.linux-packages.result)
     runs-on: ubuntu-22.04
     steps:
@@ -519,3 +580,18 @@ jobs:
           REPO: ${{ matrix.repo }}
           VERSION: ${{ matrix.version }}
         run: scripts/publish_release.py tag --repo "$REPO" --version "$VERSION"
+
+  # The files that say which release is the newest (ADR 0020). updates.yml makes them from the
+  # releases that are up, so it runs even if one plugin's release failed. A release made with a
+  # workflow's token starts no workflow, but this does.
+  updates:
+    name: Start the update files
+    needs: [affected, release]
+    if: ${{ !cancelled() && needs.affected.outputs.release == 'true' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run updates.yml -R "$GITHUB_REPOSITORY" --ref main

@@ -6,8 +6,8 @@
 //! cuts its audio into blocks (ADR 0013).
 
 use crate::cabinet::{Cabinet, Mic, Speaker};
-use convolution::engine::MAX_CHANNELS;
 use crate::filters::{Biquad, Coefficients};
+use convolution::engine::MAX_CHANNELS;
 
 /// How often the cutoffs and the cabinet choice are taken, in frames.
 pub const FILTER_UPDATE: usize = 16;
@@ -39,7 +39,7 @@ impl Tone {
     /// Whether this frame takes new settings. Call once per frame, before [`set`](Self::set).
     #[inline]
     pub fn update_due(&mut self) -> bool {
-        let due = self.clock % FILTER_UPDATE == 0;
+        let due = self.clock.is_multiple_of(FILTER_UPDATE);
         self.clock = self.clock.wrapping_add(1);
         due
     }

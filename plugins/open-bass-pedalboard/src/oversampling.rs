@@ -6,7 +6,7 @@
 //! `y = (A0(even) + z^-1 A1(odd)) / 2`. Its round trip is `OVERSAMPLE_LATENCY` host samples. The
 //! coefficients are the 2+2 search from the research (stopband -59.6 dB, passband ripple 0).
 
-use crate::analogue::Adaa;
+use pedal_blocks::Adaa;
 
 /// The delay the oversampler adds, round trip, in host samples. The board reports it while a
 /// clipper is on, and the dry path is delayed by the same amount.
@@ -155,7 +155,6 @@ mod tests {
 
     /// The analysis length: at 48 kHz a bin is 2.93 Hz, so bin 511 is about 1497 Hz.
     const N: usize = 16_384;
-    const FS: f64 = 48_000.0;
 
     /// The response at `f` (cycles per 2x sample) of one branch: `P(w) = prod (a + w) / (1 + a w)`,
     /// with `w = e^{-j 4 pi f}`, the host-rate delay.
@@ -179,10 +178,7 @@ mod tests {
     #[test]
     fn the_half_band_has_a_stopband_and_a_flat_passband() {
         let stop = (0..=200).map(|i| 0.3 + 0.2 * f64::from(i) / 200.0).map(|f| half_band(f).norm()).fold(0.0, f64::max);
-        let ripple = (0..=100)
-            .map(|i| 0.2 * f64::from(i) / 100.0)
-            .map(|f| (20.0 * half_band(f).norm().log10()).abs())
-            .fold(0.0, f64::max);
+        let ripple = (0..=100).map(|i| 0.2 * f64::from(i) / 100.0).map(|f| (20.0 * half_band(f).norm().log10()).abs()).fold(0.0, f64::max);
         assert!(20.0 * stop.log10() < -55.0, "stopband {} dB", 20.0 * stop.log10());
         assert!(ripple < 0.05, "passband ripple {ripple} dB");
     }
@@ -232,9 +228,7 @@ mod tests {
     /// A tone of amplitude `amp` on `bin`, run through a clipper three ways, and the last `N`
     /// samples analysed: naive, first-order ADAA, and 2x oversampled with ADAA.
     fn clipper_aliasing(curve: fn(f32) -> f32, anti: fn(f32) -> f32, amp: f32, bin: usize) -> [f64; 3] {
-        let x: Vec<f32> = (0..2 * N)
-            .map(|i| amp * (2.0 * std::f64::consts::PI * bin as f64 * i as f64 / N as f64).sin() as f32)
-            .collect();
+        let x: Vec<f32> = (0..2 * N).map(|i| amp * (2.0 * std::f64::consts::PI * bin as f64 * i as f64 / N as f64).sin() as f32).collect();
         let naive: Vec<f32> = x.iter().map(|&v| curve(v)).collect();
         let mut adaa = Adaa::default();
         let with_adaa: Vec<f32> = x.iter().map(|&v| adaa.process(v, curve, anti)).collect();

@@ -1,10 +1,10 @@
 //! Loads the chosen model and cabinet IR, builds their engines and posts them to the audio
 //! thread. Runs on the background thread, or on the host's thread in `activate()` (ADR 0006).
 
-use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
-use convolution::ir::{self, Ir};
-use nam::{Metadata, NamFile};
 use crate::NamPlayerParams;
+use convolution::ir::{self, Ir};
+use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
+use nam::{Metadata, NamFile};
 use nice_plug::prelude::AtomicF32;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};

@@ -1,25 +1,25 @@
 ---
-status: accepted
+status: accepted (built)
 ---
 
 # Linux installers are .deb, .rpm and Arch packages that install system-wide
 
-Linux users got zipped bundles and had to copy them into `~/.vst3` and `~/.clap` by hand. CI now also builds one package per distribution family from the same bundles: `open-pitch-shifter-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-pitch-shifter-<version>-linux-x86_64.rpm` for Fedora, and `open-pitch-shifter-<version>-linux-x86_64.pkg.tar.zst` for Arch. They join the zips and the Windows and macOS installers on each release. The packages are built by `installer/linux/build.sh`.
+From a zip, Linux users have to copy the bundles into `~/.vst3` and `~/.clap` by hand. So CI also builds one package per distribution family from the same bundles: `open-formant-shifter-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-formant-shifter-<version>-linux-x86_64.rpm` for Fedora, and `open-formant-shifter-<version>-linux-x86_64.pkg.tar.zst` for Arch. A release carries them next to the zips and the Windows installer. The packages are built by the family's `packaging/linux/build.sh`, in the repository's root.
 
 ## Where the files go
 
 The packages install to the system-wide folders that hosts scan by default:
 
-- `/usr/lib/vst3/PitchShifter.vst3`
-- `/usr/lib/clap/PitchShifter.clap`
-- `/usr/share/licenses/open-pitch-shifter/COPYING`
+- `/usr/lib/vst3/FormantShifter.vst3`
+- `/usr/lib/clap/FormantShifter.clap`
+- `/usr/share/licenses/open-formant-shifter/COPYING`
 
-Installing a package needs root, as every package manager does. A per-user install (`~/.vst3`, `~/.clap`) can't come from a package, so the README keeps the manual copy for people without root.
+Installing a package needs root, as every package manager does. A per-user install (`~/.vst3`, `~/.clap`) can't come from a package, so people without root copy the bundles from the zip.
 
 ## The packages
 
 - One payload, staged once by `build.sh` in `target/linux/root` from `target/bundled`, then wrapped three ways. The packages hold no code of their own.
-- **Package names are `open-pitch-shifter` in every format.** Like the macOS identifiers ([ADR 0012](0012-macos-installer-with-pkgbuild.md)), never change them once published: the package manager uses them to upgrade and remove the plugin.
+- **Package names are `open-formant-shifter` in every format.** Like the Windows installer's `AppId` ([ADR 0009](0009-windows-installer-with-inno-setup.md)), never change them once published: the package manager uses them to upgrade and remove the plugin.
 - The version comes from `Cargo.toml`, or from `--version` as CI passes it. It must be `x.y.z`, so it is valid in all three formats. Debian and RPM use `Release 1`, and Arch `pkgrel=1`.
 - Runtime dependencies are the libraries the editor links against. They are listed by hand, once per format:
 
@@ -35,19 +35,19 @@ Installing a package needs root, as every package manager does. A per-user insta
 
 ## Building and testing
 
-- **Debian** is built with `dpkg-deb` on `ubuntu-22.04`, the runner that builds the Linux bundles, so the library requirements stay low.
+- **Debian** is built with `dpkg-deb` inside an `ubuntu:22.04` container, the same release as the runner that builds the Linux bundles, so the library requirements stay low.
 - **Fedora** is built with `rpmbuild` inside a `fedora` container.
 - **Arch** is built with `makepkg` inside an `archlinux` container, as a normal user, since `makepkg` refuses to run as root.
 - Each packaging job installs its package on the same runner or container, checks that the bundles are in `/usr/lib/vst3` and `/usr/lib/clap`, then removes the package and checks they are gone.
-- The packaging jobs are not required checks. They gate the release, as the macOS installer does, because the Release job waits for every build job.
+- The packaging jobs are not required checks. The Release job waits for them, so a failed package blocks the release.
 
 ## ARM64
 
-The packages are also built for ARM64 Linux, following the family rule in open-plugins-bundle's ADR 0012. `installer/linux/build.sh` takes `--arch x86_64|aarch64`, and by default reads the architecture from the `.clap`'s ELF header. The ARM64 files are `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`, built from the `linux-arm64` bundles by the `packages-*-arm64` jobs. The package names don't change. The `.deb` and `.rpm` are built and installed on GitHub's ARM runner. The Arch package is built for `aarch64` in the x86_64 `archlinux` container, since Docker Hub has no ARM64 image, and isn't installed there.
+The packages are also built for ARM64 Linux. The script is given the architecture, and checks it against the `.clap`'s ELF header. The ARM64 files are `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`, built from the `linux-arm64` bundles. The package names don't change. The `.deb` and `.rpm` are built and installed on GitHub's ARM runner. The Arch package is built in the x86_64 `archlinux` container, since Docker Hub has no ARM64 image, and isn't installed there.
 
 ## Considered Options
 
-- **Per-user installs to `~/.vst3` and `~/.clap`:** no root, but a package can't do it for every user, and a tarball plus script would be a second installer to maintain. Left as a manual step in the README.
+- **Per-user installs to `~/.vst3` and `~/.clap`:** no root, but a package can't do it for every user, and a tarball plus script would be a second installer to maintain. Left as a manual copy.
 - **`/usr/local/lib`:** the convention for software installed by hand rather than by a distribution's package manager, so packages don't use it.
 - **One AppImage or tarball for all distributions:** works everywhere, but the hosts can't see it without setup, and it doesn't upgrade or uninstall through the package manager.
 - **Dependencies found with `dpkg-shlibdeps` or `rpm`'s automatic detection:** more exact, but it adds a dependency on the packaging tools. The hand-written list is short and changes rarely.

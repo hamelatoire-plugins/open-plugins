@@ -58,14 +58,11 @@ impl Default for FuzzParams {
             tone: percent("Tone", 0.5),
             blend: percent("Blend", 0.5),
             bias: percent("Bias", 1.0),
-            level: FloatParam::new(
-                "Level",
-                0.0,
-                FloatRange::Linear { min: -24.0, max: 12.0 },
-            )
-            .with_step_size(0.1)
-            .with_smoother(SmoothingStyle::Linear(20.0))
-            .with_unit(" dB"),
+            level: FloatParam::new("Level", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
+                .with_step_size(0.1)
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 }
@@ -85,10 +82,7 @@ impl FuzzParams {
 
 impl Default for FuzzPlugin {
     fn default() -> Self {
-        Self {
-            params: Arc::new(FuzzParams::default()),
-            fuzz: None,
-        }
+        Self { params: Arc::new(FuzzParams::default()), fuzz: None }
     }
 }
 
@@ -142,12 +136,7 @@ impl Plugin for FuzzPlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(fuzz) = self.fuzz.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -179,27 +168,20 @@ impl ClapPlugin for FuzzPlugin {
         Some("A bass fuzz with a bias that sags with the note, anti-aliased clipping and a clean low end");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-        ClapFeature::Distortion,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono, ClapFeature::Distortion];
 }
 
 impl Vst3Plugin for FuzzPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireFzz__";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(FuzzPlugin);
 nice_export_vst3!(FuzzPlugin);
 
 #[cfg(test)]
-conformance::conforms!(FuzzPlugin, except: [
-    (Rule::ParameterText, "-0.0 dB reads back as 0.0 dB"),
-]);
+conformance::conforms!(FuzzPlugin);
 
 #[cfg(test)]
 mod tests {
@@ -225,7 +207,8 @@ mod tests {
         let mut host = Host(Cell::new(None));
         let mut plugin = FuzzPlugin::default();
         assert!(!plugin.params.on.value());
-        let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+        let config =
+            BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
         assert!(plugin.activate(&FuzzPlugin::AUDIO_IO_LAYOUTS[0], &config, &mut host));
         assert_eq!(host.0.get(), Some(OVERSAMPLE_LATENCY as u32));
     }

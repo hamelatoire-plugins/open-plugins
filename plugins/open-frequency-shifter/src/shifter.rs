@@ -109,12 +109,7 @@ pub struct Shifter {
 
 impl Shifter {
     pub fn new(sample_rate: f32) -> Self {
-        let mut s = Self {
-            sample_rate: sample_rate as f64,
-            crossover_hz: 0.0,
-            channels: [Channel::default(); 2],
-            phase: 0.0,
-        };
+        let mut s = Self { sample_rate: sample_rate as f64, crossover_hz: 0.0, channels: [Channel::default(); 2], phase: 0.0 };
         s.set_crossover(150.0);
         s
     }
@@ -318,4 +313,3 @@ mod tests {
         });
     }
 }
-

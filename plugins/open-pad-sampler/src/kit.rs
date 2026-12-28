@@ -2,9 +2,9 @@
 //! plugin's state (ADR 0004) and as a kit folder (ADR 0007).
 
 use crate::pad::{PadSettings, PadValues, BANKS, BANK_PADS, PADS};
-use crate::sample::Sample;
 use base64::Engine as _;
 use nice_plug::params::persist::PersistentField;
+use samples::{Sample, Slots, Table};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -41,12 +41,7 @@ pub struct LevelsValues {
 
 impl Default for LevelsValues {
     fn default() -> Self {
-        Self {
-            enabled: false,
-            source: 0,
-            mode: LevelsMode::Velocity,
-            bank: 0,
-        }
+        Self { enabled: false, source: 0, mode: LevelsMode::Velocity, bank: 0 }
     }
 }
 
@@ -102,12 +97,8 @@ pub struct SavedSample {
 /// The kit, shared by the editor, the audio thread and the host's state calls.
 pub struct Kit {
     pub pads: [PadSettings; PADS],
-    samples: Mutex<[Option<Arc<Sample>>; PADS]>,
-    /// Bumped whenever a sample changes, so the audio thread knows to copy the table.
-    generation: AtomicU32,
-    /// Samples taken off pads, kept until no voice and no copy of the table uses them, so the
-    /// audio thread never frees one.
-    retired: Mutex<Vec<Arc<Sample>>>,
+    /// Each pad's sample (ADR 0005).
+    samples: Table<PADS>,
     levels: Levels,
     /// Problems with the last restore or kit load, for the editor.
     pub warnings: Mutex<Vec<String>>,
@@ -117,9 +108,7 @@ impl Default for Kit {
     fn default() -> Self {
         Self {
             pads: std::array::from_fn(|i| PadSettings::new(PadValues::for_pad(i))),
-            samples: Mutex::new(std::array::from_fn(|_| None)),
-            generation: AtomicU32::new(1),
-            retired: Mutex::new(Vec::new()),
+            samples: Table::default(),
             levels: Levels::default(),
             warnings: Mutex::new(Vec::new()),
         }
@@ -127,14 +116,13 @@ impl Default for Kit {
 }
 
 impl Kit {
-    /// Locks the sample table once, from `activate`: on macOS the first lock of a `Mutex`
-    /// allocates it, and otherwise that would be `sync`, on the audio thread.
+    /// Readies the sample table for the audio thread. Call from `activate`.
     pub fn prepare(&self) {
-        drop(self.samples.lock());
+        self.samples.prepare();
     }
 
     pub fn sample(&self, pad: usize) -> Option<Arc<Sample>> {
-        self.samples.lock().ok()?.get(pad)?.clone()
+        self.samples.get(pad)
     }
 
     /// Puts `sample` on `pad`, or clears it.
@@ -144,60 +132,25 @@ impl Kit {
 
     /// Changes several pads at once.
     pub fn set_samples(&self, changes: &[(usize, Option<Arc<Sample>>)]) {
-        if let Ok(mut samples) = self.samples.lock() {
-            let mut retired = self.retired.lock().unwrap_or_else(|e| e.into_inner());
-            for (pad, sample) in changes {
-                if let Some(slot) = samples.get_mut(*pad) {
-                    if let Some(old) = std::mem::replace(slot, sample.clone()) {
-                        retired.push(old);
-                    }
-                }
-            }
-            self.generation.fetch_add(1, Ordering::Release);
-        }
-        self.collect();
+        self.samples.set(changes);
     }
 
-    /// Frees the retired samples nothing uses any more. Call from the editor or the host's
-    /// thread, never the audio thread.
+    /// Frees the samples taken off pads that nothing uses any more. Call from the editor or the
+    /// host's thread, never the audio thread.
     pub fn collect(&self) {
-        if let Ok(mut retired) = self.retired.lock() {
-            retired.retain(|s| Arc::strong_count(s) > 1);
-        }
+        self.samples.collect();
     }
 
-    /// Copies the sample table into `local` if it changed since `seen`. Real-time safe: it never
-    /// waits for the lock, and the samples it replaces are still held by the kit's retired list,
-    /// so dropping them here never frees memory.
-    pub fn sync(&self, local: &mut [Option<Arc<Sample>>; PADS], seen: &mut u32) {
-        let generation = self.generation.load(Ordering::Acquire);
-        if generation == *seen {
-            return;
-        }
-        if let Ok(samples) = self.samples.try_lock() {
-            for (local, shared) in local.iter_mut().zip(samples.iter()) {
-                let same = match (&*local, shared) {
-                    (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-                    (None, None) => true,
-                    _ => false,
-                };
-                if !same {
-                    *local = shared.clone();
-                }
-            }
-            *seen = generation;
-        }
+    /// Copies the sample table into `local` if it changed since `seen`. Real-time safe.
+    pub fn sync(&self, local: &mut Slots<PADS>, seen: &mut u32) {
+        self.samples.sync(local, seen);
     }
 
     pub fn levels(&self) -> LevelsValues {
         LevelsValues {
             enabled: self.levels.enabled.load(Ordering::Relaxed),
             source: (self.levels.source.load(Ordering::Relaxed) as usize).min(PADS - 1),
-            mode: if self.levels.tune.load(Ordering::Relaxed) {
-                LevelsMode::Tune
-            } else {
-                LevelsMode::Velocity
-            },
+            mode: if self.levels.tune.load(Ordering::Relaxed) { LevelsMode::Tune } else { LevelsMode::Velocity },
             bank: (self.levels.bank.load(Ordering::Relaxed) as usize).min(BANKS - 1),
         }
     }
@@ -224,7 +177,7 @@ impl Kit {
     /// unique file name for a kit folder, and the returned list says which sample to write
     /// under each name.
     pub fn save(&self, embed: bool) -> (SavedKit, Vec<(String, Arc<Sample>)>) {
-        let samples = self.samples.lock().map(|s| s.clone()).unwrap_or_else(|_| std::array::from_fn(|_| None));
+        let samples = self.samples.all();
         let mut unique: Vec<Arc<Sample>> = Vec::new();
         let pad_samples = samples
             .iter()
@@ -251,12 +204,7 @@ impl Kit {
                     files.push((name.clone(), sample.clone()));
                     (None, Some(name))
                 };
-                SavedSample {
-                    name: sample.name.clone(),
-                    path: sample.path.clone(),
-                    data,
-                    file,
-                }
+                SavedSample { name: sample.name.clone(), path: sample.path.clone(), data, file }
             })
             .collect();
         let saved = SavedKit {
@@ -288,12 +236,7 @@ impl Kit {
         }
         let changes: Vec<_> = (0..PADS)
             .map(|i| {
-                let sample = saved
-                    .pad_samples
-                    .get(i)
-                    .copied()
-                    .flatten()
-                    .and_then(|s| decoded.get(s).cloned().flatten());
+                let sample = saved.pad_samples.get(i).copied().flatten().and_then(|s| decoded.get(s).cloned().flatten());
                 (i, sample)
             })
             .collect();
@@ -351,9 +294,7 @@ fn unique_file_name(sample: &Sample, used: &mut HashSet<String>) -> String {
 fn decode_saved(saved: &SavedSample, folder: Option<&Path>) -> Result<Sample, String> {
     let extension = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase());
     if let Some(data) = &saved.data {
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(data)
-            .map_err(|e| format!("damaged embedded audio ({e})"))?;
+        let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| format!("damaged embedded audio ({e})"))?;
         let ext = extension(Path::new(&saved.name));
         return Sample::decode(saved.name.clone(), saved.path.clone(), bytes.into(), ext.as_deref());
     }
@@ -389,12 +330,7 @@ mod tests {
     use crate::pad::PlayMode;
 
     fn tone(name: &str, frames: usize) -> Arc<Sample> {
-        Arc::new(Sample::from_frames(
-            name,
-            44_100.0,
-            (0..frames).map(|n| (n as f32 * 0.05).sin()).collect(),
-            None,
-        ))
+        Arc::new(Sample::from_frames(name, 44_100.0, (0..frames).map(|n| (n as f32 * 0.05).sin()).collect(), None))
     }
 
     #[test]
@@ -404,13 +340,7 @@ mod tests {
         kit.set_sample(0, Some(kick.clone()));
         kit.set_sample(5, Some(kick.clone()));
         kit.set_sample(9, Some(tone("snare.wav", 300)));
-        kit.pads[5].set(&PadValues {
-            tune: 7.0,
-            mode: PlayMode::Gate,
-            choke: 2,
-            start: 0.5,
-            ..PadValues::for_pad(5)
-        });
+        kit.pads[5].set(&PadValues { tune: 7.0, mode: PlayMode::Gate, choke: 2, start: 0.5, ..PadValues::for_pad(5) });
         kit.set_levels(LevelsValues { enabled: true, source: 9, mode: LevelsMode::Tune, bank: 2 });
 
         let json = serde_json::to_string(&kit.save(true).0).unwrap();
@@ -475,23 +405,25 @@ mod tests {
         assert_eq!(kit.take_warnings().len(), 1);
     }
 
+    /// `kit-v1.json` was saved before samples moved to `crates/samples`: a stereo loop sliced over
+    /// two pads and a mono hit on a third.
     #[test]
-    fn the_audio_thread_copy_keeps_replaced_samples_alive_elsewhere() {
+    fn a_kit_saved_before_the_shared_crate_loads_and_saves_the_same() {
+        let json = include_str!("testdata/kit-v1.json");
         let kit = Kit::default();
-        let mut local: [Option<Arc<Sample>>; PADS] = std::array::from_fn(|_| None);
-        let mut seen = 0;
-        kit.set_sample(3, Some(tone("a", 10)));
-        kit.sync(&mut local, &mut seen);
-        assert!(local[3].is_some());
-        kit.set_sample(3, Some(tone("b", 10)));
-        // The first sample is retired, not freed, while the audio thread's copy holds it.
-        let old = local[3].clone().unwrap();
-        assert_eq!(Arc::strong_count(&old), 3);
-        drop(old);
-        kit.sync(&mut local, &mut seen);
-        assert_eq!(local[3].as_ref().unwrap().name, "b");
-        kit.collect();
-        assert!(kit.retired.lock().unwrap().is_empty());
+        kit.restore(&serde_json::from_str(json).unwrap(), None);
+        assert!(kit.take_warnings().is_empty());
+
+        let slice = kit.sample(0).unwrap();
+        assert!(Arc::ptr_eq(&slice, &kit.sample(1).unwrap()));
+        assert_eq!((slice.name.as_str(), slice.frames(), slice.sample_rate, slice.stereo), ("loop.wav", 24, 44_100.0, true));
+        let hit = kit.sample(17).unwrap();
+        assert_eq!((hit.name.as_str(), hit.frames(), hit.sample_rate, hit.stereo), ("hit.wav", 16, 48_000.0, false));
+        assert!((slice.right[1] - 0.7f32.sin() * 0.5).abs() < 1e-6);
+        assert!((hit.left[1] - 0.5f32.sin() * 0.5).abs() < 1e-6);
+
+        // Every pad, the levels and the files, byte for byte.
+        assert_eq!(serde_json::to_string(&kit.save(true).0).unwrap(), json);
     }
 
     #[test]

@@ -1,8 +1,10 @@
 """Tests for affected.py: python3 -m unittest discover -s scripts"""
 
 import unittest
+from unittest.mock import patch
 
-from affected import affected, packages_from_metadata, split
+import affected as module
+from affected import affected, named, needs_mac, packages_from_metadata, split
 
 
 def metadata(*packages):
@@ -48,6 +50,7 @@ class Affected(unittest.TestCase):
         self.check(["README.md", "docs/adr/0001-x.md", "plugins/open-chorus/site/index.html",
                     "plugins/open-chorus/docs/screenshots/a.png", "plugins/open-chorus/AGENTS.md",
                     ".github/workflows/pages.yml", ".github/workflows/auto-author-assign.yml",
+                    ".github/workflows/updates.yml",
                     "plugins/.gitkeep"], False, [])
 
     def test_the_bundle_affects_nothing(self):
@@ -64,12 +67,16 @@ class Affected(unittest.TestCase):
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])
 
     def test_scripts_no_build_runs_affect_nothing(self):
-        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/publish_release.py",
+        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/update_files.py", "scripts/publish_release.py", "scripts/patch_notes.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
-                    "scripts/wire_manifest.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
+                    "scripts/wire_manifest.py", "scripts/retire_home.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
+
+    def test_the_shared_packaging_scripts_affect_the_plugins_that_use_them(self):
+        with patch.object(module, "packaged_here", lambda directory: directory == "plugins/open-chorus"):
+            self.check(["packaging/macos/build.sh"], False, ["chorus"])
 
     def test_scripts_the_build_runs_and_new_ones_affect_everything(self):
-        for name in ["affected", "package", "plugin_installers", "plugin_root", "set_version", "something_new"]:
+        for name in ["affected", "package", "plugin_installers", "plugin_packaging", "plugin_root", "set_version", "something_new"]:
             with self.subTest(name=name):
                 self.assertTrue(affected(PACKAGES, [f"scripts/{name}.py"])[0])
 
@@ -100,6 +107,18 @@ class Affected(unittest.TestCase):
         packages = packages_from_metadata(metadata(
             ("conformance", "crates/conformance", []), ("chorus", "plugins/open-chorus", [], ["conformance"])))
         self.assertEqual(affected(packages, ["crates/conformance/src/lib.rs"]), (False, {"conformance", "chorus"}))
+
+    def test_a_pull_request_builds_macos_only_for_what_a_mac_checks(self):
+        for path in ["plugins/open-guitar-tuner/installer/app/package.sh", "packaging/au/build.sh",
+                     "plugins/open-limiter/packaging.toml", "scripts/plugin_installers.py", "scripts/something_new.py", "xtask/src/main.rs",
+                     ".github/workflows/build.yml"]:
+            with self.subTest(path=path):
+                self.assertTrue(needs_mac(["docs/roadmap.md", path]))
+        self.assertFalse(needs_mac([
+            "plugins/open-gate/src/lib.rs", "crates/presets/src/lib.rs", "Cargo.toml", "Cargo.lock", "bundler.toml",
+            "plugins/open-guitar-tuner/aax/build.sh",
+            "scripts/lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
+        self.assertFalse(needs_mac([]))
 
     def test_no_change_affects_nothing(self):
         self.check([], False, [])
@@ -202,6 +221,28 @@ class Compared(unittest.TestCase):
         def versions(path):
             raise ValueError(f"no {path}")
         self.assertTrue(affected(PACKAGES, ["Cargo.lock"], versions)[0])
+
+
+class Named(unittest.TestCase):
+    """The plugins a manual run makes installers of."""
+
+    def setUp(self):
+        packaged = patch.object(module, "packaged_here", lambda directory: directory != "plugins/open-chorus")
+        packaged.start()
+        self.addCleanup(packaged.stop)
+
+    def test_a_plugin_is_named_by_its_repository_or_its_crate(self):
+        self.assertEqual(named(PACKAGES, "open-compressor"), {"compressor"})
+        self.assertEqual(named(PACKAGES, "compressor, open-guitar-tuner  open-compressor"), {"compressor", "tuner"})
+
+    def test_a_name_that_isnt_a_plugin_is_refused(self):
+        for text in ["open-nothing", "open-compressor open-nothing", "presets", "xtask", "--all", "", " , "]:
+            with self.subTest(text), self.assertRaises(ValueError):
+                named(PACKAGES, text)
+
+    def test_a_plugin_with_no_installers_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "chorus"):
+            named(PACKAGES, "open-compressor open-chorus")
 
 
 if __name__ == "__main__":

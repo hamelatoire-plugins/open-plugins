@@ -27,11 +27,7 @@ impl TruePeak {
         let mut proto: Vec<f64> = (0..len)
             .map(|n| {
                 let t = n as f64 - center;
-                let sinc = if t == 0.0 {
-                    2.0 * cutoff
-                } else {
-                    (2.0 * PI * cutoff * t).sin() / (PI * t)
-                };
+                let sinc = if t == 0.0 { 2.0 * cutoff } else { (2.0 * PI * cutoff * t).sin() / (PI * t) };
                 let r = t / (center + 1.0);
                 sinc * bessel_i0(beta * (1.0 - r * r).max(0.0).sqrt()) / bessel_i0(beta)
             })
@@ -57,17 +53,7 @@ impl TruePeak {
     /// The largest absolute interpolated value around the middle of `history`, where
     /// `history[0]` is the newest sample.
     pub fn peak(&self, history: &[f64; TAPS]) -> f64 {
-        self.phases
-            .iter()
-            .map(|phase| {
-                phase
-                    .iter()
-                    .zip(history)
-                    .map(|(h, x)| h * x)
-                    .sum::<f64>()
-                    .abs()
-            })
-            .fold(0.0, f64::max)
+        self.phases.iter().map(|phase| phase.iter().zip(history).map(|(h, x)| h * x).sum::<f64>().abs()).fold(0.0, f64::max)
     }
 }
 
@@ -79,9 +65,7 @@ pub struct History {
 
 impl Default for History {
     fn default() -> Self {
-        Self {
-            samples: [0.0; TAPS],
-        }
+        Self { samples: [0.0; TAPS] }
     }
 }
 

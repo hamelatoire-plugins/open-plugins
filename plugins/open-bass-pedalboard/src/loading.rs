@@ -3,8 +3,8 @@
 //! ADR 0006): it runs on nice-plug's background thread, or on the host's thread in `activate()`,
 //! and hands each engine over lock-free through a `Mailbox`.
 
-use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
 use convolution::ir::{self, Ir};
+use nam::engine::{block_for, CabEngine, Mailbox, ModelEngine};
 use nam::{Metadata, NamFile};
 use nice_plug::prelude::AtomicF32;
 use serde_json::Value;
@@ -268,7 +268,12 @@ fn read_model(path: &Path) -> Result<(NamFile, usize), String> {
 
 fn weight_count(json: &Value) -> usize {
     if json.get("architecture").and_then(Value::as_str) == Some("SlimmableContainer") {
-        let largest = json.get("config").and_then(|c| c.get("submodels")).and_then(Value::as_array).and_then(|s| s.last()).and_then(|s| s.get("model"));
+        let largest = json
+            .get("config")
+            .and_then(|c| c.get("submodels"))
+            .and_then(Value::as_array)
+            .and_then(|s| s.last())
+            .and_then(|s| s.get("model"));
         if let Some(largest) = largest {
             return weight_count(largest);
         }

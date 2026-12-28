@@ -4,7 +4,7 @@ status: accepted (built)
 
 # The macOS installer is a package built with pkgbuild and productbuild
 
-Mac users had to copy each bundle from the zip into the right folder and clear the quarantine flag by hand. CI also builds `open-ir-loader-<version>-macos.pkg` with `installer/macos/build.sh`, in the `macos-universal` job, and every release carries it next to the Windows installer ([ADR 0008](0008-windows-installer-with-inno-setup.md)) and the zips. It's the same approach as the bundle's macOS installer (open-plugins-bundle's ADR 0009), for this one plugin.
+Mac users had to copy each bundle from the zip into the right folder and clear the quarantine flag by hand. CI also builds `open-ir-loader-<version>-macos.pkg` with the family's `packaging/macos/build.sh`, in the repository's root, in the `macos-universal` job, and every release carries it next to the Windows installer ([ADR 0008](0008-windows-installer-with-inno-setup.md)) and the zips. It's the same approach as the bundle's macOS installer (open-plugins-bundle's ADR 0009), for this one plugin.
 
 ## The package
 

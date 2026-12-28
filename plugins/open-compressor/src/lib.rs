@@ -3,17 +3,16 @@ use nice_plug_egui::EguiEditorState;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
+pub mod accessibility;
 pub mod compressor;
 pub mod dynamics;
-pub mod accessibility;
 mod editor;
 pub mod presets;
-pub mod update_check;
 
-use compressor::{lookahead_samples, Compressor, Settings, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
 use crate::dynamics::detector::Detection;
 use crate::dynamics::gain_computer::GainComputer;
 use crate::dynamics::{gain_to_db, FLOOR_DB};
+use compressor::{lookahead_samples, Compressor, Settings, MAX_CHANNELS, MAX_LOOKAHEAD_MS};
 
 /// How many points the gain reduction history keeps: one every 10 ms, so about 4 seconds.
 pub const GRAPH_LENGTH: usize = 400;
@@ -147,17 +146,27 @@ fn percent(name: &str, default: f32) -> FloatParam {
         .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
+/// Each switch to fewer decimals is where the rounded text reaches it, so the text reads back as itself.
 fn milliseconds(name: &str, default: f32, min: f32, max: f32) -> FloatParam {
     FloatParam::new(name, default, FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) })
         .with_unit(" ms")
-        .with_value_to_string(Arc::new(|v| if v < 10.0 { format!("{v:.2}") } else if v < 100.0 { format!("{v:.1}") } else { format!("{v:.0}") }))
+        .with_value_to_string(Arc::new(|v| {
+            if v < 9.995 {
+                format!("{v:.2}")
+            } else if v < 99.95 {
+                format!("{v:.1}")
+            } else {
+                format!("{v:.0}")
+            }
+        }))
 }
 
-/// "4.0:1", or "∞:1" at the top of the range.
+/// "4.0:1", or "∞:1" at the top of the range. Just under the top keeps its decimal: "40:1" would
+/// read back as ∞.
 pub fn ratio_to_string(ratio: f32) -> String {
     if ratio >= RATIO_INFINITE {
         "∞:1".to_owned()
-    } else if ratio < 10.0 {
+    } else if ratio < 10.0 || ratio >= RATIO_INFINITE - 0.5 {
         format!("{ratio:.1}:1")
     } else {
         format!("{ratio:.0}:1")
@@ -190,7 +199,8 @@ impl Default for CompressorParams {
             threshold: FloatParam::new("Threshold", -18.0, FloatRange::Linear { min: -60.0, max: 0.0 })
                 .with_smoother(SmoothingStyle::Linear(20.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             ratio: FloatParam::new(
                 "Ratio",
                 4.0,
@@ -199,9 +209,7 @@ impl Default for CompressorParams {
             .with_step_size(0.1)
             .with_value_to_string(Arc::new(ratio_to_string))
             .with_string_to_value(Arc::new(string_to_ratio)),
-            knee: FloatParam::new("Knee", 6.0, FloatRange::Linear { min: 0.0, max: 24.0 })
-                .with_step_size(0.1)
-                .with_unit(" dB"),
+            knee: FloatParam::new("Knee", 6.0, FloatRange::Linear { min: 0.0, max: 24.0 }).with_step_size(0.1).with_unit(" dB"),
             attack: milliseconds("Attack", 10.0, 0.05, 250.0),
             release: milliseconds("Release", 150.0, 5.0, 2_500.0),
             auto_release: BoolParam::new("Auto release", false),
@@ -209,7 +217,8 @@ impl Default for CompressorParams {
             makeup: FloatParam::new("Makeup", 0.0, FloatRange::Linear { min: -12.0, max: 24.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             auto_makeup: BoolParam::new("Auto makeup", false),
             mix: percent("Mix", 1.0),
             link: percent("Stereo link", 1.0),
@@ -254,11 +263,7 @@ impl CompressorParams {
 
     /// The static curve the knobs set, without smoothing.
     pub fn curve(&self) -> GainComputer {
-        GainComputer {
-            threshold_db: self.threshold.value(),
-            ratio: ratio_value(self.ratio.value()),
-            knee_db: self.knee.value(),
-        }
+        GainComputer { threshold_db: self.threshold.value(), ratio: ratio_value(self.ratio.value()), knee_db: self.knee.value() }
     }
 
     /// The settings for the next sample, with the smoothed values advanced by one.
@@ -378,10 +383,7 @@ impl Plugin for OpenCompressor {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        layout(2, &[new_nonzero_u32(2)]),
-        layout(1, &[new_nonzero_u32(1)]),
-    ];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[layout(2, &[new_nonzero_u32(2)]), layout(1, &[new_nonzero_u32(1)])];
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
@@ -425,12 +427,7 @@ impl Plugin for OpenCompressor {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(mut compressor) = self.compressor.take() else {
             return ProcessStatus::Normal;
         };
@@ -445,6 +442,8 @@ impl Plugin for OpenCompressor {
             shared.sidechain_connected.store(true, Ordering::Relaxed);
         }
 
+        // Non-finite input is silence, in the sidechain too.
+        let clean = |x: f32| if x.is_finite() { x } else { 0.0 };
         let mut input = [0.0; MAX_CHANNELS];
         let mut key = [0.0; MAX_CHANNELS];
         let mut output = [0.0; MAX_CHANNELS];
@@ -458,14 +457,14 @@ impl Plugin for OpenCompressor {
             compressor.set(&settings);
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
-                input[c] = samples.get_mut(c).copied().unwrap_or(0.0);
+                input[c] = samples.get_mut(c).copied().map_or(0.0, clean);
                 in_peak[c] = in_peak[c].max(input[c].abs());
             }
             let key_channels = match (external, sidechain) {
                 (true, Some(sc)) => {
                     let n = sc.len().min(MAX_CHANNELS);
                     for (c, k) in key[..n].iter_mut().enumerate() {
-                        *k = sc[c].get(i).copied().unwrap_or(0.0);
+                        *k = sc[c].get(i).copied().map_or(0.0, clean);
                     }
                     n
                 }
@@ -512,33 +511,23 @@ impl Plugin for OpenCompressor {
 
 impl ClapPlugin for OpenCompressor {
     const CLAP_ID: &'static str = "com.hamelatoire.compressor";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A compressor with soft knee, sidechain, lookahead and parallel mix");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A compressor with soft knee, sidechain, lookahead and parallel mix");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Compressor,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Compressor, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenCompressor {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireCompr";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Dynamics];
 }
 
 nice_export_clap!(OpenCompressor);
 nice_export_vst3!(OpenCompressor);
 
 #[cfg(test)]
-conformance::conforms!(OpenCompressor, except: [
-    (Rule::ParameterText, "40:1 reads back as infinity, 100 ms and -0.0 dB as another text"),
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-    (Rule::NoSubnormals, "the sidechain high-pass filter decays into them"),
-]);
+conformance::conforms!(OpenCompressor);
 
 #[cfg(test)]
 mod host_tests;
@@ -552,10 +541,18 @@ mod tests {
         assert_eq!(ratio_to_string(4.0), "4.0:1");
         assert_eq!(ratio_to_string(20.0), "20:1");
         assert_eq!(ratio_to_string(RATIO_INFINITE), "∞:1");
+        assert_eq!(ratio_to_string(39.6), "39.6:1");
+        assert_eq!(string_to_ratio("39.6:1"), Some(39.6));
         assert_eq!(string_to_ratio("4:1"), Some(4.0));
         assert_eq!(string_to_ratio("∞:1"), Some(RATIO_INFINITE));
         assert!(ratio_value(RATIO_INFINITE).is_infinite());
         assert_eq!(ratio_value(2.5), 2.5);
+    }
+
+    #[test]
+    fn a_threshold_just_under_zero_shows_no_minus_sign() {
+        let threshold = CompressorParams::default().threshold;
+        assert_eq!(threshold.normalized_value_to_string(threshold.preview_normalized(-0.04), true), "0.0 dB");
     }
 
     /// Sets a parameter the way a host does.
@@ -591,14 +588,10 @@ mod tests {
     }
 
     /// Sets every parameter a preset sets, the way a host does.
-    fn load(params: &CompressorParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
+    fn load(params: &CompressorParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &presets::KEPT) {
             // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -636,10 +629,7 @@ mod tests {
         for preset in &presets::PRESETS {
             for &(id, plain) in preset.values {
                 assert!(!presets::KEPT.contains(&id), "{}: sets kept {id}", preset.name);
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
                 assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
@@ -649,17 +639,17 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = CompressorParams::default();
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
         for preset in &presets::PRESETS {
             load(&params, preset);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
             // The kept controls don't count.
             set_plain(&params.sidechain, true);
             set_plain(&params.listen, true);
-            assert_eq!(presets::current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.threshold, -33.3);
-        assert!(presets::current(&params).is_none());
+        assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
     }
 
     #[test]

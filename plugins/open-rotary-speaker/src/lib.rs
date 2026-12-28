@@ -69,11 +69,7 @@ impl Default for RotaryParams {
             crossover: FloatParam::new(
                 "Crossover",
                 defaults.crossover_hz,
-                FloatRange::Skewed {
-                    min: rotary::MIN_CROSSOVER_HZ,
-                    max: rotary::MAX_CROSSOVER_HZ,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: rotary::MIN_CROSSOVER_HZ, max: rotary::MAX_CROSSOVER_HZ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_unit(" Hz")
@@ -182,12 +178,7 @@ impl Plugin for OpenRotarySpeaker {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -198,15 +189,13 @@ impl Plugin for OpenRotarySpeaker {
         for mut samples in buffer.iter_samples() {
             let settings = params.settings();
             let channels = samples.len().min(MAX_CHANNELS);
-            for c in 0..channels {
+            for (input, sample) in input.iter_mut().zip(samples.iter_mut()) {
                 // Non-finite input is silence.
-                input[c] = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
+                *input = if sample.is_finite() { *sample } else { 0.0 };
             }
             engine.process(&settings, &input[..channels], &mut output[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = output[c];
-                }
+            for (sample, output) in samples.iter_mut().zip(&output) {
+                *sample = *output;
             }
         }
 

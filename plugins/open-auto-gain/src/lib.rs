@@ -60,10 +60,7 @@ impl Plugin for OpenAutoGain {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        layout(2, &[new_nonzero_u32(2)]),
-        layout(1, &[new_nonzero_u32(1)]),
-    ];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[layout(2, &[new_nonzero_u32(2)]), layout(1, &[new_nonzero_u32(1)])];
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
@@ -95,12 +92,7 @@ impl Plugin for OpenAutoGain {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -124,10 +116,8 @@ impl Plugin for OpenAutoGain {
             }
             engine.listen_in(&dry[..channels]);
             let gain = engine.listen_out(&wet[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    *sample = wet[c] * gain;
-                }
+            for (sample, wet) in samples.iter_mut().zip(wet) {
+                *sample = wet * gain;
             }
         }
         ProcessStatus::Normal
@@ -136,16 +126,10 @@ impl Plugin for OpenAutoGain {
 
 impl ClapPlugin for OpenAutoGain {
     const CLAP_ID: &'static str = "com.hamelatoire.auto-gain";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Keeps the level after a pedal as loud as the signal before it");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Keeps the level after a pedal as loud as the signal before it");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Utility,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Utility, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for OpenAutoGain {
@@ -206,7 +190,7 @@ mod tests {
         let mut auto = AutoGain::new(SR);
         auto.set(true);
         let db = settle(&mut auto, 12.0, 10f32.powf(-60.0 / 20.0));
-        assert!(db >= -AUTO_GAIN_RANGE_DB - 1e-3 && db <= AUTO_GAIN_RANGE_DB + 1e-3, "{db}");
+        assert!(db.abs() <= AUTO_GAIN_RANGE_DB + 1e-3, "{db}");
     }
 
     #[test]

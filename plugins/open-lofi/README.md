@@ -1,8 +1,8 @@
 # Open Lo-fi
 
 An all-in-one lo-fi effect in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust
-with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: tape wobble, vinyl crackle
-and hiss, a cheap sampler's grit, tape saturation, a narrow radio band and a small dark room,
+with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: tape wobble and wear, vinyl
+crackle and hiss, a cheap sampler's grit, tape saturation, a narrow radio band and a small dark room,
 each with its own switch and amount, and one Lo-fi knob that turns them all up together.
 
 <img src="docs/screenshots/plugin.png" alt="Open Lo-fi: six module panels (Wobble, Saturate, Degrade, Noise, Tone and Space), each with an on/off light, an amount knob, its own knobs and a small display, and a Global column with the Lo-fi macro, mix, output and input and output meters" width="760">
@@ -10,9 +10,19 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
 - **Wobble**: tape **wow** (a slow pitch sway), **flutter** (a fast warble) and **drift** (a
   random wander that also makes the wow unsteady), with a **stereo** knob that lets the left
   and right channels wobble differently.
+- **Wear**: worn tape's uneven level: **drift** (slow, random changes), **flutter** (a faster
+  tremble) and **dropouts** (short, sudden losses). **Link** wears both channels together; off,
+  each wears its own way. It only ever turns the sound down, and it's off until you switch it on.
+- **Drift** in every module: Wobble and Wear have their own, above. In the other five it makes the
+  module's settings wander slowly, at random, around where you put them: Saturate's drive,
+  Degrade's bits and rate, how much Noise crackles, hisses and hums, Tone's two cuts, and Space's
+  level, decay and tone. It's at 0% until you turn it up.
 - **Noise**: vinyl **crackle and pops** (density and level), tape **hiss** and mains **hum**
   at 50 or 60 Hz. **Follow** makes the noise rise and fall with the input and stop in the
-  gaps; off, it plays all the time.
+  gaps; off, it plays all the time. **Duck** does the opposite: the noise drops by up to 24 dB
+  while the input plays, and comes back in the gaps. Set to **Record**, the crackle is dust,
+  thicker on some parts of each turn, and the hiss is the groove's own noise. **Scratches** come
+  round once per turn, and **Rumble** is the turntable's.
 - **Degrade**: a lower **sample rate** (1 to 48 kHz, aliasing on purpose) and **bit depth**
   (2 to 16 bits).
 - **Saturate**: soft tape saturation with **drive** up to 24 dB, level-compensated, and
@@ -34,19 +44,24 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
   `~/Library/Audio/Presets/Hamelatoire/Open Lo-fi/Presets` on macOS; **Folder** opens it. The
   menu remembers the preset with the project. See
   [ADR 0016](docs/adr/0016-user-presets.md).
-- Small displays for where the wobble has each channel's pitch, the saturation curve, the
-  degraded waveform, the tone band and the room's decay, and **input and output meters**.
+- Small displays for where the wobble has each channel's pitch, the saturation curve, how
+  far down the wear has each channel, the degraded waveform, the tone band and the room's
+  decay, and **input and output meters**.
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it,
   hold Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 
-The signal goes through the modules in a fixed order: Wobble, Saturate, Degrade, Noise, Tone,
-Space. Wobble writes each channel into a delay line and reads it back at a delay that sways
+The signal goes through the modules in a fixed order: Wobble, Saturate, Wear, Degrade, Noise,
+Tone, Space. Wobble writes each channel into a delay line and reads it back at a delay that sways
 around 6 ms; Saturate runs Open Saturator's tape curve inside Open Saturator's half-band
-oversampler; Degrade is a sample and hold with Open Bitcrusher's quantizer; Noise adds
-synthesised crackle, pops, hiss and hum; Tone is a pair of Butterworth cuts and a tilt; Space
-is a four-line feedback delay network with damping. Switching a module fades it over 10 ms, and
+oversampler; Wear turns each channel down by random amounts, which start again from the same
+point whenever the host resets the plugin; Degrade is a sample and hold with Open Bitcrusher's quantizer; Noise adds
+synthesised crackle, pops, hiss, rumble, scratches and hum; Tone is a pair of Butterworth cuts and a tilt; Space
+is a four-line feedback delay network with damping. Drift moves a module's settings before the module
+uses them, never past the knobs' ranges, and starts again from the same point too. Switching a module fades it over 10 ms, and
 a module that's off or at zero amount is skipped, so with everything off the output is the
 input, delayed by the plugin's latency, bit for bit.
 
@@ -79,8 +94,10 @@ required checks pass at once.
 The macOS build also has `OpenLofi.component`, an Audio Unit for Logic, GarageBand and other
 hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal lofi --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates lofi --out target/installers` after
+`cargo xtask bundle-universal lofi --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -107,14 +124,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle lofi --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates lofi --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-lofi/`.
 
 ### Installing on macOS with the installer
 
@@ -142,8 +159,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-lofi
 sudo pkgutil --forget com.hamelatoire.open-lofi.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-lofi/`. See
 [ADR 0015](docs/adr/0015-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -162,9 +179,10 @@ look by default. Installing needs root. Remove the plugin with the same package 
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates lofi --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0017](docs/adr/0017-linux-packages.md).
 
 ## Tests
@@ -176,7 +194,12 @@ cargo test --lib
 The tests check that every module switched off, every module at zero amount and the Lo-fi
 macro at zero each leave the input delayed by the latency bit for bit, and so does a mix of 0;
 that the wobble's delay never leaves its bounds at any sample rate and a still line is an exact
-delay; that the noise is exactly silent when off, at zero amount, or following a silent input;
+delay; that the wear only turns down, by a bounded amount, the same way after every
+reset, with the channels together when linked and apart when not, and changes nothing while
+it's off; that a drift at zero changes no setting, and turned up moves each by a bounded amount,
+smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input,
+and sounds as it did before the newer settings came while they're off; that scratches come round
+once per turn, and the record never passes its ceiling;
 that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
 rate; the Butterworth cuts' slopes, the telephone band and the tilt; that the room's tail
 decays; that nothing produces NaNs or denormals at extreme settings, from NaN and infinite

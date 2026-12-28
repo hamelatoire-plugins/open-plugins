@@ -74,12 +74,14 @@ required checks pass at once.
 The macOS build also has `OpenBitcrusher.component`, an Audio Unit for Logic, GarageBand and
 other hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal open_bitcrusher --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates open_bitcrusher --out target/installers` after
+`cargo xtask bundle-universal open_bitcrusher --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 It also has `OpenBitcrusher AUv3.app`, which carries the same plugin as an Audio Unit v3
 extension for hosts that load only AUv3. Copy it to `/Applications` and open it once so macOS
-lists the extension. Build it with `./au/build-auv3.sh` (needs Xcode) after the same bundle step
+lists the extension. The script above builds it too, and needs Xcode for it
 ([ADR 0019](docs/adr/0019-auv3-through-clap-wrapper.md)).
 
 The editor's **Updates** menu can tell you when a newer release is out. It's off until you tick
@@ -112,14 +114,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle open_bitcrusher --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates open_bitcrusher --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-bitcrusher/`.
 
 ### Installing on macOS with the installer
 
@@ -147,8 +149,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-bitcrusher
 sudo pkgutil --forget com.hamelatoire.open-bitcrusher.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Units, above. It writes
+the package to `target/installers/open-bitcrusher/`. See
 [ADR 0014](docs/adr/0014-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -168,9 +170,10 @@ manager: `sudo apt remove open-bitcrusher`, `sudo dnf remove open-bitcrusher` or
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates open_bitcrusher --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0016](docs/adr/0016-linux-packages.md).
 
 ## Tests

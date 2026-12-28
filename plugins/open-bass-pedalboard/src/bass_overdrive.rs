@@ -3,10 +3,9 @@
 //! them, so a low string keeps its shape however hard the drive is pushed. Zero latency: the
 //! clipper uses the first-order antiderivative anti-aliasing of ADR 0025, not oversampling.
 
-use crate::analogue::{ln_cosh, Adaa};
-use pedal_blocks::{db_to_gain, Biquad, Coeffs, Fade};
-use crate::pedals::{drive_antiderivative, drive_curve, drive_gain};
 use crate::pedals::MAX_CHANNELS;
+use crate::pedals::{drive_antiderivative, drive_curve};
+use pedal_blocks::{db_to_gain, drive_gain, ln_cosh, Adaa, Biquad, Coeffs, Fade};
 
 /// The bass overdrive's controls (ADR 0072).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,7 +158,8 @@ mod tests {
         let mut od = pedal(s);
         (0..WARM + WIN)
             .map(|i| {
-                let x: f32 = parts.iter().map(|&(a, f)| a * ((f * i as f64 / SR as f64).fract() * std::f64::consts::TAU).sin() as f32).sum();
+                let x: f32 =
+                    parts.iter().map(|&(a, f)| a * ((f * i as f64 / SR as f64).fract() * std::f64::consts::TAU).sin() as f32).sum();
                 let mut frame = [x, 0.0];
                 od.process(&mut frame, 1);
                 frame[0]
@@ -288,7 +288,12 @@ mod tests {
             let out = render(&s, &[(0.3, 7_300.0)]);
             let w = &out[WARM..];
             let f = bin(w, 7_300.0);
-            println!("{name:<8} 26.1 kHz {:6.1}  18.8 kHz {:6.1}  11.5 kHz {:6.1}", db(bin(w, 26_100.0) / f), db(bin(w, 18_800.0) / f), db(bin(w, 11_500.0) / f));
+            println!(
+                "{name:<8} 26.1 kHz {:6.1}  18.8 kHz {:6.1}  11.5 kHz {:6.1}",
+                db(bin(w, 26_100.0) / f),
+                db(bin(w, 18_800.0) / f),
+                db(bin(w, 11_500.0) / f)
+            );
         }
     }
 }

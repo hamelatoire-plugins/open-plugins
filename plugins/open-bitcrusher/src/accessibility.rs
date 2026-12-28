@@ -1,42 +1,17 @@
-//! Keyboard control and the contrast arithmetic for the editor (ADR 0020).
+//! The contrast arithmetic for the editor (ADR 0020).
 //!
-//! The editor draws its own controls, so the keyboard handling and the checks on the colours
-//! live here, away from the painting. The palette itself stays in `editor.rs`; its tests sit
-//! beside it so they read the real constants.
-
-use egui::{Key, Ui};
-
-/// The change in a control's normalized value for one arrow press.
-pub const KEY_STEP: f32 = 0.01;
-
-/// The change a focused knob or slider takes from the keyboard this frame, as a normalized
-/// delta. Arrow keys step it, Page Up and Page Down step it ten times as far, and Shift steps
-/// a tenth as far (the same fine steps the mouse gets from Shift). Callers check focus first.
-pub fn key_step(ui: &Ui) -> f32 {
-    ui.input(|i| {
-        let mut steps = 0.0;
-        if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::ArrowRight) {
-            steps += 1.0;
-        }
-        if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::ArrowLeft) {
-            steps -= 1.0;
-        }
-        if i.key_pressed(Key::PageUp) {
-            steps += 10.0;
-        }
-        if i.key_pressed(Key::PageDown) {
-            steps -= 10.0;
-        }
-        let fine = if i.modifiers.shift { 0.1 } else { 1.0 };
-        steps * KEY_STEP * fine
-    })
-}
+//! The checks on the colours live here, away from the painting. Their tests sit in `editor.rs`,
+//! beside the colours, so they read the real constants.
 
 /// WCAG 2.x relative luminance of an sRGB colour.
 pub fn luminance(c: [u8; 3]) -> f64 {
     let lin = |v: u8| {
         let v = v as f64 / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
     };
     0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
 }
@@ -69,7 +44,11 @@ pub fn simulate(c: [u8; 3], kind: &str) -> [f64; 3] {
 pub fn linear(c: [u8; 3]) -> [f64; 3] {
     let f = |v: u8| {
         let v = v as f64 / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
     };
     [f(c[0]), f(c[1]), f(c[2])]
 }

@@ -230,15 +230,7 @@ impl Shifter {
         let slot = (0..VOICES)
             .find(|&i| !self.grains[i].active)
             .unwrap_or_else(|| (0..VOICES).max_by_key(|&i| self.grains[i].played).unwrap_or(0));
-        self.grains[slot] = Grain {
-            active: true,
-            source: source + offset,
-            ratio,
-            start: self.now,
-            fade_in,
-            len,
-            played: 0,
-        };
+        self.grains[slot] = Grain { active: true, source: source + offset, ratio, start: self.now, fade_in, len, played: 0 };
         self.last = Some(slot);
         fade_in
     }

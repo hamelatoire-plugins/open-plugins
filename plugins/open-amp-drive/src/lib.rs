@@ -117,11 +117,7 @@ impl AmpDriveParams {
 
 impl Default for AmpDrivePlugin {
     fn default() -> Self {
-        Self {
-            params: Arc::new(AmpDriveParams::default()),
-            drive: None,
-            sample_rate: 48_000.0,
-        }
+        Self { params: Arc::new(AmpDriveParams::default()), drive: None, sample_rate: 48_000.0 }
     }
 }
 
@@ -171,12 +167,7 @@ impl Plugin for AmpDrivePlugin {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(drive) = self.drive.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -204,22 +195,16 @@ impl Plugin for AmpDrivePlugin {
 
 impl ClapPlugin for AmpDrivePlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.amp-drive";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("An amp-style drive with a bass, mid, treble and presence tone stack");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("An amp-style drive with a bass, mid, treble and presence tone stack");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-        ClapFeature::Distortion,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono, ClapFeature::Distortion];
 }
 
 impl Vst3Plugin for AmpDrivePlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireAmpD_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(AmpDrivePlugin);
@@ -245,12 +230,33 @@ mod tests {
     }
 
     #[test]
+    fn switching_on_or_off_does_not_click() {
+        let mut d = AmpDrive::new(SR);
+        let mut last = 0.0_f32;
+        let mut jump = 0.0_f32;
+        for i in 0..48_000 {
+            // A 50 Hz sine, switched near its peaks.
+            let x = 0.5 * (std::f32::consts::TAU * 50.0 * i as f32 / SR).sin();
+            let on = !(20_250..30_250).contains(&i);
+            d.set(SR, &DriveSettings { on, drive: 0.0, blend: 0.0, ..DriveSettings::default() });
+            let mut frame = [x, x];
+            d.process(&mut frame);
+            if i > 10_000 {
+                jump = jump.max((frame[0] - last).abs());
+            }
+            last = frame[0];
+        }
+        assert!(jump < 0.02, "a jump of {jump}");
+    }
+
+    #[test]
     fn tone_stack_moves_its_bands() {
         let d = DriveSettings::default();
         let at = |s: DriveSettings, band: usize, f: f32| drive_tone_stack(SR, &s)[band].magnitude_db(SR, f);
         assert!(at(DriveSettings { bass_db: 12.0, ..d }, 0, 25.0) > 10.0);
-        assert!(at(DriveSettings { bass_db: 12.0, bass_low: true, ..d }, 0, 100.0)
-            < at(DriveSettings { bass_db: 12.0, ..d }, 0, 100.0) - 2.0);
+        assert!(
+            at(DriveSettings { bass_db: 12.0, bass_low: true, ..d }, 0, 100.0) < at(DriveSettings { bass_db: 12.0, ..d }, 0, 100.0) - 2.0
+        );
         assert!((at(DriveSettings { mid_db: 9.0, ..d }, 1, 500.0) - 9.0).abs() < 0.2);
         assert!((at(DriveSettings { mid_db: 9.0, mid_high: true, ..d }, 1, 1_000.0) - 9.0).abs() < 0.2);
         assert!(at(DriveSettings { treble_db: 9.0, ..d }, 2, 10_000.0) > 8.0);
@@ -265,10 +271,7 @@ mod tests {
     #[test]
     fn stays_finite_at_the_extremes() {
         let mut d = AmpDrive::new(SR);
-        d.set(
-            SR,
-            &DriveSettings { drive: 1.0, blend: 1.0, tight: 1.0, level_db: 12.0, bass_db: 12.0, ..DriveSettings::default() },
-        );
+        d.set(SR, &DriveSettings { drive: 1.0, blend: 1.0, tight: 1.0, level_db: 12.0, bass_db: 12.0, ..DriveSettings::default() });
         for i in 0..SR as usize {
             let x = ((i as f32) * 0.01).sin() * 4.0;
             let mut frame = [x, -x];

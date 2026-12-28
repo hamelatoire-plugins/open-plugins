@@ -125,7 +125,8 @@ impl Svf {
         if self.ic1.abs() < SILENCE && self.ic2.abs() < SILENCE {
             *self = Self::default();
         }
-        v1
+        // `v1` has a gain of Q at the centre, so `k` (1 / Q) brings it to 1.
+        c.k * v1
     }
 }
 
@@ -225,9 +226,7 @@ mod tests {
     const SR: f32 = 48_000.0;
 
     fn sine(freq: f32, amp: f32, seconds: f32) -> Vec<f32> {
-        (0..(SR * seconds) as usize)
-            .map(|n| amp * (2.0 * PI * freq * n as f32 / SR).sin())
-            .collect()
+        (0..(SR * seconds) as usize).map(|n| amp * (2.0 * PI * freq * n as f32 / SR).sin()).collect()
     }
 
     fn rms(samples: &[f32]) -> f32 {
@@ -248,14 +247,33 @@ mod tests {
     #[test]
     fn bandpass_is_unity_at_the_centre() {
         // The bell is 1 + (G - 1) * bandpass, so its peak is exactly G only if the bandpass has
-        // unity gain at its centre. This checks that normalisation.
-        let c = Coeffs::new(250.0, 1.0, SR);
-        let mut svf = Svf::default();
-        let input = sine(250.0, 1.0, 1.0);
-        let output: Vec<f32> = input.iter().map(|&x| svf.bandpass(&c, x)).collect();
-        // Steady state after a second: the output's peak is the input's peak.
-        let peak = output[output.len() - 4800..].iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        assert!((peak - 1.0).abs() < 0.02, "bandpass peak {peak}");
+        // unity gain at its centre, whatever its width.
+        for q in [0.3, 1.0, 4.0, 8.0] {
+            let c = Coeffs::new(250.0, q, SR);
+            let mut svf = Svf::default();
+            let input = sine(250.0, 1.0, 1.0);
+            let output: Vec<f32> = input.iter().map(|&x| svf.bandpass(&c, x)).collect();
+            // Steady state after a second: the output's peak is the input's peak.
+            let peak = output[output.len() - 4800..].iter().fold(0.0f32, |m, v| m.max(v.abs()));
+            assert!((peak - 1.0).abs() < 0.02, "bandpass peak {peak} at Q {q}");
+        }
+    }
+
+    #[test]
+    fn the_gain_at_the_centre_is_the_same_at_every_q() {
+        // A sine at -9 dB RMS, 12 dB over (or under) the threshold at 2:1: 6 dB either way. The
+        // range is wider than that, so a wrong detector level shows too.
+        for q in [0.3, 1.0, 4.0, 8.0] {
+            for (direction, threshold_db, expected_db) in [(Direction::Cut, -21.03, -6.0), (Direction::Boost, 2.97, 6.0)] {
+                let settings = Settings { q, direction, threshold_db, ratio: 2.0, range_db: 24.0, ..Settings::default() };
+                let mut band = DynamicBand::new(SR, settings);
+                let input = sine(250.0, 0.5, 2.0);
+                let output = run(&mut band, &input);
+                let tail = input.len() - 9600;
+                let gain_db = 20.0 * (rms(&output[tail..]) / rms(&input[tail..])).log10();
+                assert!((gain_db - expected_db).abs() < 0.2, "{direction:?} at Q {q}: {gain_db} dB, not {expected_db}");
+            }
+        }
     }
 
     #[test]
@@ -279,7 +297,6 @@ mod tests {
             range_db: 12.0,
             attack_ms: 5.0,
             release_ms: 100.0,
-            ..Settings::default()
         };
         let mut band = DynamicBand::new(SR, settings);
         let input = sine(25.0, 0.5, 3.0);
@@ -301,7 +318,6 @@ mod tests {
             range_db: 12.0,
             attack_ms: 5.0,
             release_ms: 100.0,
-            ..Settings::default()
         };
         let mut band = DynamicBand::new(SR, settings);
         let input = sine(60.0, 0.01, 3.0);
@@ -335,7 +351,6 @@ mod tests {
                     range_db: 24.0,
                     attack_ms: 0.05,
                     release_ms: 1000.0,
-                    ..Settings::default()
                 };
                 let mut band = DynamicBand::new(SR, settings);
                 let mut input = sine(freq, 1.0, 0.5);

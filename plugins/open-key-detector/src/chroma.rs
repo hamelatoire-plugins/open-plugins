@@ -75,9 +75,7 @@ impl ChromaAnalyzer {
         let size = fft_size_for(sample_rate);
         let fft = RealFftPlanner::<f32>::new().plan_fft_forward(size);
         // Hann.
-        let window: Vec<f32> = (0..size)
-            .map(|i| 0.5 - 0.5 * (TAU * i as f32 / size as f32).cos())
-            .collect();
+        let window: Vec<f32> = (0..size).map(|i| 0.5 - 0.5 * (TAU * i as f32 / size as f32).cos()).collect();
         let norm = 2.0 / window.iter().sum::<f32>();
         Self {
             sample_rate,
@@ -149,9 +147,7 @@ impl ChromaAnalyzer {
             *x = s * w;
         }
         // Only fails when the buffers have the wrong length, which `new()` rules out.
-        let _ = self
-            .fft
-            .process_with_scratch(&mut self.input, &mut self.output, &mut self.scratch);
+        let _ = self.fft.process_with_scratch(&mut self.input, &mut self.output, &mut self.scratch);
         for (m, c) in self.magnitudes.iter_mut().zip(&self.output) {
             *m = c.norm() * self.norm;
         }
@@ -159,9 +155,7 @@ impl ChromaAnalyzer {
         let bin_hz = self.sample_rate / self.fft_size() as f32;
         let first = ((MIN_HZ / bin_hz).floor() as usize).max(1);
         let last = ((MAX_HZ / bin_hz).ceil() as usize).min(self.magnitudes.len() - 2);
-        let loudest = self.magnitudes[first..=last]
-            .iter()
-            .fold(0.0_f32, |a, &b| a.max(b));
+        let loudest = self.magnitudes[first..=last].iter().fold(0.0_f32, |a, &b| a.max(b));
         let loudest_db = 20.0 * loudest.max(1e-12).log10();
         let threshold = loudest.max(1e-12) * 10f32.powf(-PEAK_RANGE_DB / 20.0);
         let floor = 10f32.powf(PEAK_FLOOR_DB / 20.0);
@@ -176,11 +170,7 @@ impl ChromaAnalyzer {
             // Parabolic interpolation on the log magnitudes finds the peak between bins.
             let (la, lb, lc) = (a.max(1e-12).ln(), b.ln(), c.max(1e-12).ln());
             let denominator = la - 2.0 * lb + lc;
-            let offset = if denominator < 0.0 {
-                (0.5 * (la - lc) / denominator).clamp(-0.5, 0.5)
-            } else {
-                0.0
-            };
+            let offset = if denominator < 0.0 { (0.5 * (la - lc) / denominator).clamp(-0.5, 0.5) } else { 0.0 };
             let freq = (k as f32 + offset) * bin_hz;
             if !(MIN_HZ..=MAX_HZ).contains(&freq) {
                 continue;
@@ -201,11 +191,7 @@ impl ChromaAnalyzer {
                 *x /= total;
             }
         }
-        let keep = if window.is_finite() && window > 0.0 {
-            (-1.0 / (window * ANALYSES_PER_SECOND)).exp()
-        } else {
-            1.0
-        };
+        let keep = if window.is_finite() && window > 0.0 { (-1.0 / (window * ANALYSES_PER_SECOND)).exp() } else { 1.0 };
         for (p, f) in self.profile.iter_mut().zip(&self.frame) {
             *p = keep * *p + weight * f;
         }
@@ -231,12 +217,7 @@ mod tests {
     }
 
     fn loudest_bin(values: &[f32; BINS]) -> usize {
-        values
-            .iter()
-            .enumerate()
-            .max_by(|a, b| a.1.total_cmp(b.1))
-            .unwrap()
-            .0
+        values.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap().0
     }
 
     #[test]

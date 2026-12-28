@@ -1,47 +1,8 @@
-//! Keyboard control and the contrast arithmetic for the editor (ADR 0019), from Open Bass
+//! The contrast arithmetic for the editor (ADR 0019), from Open Bass
 //! Pedalboard (its ADR 0068).
 //!
-//! The editor draws its own controls, so the keyboard handling and the checks on the colours
-//! live here, away from the painting. The palette itself stays in `editor.rs`; its tests sit
-//! beside it so they read the real constants.
-
-use egui::{Key, Ui};
-
-/// The change in a control's normalized value for one arrow press.
-pub const KEY_STEP: f32 = 0.01;
-
-/// The change a focused knob or slider takes from the keyboard this frame, as a normalized
-/// delta. Arrow keys step it, Page Up and Page Down step it ten times as far, and Shift steps
-/// a tenth as far (the same fine steps the mouse gets from Shift). Callers check focus first.
-pub fn key_step(ui: &Ui) -> f32 {
-    ui.input(|i| {
-        let mut steps = 0.0;
-        if i.key_pressed(Key::ArrowUp) || i.key_pressed(Key::ArrowRight) {
-            steps += 1.0;
-        }
-        if i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::ArrowLeft) {
-            steps -= 1.0;
-        }
-        if i.key_pressed(Key::PageUp) {
-            steps += 10.0;
-        }
-        if i.key_pressed(Key::PageDown) {
-            steps -= 10.0;
-        }
-        let fine = if i.modifiers.shift { 0.1 } else { 1.0 };
-        steps * KEY_STEP * fine
-    })
-}
-
-/// A keyboard step turned into a change of a parameter's normalized value. A parameter with
-/// `step_count` steps (a choice or a whole number) moves at least one whole step per press, or
-/// the host would round a 1% nudge back to where it was.
-pub fn param_step(delta: f32, step_count: Option<usize>) -> f32 {
-    match step_count {
-        Some(n) if n > 0 && delta != 0.0 => (delta.abs() / KEY_STEP).round().max(1.0).copysign(delta) / n as f32,
-        _ => delta,
-    }
-}
+//! The checks on the colours live here, away from the painting. Their tests sit in `editor.rs`,
+//! beside the colours, so they read the real constants.
 
 /// WCAG 2.x relative luminance of an sRGB colour.
 pub fn luminance(c: [u8; 3]) -> f64 {
@@ -131,17 +92,5 @@ mod tests {
     fn a_colour_identical_to_itself_has_no_difference_under_simulation() {
         let c = [230, 70, 60];
         assert!(delta_e(simulate(c, "deutan"), simulate(c, "deutan")) < 1e-9);
-    }
-
-    #[test]
-    fn a_stepped_parameter_moves_a_whole_step_per_press() {
-        // Voices (four values, three steps): one arrow moves one voice, fine or not.
-        assert!((param_step(KEY_STEP, Some(3)) - 1.0 / 3.0).abs() < 1e-6);
-        assert!((param_step(-0.1 * KEY_STEP, Some(3)) + 1.0 / 3.0).abs() < 1e-6);
-        // Page Up moves ten steps; the caller clamps to the range.
-        assert!((param_step(10.0 * KEY_STEP, Some(18)) - 10.0 / 18.0).abs() < 1e-6);
-        // A continuous parameter takes the step as it is.
-        assert_eq!(param_step(KEY_STEP, None), KEY_STEP);
-        assert_eq!(param_step(0.0, Some(3)), 0.0);
     }
 }

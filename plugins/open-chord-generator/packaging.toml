@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Chord Generator"
+summary = "A MIDI chord generator: the lowest key held becomes a chord (VST3 and CLAP)"
+description = "The lowest key held becomes the root of a chord, with a choice of eight chord qualities, inversion, octave and MIDI channel, and MIDI thru for the keys played."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aumi"
+au_subtype = "Cgen"
+au_identifier = "com.hamelatoire.chord-generator"
+windows_app_id = "0DED7D12-EFAF-4777-80B4-F9A36AF892D6"
+macos_package = "com.hamelatoire.open-chord-generator"
+linux_package = "open-chord-generator"

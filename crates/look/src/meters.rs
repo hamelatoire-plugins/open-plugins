@@ -1,0 +1,74 @@
+//! The meters beside a graph: the input's and the output's levels, the ducking and the mix.
+
+use crate::{level_bar, Theme};
+use egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, Vec2};
+use std::ops::RangeInclusive;
+
+/// The input's and the output's [`level_meter`]s, side by side in `bars`.
+pub fn in_out_meters(painter: &Painter, theme: &Theme, bars: Rect, range: RangeInclusive<f32>, input: &[f32], output: &[f32]) {
+    let (left, right) = bars.split_left_right_at_fraction(0.5);
+    level_meter(painter, theme, left, range.clone(), "IN", input);
+    level_meter(painter, theme, right, range, "OUT", output);
+}
+
+/// One signal's level on a scale of `range` dB: a bar for each channel, a line at 0 dB, the name
+/// above and the louder channel's level below. The texts go outside `area`, up to 20 points above
+/// it and below it.
+pub fn level_meter(painter: &Painter, theme: &Theme, area: Rect, range: RangeInclusive<f32>, name: &str, levels: &[f32]) {
+    let width = (area.width() - 14.0) / levels.len() as f32;
+    for (channel, &db) in levels.iter().enumerate() {
+        let left = area.left() + 5.0 + channel as f32 * (width + 3.0);
+        let bar = Rect::from_min_max(Pos2::new(left, area.top()), Pos2::new(left + width, area.bottom()));
+        level_bar(painter, theme, bar, range.clone(), db);
+    }
+    let zero = area.bottom() - (-range.start() / (range.end() - range.start())) * area.height();
+    painter.line_segment([Pos2::new(area.left() + 3.0, zero), Pos2::new(area.right() - 3.0, zero)], Stroke::new(1.0, theme.label));
+    name_and_value(painter, theme, area, name, &peak_text(levels, *range.start()));
+}
+
+/// How far the effect is pushed down, from 0 to 1, hanging from the top of `area`. Its texts go
+/// where a [`level_meter`]'s do, so it can stand beside them.
+pub fn duck_meter(painter: &Painter, theme: &Theme, area: Rect, reduction: f32) {
+    let bar = area.shrink2(Vec2::new(8.0, 0.0));
+    painter.rect_filled(bar, 2.0, theme.graph);
+    painter.rect_filled(Rect::from_min_max(bar.min, Pos2::new(bar.right(), bar.top() + reduction * bar.height())), 2.0, theme.negative);
+    let text = if reduction < 0.005 { "0".to_owned() } else { format!("-{:.0}%", reduction * 100.0) };
+    name_and_value(painter, theme, area, "DUCK", &text);
+}
+
+/// The mix, from 0 to 1, as a bar filled from the dry end, with the ends' names over it.
+pub fn mix_bar(painter: &Painter, theme: &Theme, bar: Rect, mix: f32, dry: &str, wet: &str) {
+    let above = Vec2::new(0.0, -4.0);
+    painter.text(bar.left_top() + above, Align2::LEFT_BOTTOM, dry, FontId::proportional(10.0), theme.label);
+    painter.text(bar.right_top() + above, Align2::RIGHT_BOTTOM, wet, FontId::proportional(10.0), theme.label);
+    painter.rect_filled(bar, 2.0, theme.graph);
+    painter.rect_filled(Rect::from_min_max(bar.min, Pos2::new(bar.left() + mix * bar.width(), bar.bottom())), 2.0, theme.accent);
+}
+
+fn name_and_value(painter: &Painter, theme: &Theme, area: Rect, name: &str, value: &str) {
+    let font = FontId::proportional(12.0);
+    painter.text(area.center_top() - Vec2::new(0.0, 20.0), Align2::CENTER_TOP, name, font.clone(), theme.label);
+    painter.text(area.center_bottom() + Vec2::new(0.0, 6.0), Align2::CENTER_TOP, value, font, theme.text);
+}
+
+/// The loudest of `levels`, or "-∞" at the scale's bottom.
+fn peak_text(levels: &[f32], floor: f32) -> String {
+    let peak = levels.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    if peak <= floor {
+        "-∞".to_owned()
+    } else {
+        format!("{peak:.1}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_meter_shows_its_louder_channel_and_silence_as_minus_infinity() {
+        assert_eq!(peak_text(&[-20.0, -3.04], -60.0), "-3.0");
+        assert_eq!(peak_text(&[2.0], -60.0), "2.0");
+        assert_eq!(peak_text(&[-60.0, -90.0], -60.0), "-∞");
+    }
+}

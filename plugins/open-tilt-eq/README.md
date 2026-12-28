@@ -1,29 +1,63 @@
 # Open Tilt EQ
 
-A tilt EQ and a passive-style boost-and-cut EQ for bass, in VST3 and CLAP formats, written in
-Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug). This repository is the skeleton:
-the DSP and the parameters are in place and tested, and the editor is still to come.
+A tilt EQ and a passive-style EQ for bass, in VST3 and CLAP formats, written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-## The two sections
+**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
+no window yet, so the host shows its generic controls.
 
-- **Tilt:** a low shelf and a high shelf meet at a pivot frequency. Positive tilt lifts the highs
-  and cuts the lows by the same amount, and negative does the reverse. The pivot stays where it is.
-- **Passive:** one band with a boost and a cut at the same frequency. The boost is a low shelf
-  and the cut is a bell at that frequency, so the band lifts the deep lows and dips just above.
+## What it does
 
-Both sections are off when the plugin is loaded. Off, the plugin is a bit-exact bypass.
+- **Tilt** turns the whole sound around a pivot: lift the highs and the lows drop by the same
+  amount, or the reverse.
+- **Passive** boosts and cuts at one frequency at the same time. The boost is a low shelf and the
+  cut a wide bell, so together they lift the deep lows and dip around the frequency you choose.
+
+Mono or stereo. No latency.
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Tilt On** | On or off | Off | Turns the tilt on |
+| **Tilt** | −6 to +6 dB | 0 dB | The difference between highs and lows. +6 dB is 3 dB more highs and 3 dB fewer lows |
+| **Tilt Pivot** | 100 Hz to 5 kHz | 500 Hz | The frequency it turns around |
+| **Passive On** | On or off | Off | Turns the passive section on |
+| **Passive Frequency** | 20 to 400 Hz | 80 Hz | The frequency of both the boost and the cut |
+| **Passive Boost** | 0 to 12 dB | 0 dB | The low shelf |
+| **Passive Cut** | 0 to 12 dB | 0 dB | The bell |
+
+## Good to know
+
+- Both sections are **off** when you load it. With both off, the sound passes bit for bit.
 
 ## Building
 
+From the root of the repository:
+
 ```sh
-cargo test --lib
-cargo xtask bundle tilt_eq --release
+cargo xtask bundle -p tilt_eq --release
 ```
 
-This writes `target/bundled/TiltEQ.vst3` and `TiltEQ.clap`.
+This writes `target/bundled/TiltEQ.vst3` and `TiltEQ.clap`. There's also a standalone app:
 
-Decisions are recorded in [`docs/adr/`](docs/adr). An ADR marked `proposed` isn't built on `main`.
+```sh
+cargo run -p tilt_eq --release --bin tilt-eq-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+## Tests
+
+```sh
+cargo test -p tilt_eq --lib
+```
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 
-GPL-3.0-or-later. See [COPYING](COPYING).
+GPL-3.0-or-later; see [`COPYING`](COPYING).

@@ -5,16 +5,19 @@ A package is affected when a changed file is in its directory, or when it depend
 path dependency, on an affected package. A crate inside a plugin's directory, such as
 open-guitar-tuner's desktop app, counts as its plugin. A change to Cargo.lock affects the packages whose
 dependencies it changed, direct or not, and one to bundler.toml the plugins whose entries it
-changed; if either can't be compared, it affects everything. Any other change outside every
+changed; if either can't be compared, it affects everything. One to the shared packaging scripts
+affects the plugins that use them, those with a packaging.toml (ADR 0015). Any other change outside every
 package (the root Cargo.toml, xtask/, the build workflow, this script) affects everything. A
 change only to documentation, a website or a script no build runs affects nothing.
 Runs on Python 3.10, so without tomllib.
 
     scripts/affected.py --base <rev>        # files changed between <rev> and HEAD
     scripts/affected.py --all               # everything (the weekly run, the build:all label)
+    scripts/affected.py --plugins "open-limiter open-gate"   # those plugins, for installers to try
 
-Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins` and
-`test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`).
+Prints a JSON summary, and with --github-output writes the step outputs `any`, `plugins`,
+`test_args` (`-p a -p b`, for `cargo test` and `cargo xtask bundle`) and `mac`: whether a pull
+request with this change builds macOS, which most don't.
 """
 
 import argparse
@@ -23,7 +26,9 @@ import os
 import re
 import subprocess
 import sys
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
 
 # Files that change nothing a build or a test can see.
 IGNORED = [
@@ -33,19 +38,28 @@ IGNORED = [
     # The bundle holds no Rust: it packs the plugins' published releases (ADR 0011).
     re.compile(r"^bundle/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint)\.yml$"),
+    re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint|updates)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
     re.compile(r"^scripts/lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
-    # and those for moves, websites and the release job. A script not listed affects everything.
+    # and those for moves, websites, release homes, the update files and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
-    re.compile(r"^scripts/(check_assets|hub_site|identities|publish_release|publish_site|release_plan|wire_manifest)\.py$"),
+    re.compile(r"^scripts/(check_assets|hub_site|identities|patch_notes|publish_release|publish_site|release_plan|retire_home|update_files|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
     # The record of the packaging identities: only scripts/identities.py reads it.
     re.compile(r"^packaging/identities\.json$"),
     re.compile(r"^(COPYING|\.gitignore|rustfmt\.toml)$"),
     re.compile(r"(^|/)\.gitkeep$"),
+]
+
+# What only a Mac can check: the Audio Units, the macOS packages and the desktop app, and the build
+# itself. A pull request that changes one of these builds macOS; any other leaves it to main.
+NEEDS_MAC = [
+    re.compile(r"^plugins/[^/]+/installer/app/"),
+    re.compile(r"^plugins/[^/]+/packaging\.toml$"),
+    re.compile(r"^(packaging|scripts|xtask)/"),
+    re.compile(r"^\.github/workflows/build\.yml$"),
 ]
 
 
@@ -193,6 +207,11 @@ def versions_since(base):
     return versions
 
 
+def packaged_here(directory):
+    """Whether the plugin in `directory` is packaged by the shared scripts in packaging/ (ADR 0015)."""
+    return (ROOT / directory / "packaging.toml").is_file()
+
+
 def owners(packages, changed, versions, ignored):
     """Returns (everything, set of packages a changed path belongs to or changes the entries of)."""
     direct = set()
@@ -209,6 +228,9 @@ def owners(packages, changed, versions, ignored):
             if any(not packages[n][0].startswith(("plugins/", "crates/")) for n in names):
                 return True, set(packages)
             direct |= names
+            continue
+        if path.startswith("packaging/"):
+            direct |= {name for name, (directory, _) in packages.items() if packaged_here(directory)}
             continue
         owner = None
         for name, (directory, _) in packages.items():
@@ -257,6 +279,32 @@ def affected(packages, changed, versions=None, ignored=None):
     return everything, fold(packages, set(packages) if everything else dependents(packages, direct, ignored))
 
 
+def needs_mac(changed):
+    """Whether a pull request that changes these paths builds macOS."""
+    return any(any(p.search(path) for p in NEEDS_MAC) and not any(p.search(path) for p in IGNORED)
+               for path in changed)
+
+
+def named(packages, text):
+    """The packages of the plugins named in `text`, by repository or crate, to make installers of.
+
+    Raises ValueError for a name that isn't a plugin, or a plugin that has no installers.
+    """
+    plugins = {}
+    for name, (directory, _) in packages.items():
+        if directory.startswith("plugins/") and directory.count("/") == 1:
+            plugins[name] = plugins[directory.split("/")[1]] = name
+    words = text.replace(",", " ").split()
+    if not words:
+        raise ValueError("no plugin named")
+    if unknown := [w for w in words if w not in plugins]:
+        raise ValueError(f"no such plugin: {', '.join(unknown)}")
+    names = {plugins[w] for w in words}
+    if without := sorted(n for n in names if not packaged_here(packages[n][0])):
+        raise ValueError(f"no packaging.toml, so no installers: {', '.join(without)}")
+    return names
+
+
 def split(packages, names):
     plugins = sorted(n for n in names if packages[n][0].startswith("plugins/"))
     crates = sorted(n for n in names if packages[n][0].startswith("crates/"))
@@ -268,6 +316,7 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--base", help="the revision to compare HEAD with")
     group.add_argument("--all", action="store_true", help="treat every package as affected")
+    group.add_argument("--plugins", help="only these plugins, by repository or crate")
     parser.add_argument("--github-output", action="store_true", help="write the step outputs to $GITHUB_OUTPUT")
     args = parser.parse_args(argv)
 
@@ -279,6 +328,11 @@ def main(argv=None):
     if args.all:
         everything, names = True, fold(packages, set(packages))
         changed = []
+    elif args.plugins is not None:
+        try:
+            everything, names, changed = False, named(packages, args.plugins), []
+        except ValueError as error:
+            sys.exit(f"::error::{error}")
     else:
         changed = subprocess.run(["git", "diff", "--name-only", args.base, "HEAD"],
                                  check=True, capture_output=True, text=True).stdout.split()
@@ -286,7 +340,8 @@ def main(argv=None):
 
     plugins, crates = split(packages, names)
     tested = plugins + crates
-    summary = {"everything": everything, "changed": changed, "plugins": plugins, "crates": crates}
+    mac = args.all or needs_mac(changed)
+    summary = {"everything": everything, "mac": mac, "changed": changed, "plugins": plugins, "crates": crates}
     print(json.dumps(summary, indent=2))
 
     if args.github_output:
@@ -294,6 +349,7 @@ def main(argv=None):
             out.write(f"any={'true' if tested else 'false'}\n")
             out.write(f"plugins={' '.join('-p ' + p for p in plugins)}\n")
             out.write(f"test_args={' '.join('-p ' + p for p in tested)}\n")
+            out.write(f"mac={'true' if mac else 'false'}\n")
     return 0
 
 

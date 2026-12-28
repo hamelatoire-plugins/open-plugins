@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Auto Pitch"
+summary = "An automatic pitch correction plugin for voices (VST3 and CLAP)"
+description = "Detects the pitch of a voice and moves it to the nearest note of a chosen key and scale, with a smoothed correction, using pitch-synchronous overlap-add (PSOLA)."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Atpt"
+au_identifier = "com.hamelatoire.auto-pitch"
+auv3_subtype = "Atp3"
+auv3_identifier = "com.hamelatoire.auto-pitch-auv3"
+windows_app_id = "791E802D-8F52-414F-A534-15459959C518"
+macos_package = "com.hamelatoire.open-auto-pitch"
+linux_package = "open-auto-pitch"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"

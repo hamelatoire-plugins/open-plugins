@@ -39,6 +39,8 @@ multi-out.
   ([ADR 0007](docs/adr/0007-kit-folders.md)). Pad settings are saved with the project and the
   kit rather than being host parameters; only Volume, Voices and Full level are
   ([ADR 0003](docs/adr/0003-pad-settings-are-saved-with-the-kit.md)).
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 
@@ -47,7 +49,7 @@ steals the oldest voice if the polyphony is used up, and starts reading the samp
 trim points (backwards if reversed) with Hermite interpolation at the tuned speed, through the
 filter and the amp envelope. The sample table the audio thread reads is a copy refreshed
 without locks, so loading never blocks playback. [`src/engine.rs`](src/engine.rs) and
-[`src/voice.rs`](src/voice.rs) hold the playing, [`src/kit.rs`](src/kit.rs) the state.
+[`crates/sample-voice`](../../crates/sample-voice/src/lib.rs) hold the playing, [`src/kit.rs`](src/kit.rs) the state.
 Nothing is allocated on the audio thread.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in
@@ -73,8 +75,10 @@ required checks pass at once.
 The macOS build also has `OpenPadSampler.component`, an Audio Unit instrument for Logic,
 GarageBand and other hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal pad_sampler --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates pad_sampler --out target/installers` after
+`cargo xtask bundle-universal pad_sampler --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -97,14 +101,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle pad_sampler --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates pad_sampler --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-pad-sampler/`.
 
 ### Installing on macOS with the installer
 
@@ -132,8 +136,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-pad-sampler
 sudo pkgutil --forget com.hamelatoire.open-pad-sampler.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-pad-sampler/`. See
 [ADR 0016](docs/adr/0016-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -153,9 +157,10 @@ manager: `sudo apt remove open-pad-sampler`, `sudo dnf remove open-pad-sampler` 
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates pad_sampler --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0017](docs/adr/0017-linux-packages.md).
 
 ## Tests

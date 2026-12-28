@@ -154,23 +154,17 @@ impl Default for SaturatorParams {
             curve: EnumParam::new("Curve", CurveType::Soft),
             bias: FloatParam::new("Bias", 0.0, FloatRange::Linear { min: -1.0, max: 1.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
-                .with_step_size(0.01),
-            tilt: FloatParam::new(
-                "Emphasis",
-                0.0,
-                FloatRange::Linear { min: -MAX_TILT_DB, max: MAX_TILT_DB },
-            )
-            .with_smoother(SmoothingStyle::Linear(30.0))
-            .with_step_size(0.1)
-            .with_unit(" dB"),
+                .with_step_size(0.01)
+                .with_value_to_string(formatters::v2s_f32_rounded(2)),
+            tilt: FloatParam::new("Emphasis", 0.0, FloatRange::Linear { min: -MAX_TILT_DB, max: MAX_TILT_DB })
+                .with_smoother(SmoothingStyle::Linear(30.0))
+                .with_step_size(0.1)
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             tilt_freq: FloatParam::new(
                 "Emphasis Freq",
                 800.0,
-                FloatRange::Skewed {
-                    min: MIN_TILT_HZ,
-                    max: MAX_TILT_HZ,
-                    factor: FloatRange::skew_factor(-2.0),
-                },
+                FloatRange::Skewed { min: MIN_TILT_HZ, max: MAX_TILT_HZ, factor: FloatRange::skew_factor(-2.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_value_to_string(Arc::new(format_hz))
@@ -180,7 +174,8 @@ impl Default for SaturatorParams {
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 24.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_step_size(0.1)
-                .with_unit(" dB"),
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" %")
@@ -249,6 +244,8 @@ pub struct SaturatorPlugin {
     saturator: Option<Saturator>,
     input_peak: [f32; MAX_CHANNELS],
     output_peak: [f32; MAX_CHANNELS],
+    /// Samples since the last control update. Kept between blocks, so a glide takes as long at any block size.
+    since_update: usize,
 }
 
 impl Default for SaturatorPlugin {
@@ -264,6 +261,7 @@ impl Default for SaturatorPlugin {
             saturator: None,
             input_peak: [0.0; MAX_CHANNELS],
             output_peak: [0.0; MAX_CHANNELS],
+            since_update: CONTROL_BLOCK,
         }
     }
 }
@@ -271,10 +269,9 @@ impl Default for SaturatorPlugin {
 impl SaturatorPlugin {
     fn publish_meters(&mut self) {
         for ch in 0..MAX_CHANNELS {
-            for (local, shared) in [
-                (&mut self.input_peak[ch], &self.shared.input_peak[ch]),
-                (&mut self.output_peak[ch], &self.shared.output_peak[ch]),
-            ] {
+            for (local, shared) in
+                [(&mut self.input_peak[ch], &self.shared.input_peak[ch]), (&mut self.output_peak[ch], &self.shared.output_peak[ch])]
+            {
                 if *local > shared.load(Ordering::Relaxed) {
                     shared.store(*local, Ordering::Relaxed);
                 }
@@ -333,11 +330,7 @@ impl Plugin for SaturatorPlugin {
     ) -> bool {
         let sample_rate = buffer_config.sample_rate;
         self.shared.sample_rate.store(sample_rate, Ordering::Relaxed);
-        let mut saturator = Saturator::new(
-            sample_rate,
-            self.params.oversampling.value().factor(),
-            self.params.curve.value().curve(),
-        );
+        let mut saturator = Saturator::new(sample_rate, self.params.oversampling.value().factor(), self.params.curve.value().curve());
         // Start at the saved settings rather than gliding there.
         saturator.update(&self.params.settings());
         saturator.settle();
@@ -352,14 +345,10 @@ impl Plugin for SaturatorPlugin {
         }
         self.input_peak = [0.0; MAX_CHANNELS];
         self.output_peak = [0.0; MAX_CHANNELS];
+        self.since_update = CONTROL_BLOCK;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(saturator) = self.saturator.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -368,19 +357,19 @@ impl Plugin for SaturatorPlugin {
         }
         saturator.set_curve(self.params.curve.value().curve());
 
-        let mut since_update = CONTROL_BLOCK;
         for mut samples in buffer.iter_samples() {
             let settings = self.params.next_settings();
-            if since_update >= CONTROL_BLOCK {
+            if self.since_update >= CONTROL_BLOCK {
                 saturator.update(&settings);
-                since_update = 0;
+                self.since_update = 0;
             }
-            since_update += 1;
+            self.since_update += 1;
 
             let channels = samples.len().min(MAX_CHANNELS);
             let mut frame = [0.0_f32; MAX_CHANNELS];
             for (ch, value) in frame.iter_mut().enumerate().take(channels) {
-                *value = samples.get_mut(ch).map_or(0.0, |s| *s);
+                // Non-finite input is silence.
+                *value = samples.get_mut(ch).map_or(0.0, |s| if s.is_finite() { *s } else { 0.0 });
                 self.input_peak[ch] = self.input_peak[ch].max(value.abs());
             }
             saturator.process(&mut frame[..channels], &settings);
@@ -405,38 +394,29 @@ impl Plugin for SaturatorPlugin {
 
 impl ClapPlugin for SaturatorPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.saturator";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Saturation and distortion with six curves and oversampling");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Saturation and distortion with six curves and oversampling");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Distortion,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Distortion, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for SaturatorPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireSatr_";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Distortion];
 }
 
 nice_export_clap!(SaturatorPlugin);
 nice_export_vst3!(SaturatorPlugin);
 
 #[cfg(test)]
-conformance::conforms!(SaturatorPlugin, except: [
-    (Rule::ParameterText, "-0.0 reads back as 0.0"),
-    (Rule::BrokenInput, "NaN in the input reaches the output"),
-    (Rule::NoSubnormals, "a filter decays into them at the defaults"),
-]);
+conformance::conforms!(SaturatorPlugin);
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use presets::{current, PRESETS};
+    use presets::{KEPT, PRESETS};
+    use user_presets::current;
 
     fn set_plain<P: Param>(param: &P, value: P::Plain) {
         // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
@@ -444,13 +424,9 @@ mod tests {
     }
 
     /// Sets every parameter the preset sets, as applying it through the host would.
-    fn load(params: &SaturatorParams, preset: &presets::Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+    fn load(params: &SaturatorParams, preset: &user_presets::Preset) {
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -501,17 +477,17 @@ mod tests {
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = SaturatorParams::default();
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
         for preset in &PRESETS {
             load(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
             // The kept controls don't count.
             set_plain(&params.output, -6.0);
             set_plain(&params.oversampling, OversamplingFactor::X8);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         set_plain(&params.drive, 35.0);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 
     #[test]
@@ -566,13 +542,9 @@ mod tests {
 
     #[test]
     fn every_curve_type_maps_to_its_own_curve() {
-        let curves: Vec<Curve> = (0..CurveType::variants().len())
-            .map(|i| CurveType::from_index(i).curve())
-            .collect();
+        let curves: Vec<Curve> = (0..CurveType::variants().len()).map(|i| CurveType::from_index(i).curve()).collect();
         assert_eq!(curves, Curve::ALL);
-        let factors: Vec<Factor> = (0..OversamplingFactor::variants().len())
-            .map(|i| OversamplingFactor::from_index(i).factor())
-            .collect();
+        let factors: Vec<Factor> = (0..OversamplingFactor::variants().len()).map(|i| OversamplingFactor::from_index(i).factor()).collect();
         assert_eq!(factors, Factor::ALL);
     }
 
@@ -580,10 +552,7 @@ mod tests {
     fn parameter_ids_are_stable() {
         let params = SaturatorParams::default();
         let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
-        for id in [
-            "drive", "curve", "bias", "tilt", "tilt_freq", "dc", "auto_gain", "output", "mix",
-            "oversampling",
-        ] {
+        for id in ["drive", "curve", "bias", "tilt", "tilt_freq", "dc", "auto_gain", "output", "mix", "oversampling"] {
             assert!(ids.iter().any(|i| i == id), "{id} missing from {ids:?}");
         }
     }
@@ -619,7 +588,10 @@ mod tests {
         fn next_event(&mut self) -> Option<PluginNoteEvent<SaturatorPlugin>> {
             None
         }
-        fn try_send_event(&mut self, event: PluginNoteEvent<SaturatorPlugin>) -> Result<(), (PluginNoteEvent<SaturatorPlugin>, nice_plug::context::process::SendEventError)> {
+        fn try_send_event(
+            &mut self,
+            event: PluginNoteEvent<SaturatorPlugin>,
+        ) -> Result<(), (PluginNoteEvent<SaturatorPlugin>, nice_plug::context::process::SendEventError)> {
             Err((event, nice_plug::context::process::SendEventError::NoOutputBuffer))
         }
         fn set_latency_samples(&self, samples: u32) {
@@ -638,7 +610,8 @@ mod tests {
             let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
             let mut plugin = SaturatorPlugin::default();
             let layout = SaturatorPlugin::AUDIO_IO_LAYOUTS[0];
-            let config = BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+            let config =
+                BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
             assert!(plugin.activate(&layout, &config, &mut host));
             let before = host.latency.take().expect("activate reports the latency");
 

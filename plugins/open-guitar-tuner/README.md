@@ -49,11 +49,13 @@ build steps, so its required checks pass at once.
 The macOS build also has `Tuner.component`, an Audio Unit for Logic, GarageBand and other hosts
 that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal tuner --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates tuner --out target/installers` after
+`cargo xtask bundle-universal tuner --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS build also has `Tuner AUv3.app`, the same plugin as an AUv3 extension, for hosts that
-load only AUv3. Build it with `./au/build-auv3.sh` after the bundle step; it needs Xcode itself.
+load only AUv3. The script above builds it too, and needs Xcode itself.
 Open the app once so macOS registers the extension (see ADR 0018).
 
 ## Update check
@@ -127,12 +129,14 @@ cargo xtask bundle tuner --release
 
 ```sh
 cargo xtask bundle-universal tuner --release   # macOS
+../../scripts/plugin_root.py open-guitar-tuner
 ./aax/build.sh
 ```
 
 To sign it, `./aax/sign.ps1` or `./aax/sign.sh` runs `wraptool` with the PACE account, the
 plugin's WCGUID and a code-signing certificate. Each script's header lists the environment
-variables it reads. The signed plugin goes to `target/bundled/`.
+variables it reads. The signed plugin goes to `target/bundled/` in this folder. For an installer that
+offers it, copy it to `target/bundled/` at the repository's root before building the installer.
 
 CI builds the AAX only when the repository has the secret `AAX_SDK_URL`, a private download of
 the SDK zip. It signs the AAX and adds it to the release only when the signing secrets are set
@@ -152,23 +156,24 @@ Open Guitar Tuner from Settings > Apps > Installed apps.
 The installer isn't signed, so SmartScreen may warn about it. Choose "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6
-(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then run
-`installer/windows/build.ps1`:
+(`choco install innosetup` or `winget install JRSoftware.InnoSetup`), bundle the plugin, then
+run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle tuner --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates tuner --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-guitar-tuner/`.
 
 ### Installing on macOS with the installer
 
 Download `open-guitar-tuner-<version>-macos.pkg` from the
 [latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
-`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
-so the installer asks for an administrator password. Open a newer one to update.
+`/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and from the next
+release `Tuner AUv3.app` goes to `/Applications`: open it once so macOS lists the extension. The
+installer asks for an administrator password. Open a newer one to update.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first:
 
@@ -185,13 +190,36 @@ delete its bundles from the folders above, then forget its receipts:
 
 ```sh
 pkgutil --pkgs | grep com.hamelatoire.open-guitar-tuner
-sudo pkgutil --forget com.hamelatoire.open-guitar-tuner.vst3   # and .clap, .au
+sudo pkgutil --forget com.hamelatoire.open-guitar-tuner.vst3   # and .clap, .au, .auv3
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-guitar-tuner/`. See
 [ADR 0013](docs/adr/0013-macos-installer-with-pkgbuild.md). The script takes the bundle name from
 `bundler.toml` and the version from `Cargo.toml`.
+
+### Installing on Linux with a package
+
+From the next release, each release has a package for each distribution family, on the
+[latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest):
+
+- Debian and Ubuntu: `open-guitar-tuner-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
+- Fedora: `open-guitar-tuner-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
+- Arch: `open-guitar-tuner-<version>-linux-x86_64.pkg.tar.zst`, with `sudo pacman -U ./<file>`
+
+ARM64 has the same three, named `arm64` or `aarch64`. The plugins go to
+`/usr/lib/vst3/Tuner.vst3` and `/usr/lib/clap/Tuner.clap`, where hosts look by default.
+Installing needs root. Remove the plugin with the same package manager:
+`sudo apt remove open-guitar-tuner`, `sudo dnf remove open-guitar-tuner` or `sudo pacman -R open-guitar-tuner`.
+
+Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
+may list the plugin twice if the package is installed too.
+
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates tuner --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
+[ADR 0020](docs/adr/0020-linux-packages.md).
 
 ## Tests
 

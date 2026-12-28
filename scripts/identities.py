@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Fails if two plugins share a saved identity (ADR 0010), or a packaging one changed (ADR 0015).
+"""Fails if two plugins share a saved identity, or one differs from the registry (ADR 0010, ADR 0015).
 
     scripts/identities.py             # lists what's wrong, exit 1 if anything is
     scripts/identities.py --list      # every plugin's identities, as JSON
     scripts/identities.py --record    # first adds what's new to packaging/identities.json
 
 Reads each plugin's identities from its own source: its CLAP ID and VST3 class ID from src/,
-its Audio Unit codes (type, manufacturer and subtype) and bundle identifiers, AUv2 and AUv3, from
-au/CMakeLists.txt, its AppId and package names from installer/, and its bundle name from the root
-bundler.toml. One that should be there and can't be found fails too, so a change in how they're
-written can't turn the check off.
+its bundle name from the root bundler.toml, and its Audio Unit codes (type, manufacturer and
+subtype), Audio Unit bundle identifiers, AppId and package names from its packaging.toml. One that should
+be there and can't be found fails too, so a change in how they're written can't turn the check off.
 
-packaging/identities.json records the ones in au/ and installer/. They must equal the record, and
+packaging/identities.json, the registry, records them all but the bundle names. They must equal the record, and
 the record must keep what it had where this branch left origin/main. Only a plugin that was never
 released may change its entry: one with no checked_release (the release its entry was compared
 with) and no <repo>/vX.Y.Z tag. --record adds new identities, and updates unreleased plugins.
@@ -26,12 +25,18 @@ import sys
 from pathlib import Path
 
 from package import ROOT
+from plugin_packaging import AU_MANUFACTURER, read
 
 RECORD = "packaging/identities.json"
 
 CLAP_ID = re.compile(r'''const\s+CLAP_ID\s*:\s*&\s*(?:'static\s+)?str\s*=\s*"([^"]+)"''')
 VST3_CLASS_ID = re.compile(r'const\s+VST3_CLASS_ID\s*:\s*\[\s*u8\s*;\s*16\s*\]\s*=\s*\*b"([^"]+)"')
-APP_ID = re.compile(r"^AppId=\{\{([0-9A-Fa-f-]+)\}", re.M)
+
+# The identities in src/, and their keys in the record.
+SOURCE_KINDS = {"CLAP ID": "clap_id", "VST3 class ID": "vst3_class_id"}
+
+# In the record, with no source here to compare it with until the bundle moves in (ADR 0011).
+NOT_HERE = {"open-plugins-bundle"}
 
 # The kinds in --list, and the packaging identities each holds.
 PACKAGING_KINDS = {
@@ -49,99 +54,67 @@ def crate_name(manifest):
     return m.group(1) if m else None
 
 
-def cmake_call(text, function):
-    """The quoted arguments of the first `function(...)` call in a CMakeLists.txt; none without a call."""
-    m = re.search(re.escape(function) + r"\((.*?)\n\s*\)", text, re.S)
-    return dict(re.findall(r'^\s*([A-Z0-9_]+)\s+"([^"]*)"', m.group(1), re.M)) if m else {}
-
-
-def audio_unit(text):
-    """The identities in an au/CMakeLists.txt. One that can't be read is None."""
-    def code(call, *keys):
-        values = [call.get(k) for k in keys]
-        return " ".join(values) if all(values) else None
-
-    wrapper = ("INSTRUMENT_TYPE", "MANUFACTURER_CODE", "SUBTYPE_CODE")
-    auv2 = cmake_call(text, "target_add_auv2_wrapper")
-    found = {"au_code": code(auv2, *wrapper), "au_identifier": auv2.get("BUNDLE_IDENTIFIER")}
-    if "target_add_auv3" in text:
-        extension = cmake_call(text, "target_add_auv3_wrapper")
-        app = cmake_call(text, "target_add_auv3_standalone_wrapper")
-        auv3 = code(extension, *wrapper)
-        # The app finds its extension by these codes, so both calls must have the same ones.
-        found["auv3_code"] = auv3 if auv3 == code(app, "AU_TYPE", "AU_MANUFACTURER", "AU_SUBTYPE") else None
-        found["auv3_identifier"] = app.get("BUNDLE_IDENTIFIER")
-        found["auv3_extension_identifier"] = extension.get("BUNDLE_IDENTIFIER")
+def shared_packaging(values):
+    """The identities the scripts in packaging/ give a plugin with these packaging.toml values (ADR 0015)."""
+    found = {k: values[k] for k in ("au_identifier", "windows_app_id", "linux_package") if k in values}
+    if "au_type" in values:
+        found["au_code"] = f'{values["au_type"]} {AU_MANUFACTURER} {values["au_subtype"]}'
+    if "auv3_subtype" in values:
+        found["auv3_code"] = f'{values["au_type"]} {AU_MANUFACTURER} {values["auv3_subtype"]}'
+        found["auv3_identifier"] = values["auv3_identifier"]
+        # As packaging/au/CMakeLists.txt names it.
+        found["auv3_extension_identifier"] = f'{values["auv3_identifier"]}.extension'
+    if "macos_package" in values:
+        for f in ("vst3", "clap", *(["au"] if "au_type" in values else []), *(["auv3"] if "auv3_subtype" in values else [])):
+            found[f"macos_package_{f}"] = f'{values["macos_package"]}.{f}'
     return found
 
 
-def shell_value(script, pattern):
-    """The one value `pattern` finds in a build.sh, with $repo filled in, or None."""
-    repo = re.search(r"^repo=([\w-]+)$", script, re.M)
-    values = set(re.findall(pattern, script, re.M))
-    return values.pop().replace("$repo", repo.group(1)) if repo and len(values) == 1 else None
-
-
-def macos_packages(script):
-    """The package identifier of each format an installer/macos/build.sh installs."""
-    formats = re.search(r"^for format in ([a-z0-9 ]+); do$", script, re.M)
-    identifier = shell_value(script, r'^identifier\(\) \{ echo "([^"]+)"; \}$')
-    if not formats or not identifier or "$1" not in identifier:
-        return {"macos_package": None}
-    return {f"macos_package_{f}": identifier.replace("$1", f) for f in formats.group(1).split()}
-
-
-def linux_package(script):
-    """The name an installer/linux/build.sh gives the .deb, .rpm and Arch packages, or None if they differ."""
-    names = {shell_value(script, p) for p in (r"^Package: (.+)$", r"^Name: (.+)$", r"^pkgname=(.+)$")}
-    return names.pop() if len(names) == 1 else None
-
-
 def packaging(folder):
-    """{key: value} of the identities in one plugin's au/ and installer/, and the problems reading them."""
-    def text(path):
-        return (folder / path).read_text(encoding="utf-8") if (folder / path).is_file() else None
+    """{key: value} of one plugin's packaging identities, and the problems reading them."""
+    problems = [f"{folder.name}: nothing runs {own}/. The scripts in packaging/ build every package: delete it"
+                for own in ("au", "installer/macos", "installer/windows", "installer/linux") if (folder / own).exists()]
+    try:
+        found = shared_packaging(read(folder) or {})
+    except ValueError as error:
+        return {}, [*problems, str(error)]
+    # The desktop app's script stays with its plugin.
+    app = folder / "installer/app/package.sh"
+    if app.is_file():
+        ids = re.findall(r"<key>CFBundleIdentifier</key><string>([^<$]+)</string>", app.read_text(encoding="utf-8"))
+        if len(ids) == 1:
+            found["macos_app_identifier"] = ids[0]
+        else:
+            problems.append(f"{folder.name}: no macos_app_identifier found in installer/app/package.sh")
+    return found, problems
 
-    found = {}
-    if cmake := text("au/CMakeLists.txt"):
-        found.update(audio_unit(cmake))
-    if (folder / "installer/windows").is_dir():
-        ids = {m.upper() for iss in folder.glob("installer/windows/*.iss") for m in APP_ID.findall(iss.read_text(encoding="utf-8"))}
-        found["windows_app_id"] = ids.pop() if len(ids) == 1 else None
-    if script := text("installer/macos/build.sh"):
-        # The script names every format, and skips an Audio Unit the plugin doesn't have.
-        missing = {f"macos_package_{f}" for f in ("au", "auv3") if f"{f}_code" not in found}
-        found.update({k: v for k, v in macos_packages(script).items() if k not in missing})
-    if script := text("installer/linux/build.sh"):
-        found["linux_package"] = linux_package(script)
-    if script := text("installer/app/package.sh"):
-        ids = re.findall(r"<key>CFBundleIdentifier</key><string>([^<]+)</string>", script)
-        found["macos_app_identifier"] = ids[0] if len(ids) == 1 else None
-    # A `$` is a variable this didn't fill in.
-    unread = [k for k, v in found.items() if not v or "$" in v]
-    return ({k: v for k, v in found.items() if k not in unread},
-            [f"{folder.name}: no {k} found in au/ or installer/" for k in unread])
+
+def by_kind(entry):
+    """{kind: [values]} of the packaging identities in a plugin's entry."""
+    return {kind: sorted({entry[k] for k in keys if k in entry}) for kind, keys in PACKAGING_KINDS.items()}
 
 
 def identities(folder, bundle_names):
-    """For one plugin folder: {kind: [values]}, its packaging identities, and the problems reading them."""
+    """For one plugin folder: {kind: [values]}, its entry for the record, and the problems reading them."""
     found, problems = {}, []
     sources = "\n".join(p.read_text(encoding="utf-8") for p in sorted((folder / "src").rglob("*.rs")))
     for kind, pattern in (("CLAP ID", CLAP_ID), ("VST3 class ID", VST3_CLASS_ID)):
         values = sorted(set(pattern.findall(sources)))
         if not values:
             problems.append(f"{folder.name}: no {kind} found in src/")
+        elif len(values) > 1:
+            problems.append(f"{folder.name}: more than one {kind} in src/: {', '.join(values)}")
         found[kind] = values
     packaged, unread = packaging(folder)
-    for kind, keys in PACKAGING_KINDS.items():
-        found[kind] = sorted({packaged[k] for k in keys if k in packaged})
+    found.update(by_kind(packaged))
+    packaged = {**{key: found[kind][0] for kind, key in SOURCE_KINDS.items() if found[kind]}, **packaged}
     crate = crate_name(folder / "Cargo.toml")
     found["bundle name"] = [bundle_names.get(crate, crate)] if crate else []
     return found, packaged, problems + unread
 
 
 def collect(root=ROOT):
-    """For every plugin under plugins/: {repo: {kind: [values]}}, {repo: packaging identities}, and the problems."""
+    """For every plugin under plugins/: {repo: {kind: [values]}}, {repo: its entry for the record}, and the problems."""
     text = (root / "bundler.toml").read_text(encoding="utf-8")
     bundle_names = dict(re.findall(r'^\[([^\]]+)\]\s*\nname = "([^"]+)"', text, re.M))
     plugins, packaged, problems = {}, {}, []
@@ -181,15 +154,17 @@ def released(root, *records):
 
 
 def updated(record, packaged, frozen):
-    """The record with what's new in `packaged`. The plugins in `frozen` only gain identities."""
+    """The record with what's new in `packaged`, in the order it had. The plugins in `frozen` only gain identities."""
     kept = {repo: entry for repo, entry in record.items() if repo in frozen}
-    return dict(sorted({**kept, **{repo: {**entry, **kept.get(repo, {})} for repo, entry in packaged.items()}}.items()))
+    new = {**kept, **{repo: {**entry, **kept.get(repo, {})} for repo, entry in packaged.items()}}
+    return {repo: {key: entry[key] for key in dict.fromkeys([*record.get(repo, {}), *entry]) if key in entry}
+            for repo, entry in sorted(new.items())}
 
 
 def differences(packaged, record):
-    """What differs between the plugins' packaging identities and the record, as messages."""
+    """What differs between the plugins' identities and the record, as messages."""
     problems = []
-    for repo in sorted(packaged.keys() | record.keys()):
+    for repo in sorted((packaged.keys() | record.keys()) - NOT_HERE):
         now, recorded = packaged.get(repo, {}), record.get(repo, {})
         for key in sorted((now.keys() | recorded.keys()) - {"checked_release"}):
             if key not in recorded:
@@ -230,12 +205,14 @@ def main(argv=None, root=ROOT):
     problems += differences(packaged, record) + rewritten(before, record, frozen)
     if args.list:
         print(json.dumps(plugins, indent=2))
-    for kind, value, repos in clashes(plugins):
+    elsewhere = {repo: by_kind(record[repo]) for repo in NOT_HERE & record.keys()}
+    for kind, value, repos in clashes({**plugins, **elsewhere}):
         problems.append(f"{' and '.join(repos)} share the {kind} {value}")
     for problem in problems:
         print(f"::error::{problem}")
     if not problems and not args.list:
-        print(f"{len(plugins)} plugins, no shared identities. {len(packaged)} are packaged, all as recorded.")
+        packages = sum(1 for entry in packaged.values() if entry.keys() - SOURCE_KINDS.values())
+        print(f"{len(plugins)} plugins, no shared identities. {packages} are packaged, all as recorded.")
     return 1 if problems else 0
 
 

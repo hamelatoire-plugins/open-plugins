@@ -1,27 +1,21 @@
-use crate::presets::{current, KEPT, PRESETS};
-use user_presets::{Factory, PresetMenu};
+use crate::presets::{KEPT, PRESETS};
 use crate::utility::{ChannelMode, PanLaw};
 use crate::{Shared, UtilityParams, UtilityPlugin};
-use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
+use egui::{self, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use look::{choice, level_bar, panel, section, set, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
-    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState,
-    EguiNiceSettings, NiceEguiApp, RepaintNotifier,
+    create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
-use std::f32::consts::PI;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
+use user_presets::PresetMenu;
 
-const BACKGROUND: Color32 = Color32::from_rgb(18, 22, 28);
-const PANEL: Color32 = Color32::from_rgb(27, 34, 43);
-const GRAPH: Color32 = Color32::from_rgb(13, 17, 23);
-const GRID: Color32 = Color32::from_rgb(44, 53, 66);
-const LABEL: Color32 = Color32::from_rgb(130, 142, 158);
-const TEXT: Color32 = Color32::from_gray(220);
-const ACCENT: Color32 = Color32::from_rgb(72, 176, 235);
-const CLIP: Color32 = Color32::from_rgb(255, 90, 80);
-const METER: Color32 = Color32::from_rgb(90, 200, 120);
-const WARN: Color32 = Color32::from_rgb(255, 196, 70);
+/// The family's look, in the family's blue (ADR 0018 at the root).
+const THEME: Theme = Theme::new(BLUE);
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-utility", name: "OpenUtility", version: env!("CARGO_PKG_VERSION") };
 
 /// How fast the level meter falls, in dB per second.
 const METER_FALL_DB: f32 = 24.0;
@@ -64,26 +58,17 @@ pub fn default_state() -> Arc<EguiEditorState> {
     EguiEditorState::from_size(WINDOW_SIZE, 1.0)
 }
 
-pub fn create(
-    editor_state: Arc<EguiEditorState>,
-    params: Arc<UtilityParams>,
-    shared: Arc<Shared>,
-) -> Option<Editor> {
+pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<UtilityParams>, shared: Arc<Shared>) -> Option<Editor> {
     create_egui_editor(
         editor_state,
         RepaintNotifier::new(),
-        EguiNiceSettings::new()
-            .with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
+        EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
         UtilityEditor {
-            presets: PresetMenu::new(
-                UtilityPlugin::NAME,
-                UtilityPlugin::CLAP_ID,
-                &KEPT,
-                params.user_preset.clone(),
-            ),
+            presets: PresetMenu::new(UtilityPlugin::NAME, UtilityPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
             state: State::default(),
         },
     )
@@ -94,6 +79,8 @@ pub struct UtilityEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
     state: State,
     presets: PresetMenu,
 }
@@ -105,12 +92,10 @@ impl NiceEguiApp for UtilityEditor {
         gui: GuiContext,
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = egui::Visuals::dark();
-        style.visuals.panel_fill = BACKGROUND;
-        style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.6);
-        ctx.set_global_style(style);
+        THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         self.presets.refresh();
         Ok(())
     }
@@ -120,46 +105,38 @@ impl NiceEguiApp for UtilityEditor {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
+        self.draw(ui);
+    }
+}
+
+impl UtilityEditor {
+    /// The whole window. Apart from `ui`, so a test can draw it without a window.
+    fn draw(&mut self, ui: &mut egui::Ui) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
         let setter = &gui.param_setter();
-        let (params, shared, state, presets) =
-            (&*self.params, &*self.shared, &mut self.state, &mut self.presets);
+        let (params, shared, state, presets) = (&*self.params, &*self.shared, &mut self.state, &mut self.presets);
 
         ui.ctx().request_repaint();
         let dt = ui.input(|i| i.stable_dt).min(0.1);
         state.update(shared, dt);
 
-        ResizableWindow::new("resize")
-            .min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height))
-            .show(ui, |ui| {
-                egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                    top_bar(ui, gui, setter, params, presets);
-                    ui.add_space(8.0);
+        ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
+            egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
+                top_bar(ui, gui, setter, params, presets, &mut self.updates);
+                ui.add_space(8.0);
 
-                    let full = ui.available_rect_before_wrap();
-                    ui.allocate_rect(full, Sense::hover());
-                    let meter_rect = Rect::from_min_max(
-                        Pos2::new(full.right() - METER_WIDTH, full.top()),
-                        full.max,
-                    );
-                    let controls = Rect::from_min_max(
-                        full.min,
-                        Pos2::new(meter_rect.left() - 10.0, full.bottom()),
-                    );
-                    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
-                    controls_panel(&mut child, setter, params);
-                    meter(ui, meter_rect, state);
-                });
+                let full = ui.available_rect_before_wrap();
+                ui.allocate_rect(full, Sense::hover());
+                let meter_rect = Rect::from_min_max(Pos2::new(full.right() - METER_WIDTH, full.top()), full.max);
+                let controls = Rect::from_min_max(full.min, Pos2::new(meter_rect.left() - 10.0, full.bottom()));
+                let mut child = ui.new_child(egui::UiBuilder::new().max_rect(controls));
+                controls_panel(&mut child, setter, params);
+                meter(ui, meter_rect, state);
             });
+        });
     }
-}
-
-fn set<P: Param>(setter: &ParamSetter, param: &P, value: P::Plain) {
-    setter.begin_set_parameter(param);
-    setter.set_parameter(param, value);
-    setter.end_set_parameter(param);
 }
 
 fn top_bar(
@@ -168,62 +145,33 @@ fn top_bar(
     setter: &ParamSetter,
     params: &UtilityParams,
     presets: &mut PresetMenu,
+    updates: &mut Updates,
 ) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("OPEN UTILITY").size(17.0).strong().color(Color32::from_gray(225)));
+        title(ui, &THEME, "OPEN UTILITY");
         ui.add_space(20.0);
-        ui.label(RichText::new("PRESET").color(LABEL));
-        let factory: Vec<Factory> =
-            PRESETS.iter().map(|p| Factory { name: p.name, description: p.description }).collect();
-        let selected = current(params).and_then(|c| PRESETS.iter().position(|p| p.name == c.name));
-        if let Some(preset) = presets.ui(ui, params, gui, &factory, selected).and_then(|i| PRESETS.get(i)) {
-            preset.apply(params, gui);
-        }
+        presets.ui(ui, params, gui, &PRESETS);
+        updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            toggle(ui, setter, &params.mute, "Mute", "Silences the output", CLIP);
+            toggle(ui, setter, &THEME, &params.mute, "Mute", "Silences the output", THEME.clip);
         });
     });
 }
 
-/// A switch drawn as a selectable label, lit in `color` while on.
-fn toggle(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &BoolParam,
-    text: &str,
-    hover: &str,
-    color: Color32,
-) {
-    let on = param.value();
-    let label = if on { RichText::new(text).color(color).strong() } else { RichText::new(text) };
-    if ui.selectable_label(on, label).on_hover_text(hover).clicked() {
-        set(setter, param, !on);
-    }
-}
-
 /// A row of choices for an enum parameter.
-fn choices<E: Enum + PartialEq + Copy + 'static>(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &EnumParam<E>,
-    options: &[(E, &str)],
-) {
+fn choices<E: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &ParamSetter, param: &EnumParam<E>, options: &[(E, &str)]) {
     let current = param.value();
     for &(option, hover) in options {
         let name = E::variants()[option.to_index()];
-        if ui.selectable_label(current == option, name).on_hover_text(hover).clicked() {
+        if choice(ui, current == option, name, hover, 0.0).clicked() {
             set(setter, param, option);
         }
     }
 }
 
-fn section(ui: &mut egui::Ui, title: &str) {
-    ui.label(RichText::new(title).size(12.0).color(LABEL));
-}
-
 fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParams) {
     let rect = ui.max_rect();
-    ui.painter().rect_filled(rect, 6.0, PANEL);
+    panel(ui.painter(), rect, THEME.panel);
 
     // The four knobs across the top.
     let knob_row = Rect::from_min_size(rect.min + Vec2::new(0.0, 8.0), Vec2::new(rect.width(), 52.0));
@@ -237,21 +185,16 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParam
         (&params.bass_mono_freq, "BASS MONO", crate::utility::BASS_MONO_MIN_HZ, bass_active),
     ];
     for (i, (param, label, neutral, active)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(
-            Pos2::new(knob_row.left() + cell * i as f32 + 10.0, knob_row.top()),
-            Vec2::new(cell - 14.0, 48.0),
-        );
-        knob(ui, setter, param, label, area, neutral, active);
+        let area = Rect::from_min_size(Pos2::new(knob_row.left() + cell * i as f32 + 10.0, knob_row.top()), Vec2::new(cell - 14.0, 48.0));
+        Knob::new(param, label).origin(neutral).active(active).beside().show(ui, setter, &THEME, area);
     }
 
-    let below = Rect::from_min_max(
-        Pos2::new(rect.left() + 14.0, knob_row.bottom() + 16.0),
-        Pos2::new(rect.right() - 14.0, rect.bottom() - 10.0),
-    );
+    let below =
+        Rect::from_min_max(Pos2::new(rect.left() + 14.0, knob_row.bottom() + 16.0), Pos2::new(rect.right() - 14.0, rect.bottom() - 10.0));
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(below));
     ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
 
-    section(&mut ui, "PAN LAW (level at the centre)");
+    section(&mut ui, &THEME, "PAN LAW (level at the centre)");
     ui.horizontal(|ui| {
         choices(
             ui,
@@ -267,7 +210,7 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParam
     });
     ui.add_space(6.0);
 
-    section(&mut ui, "CHANNELS");
+    section(&mut ui, &THEME, "CHANNELS");
     ui.horizontal(|ui| {
         choices(
             ui,
@@ -284,119 +227,28 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParam
     });
     ui.add_space(6.0);
 
-    section(&mut ui, "PHASE AND ROUTING");
+    section(&mut ui, &THEME, "PHASE AND ROUTING");
     ui.horizontal(|ui| {
-        toggle(ui, setter, &params.invert_left, "Ø L", "Inverts the left channel's polarity", WARN);
-        toggle(ui, setter, &params.invert_right, "Ø R", "Inverts the right channel's polarity", WARN);
-        toggle(ui, setter, &params.swap, "Swap L/R", "Exchanges the left and right channels", WARN);
-        toggle(ui, setter, &params.dc_filter, "DC Filter", "Removes a DC offset (5 Hz high pass)", ACCENT);
+        toggle(ui, setter, &THEME, &params.invert_left, "Ø L", "Inverts the left channel's polarity", THEME.warn);
+        toggle(ui, setter, &THEME, &params.invert_right, "Ø R", "Inverts the right channel's polarity", THEME.warn);
+        toggle(ui, setter, &THEME, &params.swap, "Swap L/R", "Exchanges the left and right channels", THEME.warn);
+        toggle(ui, setter, &THEME, &params.dc_filter, "DC Filter", "Removes a DC offset (5 Hz high pass)", THEME.accent);
     });
     ui.add_space(6.0);
 
-    section(&mut ui, "MONO");
+    section(&mut ui, &THEME, "MONO");
     ui.horizontal(|ui| {
-        toggle(ui, setter, &params.mono, "Mono", "Sums the output to mono", WARN);
-        toggle(
-            ui,
-            setter,
-            &params.bass_mono,
-            "Bass Mono",
-            "Makes everything below the Bass Mono frequency mono",
-            ACCENT,
-        );
+        toggle(ui, setter, &THEME, &params.mono, "Mono", "Sums the output to mono", THEME.warn);
+        toggle(ui, setter, &THEME, &params.bass_mono, "Bass Mono", "Makes everything below the Bass Mono frequency mono", THEME.accent);
     });
-}
-
-/// A knob with its name and value beside it. Drag up and down to turn it (hold Shift for fine
-/// steps), double-click to reset it.
-fn knob(
-    ui: &mut egui::Ui,
-    setter: &ParamSetter,
-    param: &FloatParam,
-    label: &str,
-    area: Rect,
-    neutral: f32,
-    active: bool,
-) {
-    let knob_rect = Rect::from_min_size(area.min, Vec2::splat(area.height()));
-    let id = ui.scope_id().with(label);
-    let response = ui.interact(knob_rect, id, Sense::click_and_drag());
-
-    if response.double_clicked() {
-        set(setter, param, param.default_plain_value());
-    } else if response.drag_started() {
-        setter.begin_set_parameter(param);
-        let start = param.unmodulated_normalized_value();
-        ui.data_mut(|d| d.insert_temp(id, start));
-    } else if response.dragged() {
-        // Accumulate the drag separately, since the parameter rounds to its step size.
-        let fine = ui.input(|i| i.modifiers.shift);
-        let delta = -response.drag_delta().y / if fine { 1000.0 } else { 200.0 };
-        let normalized = ui.data_mut(|d| {
-            let value = d.get_temp_mut_or(id, param.unmodulated_normalized_value());
-            *value = (*value + delta).clamp(0.0, 1.0);
-            *value
-        });
-        setter.set_parameter_normalized(param, normalized);
-    }
-    if response.drag_stopped() {
-        setter.end_set_parameter(param);
-    }
-
-    let painter = ui.painter();
-    let center = knob_rect.center();
-    let radius = knob_rect.width() / 2.0 - 3.0;
-    let (start, sweep) = (0.75 * PI, 1.5 * PI);
-    let arc = |from: f32, to: f32| -> Vec<Pos2> {
-        (0..=32)
-            .map(|i| {
-                let a = start + sweep * (from + (to - from) * i as f32 / 32.0);
-                center + Vec2::angled(a) * radius
-            })
-            .collect()
-    };
-    let value = param.unmodulated_normalized_value();
-    let origin = param.preview_normalized(neutral);
-    let color = if active { ACCENT } else { ACCENT.gamma_multiply(0.35) };
-    painter.add(Shape::line(arc(0.0, 1.0), Stroke::new(4.0_f32, GRID)));
-    painter.add(Shape::line(arc(origin.min(value), origin.max(value)), Stroke::new(4.0_f32, color)));
-    let hovered = response.hovered() || response.dragged();
-    painter.circle_filled(center, radius - 6.0, Color32::from_gray(if hovered { 70 } else { 55 }));
-    let angle = start + sweep * value;
-    painter.line_segment(
-        [center + Vec2::angled(angle) * (radius - 16.0), center + Vec2::angled(angle) * (radius - 7.0)],
-        Stroke::new(3.0_f32, Color32::WHITE),
-    );
-
-    let text_x = knob_rect.right() + 8.0;
-    painter.text(
-        Pos2::new(text_x, area.center().y - 2.0),
-        Align2::LEFT_BOTTOM,
-        label,
-        FontId::proportional(13.0),
-        if active { Color32::from_gray(225) } else { LABEL },
-    );
-    painter.text(
-        Pos2::new(text_x, area.center().y + 2.0),
-        Align2::LEFT_TOP,
-        param.to_string(),
-        FontId::proportional(13.0),
-        LABEL,
-    );
 }
 
 /// The output's peak meter for L and R, with the highest level so far below each bar.
 fn meter(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, PANEL);
+    panel(&painter, rect, THEME.panel);
     let inner = rect.shrink(10.0);
-    painter.text(
-        Pos2::new(inner.center().x, inner.top()),
-        Align2::CENTER_TOP,
-        "Output",
-        FontId::proportional(14.0),
-        TEXT,
-    );
+    painter.text(Pos2::new(inner.center().x, inner.top()), Align2::CENTER_TOP, "Output", FontId::proportional(14.0), THEME.text);
     let top = inner.top() + 40.0;
     let bottom = inner.bottom() - 28.0;
     let y_for = |db: f32| top + (db / METER_FLOOR_DB).clamp(0.0, 1.0) * (bottom - top);
@@ -404,13 +256,7 @@ fn meter(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
     let scale_x = inner.left() + 22.0;
     for db in (0..=60).step_by(12) {
         let text = if db == 0 { "0".to_owned() } else { format!("-{db}") };
-        painter.text(
-            Pos2::new(scale_x, y_for(-(db as f32))),
-            Align2::RIGHT_CENTER,
-            text,
-            FontId::proportional(11.0),
-            LABEL,
-        );
+        painter.text(Pos2::new(scale_x, y_for(-(db as f32))), Align2::RIGHT_CENTER, text, FontId::proportional(11.0), THEME.label);
     }
 
     let gap = 6.0;
@@ -423,40 +269,61 @@ fn meter(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
             Align2::CENTER_BOTTOM,
             ["L", "R"][side],
             FontId::proportional(12.0),
-            LABEL,
+            THEME.label,
         );
-        painter.rect_filled(bar, 2.0, GRAPH);
-        let db = state.meters_db[side];
-        let color = if db > -0.1 { CLIP } else { METER };
-        painter.rect_filled(
-            Rect::from_min_max(Pos2::new(bar.left(), y_for(db)), bar.max),
-            2.0,
-            color.gamma_multiply(0.9),
-        );
+        level_bar(&painter, &THEME, bar, METER_FLOOR_DB..=0.0, state.meters_db[side]);
 
         let max = state.max_db[side];
         if max.is_finite() {
             let y = y_for(max.min(0.0));
             painter.line_segment(
                 [Pos2::new(bar.left(), y), Pos2::new(bar.right(), y)],
-                Stroke::new(1.5_f32, if max > -0.1 { CLIP } else { TEXT }),
+                Stroke::new(1.5_f32, if max > -0.1 { THEME.clip } else { THEME.text }),
             );
         }
-        let max_rect = Rect::from_center_size(
-            Pos2::new(bar.center().x, inner.bottom() - 8.0),
-            Vec2::new(bar_width + gap, 18.0),
-        );
+        let max_rect = Rect::from_center_size(Pos2::new(bar.center().x, inner.bottom() - 8.0), Vec2::new(bar_width + gap, 18.0));
         let response = ui.interact(max_rect, ui.scope_id().with(("max", side)), Sense::click());
         painter.text(
             max_rect.center(),
             Align2::CENTER_CENTER,
             if max.is_finite() { format!("{max:.1}") } else { "-inf".to_owned() },
             FontId::monospace(11.0),
-            if max > -0.1 { CLIP } else { TEXT },
+            if max > -0.1 { THEME.clip } else { THEME.text },
         );
         if response.on_hover_text("Highest level so far. Click to reset.").clicked() {
             state.max_db[side] = f32::NEG_INFINITY;
         }
         x += bar_width + gap;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use look::headless::Headless;
+
+    #[test]
+    fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
+        for (size, picture) in [(MIN_SIZE, "utility-smallest"), (WINDOW_SIZE, "utility")] {
+            let params = Arc::new(UtilityParams::default());
+            let shared = Arc::new(Shared { peaks: [0.4, 0.6].map(AtomicF32::new) });
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            let mut editor = UtilityEditor {
+                presets: PresetMenu::with_store(None, &KEPT, params.user_preset.clone()),
+                params,
+                shared,
+                gui: Some(window.gui()),
+                updates: Updates::new(PRODUCT),
+                state: State::default(),
+            };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            let names = window.tab_through(|ui| editor.draw(ui));
+            for control in ["GAIN: ", "PAN: ", "WIDTH: ", "BASS MONO: ", "Mute", "0 dB", "Stereo", "Swap L/R", "Mono"] {
+                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            }
+        }
     }
 }

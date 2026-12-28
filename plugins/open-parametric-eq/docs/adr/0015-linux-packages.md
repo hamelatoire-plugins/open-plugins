@@ -4,7 +4,7 @@ status: accepted
 
 # Linux installers are .deb, .rpm and Arch packages that install system-wide
 
-Linux users got zipped bundles and had to copy them into `~/.vst3` and `~/.clap` by hand. CI now also builds one package per distribution family from the same bundles: `open-parametric-eq-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-parametric-eq-<version>-linux-x86_64.rpm` for Fedora, and `open-parametric-eq-<version>-linux-x86_64.pkg.tar.zst` for Arch. They join the zips and the Windows and macOS installers on each release. The packages are built by `installer/linux/build.sh`.
+Linux users got zipped bundles and had to copy them into `~/.vst3` and `~/.clap` by hand. CI now also builds one package per distribution family from the same bundles: `open-parametric-eq-<version>-linux-amd64.deb` for Debian and Ubuntu, `open-parametric-eq-<version>-linux-x86_64.rpm` for Fedora, and `open-parametric-eq-<version>-linux-x86_64.pkg.tar.zst` for Arch. They join the zips and the Windows and macOS installers on each release. The packages are built by the family's `packaging/linux/build.sh`, in the repository's root.
 
 ## Where the files go
 
@@ -43,7 +43,7 @@ Installing a package needs root, as every package manager does. A per-user insta
 
 ## ARM64
 
-The packages are also built for ARM64 Linux, following the family rule in open-plugins-bundle's ADR 0012. `installer/linux/build.sh` takes `--arch x86_64|aarch64`, and by default reads the architecture from the `.clap`'s ELF header. The ARM64 files are `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`, built from the `linux-arm64` bundles by the `packages-*-arm64` jobs. The package names don't change. The `.deb` and `.rpm` are built and installed on GitHub's ARM runner. The Arch package is built for `aarch64` in the x86_64 `archlinux` container, since Docker Hub has no ARM64 image, and isn't installed there.
+The packages are also built for ARM64 Linux, following the family rule in open-plugins-bundle's ADR 0012. The script is given the architecture, and checks it against the `.clap`'s ELF header. The ARM64 files are `-linux-arm64.deb`, `-linux-aarch64.rpm` and `-linux-aarch64.pkg.tar.zst`, built from the `linux-arm64` bundles by the `packages-*-arm64` jobs. The package names don't change. The `.deb` and `.rpm` are built and installed on GitHub's ARM runner. The Arch package is built for `aarch64` in the x86_64 `archlinux` container, since Docker Hub has no ARM64 image, and isn't installed there.
 
 ## Considered Options
 

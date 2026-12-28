@@ -8,8 +8,7 @@ pub mod presets;
 pub mod utility;
 
 use utility::{
-    ChannelMode, PanLaw, PeakMeter, Settings, Utility, BASS_MONO_MAX_HZ, BASS_MONO_MIN_HZ,
-    GAIN_KNOB_BOTTOM_DB, GAIN_MAX_DB, GAIN_MIN_DB,
+    ChannelMode, PanLaw, PeakMeter, Settings, Utility, BASS_MONO_MAX_HZ, BASS_MONO_MIN_HZ, GAIN_KNOB_BOTTOM_DB, GAIN_MAX_DB, GAIN_MIN_DB,
 };
 
 /// How many samples the settings stay the same before the utility reads the parameters again.
@@ -118,14 +117,10 @@ fn string_to_pan(text: &str) -> Option<f32> {
 impl Default for UtilityParams {
     fn default() -> Self {
         Self {
-            gain: FloatParam::new(
-                "Gain",
-                0.0,
-                FloatRange::Linear { min: GAIN_KNOB_BOTTOM_DB, max: GAIN_MAX_DB },
-            )
-            .with_step_size(0.1)
-            .with_value_to_string(Arc::new(gain_to_string))
-            .with_string_to_value(Arc::new(string_to_gain)),
+            gain: FloatParam::new("Gain", 0.0, FloatRange::Linear { min: GAIN_KNOB_BOTTOM_DB, max: GAIN_MAX_DB })
+                .with_step_size(0.1)
+                .with_value_to_string(Arc::new(gain_to_string))
+                .with_string_to_value(Arc::new(string_to_gain)),
             pan: FloatParam::new("Pan", 0.0, FloatRange::Linear { min: -1.0, max: 1.0 })
                 .with_step_size(0.01)
                 .with_value_to_string(Arc::new(pan_to_string))
@@ -142,11 +137,7 @@ impl Default for UtilityParams {
             bass_mono_freq: FloatParam::new(
                 "Bass Mono Frequency",
                 120.0,
-                FloatRange::Skewed {
-                    min: BASS_MONO_MIN_HZ,
-                    max: BASS_MONO_MAX_HZ,
-                    factor: FloatRange::skew_factor(-1.0),
-                },
+                FloatRange::Skewed { min: BASS_MONO_MIN_HZ, max: BASS_MONO_MAX_HZ, factor: FloatRange::skew_factor(-1.0) },
             )
             .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_value_to_string(formatters::v2s_f32_hz_then_khz(0))
@@ -252,12 +243,7 @@ impl Plugin for UtilityPlugin {
         self.countdown = 0;
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(utility) = self.utility.as_mut() else {
             return ProcessStatus::Normal;
         };
@@ -303,22 +289,15 @@ impl Plugin for UtilityPlugin {
 
 impl ClapPlugin for UtilityPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.utility";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Gain, pan, width, phase, mono and channel tools for a track");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Gain, pan, width, phase, mono and channel tools for a track");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-        ClapFeature::Utility,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono, ClapFeature::Utility];
 }
 
 impl Vst3Plugin for UtilityPlugin {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireUtily";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Tools];
 }
 
 nice_export_clap!(UtilityPlugin);
@@ -330,7 +309,8 @@ conformance::conforms!(UtilityPlugin);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::presets::{current, Preset, PRESETS};
+    use crate::presets::{KEPT, PRESETS};
+    use user_presets::{current, Preset};
 
     #[test]
     fn gain_text_round_trips() {
@@ -360,12 +340,8 @@ mod tests {
     }
 
     fn load(params: &UtilityParams, preset: &Preset) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = preset.target(&id, ptr) {
-                    ptr._internal_set_normalized_value(t);
-                }
-            }
+        for (ptr, t) in preset.targets(params, &KEPT) {
+            unsafe { ptr._internal_set_normalized_value(t) };
         }
     }
 
@@ -377,22 +353,25 @@ mod tests {
         assert_eq!(
             names,
             [
-                "Init", "Mono Check", "Mid Only", "Side Only", "Left Only", "Right Only", "Swap L/R",
-                "Polarity Flip", "Bass Mono 120 Hz", "Headroom -6 dB", "Wide 150%", "Narrow 50%",
+                "Init",
+                "Mono Check",
+                "Mid Only",
+                "Side Only",
+                "Left Only",
+                "Right Only",
+                "Swap L/R",
+                "Polarity Flip",
+                "Bass Mono 120 Hz",
+                "Headroom -6 dB",
+                "Wide 150%",
+                "Narrow 50%",
             ]
         );
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
-                let (_, ptr, _) = map
-                    .iter()
-                    .find(|(i, _, _)| i == id)
-                    .unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
+                let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
                 let back = unsafe { ptr.preview_plain(ptr.preview_normalized(plain)) };
-                assert!(
-                    (back - plain).abs() <= plain.abs() * 1e-3 + 1e-3,
-                    "{}: {id} = {plain} comes back as {back}",
-                    preset.name
-                );
+                assert!((back - plain).abs() <= plain.abs() * 1e-3 + 1e-3, "{}: {id} = {plain} comes back as {back}", preset.name);
             }
         }
     }
@@ -401,10 +380,10 @@ mod tests {
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = UtilityParams::default();
         // The defaults are Init.
-        assert_eq!(current(&params).map(|p| p.name), Some("Init"));
+        assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some("Init"));
         for preset in &PRESETS {
             load(&params, preset);
-            assert_eq!(current(&params).map(|p| p.name), Some(preset.name));
+            assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some(preset.name));
         }
         // A preset that doesn't name the kept controls leaves them where they are.
         load(&params, &PRESETS[0]);
@@ -413,9 +392,9 @@ mod tests {
         load(&params, &PRESETS[1]);
         assert_eq!(params.gain.value(), -3.0);
         assert_eq!(params.pan.value(), 0.5);
-        assert_eq!(current(&params).map(|p| p.name), Some("Mono Check"));
+        assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some("Mono Check"));
         set_plain(&params.width, 0.7);
-        assert!(current(&params).is_none());
+        assert!(current(&PRESETS, &params, &KEPT).is_none());
     }
 
     #[test]

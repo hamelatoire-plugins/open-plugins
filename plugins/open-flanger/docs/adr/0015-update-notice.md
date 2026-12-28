@@ -4,6 +4,8 @@ status: accepted (built)
 
 # An opt-in notice that a newer version is out
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017). The menu is after the preset menu.
+
 Ported from Open Bass Pedalboard's ADR 0051. An **Updates** menu in the top bar can, if the user turns **Check for updates** on, ask GitHub once a day for the latest release and show **New version** with a link to the release page.
 
 - **Off by default.** The plugin makes no network request until the user turns the setting on. The menu says what a request sends: the IP address and, in the User-Agent, `OpenFlanger/<version>`. No identifiers, host name or plugin state.

@@ -88,11 +88,7 @@ pub fn row_widths(weights: &[f32], total: f32, min: f32) -> Vec<f32> {
     loop {
         let free_room = total - min * pinned.iter().filter(|&&p| p).count() as f32;
         let free_weight: f32 = weights.iter().zip(&pinned).filter(|(_, &p)| !p).map(|(w, _)| w).sum();
-        let widths: Vec<f32> = weights
-            .iter()
-            .zip(&pinned)
-            .map(|(&w, &p)| if p { min } else { free_room * w / free_weight })
-            .collect();
+        let widths: Vec<f32> = weights.iter().zip(&pinned).map(|(&w, &p)| if p { min } else { free_room * w / free_weight }).collect();
         let mut changed = false;
         for (i, &w) in widths.iter().enumerate() {
             if !pinned[i] && w < min {

@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Auto Filter"
+summary = "A resonant auto filter swept by a tempo-synced LFO and an envelope follower (VST3 and CLAP)"
+description = "A resonant filter whose cutoff is swept by a tempo-synced LFO, with an envelope follower that opens and closes it with the level, in low-pass, high-pass, band-pass and notch modes at 12 or 24 dB/oct."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Aflt"
+au_identifier = "com.hamelatoire.auto-filter"
+auv3_subtype = "Afl3"
+auv3_identifier = "com.hamelatoire.auto-filter-auv3"
+windows_app_id = "9DFA8E39-B7E1-4D10-A94C-4C536FCF99B7"
+macos_package = "com.hamelatoire.open-auto-filter"
+linux_package = "open-auto-filter"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"

@@ -26,14 +26,7 @@ pub enum Curve {
 pub const TUBE_NEGATIVE_SCALE: f32 = 2.0;
 
 impl Curve {
-    pub const ALL: [Curve; 6] = [
-        Curve::Soft,
-        Curve::Hard,
-        Curve::Tube,
-        Curve::Tape,
-        Curve::Foldback,
-        Curve::SineFold,
-    ];
+    pub const ALL: [Curve; 6] = [Curve::Soft, Curve::Hard, Curve::Tube, Curve::Tape, Curve::Foldback, Curve::SineFold];
 
     /// The curve at `x`.
     #[inline]
@@ -124,9 +117,7 @@ mod tests {
     #[test]
     fn odd_curves_are_point_symmetric_and_tube_is_not() {
         for curve in Curve::ALL {
-            let worst = points()
-                .map(|x| (curve.shape(-x) + curve.shape(x)).abs())
-                .fold(0.0_f32, f32::max);
+            let worst = points().map(|x| (curve.shape(-x) + curve.shape(x)).abs()).fold(0.0_f32, f32::max);
             if curve.is_odd() {
                 assert!(worst < 1e-6, "{curve:?} isn't odd: {worst}");
             } else {

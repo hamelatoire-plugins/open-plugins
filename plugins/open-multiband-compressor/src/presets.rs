@@ -10,14 +10,7 @@
 //! The thresholds are in dB on the detector's level: peak by default, RMS where a preset picks
 //! it, which reads about 3 dB under the peak of a sine.
 
-use nice_plug::context::gui::GuiContext;
-use nice_plug::prelude::*;
-
-pub struct Preset {
-    pub name: &'static str,
-    pub description: &'static str,
-    pub values: &'static [(&'static str, f32)],
-}
+use user_presets::Preset;
 
 pub const PRESETS: [Preset; 7] = [
     Preset {
@@ -95,47 +88,3 @@ pub const PRESETS: [Preset; 7] = [
 /// The parameters a preset doesn't set itself: the output gain, which matches the plugin's
 /// level to the session, and each band's solo and mute, which are for listening to one band.
 pub const KEPT: [&str; 7] = ["output", "solo_1", "solo_2", "solo_3", "mute_1", "mute_2", "mute_3"];
-
-impl Preset {
-    /// The normalized value this preset gives the parameter, or `None` for one it keeps.
-    ///
-    /// # Safety
-    ///
-    /// `param` must point into parameters that are still alive.
-    pub unsafe fn target(&self, id: &str, param: ParamPtr) -> Option<f32> {
-        if KEPT.contains(&id) {
-            return None;
-        }
-        unsafe {
-            Some(match self.values.iter().find(|(i, _)| *i == id) {
-                Some(&(_, plain)) => param.preview_normalized(plain),
-                None => param.default_normalized_value(),
-            })
-        }
-    }
-
-    /// Whether every parameter matches this preset.
-    pub fn matches(&self, params: &dyn Params) -> bool {
-        params.param_map().into_iter().all(|(id, ptr, _)| unsafe {
-            self.target(&id, ptr).is_none_or(|t| (ptr.unmodulated_normalized_value() - t).abs() < 1e-4)
-        })
-    }
-
-    /// Sets every parameter through the host, as one gesture per parameter.
-    pub fn apply(&self, params: &dyn Params, gui: &GuiContext) {
-        for (id, ptr, _) in params.param_map() {
-            unsafe {
-                if let Some(t) = self.target(&id, ptr) {
-                    gui.raw_begin_set_parameter(ptr);
-                    gui.raw_set_parameter_normalized(ptr, t);
-                    gui.raw_end_set_parameter(ptr);
-                }
-            }
-        }
-    }
-}
-
-/// The preset the parameters match, if any.
-pub fn current(params: &dyn Params) -> Option<&'static Preset> {
-    PRESETS.iter().find(|p| p.matches(params))
-}

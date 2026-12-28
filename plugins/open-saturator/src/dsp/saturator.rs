@@ -43,16 +43,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self {
-            drive: 1.0,
-            bias: 0.0,
-            tilt_db: 0.0,
-            tilt_hz: 800.0,
-            dc_block: true,
-            auto_gain: false,
-            output: 1.0,
-            mix: 1.0,
-        }
+        Self { drive: 1.0, bias: 0.0, tilt_db: 0.0, tilt_hz: 800.0, dc_block: true, auto_gain: false, output: 1.0, mix: 1.0 }
     }
 }
 
@@ -209,11 +200,7 @@ impl Saturator {
         let key = (self.curve, settings.drive, settings.bias, settings.auto_gain);
         if key != self.auto_gain_key {
             self.auto_gain_key = key;
-            self.auto_gain_target = if settings.auto_gain {
-                auto_gain(self.curve, settings.drive, settings.bias)
-            } else {
-                1.0
-            };
+            self.auto_gain_target = if settings.auto_gain { auto_gain(self.curve, settings.drive, settings.bias) } else { 1.0 };
         }
     }
 
@@ -351,9 +338,7 @@ mod tests {
             // Without the DC filter, whose phase shift would blur the comparison.
             let settings = Settings { dc_block: false, ..Settings::default() };
             let output = run(&mut sat, &settings, &input);
-            let worst = (1000..input.len())
-                .map(|n| (output[n] - input[n - latency]).abs())
-                .fold(0.0_f32, f32::max);
+            let worst = (1000..input.len()).map(|n| (output[n] - input[n - latency]).abs()).fold(0.0_f32, f32::max);
             assert!(worst < 1e-5, "{factor:?}: {worst}");
         }
     }
@@ -420,11 +405,7 @@ mod tests {
     fn auto_gain_keeps_the_level_close_at_any_drive() {
         for curve in Curve::ALL {
             for drive_db in [0.0, 12.0, 24.0, 36.0] {
-                let settings = Settings {
-                    drive: 10f32.powf(drive_db / 20.0),
-                    auto_gain: true,
-                    ..Settings::default()
-                };
+                let settings = Settings { drive: 10f32.powf(drive_db / 20.0), auto_gain: true, ..Settings::default() };
                 let mut sat = Saturator::new(SR, Factor::X2, curve);
                 sat.update(&settings);
                 sat.settle();

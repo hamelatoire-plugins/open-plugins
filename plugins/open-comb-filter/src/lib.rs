@@ -34,8 +34,7 @@ pub struct CombParams {
 impl Default for CombParams {
     fn default() -> Self {
         Self {
-            note: FloatParam::new("Note", 28.0, FloatRange::Linear { min: 28.0, max: 64.0 })
-                .with_step_size(1.0),
+            note: FloatParam::new("Note", 28.0, FloatRange::Linear { min: 28.0, max: 64.0 }).with_step_size(1.0),
             cents: FloatParam::new("Fine", 0.0, FloatRange::Linear { min: -50.0, max: 50.0 })
                 .with_unit(" ct")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
@@ -71,11 +70,7 @@ pub struct OpenCombFilter {
 
 impl Default for OpenCombFilter {
     fn default() -> Self {
-        Self {
-            params: Arc::new(CombParams::default()),
-            sample_rate: 48_000.0,
-            combs: [Comb::new(48_000.0), Comb::new(48_000.0)],
-        }
+        Self { params: Arc::new(CombParams::default()), sample_rate: 48_000.0, combs: [Comb::new(48_000.0), Comb::new(48_000.0)] }
     }
 }
 
@@ -131,12 +126,7 @@ impl Plugin for OpenCombFilter {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let params = &*self.params;
         let sr = self.sample_rate;
         let freq = note_to_hz(params.note.value(), params.cents.value());
@@ -149,15 +139,12 @@ impl Plugin for OpenCombFilter {
         }
 
         for mut samples in buffer.iter_samples() {
-            let channels = samples.len().min(MAX_CHANNELS);
-            for c in 0..channels {
-                if let Some(sample) = samples.get_mut(c) {
-                    let dry = if sample.is_finite() { *sample } else { 0.0 };
-                    let wet = self.combs[c].process(dry, feedback);
-                    // At zero mix this is exactly the dry input, times 1.0 gain.
-                    let mixed = dry * (1.0 - mix) + wet * mix;
-                    *sample = mixed * output;
-                }
+            for (sample, comb) in samples.iter_mut().zip(&mut self.combs) {
+                let dry = if sample.is_finite() { *sample } else { 0.0 };
+                let wet = comb.process(dry, feedback);
+                // At zero mix this is exactly the dry input, times 1.0 gain.
+                let mixed = dry * (1.0 - mix) + wet * mix;
+                *sample = mixed * output;
             }
         }
         ProcessStatus::Normal
@@ -166,8 +153,7 @@ impl Plugin for OpenCombFilter {
 
 impl ClapPlugin for OpenCombFilter {
     const CLAP_ID: &'static str = "com.hamelatoire.comb-filter";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A comb filter and resonator tuned to a note, with damping for bass");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A comb filter and resonator tuned to a note, with damping for bass");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono];

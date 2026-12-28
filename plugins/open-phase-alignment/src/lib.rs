@@ -122,12 +122,7 @@ impl Plugin for PhaseAlignment {
         self.delay_b.clear();
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let max = self.max_delay;
         let held_back = delay_samples(self.params.delay.value(), self.sample_rate, max);
         // Both channels are delayed by the full latency, and A by less of it, so B comes out
@@ -157,12 +152,10 @@ impl Plugin for PhaseAlignment {
 
 impl ClapPlugin for PhaseAlignment {
     const CLAP_ID: &'static str = "com.hamelatoire.phase-alignment";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("A phase and polarity alignment plugin for two mics or a DI and an amp");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("A phase and polarity alignment plugin for two mics or a DI and an amp");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] =
-        &[ClapFeature::AudioEffect, ClapFeature::Utility, ClapFeature::Stereo];
+    const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Utility, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for PhaseAlignment {

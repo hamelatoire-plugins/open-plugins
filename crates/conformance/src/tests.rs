@@ -13,6 +13,7 @@ const ALLOCATES_ONCE: u8 = 5;
 const LATENCY: u8 = 6;
 const PANICS: u8 = 7;
 const STAYS_SILENT: u8 = 8;
+const GLIDES_PER_BLOCK: u8 = 9;
 
 #[derive(Params)]
 struct GainParams {
@@ -23,7 +24,7 @@ struct GainParams {
 /// A gain with a one-pole tail that breaks the rule `FAULT` names.
 struct Gain<const FAULT: u8> {
     params: Arc<GainParams>,
-    state: f32,
+    state: [f32; 2],
     blocks: usize,
     kept: Mutex<Vec<f32>>,
     last_gain: f32,
@@ -33,7 +34,7 @@ impl<const FAULT: u8> Default for Gain<FAULT> {
     fn default() -> Self {
         let gain = FloatParam::new("Gain", 0.5, FloatRange::Linear { min: 0.0, max: 1.0 });
         let gain = if FAULT == TEXT { gain.with_value_to_string(Arc::new(|_| "loud".into())) } else { gain };
-        Self { params: Arc::new(GainParams { gain }), state: 0.0, blocks: 0, kept: Mutex::default(), last_gain: 0.5 }
+        Self { params: Arc::new(GainParams { gain }), state: [0.0; 2], blocks: 0, kept: Mutex::default(), last_gain: 0.5 }
     }
 }
 
@@ -57,7 +58,10 @@ impl<const FAULT: u8> Plugin for Gain<FAULT> {
     }
 
     fn process(&mut self, buffer: &mut Buffer, _: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let gain = self.params.gain.value();
+        let mut gain = self.params.gain.value();
+        if FAULT == GLIDES_PER_BLOCK {
+            gain = self.last_gain + 0.1 * (gain - self.last_gain);
+        }
         self.blocks += 1;
         match FAULT {
             ALLOCATES_ONCE if self.blocks == 1 => self.kept.get_mut().unwrap_or_else(|e| e.into_inner()).push(1.0),
@@ -66,14 +70,14 @@ impl<const FAULT: u8> Plugin for Gain<FAULT> {
             _ => {}
         }
         self.last_gain = gain;
-        for channel in buffer.as_slice() {
+        for (channel, state) in buffer.as_slice().iter_mut().zip(&mut self.state) {
             for x in channel.iter_mut() {
                 let input = if x.is_finite() || FAULT == PASSES_NAN || FAULT == STAYS_SILENT { *x } else { 0.0 };
-                self.state = 0.99 * self.state + input;
-                if self.state.abs() < 1e-20 && FAULT != DECAYS {
-                    self.state = 0.0;
+                *state = 0.99 * *state + input;
+                if state.abs() < 1e-20 && FAULT != DECAYS {
+                    *state = 0.0;
                 }
-                *x = self.state * gain;
+                *x = *state * gain;
                 if FAULT == STAYS_SILENT && !x.is_finite() {
                     *x = 0.0;
                 }
@@ -145,6 +149,14 @@ fn an_allocation_in_the_first_block_only_is_caught() {
 #[test]
 fn a_latency_reported_from_process_is_caught() {
     breaks_only(&error::<LATENCY>("a_latency_reported_from_process_is_caught"), Rule::LatencyFromActivate);
+}
+
+#[test]
+fn a_glide_that_moves_once_per_block_is_caught() {
+    let report = error::<GLIDES_PER_BLOCK>("a_glide_that_moves_once_per_block_is_caught");
+    breaks_only(&report, Rule::BlockSize);
+    // The defaults don't move the gain, so there's no glide to go wrong.
+    assert!(!report.contains("defaults:"), "{report}");
 }
 
 #[test]

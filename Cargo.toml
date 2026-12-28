@@ -1,7 +1,7 @@
 # Every plugin and shared crate in the family, in one workspace (ADR 0004).
 [workspace]
 resolver = "2"
-# open-guitar-tuner has a second crate, its desktop app (ADR 0012).
+# open-guitar-tuner has a second crate, its desktop app (ADR 0015).
 members = ["xtask", "plugins/*", "plugins/open-guitar-tuner/tuner-mic", "crates/*"]
 
 [workspace.package]
@@ -10,11 +10,11 @@ authors = ["hamelatoire"]
 license = "GPL-3.0-or-later"
 
 # One pin for every plugin (ADR 0001). A plugin takes these with `nice-plug.workspace = true`
-# and adds features of its own with `features = [...]` beside it.
+# and adds features of its own with `features = [...]` beside it. nice-plug is a temporary fork.
 [workspace.dependencies]
-nice-plug = { git = "https://codeberg.org/RustAudio/nice-plug.git", rev = "93940e8d43c13c909510db089235f3045b02b6a4", features = ["assert_process_allocs", "standalone"] }
-nice-plug-egui = { git = "https://codeberg.org/RustAudio/nice-plug.git", rev = "93940e8d43c13c909510db089235f3045b02b6a4" }
-nice-plug-xtask = { git = "https://codeberg.org/RustAudio/nice-plug.git", rev = "93940e8d43c13c909510db089235f3045b02b6a4" }
+nice-plug = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "6d9a72dffb38f1f3f41395a032e6a0da1bac41a5", features = ["assert_process_allocs", "standalone"] }
+nice-plug-egui = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "6d9a72dffb38f1f3f41395a032e6a0da1bac41a5" }
+nice-plug-xtask = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "6d9a72dffb38f1f3f41395a032e6a0da1bac41a5" }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { version = "0.37", default-features = false }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
@@ -27,15 +27,22 @@ cabinet = { path = "crates/cabinet" }
 convolution = { path = "crates/convolution" }
 crossover = { path = "crates/crossover" }
 crusher = { path = "crates/crusher" }
+di-preamp = { path = "crates/di-preamp" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
+look = { path = "crates/look" }
 nam = { path = "crates/nam" }
 notes = { path = "crates/notes" }
 pedal-blocks = { path = "crates/pedal-blocks" }
 pitch-detect = { path = "crates/pitch-detect" }
 # User presets: the crate in crates/presets.
 user_presets = { path = "crates/presets" }
+# The update notice (ADR 0017).
+update_notice = { path = "crates/update-notice" }
+file_picker = { path = "crates/file-picker" }
+samples = { path = "crates/samples" }
+sample-voice = { path = "crates/sample-voice" }
 
 [profile.release]
 lto = "thin"

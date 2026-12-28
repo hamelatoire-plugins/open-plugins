@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Formant Shifter: a free formant shifter and harmoniser for bass, in development</title>
+  <meta name="description" content="A free, open-source formant shifter and harmoniser for bass, with a low end that stays dry. In development, with no release yet.">
+  <meta property="og:title" content="Open Formant Shifter">
+  <meta property="og:description" content="A free, open-source formant shifter and harmoniser for bass, with a low end that stays dry. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Formant Shifter</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-formant-shifter">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Formant Shifter</h1>
+        <p class="lede">A free formant shifter and harmoniser for bass. Give a note a bigger or
+          smaller body without changing its pitch, and add two harmony voices over a low end that
+          stays as you played it.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-formant-shifter">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1800" height="1200"
+             alt="Open Formant Shifter playing a bass line: a readout of the shift and the formants, a five-second graph of the waveform with the lead and two harmony voices over it, and the controls for the lead, the low end, MIDI, the voices and the scale">
+        <figcaption>The development version, with a third and a fifth in key over a bass line</figcaption>
+      </figure>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Chords, drums or a whole mix?</h3>
+            <p>This plugin is for one note at a time. For anything else,
+              <a href="https://hamelatoire-plugins.github.io/open-pitch-shifter/">Open Pitch Shifter</a>
+              is released and shifts any sound.</p>
+          </div>
+          <div class="card">
+            <h3>What's left</h3>
+            <p>Listening on real basses and voices before the first release. The
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-formant-shifter/docs/adr/0015-formant-shifter-and-harmoniser-design.md">design</a>
+              says how it works.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-formant-shifter#building">build the development version</a> yourself. Its
+              controls can still change, so don't rely on it in a project you want to keep.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Formant</h3>
+            <p>Move the body of a note by up to 30% either way. Lower is larger and heavier, higher is
+              smaller and lighter, and the pitch doesn't move.</p>
+          </div>
+          <div class="card">
+            <h3>Pitch</h3>
+            <p>Up to an octave either way, with the body left where it was, so a voice shifted up
+              doesn't turn into a chipmunk.</p>
+          </div>
+          <div class="card">
+            <h3>Two harmony voices</h3>
+            <p>Each has its interval, cents, level and pan. Snap them to a key and scale, and a third
+              stays a third of the song.</p>
+          </div>
+          <div class="card">
+            <h3>A dry low end</h3>
+            <p>Everything below a crossover from 80 to 200&nbsp;Hz stays as you played it. Turn that off
+              to shift the whole sound, as for a voice or drop tuning.</p>
+          </div>
+          <div class="card">
+            <h3>MIDI control</h3>
+            <p>In a host that sends MIDI to effects, a held note shifts the sound by its distance
+              from the root note.</p>
+          </div>
+          <div class="card">
+            <h3>Mix</h3>
+            <p>Blend the shifted sound and its voices with the original.</p>
+          </div>
+          <div class="card">
+            <h3>Presets</h3>
+            <p>Thirteen factory presets, and your own saved as files you can copy.</p>
+          </div>
+          <div class="card">
+            <h3>See the shift</h3>
+            <p>The note it hears, and five seconds of the waveform with the lead and both voices drawn
+              over it. Drag the readout to change the pitch.</p>
+          </div>
+          <div class="card">
+            <h3>Latency, reported</h3>
+            <p>80&nbsp;ms whatever the settings, reported to your DAW so the sound stays in time with
+              the other tracks. That's too long to play live through.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS, which only load Audio Units.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Formant Shifter is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-formant-shifter/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-formant-shifter">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

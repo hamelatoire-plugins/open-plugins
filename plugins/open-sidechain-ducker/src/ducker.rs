@@ -90,7 +90,12 @@ pub struct Ducker {
     envelope_db: f32,
     coefs: Coefs,
     states: [State; 2],
-    /// The reduction applied at the last block's end, in dB, for the editor's readout.
+    /// Whether the sidechain has carried any sound since `new`. Until it has, the main input is
+    /// the key.
+    sidechain_heard: bool,
+    /// Samples until the cut is next updated. Kept between blocks, so the block size changes nothing.
+    until_update: usize,
+    /// The reduction applied now, in dB, for the editor's readout.
     reduction_db: f32,
 }
 
@@ -106,6 +111,9 @@ pub struct Settings {
     pub mix: f32,
 }
 
+/// How often the cut follows the envelope, in samples.
+const CONTROL_BLOCK: usize = 16;
+
 /// The floor of the key's envelope, in dB, below which it counts as silence.
 pub const FLOOR_DB: f32 = -120.0;
 
@@ -116,14 +124,19 @@ impl Ducker {
             envelope_db: FLOOR_DB,
             coefs: Coefs::IDENTITY,
             states: [State::default(); 2],
+            sidechain_heard: false,
+            until_update: 0,
             reduction_db: 0.0,
         }
     }
 
+    /// Clears the envelope and the filter. A sidechain that has been heard stays the key: hosts
+    /// reset on every start, and the routing is still there.
     pub fn reset(&mut self) {
         self.envelope_db = FLOOR_DB;
         self.coefs = Coefs::IDENTITY;
         self.states = [State::default(); 2];
+        self.until_update = 0;
         self.reduction_db = 0.0;
     }
 
@@ -137,8 +150,11 @@ impl Ducker {
     }
 
     /// Process one block. `key` is the sidechain as per-channel slices of the same length as
-    /// `main`, or `None` to key from the main input. The cut is updated once per block from
-    /// the envelope at the block's end, which keeps `process` free of per-sample trig.
+    /// `main`, or `None` when the layout has none. The main input is the key until the sidechain
+    /// carries a sound, because nice-plug hands over silence when the host has routed nothing to
+    /// it. After that the sidechain stays the key, so its gaps don't duck.
+    ///
+    /// The cut follows the envelope every [`CONTROL_BLOCK`] samples, which keeps `process` free of per-sample trig.
     ///
     /// `main` is `[left]` or `[left, right]`, and is replaced by the ducked signal, mixed with
     /// the dry input by `settings.mix`.
@@ -152,39 +168,45 @@ impl Ducker {
         let release = self.one_pole(settings.release_ms);
         let mix = settings.mix.clamp(0.0, 1.0);
 
-        // The key envelope, linked across channels: the loudest channel drives it. With no
-        // sidechain the key is the main input, read here before the cut changes it.
         for i in 0..len {
+            // The key envelope, linked across channels: the loudest channel drives it. The main
+            // input is read here before the cut changes it.
             let mut peak = 0.0f32;
-            match key {
-                Some(key) => {
-                    for k in key.iter().take(channels) {
-                        peak = peak.max(k.get(i).copied().unwrap_or(0.0).abs());
-                    }
-                }
-                None => {
-                    for m in main.iter().take(channels) {
-                        peak = peak.max(m[i].abs());
-                    }
+            for k in key.unwrap_or_default().iter().take(channels) {
+                peak = peak.max(finite(k.get(i).copied().unwrap_or(0.0)).abs());
+            }
+            self.sidechain_heard |= peak > 0.0;
+            if !self.sidechain_heard {
+                for m in main.iter().take(channels) {
+                    peak = peak.max(finite(m[i]).abs());
                 }
             }
             let level_db = if peak > 0.0 { (20.0 * peak.log10()).max(FLOOR_DB) } else { FLOOR_DB };
             let coeff = if level_db > self.envelope_db { attack } else { release };
             self.envelope_db = coeff * self.envelope_db + (1.0 - coeff) * level_db;
-        }
 
-        self.reduction_db = reduction_db(self.envelope_db, settings.threshold_db, settings.max_cut_db);
-        self.coefs = Coefs::peaking(self.sample_rate, settings.frequency_hz, settings.q, -self.reduction_db);
+            if self.until_update == 0 {
+                self.reduction_db = reduction_db(self.envelope_db, settings.threshold_db, settings.max_cut_db);
+                self.coefs = Coefs::peaking(self.sample_rate, settings.frequency_hz, settings.q, -self.reduction_db);
+                self.until_update = CONTROL_BLOCK;
+            }
+            self.until_update -= 1;
 
-        for (c, channel) in main.iter_mut().take(channels).enumerate() {
-            let state = &mut self.states[c];
-            for sample in channel.iter_mut() {
-                // Non-finite input is silence (AGENTS.md), so it can't leak through the mix.
-                let dry = if sample.is_finite() { *sample } else { 0.0 };
+            for (channel, state) in main.iter_mut().take(channels).zip(&mut self.states) {
+                let dry = finite(channel[i]);
                 let wet = state.process(&self.coefs, dry);
-                *sample = dry + (wet - dry) * mix;
+                channel[i] = dry + (wet - dry) * mix;
             }
         }
+    }
+}
+
+/// Non-finite input is silence (AGENTS.md), so it can't leak through the mix or stay in the envelope.
+fn finite(x: f32) -> f32 {
+    if x.is_finite() {
+        x
+    } else {
+        0.0
     }
 }
 
@@ -241,15 +263,8 @@ mod tests {
 
     #[test]
     fn a_quiet_key_leaves_the_signal_bit_exact() {
-        let settings = Settings {
-            frequency_hz: 350.0,
-            q: 1.0,
-            max_cut_db: 6.0,
-            threshold_db: -30.0,
-            attack_ms: 5.0,
-            release_ms: 150.0,
-            mix: 1.0,
-        };
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 6.0, threshold_db: -30.0, attack_ms: 5.0, release_ms: 150.0, mix: 1.0 };
         let mut d = Ducker::new(SR);
         let key = vec![0.0f32; 256];
         let mut left: Vec<f32> = (0..256).map(|i| ((i as f32) * 0.37).sin() * 0.5).collect();
@@ -262,15 +277,8 @@ mod tests {
 
     #[test]
     fn a_loud_key_ducks_the_band() {
-        let settings = Settings {
-            frequency_hz: 350.0,
-            q: 1.0,
-            max_cut_db: 6.0,
-            threshold_db: -30.0,
-            attack_ms: 0.5,
-            release_ms: 150.0,
-            mix: 1.0,
-        };
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 6.0, threshold_db: -30.0, attack_ms: 0.5, release_ms: 150.0, mix: 1.0 };
         let mut d = Ducker::new(SR);
         let key: Vec<f32> = (0..4800).map(|i| ((i as f32) * 2.0 * PI * 80.0 / SR).sin()).collect();
         let mut main: Vec<f32> = (0..4800).map(|i| ((i as f32) * 2.0 * PI * 350.0 / SR).sin() * 0.5).collect();
@@ -281,20 +289,38 @@ mod tests {
 
     #[test]
     fn non_finite_input_comes_out_finite() {
-        let settings = Settings {
-            frequency_hz: 350.0,
-            q: 1.0,
-            max_cut_db: 12.0,
-            threshold_db: -60.0,
-            attack_ms: 1.0,
-            release_ms: 50.0,
-            mix: 1.0,
-        };
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 12.0, threshold_db: -60.0, attack_ms: 1.0, release_ms: 50.0, mix: 1.0 };
         let mut d = Ducker::new(SR);
         let key = vec![1.0f32; 64];
         let mut main = vec![f32::NAN; 64];
         let mut ch = [main.as_mut_slice()];
         d.process(&settings, Some(&[&key]), &mut ch);
         assert!(main.iter().all(|s| s.is_finite()));
+    }
+
+    /// The reduction after half a second of a full-level tone, with `key` as the sidechain.
+    fn reduction_with(ducker: &mut Ducker, key: f32) -> f32 {
+        let settings =
+            Settings { frequency_hz: 350.0, q: 1.0, max_cut_db: 6.0, threshold_db: -30.0, attack_ms: 5.0, release_ms: 50.0, mix: 1.0 };
+        let mut main: Vec<f32> = (0..24_000).map(|i| (i as f32 * 0.05).sin()).collect();
+        let key = vec![key; main.len()];
+        ducker.process(&settings, Some(&[&key]), &mut [&mut main]);
+        ducker.reduction_db()
+    }
+
+    #[test]
+    fn with_no_sidechain_routed_the_main_input_is_the_key() {
+        // nice-plug hands over a silent sidechain when the host has routed nothing to it.
+        assert!(reduction_with(&mut Ducker::new(48_000.0), 0.0) > 5.9);
+    }
+
+    #[test]
+    fn a_sidechain_that_has_played_stays_the_key_when_it_falls_silent() {
+        let mut ducker = Ducker::new(48_000.0);
+        assert!(reduction_with(&mut ducker, 0.5) > 5.9);
+        assert_eq!(reduction_with(&mut ducker, 0.0), 0.0);
+        ducker.reset();
+        assert_eq!(reduction_with(&mut ducker, 0.0), 0.0, "a reset forgot the sidechain");
     }
 }

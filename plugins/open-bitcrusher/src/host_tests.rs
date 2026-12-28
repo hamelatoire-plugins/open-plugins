@@ -5,8 +5,8 @@
 //! those settings. Hosts cut the same audio into blocks of any size, and offline bounces use
 //! other sizes than real-time playback, so the output must not depend on where the blocks fall.
 
-use crusher::{Crusher, Settings};
 use crate::BitcrusherParams;
+use crusher::{Crusher, Settings};
 use nice_plug::prelude::*;
 
 const SR: f32 = 48_000.0;
@@ -25,9 +25,7 @@ fn input(frames: usize, sr: f32) -> Vec<Frame> {
             let noise = (seed >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0;
             let t = n as f32 / sr;
             let hit = (-((n % beat) as f32 / sr) / 0.03).exp() * noise;
-            let tone = (TAU * 220.0 * t).sin()
-                + 0.5 * (TAU * 330.0 * t).sin()
-                + 0.3 * (TAU * 5_100.0 * t).sin();
+            let tone = (TAU * 220.0 * t).sin() + 0.5 * (TAU * 330.0 * t).sin() + 0.3 * (TAU * 5_100.0 * t).sin();
             let env = (-t / 0.8).exp();
             [0.4 * env * tone + 0.2 * hit, 0.35 * env * tone + 0.25 * hit]
         })
@@ -37,11 +35,7 @@ fn input(frames: usize, sr: f32) -> Vec<Frame> {
 /// Sets a parameter the way a host does, and starts its smoother towards the new value.
 fn set_plain<P: Param>(param: &P, value: P::Plain) {
     // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
-    unsafe {
-        param
-            .as_ptr()
-            ._internal_set_normalized_value(param.preview_normalized(value))
-    };
+    unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
 }
 
 /// Every path the host can reach: fractional bits, dither, the Hz rate mode with jitter, every
@@ -91,10 +85,7 @@ fn run_as_host(input: &[Frame], channels: usize, host_block: usize, sr: f32) -> 
 
 /// The largest sample difference between two runs, over every channel.
 fn max_diff(a: &[Frame], b: &[Frame]) -> f32 {
-    a.iter()
-        .zip(b)
-        .flat_map(|(x, y)| (0..2).map(move |c| (x[c] - y[c]).abs()))
-        .fold(0.0, f32::max)
+    a.iter().zip(b).flat_map(|(x, y)| (0..2).map(move |c| (x[c] - y[c]).abs())).fold(0.0, f32::max)
 }
 
 /// The output must not depend on the host's block size (ADR 0018).
@@ -112,18 +103,11 @@ fn block_size_does_not_change_the_output() {
 /// Mono, the plugin's second layout, gives the same answer at any block size.
 #[test]
 fn block_size_does_not_change_the_mono_output() {
-    let input: Vec<Frame> = input(SR as usize / 2, SR)
-        .into_iter()
-        .map(|f| [f[0], 0.0])
-        .collect();
+    let input: Vec<Frame> = input(SR as usize / 2, SR).into_iter().map(|f| [f[0], 0.0]).collect();
     let reference = run_as_host(&input, 1, input.len(), SR);
     for host_block in [1usize, 64, 441, 512] {
         let out = run_as_host(&input, 1, host_block, SR);
-        assert_eq!(
-            max_diff(&reference, &out),
-            0.0,
-            "mono host block {host_block}"
-        );
+        assert_eq!(max_diff(&reference, &out), 0.0, "mono host block {host_block}");
     }
 }
 
@@ -135,8 +119,7 @@ fn every_common_sample_rate_is_finite_and_block_size_independent() {
         let input = input(sr as usize / 2, sr);
         let reference = run_as_host(&input, 2, input.len(), sr);
         let finite = reference.iter().flatten().all(|x| x.is_finite());
-        let rms =
-            (reference.iter().map(|f| f[0] * f[0]).sum::<f32>() / reference.len() as f32).sqrt();
+        let rms = (reference.iter().map(|f| f[0] * f[0]).sum::<f32>() / reference.len() as f32).sqrt();
         assert!(finite && rms > 0.01, "{sr} Hz: finite {finite}, rms {rms}");
         let out = run_as_host(&input, 2, 480, sr);
         assert_eq!(max_diff(&reference, &out), 0.0, "{sr} Hz, host block 480");
@@ -151,10 +134,7 @@ fn every_common_sample_rate_is_finite_and_block_size_independent() {
 fn the_plugin_never_reports_a_latency() {
     let source = include_str!("lib.rs");
     let call = ["set_latency", "_samples("].concat();
-    assert!(
-        !source.contains(&call),
-        "lib.rs reports a latency: see ADR 0018"
-    );
+    assert!(!source.contains(&call), "lib.rs reports a latency: see ADR 0018");
 }
 
 /// The host saves the parameters and the persisted fields as a session, and restores them into a

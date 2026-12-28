@@ -1,6 +1,6 @@
 //! Chopping a loop into slices: an even grid, or cuts at the transients (ADR 0008).
 
-use crate::sample::Sample;
+use samples::Sample;
 
 /// The analysis hop, in frames.
 const HOP: usize = 256;
@@ -12,9 +12,7 @@ const MIN_GAP_SECONDS: f32 = 0.05;
 /// `count` equal slices, as (start, end) fractions of the sample.
 pub fn grid(count: usize) -> Vec<(f32, f32)> {
     let count = count.max(1);
-    (0..count)
-        .map(|i| (i as f32 / count as f32, (i + 1) as f32 / count as f32))
-        .collect()
+    (0..count).map(|i| (i as f32 / count as f32, (i + 1) as f32 / count as f32)).collect()
 }
 
 /// Up to `max` slices cut at the strongest transients. `sensitivity` from 0 to 1 lowers the
@@ -76,10 +74,7 @@ pub fn transients(sample: &Sample, max: usize, sensitivity: f32) -> Vec<(f32, f3
             })
             .unwrap_or(h * HOP)
     }));
-    let mut slices: Vec<(f32, f32)> = starts
-        .windows(2)
-        .map(|w| (w[0] as f32 / frames as f32, w[1] as f32 / frames as f32))
-        .collect();
+    let mut slices: Vec<(f32, f32)> = starts.windows(2).map(|w| (w[0] as f32 / frames as f32, w[1] as f32 / frames as f32)).collect();
     slices.push((*starts.last().unwrap_or(&0) as f32 / frames as f32, 1.0));
     slices
 }

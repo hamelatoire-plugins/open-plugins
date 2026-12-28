@@ -69,10 +69,7 @@ impl Voicing {
 /// `octave` shifts the whole chord by octaves. Notes that fall outside the MIDI range 0 to 127
 /// are dropped, so a low bass note with a large inversion can't wrap around.
 pub fn voicing(root: u8, quality: Quality, inversion: u8, octave: i32) -> Voicing {
-    let mut out = Voicing {
-        notes: [0; MAX_NOTES],
-        len: 0,
-    };
+    let mut out = Voicing { notes: [0; MAX_NOTES], len: 0 };
     let intervals = quality.intervals();
     let inversion = (inversion as usize).min(intervals.len() - 1);
     for (i, &interval) in intervals.iter().enumerate() {

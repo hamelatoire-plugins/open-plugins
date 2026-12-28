@@ -8,7 +8,7 @@ exactly one <Name>.vst3 and one <Name>.clap at the top, the layout the bundle re
 Bundle ADR 0007, 0009, 0010). The macOS zip also holds the plugin's Audio Units, when it has them,
 as the plugins' own releases did. Its installers and Linux packages, which
 scripts/plugin_installers.py wrote to the open-installers-* artifacts, are copied next to the zips
-(ADR 0012). A released plugin also gets latest.json, pointing at its release in its own
+(ADR 0015). A released plugin also gets latest.json, pointing at its release in its own
 repository, which the update check reads (Open Bass Pedalboard ADR 0051). With --all-platforms, a
 missing platform is an error, as it must be for a release. Runs on Python 3.10.
 """
@@ -35,6 +35,11 @@ def crates_to_repos():
         if m:
             result[m.group(1)] = manifest.parent.name
     return result
+
+
+def crate_version(folder):
+    """The version in a plugin's Cargo.toml."""
+    return re.search(r'^\[package\][^\[]*?^version = "([^"]+)"', (folder / "Cargo.toml").read_text(encoding="utf-8"), re.M | re.S)[1]
 
 
 def bundle_names():

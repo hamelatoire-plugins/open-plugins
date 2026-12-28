@@ -355,6 +355,25 @@ mod tests {
     /// a decay toward them fails here even on a CPU set to flush them to zero.
     const QUIETEST: f32 = 1e-35;
 
+    /// Whether `y` is an exact zero or at least [`QUIETEST`], read from its bits. CI runs the Intel
+    /// tests under Rosetta, where `y == 0.0` came out false for an exact zero on two runs: the
+    /// failure printed `0e0`, from the same memory the comparison read. An integer comparison doesn't
+    /// use the floating-point flags. Without its sign, a float's bits sort as its value does.
+    fn silent_or_audible(y: f32) -> bool {
+        let magnitude = y.to_bits() & !(1 << 31);
+        magnitude == 0 || (QUIETEST.to_bits()..=f32::MAX.to_bits()).contains(&magnitude)
+    }
+
+    #[test]
+    fn only_exact_zeros_and_audible_samples_pass_the_silent_tail_check() {
+        for y in [0.0, -0.0, QUIETEST, -QUIETEST, 1e-20, -1.0, f32::MAX] {
+            assert!(silent_or_audible(y), "{y:e}");
+        }
+        for y in [f32::from_bits(1), 1e-40, -1e-40, f32::MIN_POSITIVE, 0.99e-35, -0.99e-35, f32::INFINITY, f32::NAN] {
+            assert!(!silent_or_audible(y), "{y:e}");
+        }
+    }
+
     #[test]
     fn a_silent_tail_decays_to_zero_not_to_subnormals() {
         // The quietest Output setting.
@@ -377,14 +396,15 @@ mod tests {
                             let (l, r) = listen.apply(l, r);
                             for y in [l * output_gain, r * output_gain] {
                                 assert!(
-                                    y == 0.0 || y.abs() >= QUIETEST,
-                                    "{y:e} at {i}, {listen:?}, band {high_pass} to {low_pass} Hz, resonance {resonance}, {s:?}"
+                                    silent_or_audible(y),
+                                    "{y:e} ({:#010x}) at {i}, {listen:?}, band {high_pass} to {low_pass} Hz, resonance {resonance}, {s:?}",
+                                    y.to_bits()
                                 );
                                 last = y;
                             }
                         }
                     }
-                    assert_eq!(last, 0.0, "still sounding after {silence} samples");
+                    assert_eq!(last.to_bits() & !(1 << 31), 0, "still sounding after {silence} samples");
                 }
             }
         }
@@ -407,7 +427,11 @@ mod tests {
             let out: Vec<f32> = (0..SR as usize)
                 .map(|i| {
                     let o = f.tick(sine(freq, i));
-                    if high { o.high } else { o.low }
+                    if high {
+                        o.high
+                    } else {
+                        o.low
+                    }
                 })
                 .collect();
             rms(&out) * 2f32.sqrt()

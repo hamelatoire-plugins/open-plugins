@@ -20,8 +20,10 @@ nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 
-# Decodes WAV, AIFF and FLAC samples (MPL-2.0).
-symphonia = { version = "0.5", default-features = false, features = ["wav", "aiff", "flac", "pcm"] }
+# Decoding samples, and handing them to the audio thread.
+samples = { workspace = true }
+# One playing sample.
+sample-voice = { workspace = true }
 # Embeds each sample's original file in the plugin's state (MIT/Apache-2.0).
 base64 = "0.22"
 # The kit file and the saved state (MIT/Apache-2.0).
@@ -33,9 +35,17 @@ dirs = "6"
 # only parents dialogs to Wayland windows, and plugin windows are X11, so it's off: it would need
 # libwayland-dev to build.
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+# Stepping through a folder.
+file_picker = { workspace = true }
+# The opt-in update notice, shared with the other plugins (ADR 0017).
+update_notice = { workspace = true }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 

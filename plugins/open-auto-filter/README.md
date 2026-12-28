@@ -91,14 +91,16 @@ required checks pass at once.
 The macOS build also has `AutoFilter.component`, an Audio Unit for Logic, GarageBand and other
 hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal auto_filter --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates auto_filter --out target/installers` after
+`cargo xtask bundle-universal auto_filter --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 It also has `AutoFilter AUv3.app`, an app that carries the same plugin as an AUv3 extension,
 for hosts that load only AUv3 and to run the plugin sandboxed, out of the host's process. Put
 it in `/Applications` and open it once so macOS lists the extension. It needs macOS 12, and its
-user presets live in its sandbox, apart from the other formats. Build it with
-`./au/build-auv3.sh`, which needs Xcode. See [ADR 0019](docs/adr/0019-auv3-through-clap-wrapper.md).
+user presets live in its sandbox, apart from the other formats. The script above builds it too, and
+needs Xcode for it. See [ADR 0019](docs/adr/0019-auv3-through-clap-wrapper.md).
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -126,14 +128,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle auto_filter --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates auto_filter --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-auto-filter/`.
 
 ### Installing on macOS with the installer
 
@@ -162,8 +164,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-auto-filter
 sudo pkgutil --forget com.hamelatoire.open-auto-filter.vst3   # and .clap, .au, .auv3
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Units, above. It writes
+the package to `target/installers/open-auto-filter/`. See
 [ADR 0014](docs/adr/0014-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -183,9 +185,10 @@ hosts look by default. Installing needs root. Remove the plugin with the same pa
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates auto_filter --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0016](docs/adr/0016-linux-packages.md).
 
 ## Tests

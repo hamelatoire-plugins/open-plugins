@@ -43,6 +43,8 @@ the bias, the emphasis and its frequency, the DC filter and the oversampling:
   saved with the session ([ADR 0013](docs/adr/0013-simple-and-advanced-views.md)).
 - Every control is smoothed. Drag the corner to resize the window. Drag a value field up or
   right to raise it, hold Shift for fine steps, and double-click to reset it.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 
@@ -83,8 +85,10 @@ required checks pass at once.
 The macOS build also has `OpenSaturator.component`, an Audio Unit for Logic, GarageBand and
 other hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal saturator --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates saturator --out target/installers` after
+`cargo xtask bundle-universal saturator --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -111,14 +115,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle saturator --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates saturator --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-saturator/`.
 
 ### Installing on macOS with the installer
 
@@ -146,8 +150,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-saturator
 sudo pkgutil --forget com.hamelatoire.open-saturator.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-saturator/`. See
 [ADR 0012](docs/adr/0012-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with the packages
@@ -167,9 +171,10 @@ Remove it with `sudo apt remove open-saturator`, `sudo dnf remove open-saturator
 `sudo pacman -R open-saturator`. Without root, copy the bundles from the zip into `~/.vst3` and
 `~/.clap` instead. If you did that before, delete the copy so your host doesn't list it twice.
 
-To build a package yourself, bundle the plugin, then run `./installer/linux/build.sh`. It writes
-the packages it can to `target/installer/`: `.deb` needs `dpkg-deb`, `.rpm` needs `rpmbuild`, and
-the Arch package needs `makepkg` run as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates saturator --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0015](docs/adr/0015-linux-packages.md).
 
 ## Tests

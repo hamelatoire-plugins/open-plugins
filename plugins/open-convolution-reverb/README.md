@@ -1,35 +1,48 @@
 # Open Convolution Reverb
 
-A convolution reverb that loads any WAV impulse response, in VST3 and CLAP formats (plus an
-Audio Unit on macOS), written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
+A convolution reverb that loads any WAV impulse response, in VST3 and CLAP formats (plus an Audio
+Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: an unreleased skeleton.** There is nothing to download yet. The convolution is
-[`crates/convolution`](../../crates/convolution), shared with Open IR Loader. The loading, the
-filters and the editor were copied from [Open IR Loader](../open-ir-loader). No control made for a
-reverb, such as a pre-delay, is built yet.
+<img src="docs/screenshots/plugin.png" alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Start, Length, Low cut, High cut, Mix and Output knobs with the Normalize switch" width="720">
 
-## What it does today
+**Status: unreleased.** There's nothing to download yet, and the controls can still change.
 
-- Loads a **WAV** impulse response (mono or stereo, 8 to 32-bit integer or 32-bit float, any
-  sample rate) with **Load IR…**, and steps through the other files in its folder with **◀** and
-  **▶**. It's resampled to the session's rate.
-- **Zero latency:** the start of the response is convolved directly and the rest by FFT, so
-  nothing is delayed.
-- **Start** skips up to 200 ms of the beginning, and **Length** keeps from 10 ms to 2 s of what
-  follows. Two seconds is the most it plays: a longer response is cut there, with a short fade.
-- **Normalize** scales the response so noise comes out as loud as it went in. Turn it off to play
-  a file at its own level.
-- **Low cut** and **High cut** (12 dB per octave) on the convolved sound, **Mix** with the dry
-  sound, and **Output** level.
-- Shows the response's waveform, with what Start and Length keep, and its frequency response with
-  the filters applied.
+## What it does
+
+- Loads a **WAV** impulse response (mono or stereo, 8 to 32-bit integer or 32-bit float, any sample
+  rate) with **Load IR…**, and steps through the other files in its folder with **◀** and **▶**.
+  It's resampled to the session's rate.
+- Shows the response's waveform, with what **Start** and **Length** keep, and its frequency response
+  with the filters applied.
 - A stereo response keeps its channels apart: left through left, right through right. A mono
   response serves both channels.
-- The session saves the file's path, not its audio, and loads it again when it opens. With no file
-  loaded, the sound passes through.
+- The session saves the file's path, not its audio, and loads it again when it opens.
 
-There is no screenshot here yet: the editor needs one of its own.
+Mono or stereo. No latency: the start of the response is convolved directly and the rest by FFT. The
+window can be resized.
+
+The convolution is [`crates/convolution`](../../crates/convolution), shared with [Open IR
+Loader](../open-ir-loader).
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Start** | 0 to 200 ms | 0 ms | Skips the beginning of the response |
+| **Length** | 10 ms to 2 s | 2 s | How much to keep after that |
+| **Normalize** | On or off | On | Scales the response so noise comes out as loud as it went in. Off plays the file at its own level |
+| **Low cut** | Off, then up to 500 Hz | Off | Takes lows out of the reverb, 12 dB per octave |
+| **High cut** | 1 to 20 kHz, where it's off | Off | Takes highs out of the reverb, 12 dB per octave |
+| **Mix** | 0 to 100% | 100% | The reverb against the dry sound |
+| **Output** | −24 to +24 dB | 0 dB | The output level |
+
+## Good to know
+
+- **Two seconds is the most it plays.** A longer response is cut there, with a short fade.
+- With no file loaded, the sound passes through. **Output** still changes its level.
+- No control made for a reverb, such as a pre-delay, is built yet.
+- On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops
+  provide.
 
 ## Building
 
@@ -48,11 +61,8 @@ cargo run -p convolution_reverb --release --bin convolution-reverb-standalone --
 
 An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
 
-On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops
-provide.
-
-The scripts for the Audio Unit (`au/`) and the installers (`installer/`) are here too. The root
-[`AGENTS.md`](../../AGENTS.md) says how to run them by hand.
+On a Mac, the shared scripts build the Audio Unit:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
 
 ## Tests
 
@@ -60,7 +70,12 @@ The scripts for the Audio Unit (`au/`) and the installers (`installer/`) are her
 cargo test -p convolution_reverb --lib
 ```
 
-Decisions behind the design are recorded in [`docs/adr/`](docs/adr).
+The decisions behind the design are recorded in [`docs/adr/`](docs/adr).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 

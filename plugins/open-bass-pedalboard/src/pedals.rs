@@ -1,24 +1,39 @@
 //! The pedals and the board that chains them. Order is fixed, as on a real board:
 //! compressor, octaver, overdrive, envelope filter, chorus, delay, EQ (ADR 0003).
 
-use crate::chain::{Layout, Order, Pedal};
-pub use crate::multiband::MultibandSettings;
-use crate::multiband::Multiband;
 pub use crate::amp::*;
-use crate::analogue::{ln_cosh, tape_saturate, BucketBrigade, TapeWobble, BBD_TONE_HZ};
-use crate::oversampling::{Aligned, Oversampler};
-use crate::auto_gain::AutoGain;
-use crate::output_tools::{OutputToolSettings, OutputTools};
-use crate::loading::Engines;
-use std::sync::Arc;
-pub use crate::effects::*;
+use crate::analogue::{tape_saturate, BucketBrigade, TapeWobble, BBD_TONE_HZ};
+use crate::auto_gain::{AutoGain, Heard};
 use crate::bass_overdrive::{BassOverdrive, BassOverdriveSettings};
-use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Trail};
+use crate::chain::{Layout, Order, Pedal};
+pub use crate::effects::*;
+use crate::loading::Engines;
+use crate::multiband::Multiband;
+pub use crate::multiband::MultibandSettings;
+use crate::output_tools::{OutputToolSettings, OutputTools};
+use crate::oversampling::{Aligned, Oversampler};
 pub use crate::pitch_shift::PitchSettings;
 use crate::pitch_shift::PitchShifter;
+use di_preamp::DiPreamp;
+pub use di_preamp::Settings as DiSettings;
+use pedal_blocks::{db_to_gain, drive_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, NoteTracker, Svf, Trail};
 use std::f32::consts::TAU;
+use std::sync::Arc;
 
 pub const MAX_CHANNELS: usize = 2;
+
+/// Where the DI preamp's switch puts its Mid band (ADR 0055).
+pub const DI_MID_HZ: f32 = 500.0;
+pub const DI_MID_HIGH_HZ: f32 = 800.0;
+
+/// The DI preamp's Mid frequency for its switch.
+pub fn di_mid_hz(high: bool) -> f32 {
+    if high {
+        DI_MID_HIGH_HZ
+    } else {
+        DI_MID_HZ
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CompSettings {
@@ -179,7 +194,19 @@ impl Default for Settings {
             output_tools: OutputToolSettings::default(),
             comp: CompSettings { on: false, input_db: 6.0, attack_ms: 5.0, release_ms: 200.0, ratio: 4.0, output_db: 6.0, blend: 1.0 },
             oct: OctSettings { on: false, sub: 0.7, dry: 1.0, up: 0.0, sub2: 0.0 },
-            drive: DriveSettings { on: false, drive: 0.4, blend: 0.35, tight: 1.0, level_db: 0.0, bass_db: 0.0, mid_db: 0.0, treble_db: 0.0, presence_db: 0.0, mid_high: false, bass_low: false },
+            drive: DriveSettings {
+                on: false,
+                drive: 0.4,
+                blend: 0.35,
+                tight: 1.0,
+                level_db: 0.0,
+                bass_db: 0.0,
+                mid_db: 0.0,
+                treble_db: 0.0,
+                presence_db: 0.0,
+                mid_high: false,
+                bass_low: false,
+            },
             filter: FilterSettings { on: false, sens: 0.5, res: 0.4, down: false, dry: 0.2, fx: 0.8, decay_ms: 120.0 },
             chorus: ChorusSettings { on: false, rate_hz: 0.8, depth: 0.5, mix: 0.4, low_filter: 0.3 },
             delay: DelaySettings {
@@ -203,9 +230,25 @@ impl Default for Settings {
             tuner: TunerSettings { on: false, mute: true, reference_hz: 440.0 },
             synth: SynthSettings { on: false, dry: 0.5, synth: 0.8, sens: 0.5, ctrl: 0.5, voice: 0 },
             fuzz: FuzzSettings { on: false, fuzz: 0.5, tone: 0.5, blend: 0.5, level_db: 0.0, bias: 1.0 },
-            gate: GateSettings { on: false, threshold_db: -55.0, release_ms: 80.0, range_db: GATE_SILENCE_DB, hold_ms: 0.0, mains: GateMains::Off },
+            gate: GateSettings {
+                on: false,
+                threshold_db: -55.0,
+                release_ms: 80.0,
+                range_db: GATE_SILENCE_DB,
+                hold_ms: 0.0,
+                mains: GateMains::Off,
+            },
             phaser: PhaserSettings { on: false, rate_hz: 0.5, depth: 0.6, feedback: 0.4, mix: 1.0 },
-            flanger: FlangerSettings { on: false, rate_hz: 0.25, depth: 0.6, feedback: 0.5, mix: 0.6, log_sweep: false, through_zero: false, regen_invert: false },
+            flanger: FlangerSettings {
+                on: false,
+                rate_hz: 0.25,
+                depth: 0.6,
+                feedback: 0.5,
+                mix: 0.6,
+                log_sweep: false,
+                through_zero: false,
+                regen_invert: false,
+            },
             tremolo: TremoloSettings {
                 on: false,
                 rate_hz: 4.0,
@@ -223,15 +266,33 @@ impl Default for Settings {
             pitch: PitchSettings::default(),
             overdrive: BassOverdriveSettings { on: false, drive: 0.5, tone: 0.6, lows: 1.0, level_db: 0.0, thin: false },
             multiband: MultibandSettings { on: false, amount_db: 6.0, balance: 0.0, blend: 1.0, output_db: 6.0 },
-            di: DiSettings { on: false, blend: 0.0, drive: 0.5, valve: false, low_cut_hz: 120.0, grunt_db: 0.0, mid_db: 0.0, mid_high: false, attack_db: 0.0, presence_db: 0.0, level_db: 0.0 },
+            di: DiSettings {
+                on: false,
+                blend: 0.0,
+                drive: 0.5,
+                valve: false,
+                low_cut_hz: 120.0,
+                grunt_db: 0.0,
+                mid_db: 0.0,
+                mid_hz: DI_MID_HZ,
+                attack_db: 0.0,
+                presence_db: 0.0,
+                level_db: 0.0,
+            },
             split: SplitSettings { on: false, crossover: true, freq_hz: 120.0 },
             merge: MergeSettings { on: false, level_a_db: 0.0, level_b_db: 0.0, pan_a: 0.0, pan_b: 0.0, flip_b: false },
             nam: NamSettings { on: false, input_db: 0.0, output_db: 0.0, crossover_hz: NAM_DEFAULT_HZ, normalize: true },
             // A cabinet's low cut around 30 Hz and high cut around 5.7 kHz: a bass cab's range. With no IR
             // loaded, the built-in 4x10 ported cabinet (ADR 0040).
             cab: CabSettings {
-                on: false, mix: 1.0, level_db: 0.0, low_cut: 0.2, high_cut: 0.5,
-                cab_type: cabinet::DEFAULT_TYPE, enclosure: cabinet::DEFAULT_ENCLOSURE, mic: cabinet::DEFAULT_MIC,
+                on: false,
+                mix: 1.0,
+                level_db: 0.0,
+                low_cut: 0.2,
+                high_cut: 0.5,
+                cab_type: cabinet::DEFAULT_TYPE,
+                enclosure: cabinet::DEFAULT_ENCLOSURE,
+                mic: cabinet::DEFAULT_MIC,
             },
         }
     }
@@ -385,11 +446,6 @@ impl Compressor {
     }
 }
 
-/// The overdrive's gain into the clipper for a Drive setting.
-pub fn drive_gain(drive: f32) -> f32 {
-    60f32.powf(drive)
-}
-
 /// The bias in the overdrive's clipper: it makes the curve lopsided, so it adds even harmonics.
 pub const DRIVE_BIAS: f32 = 0.15;
 /// The Tight tilt (ADR 0035): a low shelf this many dB at full Tight, at this frequency, cut
@@ -441,10 +497,18 @@ pub const DRIVE_CAB_HZ: f32 = 6_000.0;
 pub const DRIVE_TREBLE_HZ: f32 = 2_500.0;
 pub const DRIVE_PRESENCE_HZ: f32 = 5_000.0;
 pub fn drive_bass_hz(bass_low: bool) -> f32 {
-    if bass_low { 40.0 } else { 80.0 }
+    if bass_low {
+        40.0
+    } else {
+        80.0
+    }
 }
 pub fn drive_mid_hz(mid_high: bool) -> f32 {
-    if mid_high { 1_000.0 } else { 500.0 }
+    if mid_high {
+        1_000.0
+    } else {
+        500.0
+    }
 }
 
 /// The amp drive's four tone filters, in order: bass shelf, mid peak, treble shelf, presence.
@@ -464,13 +528,10 @@ pub fn filter_q(res: f32) -> f32 {
 
 // ------------------------------------------------------------------- octaver
 
-/// The tracked mode's dead time after a detected upward crossing, as a fraction of the tracked
-/// period (ADR 0030).
-const OCT_LOCK: f32 = 0.6;
 /// The tracked mode's gate opens while the level is above this fraction of its slow peak (-40 dB).
 const OCT_GATE_RATIO: f32 = 0.01;
 /// The gate's slow peak falls by this factor per sample (about 21 s to 1/e at 48 kHz).
-const OCT_PEAK_DECAY: f32 = 0.999_999_0;
+const OCT_PEAK_DECAY: f32 = 0.999_999;
 
 /// One octave down by flipping a square wave on every other upward zero crossing of the
 /// low-passed note, and two down by flipping a second square on every other flip of the
@@ -483,48 +544,19 @@ const OCT_PEAK_DECAY: f32 = 0.999_999_0;
 /// the note has gone. The old untracked flip was removed in the next major version.
 #[derive(Clone, Copy)]
 struct OctaveChannel {
-    pre: [Biquad; 2],
+    tracker: NoteTracker,
     level: Biquad,
     post: Biquad,
     post2: Biquad,
     up_pre: Biquad,
     up_post: Biquad,
-    positive: bool,
     flip: bool,
     flip2: bool,
-    floor: f32,
-    /// Samples so far, and the sample of the last crossing seen and of the last one accepted.
-    n: u64,
-    seen: u64,
-    last: u64,
-    /// The tracked period in samples, 0 until two crossings have been accepted.
-    t_est: f32,
     gate_peak: f32,
     gate_lp: Biquad,
 }
 
 impl OctaveChannel {
-    /// Whether an upward crossing at the current sample is accepted, and if so updates the
-    /// period estimate. A note that has stopped for more than two periods starts
-    /// the tracker again.
-    fn accept_crossing(&mut self) -> bool {
-        let since_seen = (self.n - self.seen) as f32;
-        self.seen = self.n;
-        if self.t_est > 0.0 && (self.n - self.last) as f32 > 2.0 * self.t_est {
-            self.t_est = 0.0;
-        }
-        let blocked = self.t_est > 0.0 && since_seen < OCT_LOCK * self.t_est;
-        if blocked {
-            return false;
-        }
-        if self.last > 0 {
-            let p = (self.n - self.last) as f32;
-            self.t_est = if self.t_est == 0.0 { p } else { 0.8 * self.t_est + 0.2 * p };
-        }
-        self.last = self.n;
-        true
-    }
-
     /// 1 while the level is above the gate's threshold, smoothed, else 0.
     fn gate(&mut self, level: f32) -> f32 {
         self.gate_peak = level.max(self.gate_peak * OCT_PEAK_DECAY);
@@ -544,22 +576,15 @@ struct Octaver {
 
 impl Octaver {
     fn new(sr: f32) -> Self {
-        let pre = Biquad::new(Coeffs::lowpass(sr, 260.0, 0.707));
         let channel = OctaveChannel {
-            pre: [pre, pre],
+            tracker: NoteTracker::new(sr),
             level: Biquad::new(Coeffs::lowpass(sr, 60.0, 0.707)),
             post: Biquad::new(Coeffs::lowpass(sr, 140.0, 0.707)),
             post2: Biquad::new(Coeffs::lowpass(sr, 90.0, 0.707)),
             up_pre: Biquad::new(Coeffs::lowpass(sr, 1_500.0, 0.707)),
             up_post: Biquad::new(Coeffs::highpass(sr, 50.0, 0.707)),
-            positive: false,
             flip: false,
             flip2: false,
-            floor: 0.0,
-            n: 0,
-            seen: 0,
-            last: 0,
-            t_est: 0.0,
             gate_peak: 0.0,
             gate_lp: Biquad::new(Coeffs::lowpass(sr, 20.0, 0.707)),
         };
@@ -580,20 +605,7 @@ impl Octaver {
             return;
         }
         for (x, c) in frame[..n].iter_mut().zip(&mut self.channels) {
-            let first = c.pre[0].process(*x);
-            let low = c.pre[1].process(first);
-            c.floor = flush(c.floor * 0.9995).max(low.abs() * 0.05);
-            let h = c.floor + 1e-5;
-            c.n += 1;
-            let rise = if !c.positive && low > h {
-                c.positive = true;
-                c.accept_crossing()
-            } else {
-                if c.positive && low < -h {
-                    c.positive = false;
-                }
-                false
-            };
+            let (low, rise) = c.tracker.process(*x);
             if rise {
                 c.flip = !c.flip;
                 if c.flip {
@@ -616,23 +628,15 @@ impl Octaver {
 
     fn reset(&mut self) {
         for c in &mut self.channels {
-            for b in &mut c.pre {
-                b.reset();
-            }
+            c.tracker.reset();
             c.level.reset();
             c.post.reset();
             c.post2.reset();
             c.up_pre.reset();
             c.up_post.reset();
             c.gate_lp.reset();
-            c.positive = false;
             c.flip = false;
             c.flip2 = false;
-            c.floor = 0.0;
-            c.n = 0;
-            c.seen = 0;
-            c.last = 0;
-            c.t_est = 0.0;
             c.gate_peak = 0.0;
         }
     }
@@ -1209,12 +1213,7 @@ struct Eq {
 
 impl Eq {
     fn new(sr: f32) -> Self {
-        Self {
-            fade: Fade::new(false, sr),
-            bands: [[Biquad::new(Coeffs::PASS); EQ_BANDS]; MAX_CHANNELS],
-            level: 1.0,
-            set_for: None,
-        }
+        Self { fade: Fade::new(false, sr), bands: [[Biquad::new(Coeffs::PASS); EQ_BANDS]; MAX_CHANNELS], level: 1.0, set_for: None }
     }
 
     fn set(&mut self, sr: f32, s: &EqSettings) {
@@ -1655,7 +1654,7 @@ impl Board {
         // Which pedals are fully off before this block's settings, so one that comes back on
         // starts from silence instead of replaying the buffer it stopped with.
         // Indexed by the pedal's number; a number no effect has counts as off and is skipped.
-        let was_off: [bool; crate::chain::KINDS] = std::array::from_fn(|i| Pedal::from_index(i as u8).map_or(true, |p| self.pedal_off(p)));
+        let was_off: [bool; crate::chain::KINDS] = std::array::from_fn(|i| Pedal::from_index(i as u8).is_none_or(|p| self.pedal_off(p)));
         self.set_settings(s);
         for (i, &off) in was_off.iter().enumerate() {
             if let Some(pedal) = Pedal::from_index(i as u8) {
@@ -1785,7 +1784,7 @@ impl Board {
             Pedal::Pitch => self.pitch.off(),
             Pedal::Overdrive => self.overdrive.fade.off(),
             Pedal::Multiband => self.multiband.fade.off(),
-            Pedal::Di => self.di.fade.off(),
+            Pedal::Di => self.di.off(),
             Pedal::Nam => self.nam.fade.off() && self.nam.latency() == 0,
             Pedal::Cab => self.cab.fade.off(),
             Pedal::Split | Pedal::Merge => true,
@@ -1835,7 +1834,7 @@ impl Board {
             Pedal::Pitch => self.pitch.process(frame, n),
             Pedal::Overdrive => self.overdrive.process(frame, n),
             Pedal::Multiband => self.multiband.process(frame, n),
-            Pedal::Di => self.di.process(frame, n),
+            Pedal::Di => self.di.process(&mut frame[..n]),
             // These run a chunk at a time, in `run_chunk`.
             Pedal::Nam | Pedal::Cab | Pedal::Split | Pedal::Merge => {}
         }
@@ -1990,11 +1989,12 @@ impl Board {
 
     /// Runs the board on `frames`, all with the current order.
     fn run_frames(&mut self, frames: &mut [Frame], n: usize) {
-        for frame in frames.iter_mut() {
+        let mut heard = [Heard::default(); CHUNK];
+        for (frame, heard) in frames.iter_mut().zip(&mut heard) {
             for x in &mut frame[..n] {
                 *x = if x.is_finite() { *x * self.input } else { 0.0 };
             }
-            self.auto.listen_in(&frame[..n]);
+            *heard = self.auto.listen_in(&frame[..n]);
             // The built-in tuner hears the clean bass first, and mutes the board while it's on
             // and set to MUTE (ADR 0026).
             self.tuner.process(frame, n);
@@ -2013,7 +2013,7 @@ impl Board {
                 self.run_chunk(pedal, frames, n);
             }
         }
-        for frame in frames.iter_mut() {
+        for (frame, heard) in frames.iter_mut().zip(heard) {
             // Fade out to a pending change, make it, and fade back in.
             if self.next != self.active {
                 self.swap_gain = (self.swap_gain - self.swap_step).max(0.0);
@@ -2021,7 +2021,7 @@ impl Board {
                 self.swap_gain = (self.swap_gain + self.swap_step).min(1.0);
             }
             self.tools.process(&mut frame[..n]);
-            let auto = self.auto.listen_out(&frame[..n]);
+            let auto = self.auto.listen_out(&frame[..n], heard);
             let gain = self.output * self.swap_gain * auto;
             let mut power = 0.0;
             for x in &mut frame[..n] {
@@ -2129,8 +2129,7 @@ mod tests {
         s.delay.on = true;
         s.eq.on = true;
         s.reverb.on = true;
-        let layout: Layout =
-            [Pedal::Eq, Pedal::Comp, Pedal::Drive, Pedal::Delay, Pedal::Reverb, Pedal::Chorus, Pedal::Oct].into();
+        let layout: Layout = [Pedal::Eq, Pedal::Comp, Pedal::Drive, Pedal::Delay, Pedal::Reverb, Pedal::Chorus, Pedal::Oct].into();
         let fresh = || {
             let mut b = Board::new(SR);
             b.set_block(&s);
@@ -2287,9 +2286,7 @@ mod tests {
     #[test]
     fn input_and_output_gain_apply_to_the_chain() {
         let mut board = Board::new(SR);
-        let mut s = Settings::default();
-        s.input_db = 6.0;
-        s.output_db = -6.0;
+        let s = Settings { input_db: 6.0, output_db: -6.0, ..Settings::default() };
         board.set_block(&s);
         let mut y = [0.25, 0.25];
         board.process(&mut y);
@@ -2384,7 +2381,7 @@ mod tests {
     /// Time from the end of a burst until the reduction is back within 1 dB.
     fn recovery_samples(s: &Settings, burst: f32) -> f32 {
         let mut x = bass_note(41.2, burst, 0.25);
-        x.extend(std::iter::repeat(0.0).take((2.5 * SR) as usize));
+        x.extend(std::iter::repeat_n(0.0, (2.5 * SR) as usize));
         let trace = comp_trace(s, &x);
         let end = (burst * SR) as usize;
         trace[end..].iter().position(|&g| g > -1.0).unwrap_or(trace.len() - end) as f32
@@ -2488,8 +2485,7 @@ mod tests {
     /// The pitch of the octaver's output for a sustained 110 Hz sine, from its upward zero
     /// crossings after a low-pass that keeps only the lowest note in it.
     fn octave_hz(set: impl Fn(&mut OctSettings), lowpass_hz: f32) -> (f32, f32) {
-        let mut s = Settings::default();
-        s.oct = OctSettings { on: true, sub: 0.0, dry: 0.0, up: 0.0, sub2: 0.0 };
+        let mut s = Settings { oct: OctSettings { on: true, sub: 0.0, dry: 0.0, up: 0.0, sub2: 0.0 }, ..Settings::default() };
         set(&mut s.oct);
         let mut board = Board::new(SR);
         board.set_block(&s);
@@ -2531,15 +2527,16 @@ mod tests {
             .map(|i| {
                 let t = i as f32 / SR;
                 let env = (-t / tau).exp();
-                hzs.iter().map(|&hz| 0.2 * env * ((TAU * hz * t).sin() + 0.5 * (TAU * 2.0 * hz * t).sin() + 0.3 * (TAU * 3.0 * hz * t).sin())).sum()
+                hzs.iter()
+                    .map(|&hz| 0.2 * env * ((TAU * hz * t).sin() + 0.5 * (TAU * 2.0 * hz * t).sin() + 0.3 * (TAU * 3.0 * hz * t).sin()))
+                    .sum()
             })
             .collect()
     }
 
     /// Runs one octave down (sub only) over a signal.
     fn sub_only(input: &[f32]) -> Vec<f32> {
-        let mut s = Settings::default();
-        s.oct = OctSettings { on: true, sub: 1.0, dry: 0.0, up: 0.0, sub2: 0.0 };
+        let s = Settings { oct: OctSettings { on: true, sub: 1.0, dry: 0.0, up: 0.0, sub2: 0.0 }, ..Settings::default() };
         let mut board = Board::new(SR);
         board.set_block(&s);
         input
@@ -2676,7 +2673,9 @@ mod tests {
         let at = |s: DriveSettings, band: usize, f: f32| drive_tone_stack(SR, &s)[band].magnitude_db(SR, f);
         // Bass at 80 Hz: most of a 12 dB boost well below it; the 40 Hz shift gives less at 100 Hz.
         assert!(at(DriveSettings { bass_db: 12.0, ..d }, 0, 25.0) > 10.0);
-        assert!(at(DriveSettings { bass_db: 12.0, bass_low: true, ..d }, 0, 100.0) < at(DriveSettings { bass_db: 12.0, ..d }, 0, 100.0) - 2.0);
+        assert!(
+            at(DriveSettings { bass_db: 12.0, bass_low: true, ..d }, 0, 100.0) < at(DriveSettings { bass_db: 12.0, ..d }, 0, 100.0) - 2.0
+        );
         // Mid at 500 Hz or 1 kHz.
         assert!((at(DriveSettings { mid_db: 9.0, ..d }, 1, 500.0) - 9.0).abs() < 0.2);
         assert!((at(DriveSettings { mid_db: 9.0, mid_high: true, ..d }, 1, 1_000.0) - 9.0).abs() < 0.2);
@@ -2898,7 +2897,10 @@ mod tests {
         let setups: [(&str, [Pedal; 7]); 3] = [
             ("the default seven", [Pedal::Comp, Pedal::Oct, Pedal::Drive, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq]),
             ("with the fuzz", [Pedal::Comp, Pedal::Fuzz, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq, Pedal::Oct]),
-            ("the modulation and space", [Pedal::Gate, Pedal::Phaser, Pedal::Flanger, Pedal::Tremolo, Pedal::Reverb, Pedal::Wah, Pedal::Fuzz]),
+            (
+                "the modulation and space",
+                [Pedal::Gate, Pedal::Phaser, Pedal::Flanger, Pedal::Tremolo, Pedal::Reverb, Pedal::Wah, Pedal::Fuzz],
+            ),
         ];
         for (name, order) in setups {
             let mut board = board_of(order, &s);
@@ -2979,8 +2981,7 @@ mod tests {
                 while done < total {
                     for (k, f) in frames.iter_mut().enumerate() {
                         let i = (start + done + k) as f32;
-                        let x = 0.3 * (std::f32::consts::TAU * 55.0 * i / sr).sin()
-                            + 0.1 * (std::f32::consts::TAU * 110.0 * i / sr).sin();
+                        let x = 0.3 * (std::f32::consts::TAU * 55.0 * i / sr).sin() + 0.1 * (std::f32::consts::TAU * 110.0 * i / sr).sin();
                         *f = [x, x];
                     }
                     for chunk in frames.chunks_mut(CHUNK) {
@@ -3055,14 +3056,15 @@ mod tests {
         const SR: f64 = 48_000.0;
         const DELAY: usize = 127;
         const RUN: usize = 96_000;
-        const WIN: usize = 48_000; // the last second, a whole number of cycles at each frequency
+        // The last second, a whole number of cycles at each frequency.
+        const WIN: usize = 48_000;
         // Level of the steady sine at `f` in `y`, in dB relative to a unit sine.
         let level_db = |y: &[f64], f: f64| {
             let (mut s, mut c) = (0.0, 0.0);
-            for t in RUN - WIN..RUN {
+            for (t, y) in y.iter().enumerate().take(RUN).skip(RUN - WIN) {
                 let w = std::f64::consts::TAU * f * t as f64 / SR;
-                s += y[t] * w.sin();
-                c += y[t] * w.cos();
+                s += y * w.sin();
+                c += y * w.cos();
             }
             20.0 * (2.0 * (s * s + c * c).sqrt() / WIN as f64).log10()
         };
@@ -3134,7 +3136,8 @@ mod tests {
         let input = phrase(0.9);
         let default = [Pedal::Comp, Pedal::Oct, Pedal::Drive, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq];
         let fuzz_order = [Pedal::Comp, Pedal::Fuzz, Pedal::Filter, Pedal::Chorus, Pedal::Delay, Pedal::Eq, Pedal::Oct];
-        let cases: [(&str, [Pedal; 7], fn(&mut Settings)); 4] = [
+        type Change = fn(&mut Settings);
+        let cases: [(&str, [Pedal; 7], Change); 4] = [
             ("overdrive", default, |s| {
                 s.drive.on = true;
                 s.drive.drive = 0.9;
@@ -3164,7 +3167,7 @@ mod tests {
             let mut board = board_of(order, &s);
             // Tail long enough to hear the delay repeats and the chorus.
             let mut x = input.clone();
-            x.extend(std::iter::repeat(0.0).take(SR as usize * 3));
+            x.extend(std::iter::repeat_n(0.0, SR as usize * 3));
             for v in &mut x {
                 let mut f = [*v, 0.0];
                 board.process(&mut f[..1]);
@@ -3542,7 +3545,7 @@ mod split_tests {
             left.push(y[0]);
             right.push(y[1]);
         }
-        let ratio = rms(&settled(&right).to_vec()) / rms(settled(&left));
+        let ratio = rms(settled(&right)) / rms(settled(&left));
         assert!((ratio - 0.5).abs() < 0.02, "{ratio}");
     }
 
@@ -3754,8 +3757,6 @@ mod builtin_tuner_tests {
         assert!((board.readout().tuner_hz - 41.2).abs() < 0.3);
     }
 }
-
-
 
 /// The delay's behaviour (ADR 0042): the old sound's levels, the low cut, the brigade, ducking,
 /// tempo sync and the modulation. Measured on the board with only the delay on.

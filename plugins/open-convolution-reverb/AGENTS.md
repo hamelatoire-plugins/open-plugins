@@ -17,13 +17,14 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `crates/convolution`, at the root and shared with the other plugins that play impulse responses: `convolver.rs`, the zero-latency partitioned convolution (ADR 0003); `engine.rs`, an `Engine` per loaded response, the partition size, and the `Mailbox` that hands engines to the audio thread and back (ADR 0004); `ir.rs`, WAV reading, resampling, shaping, peaks and frequency response.
 - `src/loader.rs`: reads the file, caches it, applies Start, Length and Normalize, posts the engine and fills the editor's `Status` (ADR 0004).
-- `src/filters.rs`: Low cut and High cut. `src/lib.rs`: parameters, the saved file path (ADR 0005), the engine swap and crossfade, and `process`. `src/editor.rs`: the window and the file dialog.
-- `installer/`: the Windows installer (`windows/`, ADR 0008), the macOS package (`macos/`, ADR 0010) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0011).
-- `site/`: the website, with no download and no screenshot, since there is no release and no picture of this plugin's own editor yet.
+- `src/filters.rs`: Low cut and High cut. `src/lib.rs`: parameters, the saved file path (ADR 0005), the engine swap and crossfade, and `process`. `src/editor.rs`: the window; its file dialog is `crates/file-picker`, at the root.
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+- `site/`: the website, with no download, since there is no release yet. Its screenshot is the README's, `docs/screenshots/plugin.png`.
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0009), the Windows wizard (ADR 0008), the macOS package (ADR 0010) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0011) from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **Real-time safe `process`:** never allocate, free or lock on the audio thread. Engines are built by the loader and handed over through the `Mailbox`; the audio thread retires old ones instead of dropping them. `assert_process_allocs` fails debug builds that allocate in `process`, and `processing_never_allocates` makes the same check in the tests; keep it passing.
 - **No latency:** the direct head covers exactly the one block of delay the FFT tail needs (ADR 0003). Changing the split or the partition size means keeping `matches_direct_convolution` and `unit_impulse_passes_the_input_through` passing; if a change adds latency, report it to the host with `set_latency_samples`.
 - **Only the loader and the editor lock `Status` and the file cache.** The audio thread reads parameters and the mailbox, nothing else that's shared.
-- **Saved identities are permanent:** the parameter `#[id]`s, the `ir-path` persisted field, `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0009), the installer's `AppId` (ADR 0008), the macOS package identifiers (ADR 0010) and the Linux package names (ADR 0011).
+- **Saved identities are permanent:** the parameter `#[id]`s, the `ir-path` persisted field, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifiers (ADR 0009), the installer's `AppId` (ADR 0008), the macOS package identifier (ADR 0010) and the Linux package name (ADR 0011).

@@ -21,9 +21,15 @@ nice-plug-egui = { workspace = true }
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
+# The opt-in update notice, shared with the other plugins (ADR 0017).
+update_notice = { workspace = true }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
 nice-assert-no-alloc = { workspace = true }
 

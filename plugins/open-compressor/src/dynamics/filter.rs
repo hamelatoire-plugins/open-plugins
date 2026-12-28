@@ -2,6 +2,10 @@
 
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
+/// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
+/// and never into subnormals.
+const SILENCE: f32 = 1e-20;
+
 /// A second-order Butterworth high-pass filter (the RBJ cookbook biquad, Q = 1/√2), 12 dB per
 /// octave below its cutoff and -3 dB at it.
 #[derive(Debug, Clone, Default)]
@@ -45,6 +49,10 @@ impl HighPass {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
         self.z2 = self.b2 * x - self.a2 * y;
+        // Together: clearing one alone would stop the other's decay and leave a tiny constant.
+        if self.z1.abs() < SILENCE && self.z2.abs() < SILENCE {
+            self.reset();
+        }
         y
     }
 }

@@ -4,6 +4,8 @@ status: accepted
 
 # An opt-in notice for new versions
 
+The check and the menu are now `crates/update-notice`, shared by every plugin that has them (the root ADR 0017).
+
 Ported from Open Bass Pedalboard (its ADR 0051).
 
 ## Context

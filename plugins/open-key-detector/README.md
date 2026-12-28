@@ -26,6 +26,8 @@ VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
 - Drag the corner to resize the window. Drag the knob up or down to turn it, hold Shift for fine
   steps, and double-click to reset it.
 - Passes audio through untouched.
+- **Updates**: an optional check for a newer release, off by default. When on, at most once a
+  day, it asks GitHub for the latest release, and never downloads anything.
 
 ## How it works
 
@@ -63,8 +65,10 @@ required checks pass at once.
 The macOS build also has `KeyDetector.component`, an Audio Unit for Logic,
 GarageBand and other hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal key_detector --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates key_detector --out target/installers` after
+`cargo xtask bundle-universal key_detector --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -91,14 +95,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle key_detector --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates key_detector --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-key-detector/`.
 
 ### Installing on macOS with the installer
 
@@ -126,8 +130,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-key-detector
 sudo pkgutil --forget com.hamelatoire.open-key-detector.vst3   # and .clap, .au
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Unit as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+the package to `target/installers/open-key-detector/`. See
 [ADR 0011](docs/adr/0011-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -147,9 +151,10 @@ look by default. Installing needs root. Remove the plugin with the same package 
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates key_detector --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0012](docs/adr/0012-linux-packages.md).
 
 ## Tests

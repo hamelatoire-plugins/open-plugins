@@ -12,11 +12,17 @@ cargo run --release --bin pitch-to-midi-standalone -- --input-device ""
 
 Check changes to the editor or the MIDI output in a host that takes MIDI from an audio effect, such as Reaper or Bitwig, since the tests only cover detection and note tracking.
 
+The opt-in update notice is `crates/update-notice`, at the root (the root's ADR 0017).
+
+The window's colours and controls are `crates/look`, at the root, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+
+`packaging.toml` holds what the shared scripts in the root `packaging/` build the Windows wizard (ADR 0008), the macOS package (ADR 0011) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0012) from (root ADR 0015).
+
 ## Rules the code depends on
 
 - **Real-time safe `process`:** the analyzer runs on the audio thread (ADR 0004). Allocate every buffer when the sample rate is set. `assert_process_allocs` fails debug builds that allocate in `process`, and the test `pushing_samples_never_allocates` checks the converter the same way. Add new per-sample work inside that test's loop.
 - **Note tracking is tuned by tests:** the thresholds in `src/tracker.rs` and `src/analyzer.rs` (ADR 0005) are checked against synthetic plucks in `src/converter.rs`. Run `cargo test --lib` after changing any of them.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Range` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects, Windows keys the installer on its `AppId` and macOS the package on its identifiers (ADR 0011), and the Linux packages their names (ADR 0012). Renaming one breaks every saved session or install, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Range` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects, and in `packaging.toml` Windows keys the installer on its `AppId` (ADR 0008), macOS the package on its identifier (ADR 0011) and Linux the packages on their name (ADR 0012). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 - **The detector is a copy:** `src/pitch.rs` came from Open Guitar Tuner (ADR 0001). A fix to it may belong in the tuner too.
 - **Note names are shared:** they come from `crates/notes`, at the root, which three other plugins use.

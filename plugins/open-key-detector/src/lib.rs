@@ -27,12 +27,7 @@ pub struct ChromaFrame {
 
 impl Default for ChromaFrame {
     fn default() -> Self {
-        Self {
-            profile: [0.0; BINS],
-            frame: [0.0; BINS],
-            heard: 0.0,
-            generation: 0,
-        }
+        Self { profile: [0.0; BINS], frame: [0.0; BINS], heard: 0.0, generation: 0 }
     }
 }
 
@@ -107,11 +102,7 @@ impl DetectorParams {
             window: FloatParam::new(
                 "Window",
                 WHOLE_TRACK_SECONDS,
-                FloatRange::Skewed {
-                    min: 5.0,
-                    max: WHOLE_TRACK_SECONDS,
-                    factor: FloatRange::skew_factor(-1.5),
-                },
+                FloatRange::Skewed { min: 5.0, max: WHOLE_TRACK_SECONDS, factor: FloatRange::skew_factor(-1.5) },
             )
             .with_step_size(1.0)
             .with_value_to_string(Arc::new(format_window))
@@ -201,12 +192,7 @@ impl Plugin for KeyDetector {
         // the Reset button does that. Old samples in the FFT's buffer don't matter either.
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Non-finite input is silence.
         for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
             if !sample.is_finite() {
@@ -231,10 +217,7 @@ impl Plugin for KeyDetector {
         let channels = buffer.channels().max(1) as f32;
         for samples in buffer.iter_samples() {
             let sum: f32 = samples.into_iter().map(|s| *s).sum();
-            let measured = self
-                .analyzer
-                .as_mut()
-                .is_some_and(|analyzer| analyzer.push(sum / channels, window));
+            let measured = self.analyzer.as_mut().is_some_and(|analyzer| analyzer.push(sum / channels, window));
             if measured {
                 self.publish();
             }
@@ -248,18 +231,13 @@ impl ClapPlugin for KeyDetector {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("Detects the key and scale of the music");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Analyzer,
-        ClapFeature::Mono,
-        ClapFeature::Stereo,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Analyzer, ClapFeature::Mono, ClapFeature::Stereo];
 }
 
 impl Vst3Plugin for KeyDetector {
     const VST3_CLASS_ID: [u8; 16] = *b"HamelatoireKeyDt";
-    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] =
-        &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
+    const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx, Vst3SubCategory::Analyzer];
 }
 
 nice_export_clap!(KeyDetector);

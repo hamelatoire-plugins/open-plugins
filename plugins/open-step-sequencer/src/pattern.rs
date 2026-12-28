@@ -30,15 +30,7 @@ pub enum Lane {
 pub const LANES: usize = 7;
 
 impl Lane {
-    pub const ALL: [Lane; LANES] = [
-        Lane::On,
-        Lane::Pitch,
-        Lane::Velocity,
-        Lane::Gate,
-        Lane::Probability,
-        Lane::Ratchet,
-        Lane::Tie,
-    ];
+    pub const ALL: [Lane; LANES] = [Lane::On, Lane::Pitch, Lane::Velocity, Lane::Gate, Lane::Probability, Lane::Ratchet, Lane::Tie];
 
     pub fn index(self) -> usize {
         self as usize
@@ -124,10 +116,7 @@ impl Default for PatternData {
         for lane in Lane::ALL {
             steps[lane.index()] = [lane.default_value(); MAX_STEPS];
         }
-        Self {
-            steps,
-            lengths: [16; LANES],
-        }
+        Self { steps, lengths: [16; LANES] }
     }
 }
 
@@ -160,9 +149,7 @@ pub struct PatternBank {
 impl Default for PatternBank {
     fn default() -> Self {
         let bank = Self {
-            steps: (0..PATTERNS * LANES * MAX_STEPS)
-                .map(|_| AtomicU8::new(0))
-                .collect(),
+            steps: (0..PATTERNS * LANES * MAX_STEPS).map(|_| AtomicU8::new(0)).collect(),
             lengths: (0..PATTERNS * LANES).map(|_| AtomicU8::new(16)).collect(),
         };
         for pattern in 0..PATTERNS {
@@ -187,20 +174,18 @@ impl PatternBank {
     }
 
     pub fn length(&self, pattern: usize, lane: Lane) -> usize {
-        (self.lengths[pattern * LANES + lane.index()].load(Ordering::Relaxed) as usize)
-            .clamp(1, MAX_STEPS)
+        (self.lengths[pattern * LANES + lane.index()].load(Ordering::Relaxed) as usize).clamp(1, MAX_STEPS)
     }
 
     pub fn set_length(&self, pattern: usize, lane: Lane, length: usize) {
-        self.lengths[pattern * LANES + lane.index()]
-            .store(length.clamp(1, MAX_STEPS) as u8, Ordering::Relaxed);
+        self.lengths[pattern * LANES + lane.index()].store(length.clamp(1, MAX_STEPS) as u8, Ordering::Relaxed);
     }
 
     /// Copies a pattern out, without allocating, for the audio thread.
     pub fn load_into(&self, pattern: usize, data: &mut PatternData) {
         for lane in Lane::ALL {
-            for step in 0..MAX_STEPS {
-                data.steps[lane.index()][step] = self.get(pattern, lane, step);
+            for (step, value) in data.steps[lane.index()].iter_mut().enumerate() {
+                *value = self.get(pattern, lane, step);
             }
             data.lengths[lane.index()] = self.length(pattern, lane) as u8;
         }
@@ -289,12 +274,7 @@ pub mod tools {
     /// Fills the lane with random values that suit it: about half the steps on, pitches in
     /// the scale within an octave of the root, louder downbeats, mostly short gates, few
     /// ratchets and ties.
-    pub fn randomize(
-        data: &mut PatternData,
-        lane: Lane,
-        scale: crate::scale::Scale,
-        rng: &mut Rng,
-    ) {
+    pub fn randomize(data: &mut PatternData, lane: Lane, scale: crate::scale::Scale, rng: &mut Rng) {
         for step in 0..MAX_STEPS {
             let value = match lane {
                 Lane::On => u8::from(rng.below(100) < if step % 4 == 0 { 80 } else { 45 }),
@@ -333,10 +313,7 @@ impl PatternBank {
             patterns: (0..PATTERNS)
                 .map(|pattern| {
                     let data = self.load(pattern);
-                    SavedPattern {
-                        lanes: data.steps.iter().map(|row| row.to_vec()).collect(),
-                        lengths: data.lengths.to_vec(),
-                    }
+                    SavedPattern { lanes: data.steps.iter().map(|row| row.to_vec()).collect(), lengths: data.lengths.to_vec() }
                 })
                 .collect(),
         }
@@ -399,12 +376,7 @@ mod tests {
     #[test]
     fn restoring_a_short_save_keeps_defaults_and_clamps() {
         let bank = PatternBank::default();
-        bank.restore(&SavedBank {
-            patterns: vec![SavedPattern {
-                lanes: vec![vec![1, 0, 1], vec![255]],
-                lengths: vec![0, 200],
-            }],
-        });
+        bank.restore(&SavedBank { patterns: vec![SavedPattern { lanes: vec![vec![1, 0, 1], vec![255]], lengths: vec![0, 200] }] });
         let data = bank.load(0);
         assert_eq!(&data.steps[Lane::On.index()][..4], &[1, 0, 1, 0]);
         assert_eq!(raw_to_pitch(data.get(Lane::Pitch, 0)), PITCH_RANGE);
@@ -428,12 +400,7 @@ mod tests {
     #[test]
     fn clear_restores_defaults() {
         let mut data = PatternData::default();
-        randomize(
-            &mut data,
-            Lane::Velocity,
-            crate::scale::Scale::Chromatic,
-            &mut Rng::new(1),
-        );
+        randomize(&mut data, Lane::Velocity, crate::scale::Scale::Chromatic, &mut Rng::new(1));
         clear(&mut data, Lane::Velocity);
         assert!(data.steps[Lane::Velocity.index()].iter().all(|&v| v == 100));
     }
@@ -443,16 +410,9 @@ mod tests {
         let mut rng = Rng::new(3);
         let mut data = PatternData::default();
         for lane in Lane::ALL {
-            randomize(
-                &mut data,
-                lane,
-                crate::scale::Scale::MinorPentatonic,
-                &mut rng,
-            );
+            randomize(&mut data, lane, crate::scale::Scale::MinorPentatonic, &mut rng);
             let (min, max) = lane.range();
-            assert!(data.steps[lane.index()]
-                .iter()
-                .all(|v| (min..=max).contains(v)));
+            assert!(data.steps[lane.index()].iter().all(|v| (min..=max).contains(v)));
         }
         for &raw in &data.steps[Lane::Pitch.index()] {
             assert!(crate::scale::Scale::MinorPentatonic.contains(0, raw_to_pitch(raw)));

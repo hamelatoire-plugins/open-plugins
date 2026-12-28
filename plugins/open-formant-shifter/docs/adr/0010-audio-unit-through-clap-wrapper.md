@@ -4,7 +4,7 @@ status: accepted (built)
 
 # The Audio Unit is the CLAP wrapped by clap-wrapper
 
-Logic and GarageBand only load Audio Units, and nice-plug doesn't build them. On macOS, CI wraps the CLAP as an AUv2 `.component` with [clap-wrapper](https://github.com/free-audio/clap-wrapper), pinned to v0.18.0 like the other plugins, and embeds the CLAP inside it so the AU needs nothing else installed. `au/CMakeLists.txt` holds the AU's identity: an effect (`aufx`) with manufacturer code `Hmlt` and subtype `Pshf`. CI runs Apple's `auval` on every macOS build.
+Logic and GarageBand only load Audio Units, and nice-plug doesn't build them. On macOS, CI wraps the CLAP as an AUv2 `.component` with [clap-wrapper](https://github.com/free-audio/clap-wrapper), pinned to v0.18.0 like the other plugins, and embeds the CLAP inside it so the AU needs nothing else installed. `packaging.toml` holds the AU's identity: an effect (`aufx`) with manufacturer code `Hmlt` and subtype `Fmnt`. CI runs Apple's `auval` on it whenever it builds the plugin's installers.
 
 ## Considered Options
 
@@ -13,5 +13,6 @@ Logic and GarageBand only load Audio Units, and nice-plug doesn't build them. On
 
 ## Consequences
 
+- An effect that takes MIDI has a type of its own, `aumf`, which this doesn't use. Whether MIDI control ([ADR 0006](0006-midi-notes-shift-the-pitch.md)) reaches the Audio Unit in Logic hasn't been tested. Open Pitch Shifter has the same question open (root ADR 0015).
 - Never change the manufacturer or subtype code: hosts save them in projects to find the plugin again.
 - A clap-wrapper upgrade can change how the AU behaves, so bump the pinned tag deliberately and check `auval` and Logic.

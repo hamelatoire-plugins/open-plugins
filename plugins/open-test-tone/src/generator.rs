@@ -34,13 +34,7 @@ pub struct Generator {
 
 impl Generator {
     pub fn new(sample_rate: f32) -> Self {
-        Self {
-            sample_rate,
-            phase: 0.0,
-            sweep_pos: 0.0,
-            rng: 0x2545_F491,
-            pink: [0.0; 3],
-        }
+        Self { sample_rate, phase: 0.0, sweep_pos: 0.0, rng: 0x2545_F491, pink: [0.0; 3] }
     }
 
     pub fn reset(&mut self) {
@@ -108,18 +102,13 @@ mod tests {
 
     /// Counts the zero crossings going up, which gives the frequency of a periodic signal.
     fn rising_crossings(samples: &[f32]) -> usize {
-        samples
-            .windows(2)
-            .filter(|w| w[0] < 0.0 && w[1] >= 0.0)
-            .count()
+        samples.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count()
     }
 
     #[test]
     fn sine_is_at_the_requested_pitch_and_unit_peak() {
         let mut g = Generator::new(SR);
-        let samples: Vec<f32> = (0..SR as usize)
-            .map(|_| g.next(Source::Sine, 100.0, 1.0))
-            .collect();
+        let samples: Vec<f32> = (0..SR as usize).map(|_| g.next(Source::Sine, 100.0, 1.0)).collect();
         let peak = samples.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
         assert!((peak - 1.0).abs() < 1e-3, "peak was {peak}");
         let crossings = rising_crossings(&samples);
@@ -130,9 +119,7 @@ mod tests {
     fn sine_is_clamped_to_the_audible_range() {
         let mut g = Generator::new(SR);
         // Far above 20 kHz it would alias; the clamp keeps it at MAX_HZ, which is below Nyquist.
-        let samples: Vec<f32> = (0..SR as usize)
-            .map(|_| g.next(Source::Sine, 90_000.0, 1.0))
-            .collect();
+        let samples: Vec<f32> = (0..SR as usize).map(|_| g.next(Source::Sine, 90_000.0, 1.0)).collect();
         assert!(samples.iter().all(|s| s.is_finite() && s.abs() <= 1.0 + 1e-4));
     }
 
@@ -141,9 +128,7 @@ mod tests {
         let mut g = Generator::new(SR);
         let seconds = 2.0;
         let total = (seconds * SR) as usize;
-        let samples: Vec<f32> = (0..total + SR as usize)
-            .map(|_| g.next(Source::Sweep, 0.0, seconds))
-            .collect();
+        let samples: Vec<f32> = (0..total + SR as usize).map(|_| g.next(Source::Sweep, 0.0, seconds)).collect();
         // The first quarter second is near 20 Hz, so it has few crossings, and the last quarter
         // second near the top has many. Then it restarts, so the second sweep starts slow again.
         let quarter = SR as usize / 4;
@@ -157,9 +142,7 @@ mod tests {
     #[test]
     fn white_noise_is_uniform_and_centred() {
         let mut g = Generator::new(SR);
-        let samples: Vec<f32> = (0..SR as usize)
-            .map(|_| g.next(Source::White, 0.0, 1.0))
-            .collect();
+        let samples: Vec<f32> = (0..SR as usize).map(|_| g.next(Source::White, 0.0, 1.0)).collect();
         let mean = samples.iter().sum::<f32>() / samples.len() as f32;
         assert!(mean.abs() < 0.01, "mean {mean}");
         assert!(samples.iter().all(|s| (-1.0..=1.0).contains(s)));
@@ -172,13 +155,9 @@ mod tests {
         // A crude check: the first difference of white noise has about twice its RMS, but
         // pink noise's first difference is much smaller relative to its RMS.
         let mut g = Generator::new(SR);
-        let pink: Vec<f32> = (0..SR as usize)
-            .map(|_| g.next(Source::Pink, 0.0, 1.0))
-            .collect();
+        let pink: Vec<f32> = (0..SR as usize).map(|_| g.next(Source::Pink, 0.0, 1.0)).collect();
         let mut w = Generator::new(SR);
-        let white: Vec<f32> = (0..SR as usize)
-            .map(|_| w.next(Source::White, 0.0, 1.0))
-            .collect();
+        let white: Vec<f32> = (0..SR as usize).map(|_| w.next(Source::White, 0.0, 1.0)).collect();
         let ratio = |s: &[f32]| {
             let diff: Vec<f32> = s.windows(2).map(|p| p[1] - p[0]).collect();
             rms(&diff) / rms(s)

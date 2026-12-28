@@ -25,27 +25,16 @@ pub struct TapTempoClockParams {
 impl Default for TapTempoClockParams {
     fn default() -> Self {
         Self {
-            tempo: FloatParam::new(
-                "Tempo",
-                120.0,
-                FloatRange::Linear {
-                    min: tap::MIN_BPM as f32,
-                    max: tap::MAX_BPM as f32,
-                },
-            )
-            .with_unit(" BPM")
-            .with_step_size(0.1),
+            tempo: FloatParam::new("Tempo", 120.0, FloatRange::Linear { min: tap::MIN_BPM as f32, max: tap::MAX_BPM as f32 })
+                .with_unit(" BPM")
+                .with_step_size(0.1),
         }
     }
 }
 
 impl Default for TapTempoClock {
     fn default() -> Self {
-        Self {
-            params: Arc::new(TapTempoClockParams::default()),
-            tap: tap::TapTempo::default(),
-            sample_rate: 48_000.0,
-        }
+        Self { params: Arc::new(TapTempoClockParams::default()), tap: tap::TapTempo::default(), sample_rate: 48_000.0 }
     }
 }
 
@@ -84,12 +73,7 @@ impl Plugin for TapTempoClock {
         true
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        _aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         // Pass-through for now: the clock output is not written yet.
         // Non-finite input is silence.
         for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
@@ -103,8 +87,7 @@ impl Plugin for TapTempoClock {
 
 impl ClapPlugin for TapTempoClock {
     const CLAP_ID: &'static str = "com.hamelatoire.tap-tempo-clock";
-    const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Tap a tempo and send it out as MIDI clock");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Tap a tempo and send it out as MIDI clock");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Utility];

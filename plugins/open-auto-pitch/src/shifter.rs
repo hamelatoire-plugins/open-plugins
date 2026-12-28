@@ -249,9 +249,7 @@ mod tests {
         // The grain's mark may sit up to a period behind, so find the best alignment.
         let tail = 10_000..19_000;
         let best = (LATENCY..LATENCY + period as usize + 2)
-            .map(|delay| {
-                tail.clone().map(|i| (out[i] - input[i - delay]).powi(2)).sum::<f32>()
-            })
+            .map(|delay| tail.clone().map(|i| (out[i] - input[i - delay]).powi(2)).sum::<f32>())
             .fold(f32::INFINITY, f32::min);
         let energy: f32 = tail.clone().map(|i| out[i] * out[i]).sum();
         assert!(best / energy < 1e-3, "error {} of {}", best, energy);

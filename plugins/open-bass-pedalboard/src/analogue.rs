@@ -3,10 +3,8 @@
 //! Everything here is zero-latency and allocation-free, so it runs inside `process` and the board
 //! keeps reporting no latency.
 //!
-//! - **Anti-aliased clipping** (`Adaa`): first-order antiderivative anti-aliasing. A clipper's
-//!   output is averaged over each sample step, which removes most of the harmonics that would
-//!   otherwise fold back below the Nyquist frequency as harsh, inharmonic grit. It costs one
-//!   `ln` and one `exp` per sample, and no oversampling, so there's no delay.
+//! - **Anti-aliased clipping** is `pedal_blocks::Adaa`, and its tests on the pedals' own clippers
+//!   are here.
 //! - **Tape wow and flutter** (`TapeWobble`): a slow and a fast wobble of the delay time, so a
 //!   repeat's pitch drifts a few cents the way a tape transport's does.
 //! - **Bucket-brigade tone** (`BBD_TONE_HZ`): a BBD chorus's wet signal is band-limited by its
@@ -14,44 +12,7 @@
 //! - **Tape loop saturation** (`tape_saturate`): the repeats in a tape loop round off their peaks.
 
 use pedal_blocks::{Biquad, Coeffs};
-use std::f32::consts::LN_2;
 use std::f64::consts::TAU;
-
-/// Below this change in input between two samples, the antiderivative's slope is undefined, so
-/// the clipper is evaluated at the midpoint instead.
-const ADAA_EPS: f32 = 1e-3;
-
-/// `ln(cosh(v))`, computed without overflow: `|v| + ln(1 + e^(-2|v|)) - ln 2`.
-#[inline]
-pub fn ln_cosh(v: f32) -> f32 {
-    let a = v.abs();
-    a + (-2.0 * a).exp().ln_1p() - LN_2
-}
-
-/// First-order antiderivative anti-aliasing for a memoryless clipper `y = curve(x)`, where
-/// `anti` is an antiderivative of `curve` with `anti(0) = 0`. The output is the clipper's average
-/// over the step from the previous input to this one.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Adaa {
-    x1: f32,
-    f1: f32,
-}
-
-impl Adaa {
-    #[inline]
-    pub fn process(&mut self, x: f32, curve: impl Fn(f32) -> f32, anti: impl Fn(f32) -> f32) -> f32 {
-        let dx = x - self.x1;
-        let f0 = anti(x);
-        let y = if dx.abs() < ADAA_EPS { curve(0.5 * (x + self.x1)) } else { (f0 - self.f1) / dx };
-        self.x1 = x;
-        self.f1 = f0;
-        y
-    }
-
-    pub fn reset(&mut self) {
-        *self = Self::default();
-    }
-}
 
 /// The wow and flutter of a tape transport, shared by both channels, as a relative change of the
 /// delay time: -1 to 1 for each of the two wobbles.
@@ -160,30 +121,7 @@ pub fn tape_saturate(x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn ln_cosh_matches_the_direct_formula_and_stays_finite() {
-        for v in [-3.0f32, -0.4, 0.0, 0.7, 2.5] {
-            assert!((ln_cosh(v) - v.cosh().ln()).abs() < 1e-5, "{v}");
-        }
-        assert!(ln_cosh(500.0).is_finite());
-        assert!((ln_cosh(500.0) - (500.0 - LN_2)).abs() < 1e-3);
-    }
-
-    #[test]
-    fn adaa_of_a_straight_line_is_the_curve_itself() {
-        // For a clipper that is linear over the step, ADAA returns the clipper's value.
-        let curve = |x: f32| 0.5 * x;
-        let anti = |x: f32| 0.25 * x * x;
-        let mut a = Adaa::default();
-        for i in 0..50 {
-            let x = 0.1 * i as f32;
-            let y = a.process(x, curve, anti);
-            if i > 0 {
-                assert!((y - curve(x - 0.05)).abs() < 1e-4, "{i} {y}");
-            }
-        }
-    }
+    use pedal_blocks::Adaa;
 
     #[test]
     fn tape_saturation_is_transparent_when_quiet_and_never_adds_gain() {
@@ -206,13 +144,7 @@ mod tests {
     }
 
     /// Clips a sine with `curve`, either straight or with the anti-aliasing, at `sr`.
-    fn clipped_sine(
-        curve: impl Fn(f32) -> f32,
-        anti: Option<fn(f32) -> f32>,
-        gain: f32,
-        hz: f32,
-        sr: f32,
-    ) -> Vec<f32> {
+    fn clipped_sine(curve: impl Fn(f32) -> f32, anti: Option<fn(f32) -> f32>, gain: f32, hz: f32, sr: f32) -> Vec<f32> {
         let mut a = Adaa::default();
         (0..sr as usize)
             .map(|i| {
@@ -245,13 +177,7 @@ mod tests {
         let gain = 60.0f32; // drive = 1
         let fold = 18_800.0;
         let naive = clipped_sine(crate::pedals::drive_curve, None, gain, 7_300.0, sr);
-        let adaa = clipped_sine(
-            crate::pedals::drive_curve,
-            Some(crate::pedals::drive_antiderivative),
-            gain,
-            7_300.0,
-            sr,
-        );
+        let adaa = clipped_sine(crate::pedals::drive_curve, Some(crate::pedals::drive_antiderivative), gain, 7_300.0, sr);
         let fund = bin_amp(&naive, sr as f64, 7_300.0);
         let alias_naive = bin_amp(&naive, sr as f64, fold) / fund;
         let alias_adaa = bin_amp(&adaa, sr as f64, fold) / fund;
@@ -267,13 +193,7 @@ mod tests {
         let gain = crate::effects::fuzz_gain(1.0);
         let fold = 18_800.0;
         let naive = clipped_sine(crate::effects::fuzz_curve, None, gain, 7_300.0, sr);
-        let adaa = clipped_sine(
-            crate::effects::fuzz_curve,
-            Some(crate::effects::fuzz_antiderivative),
-            gain,
-            7_300.0,
-            sr,
-        );
+        let adaa = clipped_sine(crate::effects::fuzz_curve, Some(crate::effects::fuzz_antiderivative), gain, 7_300.0, sr);
         let fund = bin_amp(&naive, sr as f64, 7_300.0);
         let alias_naive = bin_amp(&naive, sr as f64, fold) / fund;
         let alias_adaa = bin_amp(&adaa, sr as f64, fold) / fund;

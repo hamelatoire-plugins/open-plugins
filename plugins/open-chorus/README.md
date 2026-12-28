@@ -52,7 +52,7 @@ the dry sound.
   to turn it, hold Shift for fine steps, and double-click to reset it. From the keyboard, Tab
   moves between controls and the arrows and Page Up and Down turn a knob
   ([ADR 0019](docs/adr/0019-accessibility.md)).
-- **Update notice**, off by default: turn it on in the menu under the plugin's name and it asks
+- **Update notice**, off by default: turn it on in the **Updates** menu and it asks
   GitHub once a day whether a newer release is out. It only links to the release page
   ([ADR 0016](docs/adr/0016-opt-in-update-check.md)).
 
@@ -90,12 +90,14 @@ required checks pass at once.
 The macOS build also has `OpenChorus.component`, an Audio Unit for Logic, GarageBand and other
 hosts that only load Audio Units. It's the CLAP wrapped with
 [clap-wrapper](https://github.com/free-audio/clap-wrapper), with the CLAP inside it, so it works
-on its own. To build it on a Mac, run `./au/build.sh` after
-`cargo xtask bundle-universal chorus --release`. CI checks it with Apple's `auval`.
+on its own. To build it and the macOS package on a Mac, run
+`scripts/plugin_installers.py macos --crates chorus --out target/installers` after
+`cargo xtask bundle-universal chorus --release`, both from the repository's root. CI checks it with
+Apple's `auval`.
 
 `OpenChorus AUv3.app` carries the same plugin as an AUv3 extension, for hosts that load only
-AUv3. Copy it to `/Applications` and open it once so macOS lists the extension. To build it, run
-`./au/build-auv3.sh` (needs Xcode).
+AUv3. Copy it to `/Applications` and open it once so macOS lists the extension. The script
+above builds it too, and needs Xcode for it.
 
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
@@ -123,14 +125,14 @@ again to update. The installer isn't signed, so SmartScreen may warn about it. C
 "More info", then "Run anyway".
 
 To build the installer yourself, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6,
-bundle the plugin, then run `installer/windows/build.ps1`:
+bundle the plugin, then run the shared packaging script from the repository's root:
 
 ```powershell
 cargo xtask bundle chorus --release
-./installer/windows/build.ps1
+python scripts/plugin_installers.py windows --crates chorus --out target/installers
 ```
 
-It writes the installer to `target/installer/`.
+It writes the installer to `target/installers/open-chorus/`.
 
 ### Installing on macOS with the installer
 
@@ -158,8 +160,8 @@ pkgutil --pkgs | grep com.hamelatoire.open-chorus
 sudo pkgutil --forget com.hamelatoire.open-chorus.vst3   # and .clap, .au, .auv3
 ```
 
-To build the package yourself on a Mac, bundle the plugin and the Audio Units as above, then run
-`./installer/macos/build.sh`. It writes the package to `target/installer/`. See
+To build the package yourself on a Mac, run the same script as for the Audio Units, above. It writes
+the package to `target/installers/open-chorus/`. See
 [ADR 0012](docs/adr/0012-macos-installer-with-pkgbuild.md).
 
 ### Installing on Linux with a package
@@ -178,9 +180,10 @@ look by default. Installing needs root. Remove the plugin with the same package 
 Without root, copy the bundles into `~/.vst3` and `~/.clap` from the zip instead. Then your host
 may list the plugin twice if the package is installed too.
 
-To build the packages yourself, bundle the plugin, then run `./installer/linux/build.sh`. It
-builds whichever of `dpkg-deb`, `rpmbuild` and `makepkg` is installed, and writes to
-`target/installer/`. Run `makepkg` as a normal user. See
+To build the packages yourself, bundle the plugin, then run
+`scripts/plugin_installers.py linux --format deb --crates chorus --out target/installers` from the
+repository's root, with `rpm` or `arch` for the other formats. Each needs its distribution's tool:
+`dpkg-deb`, `rpmbuild` or `makepkg`, which won't run as root. On ARM64, add `--arch aarch64`. See
 [ADR 0015](docs/adr/0015-linux-packages.md).
 
 ## Tests

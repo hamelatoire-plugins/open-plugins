@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open NAM Player"
+summary = "Plays Neural Amp Modeler captures with a cabinet IR loader (VST3 and CLAP)"
+description = "Plays Neural Amp Modeler (.nam) amp and pedal captures, with a cabinet IR loader, a noise gate, tone controls and a tuner."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Namp"
+au_identifier = "com.hamelatoire.nam-player"
+windows_app_id = "B5D6CAAE-6770-4588-8BEC-F5390C482052"
+macos_package = "com.hamelatoire.open-nam-player"
+linux_package = "open-nam-player"

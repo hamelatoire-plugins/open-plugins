@@ -131,10 +131,7 @@ impl Plugin for SidechainDucker {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
-        layout(2, &[new_nonzero_u32(2)]),
-        layout(1, &[new_nonzero_u32(1)]),
-    ];
+    const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[layout(2, &[new_nonzero_u32(2)]), layout(1, &[new_nonzero_u32(1)])];
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
@@ -162,17 +159,12 @@ impl Plugin for SidechainDucker {
         }
     }
 
-    fn process(
-        &mut self,
-        buffer: &mut Buffer,
-        aux: &mut AuxiliaryBuffers,
-        _context: &mut impl ProcessContext<Self>,
-    ) -> ProcessStatus {
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let Some(ducker) = self.ducker.as_mut() else {
             return ProcessStatus::Normal;
         };
         let settings = self.params.settings();
-        // The sidechain when the host feeds one, otherwise the main input (ADR 0001).
+        // The ducker keys from the main input until this carries a sound (ADR 0001).
         let sidechain_buffer = aux.inputs.first().map(|b| b.as_slice_immutable()).filter(|s| !s.is_empty());
         // Re-borrow the sidechain as immutable slices in a fixed array, so nothing allocates.
         let mut key: [&[f32]; 2] = [&[], &[]];
@@ -194,12 +186,8 @@ impl ClapPlugin for SidechainDucker {
     const CLAP_DESCRIPTION: Option<&'static str> = Some("A sidechain ducker: a make-room bell cut on the bass");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
-    const CLAP_FEATURES: &'static [ClapFeature] = &[
-        ClapFeature::AudioEffect,
-        ClapFeature::Equalizer,
-        ClapFeature::Stereo,
-        ClapFeature::Mono,
-    ];
+    const CLAP_FEATURES: &'static [ClapFeature] =
+        &[ClapFeature::AudioEffect, ClapFeature::Equalizer, ClapFeature::Stereo, ClapFeature::Mono];
 }
 
 impl Vst3Plugin for SidechainDucker {

@@ -82,11 +82,7 @@ impl FreqAxis {
     pub fn position_of(&self, freq: f32) -> f32 {
         let (a, b) = self.log_ends();
         let log_t = ((freq as f64 + self.offset as f64).max(1e-6).ln() - a) / (b - a);
-        let t = if (0.0..=1.0).contains(&log_t) {
-            1.0 - (1.0 - log_t).powf(self.stretch as f64)
-        } else {
-            log_t
-        };
+        let t = if (0.0..=1.0).contains(&log_t) { 1.0 - (1.0 - log_t).powf(self.stretch as f64) } else { log_t };
         t as f32
     }
 }
@@ -122,15 +118,7 @@ pub struct Smoother {
 impl Smoother {
     /// Writes the level in dB at each of `freqs` into `out`, averaging the power over
     /// `octaves` around each frequency and tilting by `slope` dB per octave around 1 kHz.
-    pub fn curve(
-        &mut self,
-        power: &[f32],
-        bin_hz: f32,
-        freqs: &[f32],
-        octaves: f32,
-        slope: f32,
-        out: &mut Vec<f32>,
-    ) {
+    pub fn curve(&mut self, power: &[f32], bin_hz: f32, freqs: &[f32], octaves: f32, slope: f32, out: &mut Vec<f32>) {
         out.clear();
         if power.is_empty() || bin_hz <= 0.0 {
             out.resize(freqs.len(), -200.0);

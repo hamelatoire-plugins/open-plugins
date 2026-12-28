@@ -19,6 +19,11 @@ pub const MAX_SLICE_SECONDS: f32 = 1.0;
 /// The crossfade where a loop ends, and the fade at each gate edge.
 pub const LOOP_FADE_MS: f32 = 2.0;
 pub const EDGE_FADE_MS: f32 = 2.0;
+/// The fade between the plain input and the split when the effect is switched.
+pub const SWITCH_FADE_MS: f32 = 10.0;
+/// A song position further than this from the engine's own is a jump. Closer, it is the host
+/// changing tempo within a block, and the steps follow it.
+const JUMP_MS: f64 = 10.0;
 pub const MAX_CHANNELS: usize = 2;
 
 /// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
@@ -44,15 +49,7 @@ impl Biquad {
         let alpha = sin * FRAC_1_SQRT_2; // Q = 1/sqrt(2)
         let a0 = 1.0 + alpha;
         let b0 = (1.0 - cos) * 0.5 / a0;
-        Self {
-            b0,
-            b1: (1.0 - cos) / a0,
-            b2: b0,
-            a1: -2.0 * cos / a0,
-            a2: (1.0 - alpha) / a0,
-            z1: 0.0,
-            z2: 0.0,
-        }
+        Self { b0, b1: (1.0 - cos) / a0, b2: b0, a1: -2.0 * cos / a0, a2: (1.0 - alpha) / a0, z1: 0.0, z2: 0.0 }
     }
 
     /// The matching high-pass (RBJ cookbook), Butterworth Q.
@@ -62,15 +59,7 @@ impl Biquad {
         let alpha = sin * FRAC_1_SQRT_2;
         let a0 = 1.0 + alpha;
         let b0 = (1.0 + cos) * 0.5 / a0;
-        Self {
-            b0,
-            b1: -(1.0 + cos) / a0,
-            b2: b0,
-            a1: -2.0 * cos / a0,
-            a2: (1.0 - alpha) / a0,
-            z1: 0.0,
-            z2: 0.0,
-        }
+        Self { b0, b1: -(1.0 + cos) / a0, b2: b0, a1: -2.0 * cos / a0, a2: (1.0 - alpha) / a0, z1: 0.0, z2: 0.0 }
     }
 
     fn process(&mut self, x: f32) -> f32 {
@@ -121,10 +110,17 @@ pub struct Stutter {
     loop_len: usize,
     loop_fade: usize,
     offset: usize,
-    /// Samples into the current grid step.
-    phase: f32,
+    /// Samples into the current grid step. Below 0 just after the song position pulled it back.
+    phase: f64,
+    /// The step `phase` is measured in, in samples.
+    step: f64,
+    /// Set by a jump: nothing stutters until the next step, because the slice held is from
+    /// before it.
+    waiting: bool,
     /// How far the stutter is faded in, 0 to 1.
     amount: f32,
+    /// How far the split is faded in over the plain input, 0 to 1.
+    split: f32,
     loop_fade_samples: f32,
     edge_fade_samples: f32,
 }
@@ -146,7 +142,10 @@ impl Stutter {
             loop_fade: 0,
             offset: 0,
             phase: 0.0,
+            step: 0.0,
+            waiting: false,
             amount: 0.0,
+            split: 0.0,
             loop_fade_samples: (LOOP_FADE_MS * 0.001 * sample_rate).max(1.0),
             edge_fade_samples: (EDGE_FADE_MS * 0.001 * sample_rate).max(1.0),
         };
@@ -167,7 +166,37 @@ impl Stutter {
         self.loop_fade = 0;
         self.offset = 0;
         self.phase = 0.0;
+        self.step = 0.0;
+        self.waiting = false;
         self.amount = 0.0;
+        self.split = 0.0;
+    }
+
+    /// Takes the step length, keeping the place within the step.
+    fn set_step(&mut self, step_samples: f32) {
+        let step = step_samples.max(1.0) as f64;
+        if step != self.step {
+            if self.step > 0.0 {
+                self.phase *= step / self.step;
+            }
+            self.step = step;
+        }
+    }
+
+    /// Puts the steps on the song's grid. Call at the start of a block while the host plays, with
+    /// the song position counted in steps.
+    pub fn follow(&mut self, settings: &Settings, position: f64) {
+        self.set_step(settings.step_samples);
+        let ahead = position.rem_euclid(1.0) * self.step - self.phase;
+        // The shorter way round: the end of one step is the start of the next.
+        let ahead = ahead - (ahead / self.step).round() * self.step;
+        // Less than half a sample is rounding. Correcting it could move a step by one sample,
+        // depending on where the host's blocks fall.
+        if ahead.abs() < 0.5 {
+            return;
+        }
+        self.phase += ahead;
+        self.waiting |= ahead.abs() > JUMP_MS * 0.001 * self.sample_rate as f64;
     }
 
     /// Starts a new loop: copies the last `slice` samples of the input into the loop buffer.
@@ -208,19 +237,18 @@ impl Stutter {
         let fade_step = 1.0 / self.edge_fade_samples;
 
         // The rhythm: a grid step starts a new loop, so the loop is the slice that just ended.
-        let step = settings.step_samples.max(1.0);
-        let slice = (settings.slice.clamp(0.05, 1.0) * step) as usize;
-        if self.phase >= step {
-            self.phase -= step;
+        self.set_step(settings.step_samples);
+        let slice = (settings.slice.clamp(0.05, 1.0) as f64 * self.step) as usize;
+        if self.phase >= self.step {
+            self.phase -= self.step;
+            self.waiting = false;
             self.start_loop(slice, channels);
         }
-        let gate_open = settings.on && self.phase < settings.gate.clamp(0.0, 1.0) * step;
+        let gate_open = settings.on && !self.waiting && self.phase < settings.gate.clamp(0.0, 1.0) as f64 * self.step;
         let target = if gate_open { settings.mix.clamp(0.0, 1.0) } else { 0.0 };
-        self.amount = if self.amount < target {
-            (self.amount + fade_step).min(target)
-        } else {
-            (self.amount - fade_step).max(target)
-        };
+        self.amount = if self.amount < target { (self.amount + fade_step).min(target) } else { (self.amount - fade_step).max(target) };
+        let switch_step = 1.0 / (SWITCH_FADE_MS * 0.001 * self.sample_rate);
+        self.split = if settings.on { (self.split + switch_step).min(1.0) } else { (self.split - switch_step).max(0.0) };
 
         for c in 0..channels {
             let x = frame[c];
@@ -235,14 +263,18 @@ impl Stutter {
             // The ring keeps the highs: the loop repeats only what the stutter may touch.
             self.ring[c][self.write & self.mask] = high;
             let stuttered = if self.loop_len > 0 { self.loop_sample(c) } else { high };
-            frame[c] = if self.amount == 0.0 && !settings.on {
-                // Off and fully faded out: the input passes bit for bit.
+            // The lows and the dry highs add back to an all-pass copy of the input, so the
+            // crossover is flat in level (its phase turns around 120 Hz, as a Linkwitz-Riley
+            // split does).
+            let split = low + high * (1.0 - self.amount) + stuttered * self.amount;
+            // Off and fully faded out, the input passes bit for bit. The all-pass copy can be the
+            // input's opposite at the crossover, so switching between them is a fade.
+            frame[c] = if self.split == 0.0 {
                 x
+            } else if self.split == 1.0 {
+                split
             } else {
-                // The lows and the dry highs add back to an all-pass copy of the input, so the
-                // crossover is flat in level (its phase turns around 120 Hz, as a Linkwitz-Riley
-                // split does).
-                low + high * (1.0 - self.amount) + stuttered * self.amount
+                x + (split - x) * self.split
             };
         }
 
@@ -267,14 +299,14 @@ mod tests {
         (0..n)
             .flat_map(|i| {
                 let v = 0.5 * (std::f32::consts::TAU * hz * i as f32 / SR).sin();
-                std::iter::repeat(v).take(channels)
+                std::iter::repeat_n(v, channels)
             })
             .collect()
     }
 
     fn run(engine: &mut Stutter, settings: &Settings, input: &[f32]) -> Vec<f32> {
         let mut out = input.to_vec();
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             engine.process_frame(settings, frame);
         }
         out
@@ -330,5 +362,25 @@ mod tests {
         let input = sine(1000.0, 48_000, 2);
         let out = run(&mut engine, &settings, &input);
         assert!(out.iter().all(|s| s.is_finite()));
+    }
+
+    #[test]
+    fn switching_on_or_off_does_not_click() {
+        // At the crossover the split turns the phase right round, so a bare switch would jump
+        // from the sine to its opposite.
+        let input = sine(120.0, 48_000, 2);
+        for switch in [20_100, 20_200, 20_300] {
+            let mut engine = Stutter::new(SR);
+            let mut out = input.clone();
+            for (i, frame) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+                let on = (10_000..switch).contains(&i);
+                engine.process_frame(&Settings { on, mix: 0.0, ..Settings::default() }, frame);
+            }
+            let left: Vec<f32> = out.iter().step_by(2).copied().collect();
+            let jump = left.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+            // The sine itself moves by 0.008 a sample at most.
+            assert!(jump < 0.02, "a jump of {jump}");
+            assert_eq!(out[60_000..], input[60_000..], "off again is the input, bit for bit");
+        }
     }
 }

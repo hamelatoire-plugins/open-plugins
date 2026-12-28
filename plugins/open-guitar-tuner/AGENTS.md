@@ -17,11 +17,13 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `crates/pitch-detect`, at the root and shared with Open Bass Pedalboard and Open NAM Player: the pitch detector, the tracker that steadies it and the `Analyzer` that runs them (ADR 0004).
 - `src/stretch_fit.rs` and `src/measure.rs`: the cents readout beside it (ADR 0019).
+- `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Units (ADR 0010, ADR 0018), the Windows wizard (ADR 0009) and the macOS package (ADR 0013) from (root ADR 0015). `installer/app/` is the desktop app's own script (ADR 0014).
 
 ## Rules the code depends on
 
 - **Real-time safe `process`:** the analyzer runs on the audio thread (ADR 0004). Allocate every buffer when the sample rate is set. `assert_process_allocs` fails debug builds that allocate in `process`, so test with a debug build after touching that path.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Tuning` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects. The AAX build hashes the plugin's `VENDOR` and `CLAP_ID` into its Pro Tools IDs (ADR 0011), so those are permanent too. Renaming one breaks every saved session, so add new ones beside the old ones.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Tuning` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects. In `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0010, ADR 0018), the installer's `AppId` (ADR 0009) and the macOS package identifier (ADR 0013) are permanent too. The AAX build hashes the plugin's `VENDOR` and `CLAP_ID` into its Pro Tools IDs (ADR 0011), so those are permanent too. Renaming one breaks every saved session, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests

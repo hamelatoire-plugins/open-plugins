@@ -1,0 +1,18 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Channel Strip"
+summary = "A console channel strip with analog colours (VST3 and CLAP)"
+description = "Filters, a gate, a four-band EQ, a compressor and an output section in one console-order strip, with a choice of analog colours."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Chst"
+au_identifier = "com.hamelatoire.channel-strip"
+auv3_subtype = "Chs3"
+auv3_identifier = "com.hamelatoire.channel-strip-auv3"
+windows_app_id = "DA7B8200-98F3-42D7-AAEA-B1351CB84EC7"
+macos_package = "com.hamelatoire.open-channel-strip"
+linux_package = "open-channel-strip"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"
