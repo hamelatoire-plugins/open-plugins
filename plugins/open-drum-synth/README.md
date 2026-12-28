@@ -1,32 +1,54 @@
 # Open Drum Synth
 
-A drum synth instrument in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug). Its drums are synthesised rather than
-sampled, one voice for each drum, played from MIDI.
+A drum synth played from MIDI, in VST3 and CLAP formats, written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: skeleton.** The plugin builds and the kick plays from MIDI note 36 (C1, as the pad
-sampler prints it). The snare, clap, hats, tom, the window and the presets are planned in
-[`docs/design.md`](docs/design.md). The plugin has no window yet, so it's driven from the host.
+**Status: unreleased.** It's an early skeleton. There's nothing to download yet, and the controls
+can still change. It has no window yet, so the host shows its generic controls.
+
+## What it does
+
+Its drums are synthesised, not sampled. **Only the kick is built so far.** It plays from MIDI note
+36, on any channel, follows the velocity, and falls from 150 to 45 Hz. Other notes make no sound.
+The snare, the clap, the hats and the tom are planned in the design.
+
+It's an instrument with a stereo output and no audio input.
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Volume** | −60 to +6 dB | 0 dB | The output level |
 
 ## Building
 
-```sh
-cargo xtask bundle drum_synth --release
-```
-
-This writes `target/bundled/DrumSynth.vst3` and `DrumSynth.clap`.
+From the root of the repository:
 
 ```sh
-cargo test --lib
+cargo xtask bundle -p drum_synth --release
 ```
 
-runs the voice and plugin tests.
+This writes `target/bundled/DrumSynth.vst3` and `DrumSynth.clap`. There's also a standalone app:
 
-## Decisions
+```sh
+cargo run -p drum_synth --release --bin drum-synth-standalone -- --midi-input ""
+```
 
-Recorded in [`docs/adr/`](docs/adr). Check there before changing how something works. An ADR
-marked `proposed` isn't built on `main` yet.
+An empty `--midi-input` lists the available MIDI inputs. Pass one of the names to play it.
+
+## Tests
+
+```sh
+cargo test -p drum_synth --lib
+```
+
+The design, and what's still planned, is in [`docs/design.md`](docs/design.md).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 
-GPL-3.0-or-later. See [`COPYING`](COPYING).
+GPL-3.0-or-later; see [`COPYING`](COPYING).

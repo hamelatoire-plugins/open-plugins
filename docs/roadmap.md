@@ -35,7 +35,7 @@ Done: `crates/nam` (open-nam-player, open-bass-pedalboard), `crates/pitch-detect
 
 ## 5. After the move
 
-Done: `identities_are_unique`, for the plugins here (the registry's rows wait for the registry to move in); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; all 74 plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 74 plugins, with block size as a rule and one exception, open-ab-comparator's (ADR 0014); `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006); installers without a release, on demand (ADR 0009).
+Done: `identities_are_unique`, with the identity registry, now `packaging/identities.json` (ADR 0010); the family rules from the bundle, in `docs/new-plugin.md` where they weren't here already (ADR 0011); the subnormals in open-clipper and open-rotary-speaker; `lint.yml` on the workflows, `xtask` and the shared crates; all 74 plugins formatted, Clippy-clean and in `LINTED_PLUGINS`; `crates/conformance`, in all 74 plugins, with block size as a rule and one exception, open-ab-comparator's (ADR 0014); `release:all-affected` ignoring dev-dependencies (ADR 0008); `scripts/move-plugin.sh` deleting a moved plugin's `update-website` skill (ADR 0006); installers without a release, on demand (ADR 0009).
 
 - [ ] One set of shared Audio Unit, installer and Linux package scripts in place of each plugin's copies, keeping every AU code, `AppId` and package identifier (ADR 0012). The design and the order of work are in ADR 0015. All 40 plugins that are packaged use them. What's left is step 8: removing the old path.
 - [ ] After the shared scripts, as ADR 0015 settled: Linux packages for Open Guitar Tuner and Open Wave Editor, the tuner's AUv3 in its macOS installer, and no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
@@ -43,7 +43,6 @@ Done: `identities_are_unique`, for the plugins here (the registry's rows wait fo
 - [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Move `open-plugins-bundle` into `bundle/` with its history, publish its releases to its own repository, and run its daily release and release bot here (ADR 0011).
-- [ ] Move the family rules and the identity registry here from the bundle (ADR 0011).
 - [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). Then the `update-nice-plug` workflow goes too.
 
 ## 6. Archiving the release homes
@@ -52,8 +51,8 @@ The goal: this repository is the only one with code, and the release homes are a
 
 - [ ] Settle [ADR 0016](adr/0016-serving-the-websites-from-the-hub.md) (proposed), which serves each plugin's website from the hub at the same address, `hamelatoire-plugins.github.io/<repo>/`, reopening ADR 0011's choice. Its questions are answered and its trial worked, with Open Pitch to MIDI. Accept it or not from 3 January 2027, once that site has been there a week.
 - [ ] The websites move there, one at a time, each address checked before and after.
-- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin.
-- [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. Each plugin's last release in its release home carries it.
+- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (proposed). It waits for the owner's answers to its questions.
+- [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. Each plugin's last release in its release home carries it. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
 - [ ] A year or more after the last of those releases, archive each release home, its README saying where the plugin is now.
 
 ## Plugin features
@@ -62,7 +61,7 @@ New features for plugins already here. They aren't part of the move and can be d
 
 Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005).
 
-- [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (proposed, agreed with the owner). Its step 1, `crates/samples`, is done. Next: its step 2, `crates/sample-voice`.
+- [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (proposed, agreed with the owner). Its steps 1 and 2, `crates/samples` and `crates/sample-voice`, are done. Next: its step 3, the rows and their saved format.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
   1. Done: volume wear and dropouts, as on worn tape, in a Wear module of their own (its ADR 0018).
   2. Done: random movement in every module, with a Drift knob each (its ADR 0019).

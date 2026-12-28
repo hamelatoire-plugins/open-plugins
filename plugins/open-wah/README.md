@@ -1,26 +1,64 @@
 # Open Wah
 
-A wah pedal (VST3 and CLAP) written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
-It is ported from the inductor-style wah in Open Bass Pedalboard ([its ADR 0037](https://github.com/hamelatoire-plugins/open-bass-pedalboard/blob/main/docs/adr/0037-wah-inductor-model-and-bass-range.md)).
+A wah pedal with a range for bass, in VST3 and CLAP formats, written in Rust with
+[nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: skeleton.** The engine and the parameters build and pass their tests. There is no editor yet, and no Audio Unit, installer or site.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
+no window yet, so the host shows its generic controls.
 
-## Parameters
+## What it does
 
-- **Position**: heel (0) to toe (1), on a log sweep. Automate it from the host to rock the wah.
-- **Range**: Bass (180 Hz to 1.6 kHz) or Guitar (350 Hz to 2.2 kHz).
-- **Q**: the base resonance, 2 to 10.
-- **Q Follow**: how far Q falls as the sweep rises.
-- **Lows**: the low-pass share of the wet signal, which keeps the low E under the wah.
-- **Mix**: wet against dry.
+A resonant filter sweeps up as you move the pedal, and some of the lows stay under it, so a low E
+keeps its weight. Automate **Position** from the host to rock the wah. It's ported from [Open Bass
+Pedalboard](../open-bass-pedalboard).
 
-## Build
+Mono or stereo. No latency.
+
+## Controls
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **Position** | 0 to 100% | 50% | The pedal, from heel (0%) to toe (100%) |
+| **Range** | Bass or Guitar | Bass | Bass sweeps from 180 Hz to 1.6 kHz, Guitar from 350 Hz to 2.2 kHz |
+| **Q** | 0 to 100% | 25% | The resonance, from a Q of 2 to 10 |
+| **Q Follow** | 0 to 100% | 100% | How far the resonance falls as the pedal goes up |
+| **Lows** | 0 to 100% | 50% | How much low end stays in the wah |
+| **Mix** | 0 to 100% | 100% | The wah against the dry sound |
+
+## Good to know
+
+- The wah has no switch of its own. Use the host's bypass, or set **Mix** to 0%.
+
+## Building
+
+From the root of the repository:
 
 ```sh
-cargo test --lib
-cargo xtask bundle wah --release    # target/bundled/Wah.vst3 and .clap
+cargo xtask bundle -p wah --release
 ```
+
+This writes `target/bundled/Wah.vst3` and `Wah.clap`. There's also a standalone app:
+
+```sh
+cargo run -p wah --release --bin wah-standalone -- --input-device ""
+```
+
+An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+## Tests
+
+```sh
+cargo test -p wah --lib
+```
+
+The design, and what's still planned, is in
+[`docs/adr/0001-port-the-pedalboard-wah.md`](docs/adr/0001-port-the-pedalboard-wah.md).
+
+## Releases
+
+There are none yet. Releases are built from this repository, by a release label on a merged pull
+request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 
-GPL-3.0-or-later, see [COPYING](COPYING).
+GPL-3.0-or-later; see [`COPYING`](COPYING).

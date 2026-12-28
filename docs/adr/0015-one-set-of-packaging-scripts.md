@@ -105,7 +105,7 @@ auv3_file_access = "yes"
    Done on 2026-12-26, by reading the installers of each plugin's last release: all 296 identities in them match the source. Open Guitar Tuner's AUv3 is the one part of a released plugin's entry that was never published.
 5. **Built packages are read back.** The comparison below reads the identities from the finished packages, not from the scripts.
 
-When the registry moves in ([ADR 0011](0011-website-addresses-stay-and-the-bundle-moves-in.md)), it and the record become one file.
+The record is also the family's identity registry, with every plugin's CLAP and VST3 IDs ([ADR 0010](0010-saved-identities-and-the-registry.md)).
 
 ## Order of work
 

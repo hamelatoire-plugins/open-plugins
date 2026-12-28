@@ -5,6 +5,7 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 ## Read before you start
 
 - **Changing a plugin:** `plugins/<repo>/AGENTS.md`. Its rules add to these.
+- **Creating a plugin:** `docs/new-plugin.md`.
 - **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
 - **Writing code, tests, an ADR or other docs:** `docs/coding-standards.md`.
 - **Picking what to do next, or finishing something on the plan:** `docs/roadmap.md`. Its opening line says how to record a finished item.
@@ -35,7 +36,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
-- **Packaging identities:** `packaging/identities.json`, checked by `scripts/identities.py` (ADR 0015). For a new or never released plugin, `scripts/identities.py --record` updates it.
+- **The identity registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, checked by `scripts/identities.py` (ADR 0010). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Websites:** `pages.yml` with `scripts/publish_site.py` (ADR 0007, ADR 0011), and `scripts/hub_site.py` for the sites the hub serves (ADR 0016). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **Packaging scripts:** `packaging/`, for a plugin with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015). `compare-packages.yml` checks that a plugin switching to them keeps the same packages.
 - **The other plugins' own `au/` and `installer/` scripts** (ADR 0012): to run one by hand, `cargo xtask bundle -p <crate> --release`, then `scripts/plugin_root.py <repo>`, then the script.

@@ -22,6 +22,8 @@ egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 
 # Decoding samples, and handing them to the audio thread.
 samples = { workspace = true }
+# One playing sample.
+sample-voice = { workspace = true }
 # Embeds each sample's original file in the plugin's state (MIT/Apache-2.0).
 base64 = "0.22"
 # The kit file and the saved state (MIT/Apache-2.0).
