@@ -61,6 +61,8 @@ The goal: this repository is the only one with code, and the release homes are a
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
+Done: whether a sample finder is worth building: not yet (ADR 0019, proposed).
+
 - [ ] Open Step Sequencer can load samples and play them from its steps, so a pattern makes sound without a synth after it. Its ADR 0006 turned down a built-in sound, so that ADR changes first. To settle there:
   - What a sample belongs to: the whole plugin, a pattern, a step or a note. The lanes are settings of one line of notes (pitch, velocity, gate), not separate drums.
   - Whether the MIDI output keeps playing alongside the samples.
@@ -90,7 +92,3 @@ New features for plugins already here. They aren't part of the move and can be d
   - Start with the seven whose simple view leaves out only two to four settings: open-parametric-eq, open-phaser, open-vibrato, open-auto-pitch, open-ring-modulator, open-saturator and open-tremolo.
   - Then judge the other eleven on screen: open-chorus, open-flanger, open-reverb, open-multiband-compressor, open-compressor, open-de-esser, open-delay, open-bitcrusher, open-auto-filter, open-gate and open-channel-strip. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
-- [ ] Look up whether a sample finder is worth building: a plugin and app that scans sample folders, tags each sound, and finds and previews it. It waits for a good way to tag sounds by what they are, such as snare or pluck. This item is the research, not the plugin:
-  - Find sound-tagging models and try them on real samples, single hits as well as loops. One that fits has a GPL-compatible licence, for its weights too, runs on the user's computer and is small enough to ship.
-  - Find out whether a sample can be dragged from the plugin's window into a host, which the window toolkit can't do today.
-  - Write down what was found and the decision, to build it or not, in an ADR.
