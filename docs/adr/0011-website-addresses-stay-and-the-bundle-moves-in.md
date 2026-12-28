@@ -21,7 +21,7 @@ A plugin's site source moves here with the plugin, to `plugins/<repo>/site/`, bu
 - **It still ships only released plugins.** It downloads each plugin's release assets from its release home, as Open Plugins Bundle ADR 0001 and 0007 say. Building it from this repository's sources would let it ship code no plugin released on its own.
 - **Its repository becomes a release home too.** The bundle's releases keep being published to `hamelatoire-plugins/open-plugins-bundle`, tagged `vX.Y.Z`, with the same asset names and `manifest.json`. Here its tags are `open-plugins-bundle/vX.Y.Z` ([ADR 0008](0008-per-plugin-releases-from-one-repository.md)).
 - **The daily release and the release bot run here** (Open Plugins Bundle ADR 0004 and 0011). They compare against the `manifest.json` on the bundle's latest release in its release home, as now.
-- **The family rules and the identity registry move here.** Open Plugins Bundle ADR 0006 (the family rules) and ADR 0008 (the registry) become this repository's, and `identities_are_unique` checks the registry against every plugin here ([ADR 0010](0010-saved-identities-and-the-registry.md)).
+- **The family rules and the identity registry move here,** and did before the bundle, on 27 December 2026. The rules in Open Plugins Bundle ADR 0006 that weren't already here are in [Creating a plugin](../new-plugin.md). The registry in its ADR 0008 is `packaging/identities.json`, checked against every plugin ([ADR 0010](0010-saved-identities-and-the-registry.md)).
 - **Its saved identities don't change:** the installer `AppId`, the macOS package identifiers `com.hamelatoire.bundle.<repo>.<format>` and the Linux package name `open-plugins-bundle`.
 
 ## Considered Options
@@ -36,4 +36,4 @@ A plugin's site source moves here with the plugin, to `plugins/<repo>/site/`, bu
 - Moving a plugin, or the bundle, changes no address anyone has.
 - The bundle's move comes once the release job publishes to release homes: it needs the same GitHub App ([ADR 0007](0007-the-plugin-repositories-stay-as-release-homes.md)).
 - `bundle/` holds no Rust. Its move adds `bundle/` to the files `scripts/affected.py` ignores, with a test, so a bundle change doesn't build every plugin; the bundle's own jobs run for changes under `bundle/` instead.
-- This repository's `AGENTS.md` takes over the "Rules for the plugin family" from the bundle's.
+- `AGENTS.md`, `docs/coding-standards.md` and `docs/new-plugin.md` here replace the "Rules for the plugin family" in the bundle's `AGENTS.md`.
