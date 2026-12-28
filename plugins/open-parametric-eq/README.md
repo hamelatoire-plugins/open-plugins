@@ -4,10 +4,10 @@ An eight-band parametric EQ plugin in the style of a stock DAW EQ, in VST3 and C
 (plus Audio Unit on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin-eq.png" alt="Open Parametric EQ's simple view with the Vocal Presence preset: a low cut, a low-mid dip and a presence and air lift on the curve, and under it each band's number, type, frequency, gain and Q" width="780">
+<img src="docs/screenshots/plugin-eq.png" alt="Open Parametric EQ with the Vocal Presence preset: a low cut, a low-mid dip and a presence and air lift on the curve, over the live spectrum before and after it, and under it each band's number, placement, type, frequency, gain or slope, and Q" width="780">
 
-The picture shows the last release, which has a simple and an advanced view. The next one shows
-every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Eight bands**, each with its own on/off, type, frequency (20 Hz to 20 kHz), gain (±24 dB)
   and Q (0.1 to 18).

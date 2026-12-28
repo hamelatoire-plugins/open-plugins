@@ -5,8 +5,8 @@ macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plu
 
 <img src="docs/screenshots/plugin.png" alt="Open Auto Pitch correcting a sung melody to C major: the heard pitch wavers around the notes and the corrected pitch steps onto them" width="720">
 
-The picture shows the last release, which has a simple and an advanced view. The next one shows
-every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - Pulls a voice onto the notes of a **key and scale**: chromatic, major, minor, harmonic minor,
   major and minor pentatonic, blues, or a **custom** set of notes. Click a key on the keyboard

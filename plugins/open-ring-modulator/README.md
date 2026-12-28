@@ -5,10 +5,10 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 the sound by a carrier oscillator for clangy, bell-like sidebands, or move every frequency by
 the same number of Hz with a single-sideband shifter, and watch the spectrum move as you play.
 
-<img src="docs/screenshots/plugin.png" alt="Open Ring Modulator in ring mode: the input's spectrum in grey and the output's in orange with the carrier marked, the carrier's sine for both channels, the LFO's sweep range, and the ring, shift and output knobs in the simple view" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Ring Modulator in ring mode: the input's spectrum in grey and the output's in orange with the carrier marked, the carrier's sine, the LFO's sweep range, and the ring, shift, modulation and output controls" width="760">
 
-The pictures here show the last release, which has a simple and an advanced view. The next one shows
-every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+The pictures here show the next release, with every control in one window. The last one has a simple
+and an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Two modes**, switched with a 10 ms crossfade so it never clicks:
   - **Ring**: the input times a **carrier** from 0.1 Hz to 5 kHz, a **sine**, **triangle**,
@@ -40,7 +40,7 @@ every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-ever
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a
   day, it asks GitHub for the latest release, and never downloads anything.
 
-<img src="docs/screenshots/shift.png" alt="Open Ring Modulator in shift mode: the output's spectrum moved up from the input's, an arrow showing a 29 Hz shift, a phasor for the left and right channels turning opposite ways, and the advanced view's knobs" width="760">
+<img src="docs/screenshots/shift.png" alt="Open Ring Modulator in shift mode on the Seasick Drop preset: the output's spectrum moved down from the input's, an arrow showing a 360 Hz shift down, a phasor turning at the shift's speed, and the LFO sweeping it" width="760">
 
 ## How it works
 

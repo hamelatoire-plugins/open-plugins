@@ -5,10 +5,10 @@ A stereo phaser in VST3 and CLAP formats (plus Audio Unit on macOS), written in 
 by an LFO, locked to your song's tempo if you like, blended with the dry sound to cut moving
 notches through the spectrum.
 
-<img src="docs/screenshots/plugin.png" alt="Open Phaser's simple view on the Eighth Pulse preset, six stages and 50% feedback: the response curve of each channel with three deep notches, the trail of the notches sweeping back and forth below it, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, the rate, depth, stages, feedback, mix and output knobs, and an orange note that the shape and center are also set in the advanced view" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Phaser on the Eighth Pulse preset, six stages and 50% feedback: the response curve of each channel with three deep notches, the trail of the notches sweeping back and forth below it, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, and every knob and switch along the bottom" width="760">
 
-The picture shows the last release, which has a simple and an advanced view. The next one shows
-every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **2 to 12 all-pass stages**, in pairs: every two stages make one notch, so 12 stages give six.
   Changing the count crossfades instead of clicking.

@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/oscillator.rs`: the carrier's waveforms with polyBLEP, and the running phase (ADR 0004).
 - `src/envelope.rs`: the envelope follower, adapted from Open Auto Filter (ADR 0005).
 - `src/modulator.rs`: the engine: both modes and their crossfade, modulation, stereo, feedback (ADR 0006), mix and output gain.
-- `src/lib.rs`: parameters, the lock-free sample rings for the editor (ADR 0007). `src/editor.rs`: the window and its FFT, with every control in one view (the root's ADR 0020).
+- `src/lib.rs`: parameters, the lock-free sample rings for the editor (ADR 0007). `src/editor.rs`: the window and its FFT, with every control in one view (the root's ADR 0022).
 - `src/presets.rs`: the factory presets (ADR 0012). `crates/presets`: the user presets, saved as JSON files (ADR 0015).
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
@@ -30,7 +30,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Mix 0 is bit-transparent and there's no latency:** the dry path is never filtered or delayed, and the Hilbert filter needs no lookahead (`mix_zero_is_bit_transparent`, ADR 0003). A change that adds latency must report it from `activate()` and delay the dry path to match.
 - **The shift's sign:** positive shifts up. `shifting_moves_every_frequency_by_the_same_hz` checks it, and the sign of the `q` term in `modulator.rs` depends on which way the Hilbert pair's quadrature runs.
 - **No NaNs or denormals out:** non-finite input is treated as silence, the filter states and the feedback path are flushed, and feedback goes through a soft limit, capped at 95% (`no_nans_or_denormals_at_extreme_settings`, `stable_at_max_feedback`).
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `user-preset` persist key (ADR 0015), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0011), the installer's `AppId` (ADR 0010), the macOS package identifier (ADR 0013) and the Linux package name (ADR 0016). Renaming one breaks every saved session or install, so add new ones beside the old ones. Old sessions hold a persist key `advanced_view`, which is never used again (the root's ADR 0020).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `user-preset` persist key (ADR 0015), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0011), the installer's `AppId` (ADR 0010), the macOS package identifier (ADR 0013) and the Linux package name (ADR 0016). Renaming one breaks every saved session or install, so add new ones beside the old ones. Old sessions hold a persist key `advanced_view`, which is never used again (the root's ADR 0022).
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 
 ## Pull requests

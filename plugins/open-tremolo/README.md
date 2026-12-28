@@ -5,10 +5,10 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: an LFO
 level up and down or the sound from side to side, free or locked to your song's tempo, with a
 harmonic mode that moves the lows and the highs in opposite directions.
 
-<img src="docs/screenshots/plugin.png" alt="Open Tremolo in its advanced view with the harmonic mode on: one cycle of a sine LFO drawn as the gain of the low band in orange and the high band in blue, with dots for the left channel and rings for the right, live gain bars for each channel and band, input and output meters, and the LFO, modulation and output controls" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Tremolo with the harmonic mode on: one cycle of a smoothed square LFO drawn as the gain of the low band in orange and the high band in blue, with dots for the left channel and rings for the right, live gain bars for each channel and band, input and output meters, and the LFO, modulation and output controls" width="760">
 
-The picture shows the last release, which has a simple and an advanced view. The next one shows
-every control in one window ([ADR 0020](../../docs/adr/0020-one-window-with-every-control.md)).
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Two modes**: **Tremolo** (the level goes up and down) and **Auto-pan** (the sound moves
   between the left and the right; on a mono track it works as a tremolo).

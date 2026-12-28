@@ -34,4 +34,4 @@ In Open Parametric EQ, a cut has a slope and no gain, and the bell and shelves h
 
 - Sessions saved with the persist key `advanced_view` still open: a key a plugin doesn't know is skipped. `a_session_saved_with_the_old_view_setting_still_opens` holds this. The key is never used for anything else.
 - A session saved by the new version opens in the simple view in an older version.
-- The pictures in a plugin's `README.md` and on its site show the last release, and are retaken with the next (ADR 0018).
+- The pictures in a plugin's `README.md` and on its site are retaken with the change, not with the next release as ADR 0018 has it. Until that release they show a newer window than the download has, and the `README.md` says so.
