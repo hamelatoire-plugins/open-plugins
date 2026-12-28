@@ -9,4 +9,5 @@ pub mod oversampling;
 pub mod saturate;
 pub mod space;
 pub mod tone;
+pub mod wear;
 pub mod wobble;

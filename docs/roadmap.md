@@ -68,7 +68,7 @@ New features for plugins already here. They aren't part of the move and can be d
   - Whether samples are embedded in the session, as in Open Pad Sampler (its ADR 0004), and whether the two share its loading and playback code as a crate (ADR 0005).
   - Whatever is chosen, saved sessions open and play as before, and the plugin IDs, the `patterns` format and the audio layouts still work (ADR 0010).
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
-  1. Volume wear and dropouts, as on worn tape: slow random level changes, a faster flutter, and short drops, the same or different in each channel. Nothing in the plugin does this today.
+  1. Done: volume wear and dropouts, as on worn tape, in a Wear module of their own (its ADR 0018).
   2. Random movement in every module, with one control each. Only the wobble has it, as drift.
   3. A choice of noises with a character of their own, starting with vinyl: louder and more varied crackle, the rumble the Vinyl preset's description already promises, and scratches that come round once per turn. Noise can also duck under the input, not only follow it. To settle first: keep synthesising it, as its ADR 0006 chose, or use recordings, which need a GPL-compatible licence and make the plugin bigger.
   4. More kinds of distortion, starting with a broken speaker and a cassette four-track.
