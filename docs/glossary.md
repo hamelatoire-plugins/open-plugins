@@ -15,7 +15,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 - **Affected plugins:** the plugins a change can alter: those whose directory it changed, and those that use a shared crate it changed. CI builds these (ADR 0009).
 - **Bundle:** `open-plugins-bundle`, the one installer per platform with every released plugin, built from the release homes.
 - **Hub:** `hamelatoire-plugins.github.io`, the family's website with a card per plugin.
-- **Registry:** the table of every plugin's saved identities (Open Plugins Bundle ADR 0008), checked by `identities_are_unique` here (ADR 0010).
+- **Registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, and the bundle's, checked by `test_identities_are_unique` (ADR 0010).
 
 ## Releases
 
