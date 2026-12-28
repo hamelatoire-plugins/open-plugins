@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (Duck built)
 ---
 
 # The noises get kinds, starting with a record, and stay synthesised
@@ -146,21 +146,24 @@ The licences are what each page showed on 28 December 2026. None has been downlo
 
 After the movement step has merged, each a pull request:
 
-1. Listen to the prototypes beside the real things, and agree the questions below.
-2. **Duck,** in every kind.
+1. Done: the owner heard the prototypes and answered the questions below.
+2. Done: **Duck,** in every kind.
 3. **Record,** with Rumble and Scratches and the new panel. Tests: Original gives the same samples as before, zero is silent, marks return after 1.8 s, peaks stay below full scale at full amount, nothing allocates, and it's the same at every block size.
 4. **Radio,** then **Tape** if it's wanted.
 
 The factory presets use the new noises in the roadmap's step 5.
 
-## Questions for the owner
+## What the owner decided
 
-1. **Synthesise, or use recordings?** Recommended: synthesise, if the prototype's dusty record passes by ear. If only the ticks fail, use short recorded ticks.
-2. **What is wrong with the prototype by ear?** The ticks' tone and number, the rumble's level and the scratches' strength are quick to change now.
-3. **Are Record, Radio and Tape the right kinds?** Recommended: Record, then Radio. Build Tape only if its worn clip sounds better by ear than today's hiss, because it measures much the same.
-4. **May the CC0 recordings be downloaded to compare with?** Recommended: the first two and the first cassette, 43 MB, kept out of the repository.
-5. **Should the Vinyl preset change?** Its description promises rumble it doesn't have. Recommended: leave it until step 5, and give the new noises presets of their own. Changing it wouldn't touch saved projects, but would change what the name loads.
-6. **Should Radio's noise be the same on both channels?** The music stays stereo. Recommended: yes, because a cheap radio has one speaker.
+On 28 December 2026, with the prototypes' clips to listen to:
+
+1. **Synthesise,** with no recordings.
+2. **Record is built as prototyped,** with a ceiling on its peaks. Nothing about its sound was asked to change.
+3. **Record first, then Radio.** Tape only if its worn clip sounds better than today's hiss, because it measures much the same.
+4. **The Vinyl preset waits for step 5.** The new noises get presets of their own there.
+5. **Radio's noise is the same on both channels,** and the music stays stereo.
+
+Still open: whether the CC0 recordings may be downloaded to compare with. Recommended: the first two and the first cassette, 43 MB, kept out of the repository.
 
 ## Sources
 

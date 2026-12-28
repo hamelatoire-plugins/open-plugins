@@ -12,6 +12,9 @@ const SR: f32 = 48_000.0;
 /// The drifts that came after the wobble's and the wear's (ADR 0019).
 const NEW_DRIFTS: [&str; 5] = ["sat_drift", "deg_drift", "noise_drift", "tone_drift", "space_drift"];
 
+/// The noise settings that came after the drifts (ADR 0020).
+const NEW_NOISE: [&str; 1] = ["noise_duck"];
+
 /// Sets a parameter the way a host does.
 fn set_plain<P: Param>(param: &P, value: P::Plain) {
     // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
@@ -70,6 +73,7 @@ fn everything_drifting() -> Settings {
     s.noise.drift = 1.0;
     s.tone.drift = 1.0;
     s.space.drift = 1.0;
+    s.noise.duck = 1.0;
     s
 }
 
@@ -486,6 +490,25 @@ fn the_drift_never_clicks() {
     }
 }
 
+/// Projects and presets from before the new noise settings have no value for them, so they load at
+/// the defaults, which change nothing.
+#[test]
+fn a_project_from_before_the_new_noise_settings_loads_with_none_of_them() {
+    let params = LofiParams::default();
+    set_plain(&params.hiss, 0.9);
+    let mut old = save(&params);
+    old.0.retain(|id, _| !NEW_NOISE.contains(&id.as_str()));
+    assert_eq!(old.0.len(), params.param_map().len() - NEW_NOISE.len());
+
+    let loaded = LofiParams::default();
+    load(&loaded, &old);
+    assert_eq!(save(&loaded), save(&params));
+    assert_eq!(loaded.settings().noise.duck, 0.0);
+    for preset in &PRESETS {
+        assert!(!preset.values.iter().any(|(id, _)| NEW_NOISE.contains(id)), "{}", preset.name);
+    }
+}
+
 #[test]
 fn processing_never_allocates() {
     let s = everything_drifting();
@@ -534,6 +557,7 @@ fn state_round_trips() {
     set_plain(&params.dropouts, 0.85);
     set_plain(&params.wear_link, false);
     set_plain(&params.tone_drift, 0.65);
+    set_plain(&params.noise_duck, 0.8);
     *params.user_preset.write().unwrap() = "My Tape".to_owned();
     let saved = save(&params);
 

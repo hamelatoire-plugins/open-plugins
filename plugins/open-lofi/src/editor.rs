@@ -474,43 +474,31 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
         &THEME,
         knob_area(rect, 1, 3, 1),
     );
+    Knob::new(&params.noise_duck, "DUCK")
+        .spoken("Noise duck")
+        .hover("How far the noise drops while the input plays: up to 24 dB, coming back in the gaps. The opposite of Follow")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
 
-    let area = knob_area(rect, 2, 3, 1).shrink2(Vec2::new(4.0, 0.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    child.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
-    let w = area.width();
-    child.horizontal(|ui| {
-        let mains = params.mains.value();
-        for (value, text) in [(MainsParam::Hz50, "50"), (MainsParam::Hz60, "60")] {
-            if choice(
-                ui,
-                mains == value,
-                text,
-                "The hum's frequency: 50 Hz mains (Europe, most of the world) or 60 Hz (the Americas)",
-                (w - 4.0) / 2.0,
-            )
-            .clicked()
-                && mains != value
-            {
-                set(setter, &params.mains, value);
-            }
+    // The buttons and the gain the input gives the noise, along the bottom.
+    let area = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 32.0), rect.right_bottom() - Vec2::new(12.0, 8.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+    let mains = params.mains.value();
+    for (value, text) in [(MainsParam::Hz50, "50"), (MainsParam::Hz60, "60")] {
+        let hover = "The hum's frequency: 50 Hz mains (Europe, most of the world) or 60 Hz (the Americas)";
+        if choice(&mut child, mains == value, text, hover, 34.0).clicked() && mains != value {
+            set(setter, &params.mains, value);
         }
-    });
+    }
     let follow = params.follow.value();
-    if choice(
-        &mut child,
-        follow,
-        "FOLLOW",
-        "On: the noise rises and falls with the input's level, and stops in the gaps. Off: it plays all the time",
-        w,
-    )
-    .clicked()
-    {
+    let hover = "On: the noise rises and falls with the input's level, and stops in the gaps. Off: it plays all the time";
+    if choice(&mut child, follow, "FOLLOW", hover, 64.0).clicked() {
         set(setter, &params.follow, !follow);
     }
-    if follow {
-        let gain = shared.noise_follow.load(Ordering::Relaxed);
-        let bar = child.allocate_space(Vec2::new(w, 6.0)).1;
+    if follow || params.noise_duck.value() > 0.0 {
+        let gain = shared.noise_input_gain.load(Ordering::Relaxed);
+        let bar = child.allocate_space(Vec2::new(child.available_width(), 6.0)).1;
         child.painter().rect_filled(bar, 2.0, THEME.graph);
         child.painter().rect_filled(Rect::from_min_size(bar.min, Vec2::new(bar.width() * gain, bar.height())), 2.0, THEME.accent);
     }
@@ -677,6 +665,7 @@ mod tests {
                 "Saturate drift: ",
                 "Degrade drift: ",
                 "Noise drift: ",
+                "Noise duck: ",
                 "Tone drift: ",
                 "Space drift: ",
             ] {
