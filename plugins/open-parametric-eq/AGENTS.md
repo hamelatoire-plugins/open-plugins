@@ -22,10 +22,10 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/spectrum.rs`, `src/display.rs`: taken from Open Spectrum Analyzer (ADR 0006).
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows wizard (`windows/`, ADR 0009), the macOS package (`macos/`, ADR 0013) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0013) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 
 ## Rules the code depends on
 
 - **Real-time safe `process`:** allocate every buffer in `activate()`, and only ever `try_lock` the shared spectrum there.
 - **Smooth changes:** never write coefficients straight into a running band; go through `Equalizer::set_band`, which glides them (ADR 0003). The `a_sudden_change_glides_instead_of_clicking` test guards this.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s (each band's get `_1` … `_8` appended), the `BandType`, `BandSlope`, `BandPlacement`, `AnalyzerMode` and `DisplayRange` variant `#[id]`s, the `advanced_view` persist key (ADR 0012), the `user-preset` persist key (ADR 0014), `CLAP_ID`, `VST3_CLASS_ID`, the AU's manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0010), the installer's `AppId` (ADR 0009) and the macOS package identifiers (ADR 0013) and the Linux package names (ADR 0015).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s (each band's get `_1` … `_8` appended), the `BandType`, `BandSlope`, `BandPlacement`, `AnalyzerMode` and `DisplayRange` variant `#[id]`s, the `advanced_view` persist key (ADR 0012), the `user-preset` persist key (ADR 0014), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0013) and the Linux package name (ADR 0015).

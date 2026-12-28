@@ -20,7 +20,7 @@ Check changes to the editor in a host or the standalone (`--backend dummy` plays
 - `src/scale.rs`: scales and quantizing. `crates/notes`, at the root: note names.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `installer/`: the Windows wizard (`windows/`, ADR 0012), the macOS package (`macos/`, ADR 0014) and the Linux packages (`linux/build.sh`: .deb, .rpm and Arch, system-wide, ADR 0015).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0013), the Windows wizard (ADR 0012), the macOS package (ADR 0014) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0015) from (root ADR 0015).
 
 ## Rules the code depends on
 
@@ -28,4 +28,4 @@ Check changes to the editor in a host or the standalone (`--backend dummy` plays
 - **No hanging notes** (ADR 0005): every note-on must go through `Sequencer::play`, which records it until its note-off. Any new way for playback to stop or move (a new parameter, a new transport case) must release the sounding notes. `assert_no_hanging_notes` in the tests checks the balance; use it in new tests.
 - **Timing comes from the song position** (ADR 0003): don't add a sample counter that runs on its own. The exact-sample test covers several sample rates, tempos, rates and block sizes; keep it passing.
 - **Chance is deterministic** (ADR 0007): randomness on the audio thread comes from `hash(seed, step, purpose)`, never from a generator that advances or from the clock.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `#[persist = "patterns"]` key and its format (add fields, don't rename them), `CLAP_ID`, `VST3_CLASS_ID`, the AU's type, manufacturer and subtype codes in `au/CMakeLists.txt` (ADR 0013), the installer's `AppId` (ADR 0012), the macOS package identifiers (ADR 0014) and the Linux package names (ADR 0015).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the enum variant `#[id]`s, the `#[persist = "patterns"]` key and its format (add fields, don't rename them), `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0013), the installer's `AppId` (ADR 0012), the macOS package identifier (ADR 0014) and the Linux package name (ADR 0015).

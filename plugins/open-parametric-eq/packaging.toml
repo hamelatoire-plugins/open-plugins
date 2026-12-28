@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Parametric EQ"
+summary = "An eight-band parametric EQ plugin (VST3 and CLAP)"
+description = "Eight fully parametric bands, each a bell, shelf, cut, notch or band-pass with its own frequency, gain, Q and stereo placement, and a live analyzer behind the curve."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Peqz"
+au_identifier = "com.hamelatoire.parametric-eq"
+windows_app_id = "49F2A7D5-5860-4748-AD30-08DAD090F990"
+macos_package = "com.hamelatoire.open-parametric-eq"
+linux_package = "open-parametric-eq"

@@ -208,6 +208,9 @@ def arch(path, work):
     return {**found, "package information": info}
 
 
+# Packages only the shared scripts build, as ADR 0015 expects: these two plugins' own script made none for ARM64.
+NEW_PACKAGES = re.compile(r"(open-lofi|open-convolution-reverb)/\1-[0-9.]+-linux-(arm64\.deb|aarch64\.rpm|aarch64\.pkg\.tar\.zst)")
+
 READERS = {".pkg": macos_pkg, ".exe": windows_exe, ".deb": deb, ".rpm": rpm, ".zst": arch}
 
 
@@ -241,7 +244,10 @@ def compare_folders(old, new):
     before, after = names(old), names(new)
     if not before:
         raise SystemExit(f"No packages in {old}")
-    found = [f"{name}: only the {'old' if name in before else 'new'} scripts build it" for name in sorted(before ^ after)]
+    expected = {name for name in after - before if NEW_PACKAGES.fullmatch(name)}
+    for name in sorted(expected):
+        print(f"{name}: new, as ADR 0015 expects")
+    found = [f"{name}: only the {'old' if name in before else 'new'} scripts build it" for name in sorted((before ^ after) - expected)]
     for name in sorted(before & after):
         found += compare(old / name, new / name, READERS[Path(name).suffix])
     return found

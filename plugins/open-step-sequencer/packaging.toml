@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Step Sequencer"
+summary = "A MIDI step sequencer synced to the host (VST3 and CLAP)"
+description = "Up to 64 steps across eight pattern slots, synced to the host transport, with a lane each for pitch, velocity, gate, chance, ratchets and ties, scales, swing and a seeded random direction."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aumi"
+au_subtype = "Sseq"
+au_identifier = "com.hamelatoire.step-sequencer"
+windows_app_id = "384CE045-32A8-446A-80AE-A042A3AFCC07"
+macos_package = "com.hamelatoire.open-step-sequencer"
+linux_package = "open-step-sequencer"

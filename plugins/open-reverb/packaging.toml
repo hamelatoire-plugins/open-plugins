@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Reverb"
+summary = "An algorithmic stereo reverb (VST3 and CLAP)"
+description = "Twenty-nine reverb modes on three engines (a feedback delay network, a figure-of-eight plate and a gated tap cloud), with pre-delay, decay, damping, modulation, freeze, ducking, width and a dry/wet mix."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Rvrb"
+au_identifier = "com.hamelatoire.reverb"
+windows_app_id = "F7A0228E-D05E-4B8B-BC35-BF11469EF4E7"
+macos_package = "com.hamelatoire.open-reverb"
+linux_package = "open-reverb"

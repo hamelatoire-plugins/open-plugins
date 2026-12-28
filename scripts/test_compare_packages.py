@@ -61,6 +61,20 @@ class Compare(unittest.TestCase):
         self.write(self.new, "a-arm64.exe", "Open A")
         self.assertEqual(self.compare(), ["open-a/a-arm64.exe: only the new scripts build it"])
 
+    def test_only_the_new_packages_the_adr_expects_pass(self):
+        with patch.object(compare_packages, "READERS", {".deb": lambda path, _: {"x": path.read_bytes()}}):
+            for repo, name, expected in (
+                    ("open-lofi", "open-lofi-0.4.1-linux-arm64.deb", True), ("open-lofi", "open-lofi-0.4.1-linux-amd64.deb", False),
+                    ("open-a", "open-a-0.4.1-linux-arm64.deb", False)):
+                with self.subTest(name):
+                    for side in (self.old, self.new):
+                        (side / "open-a/same.deb").write_bytes(b"1")
+                    (self.new / repo).mkdir(exist_ok=True)
+                    path = self.new / repo / name
+                    path.write_bytes(b"1")
+                    self.assertEqual(self.compare(), [] if expected else [f"{repo}/{name}: only the new scripts build it"])
+                    path.unlink()
+
     def test_nothing_to_compare_fails(self):
         with self.assertRaises(SystemExit):
             self.compare()
