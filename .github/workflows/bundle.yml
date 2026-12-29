@@ -1,37 +1,52 @@
-name: Build
+name: Bundle
+
+# Builds and releases the bundle, one installer per platform with every released plugin, from the
+# plugins' own releases (ADR 0011; the bundle's own ADRs are in bundle/docs/adr/, and "bundle ADR"
+# below means one of those). scripts/bundle_release.py decides what a run does:
+# - Once a day, and on a manual run, it releases a patch if a plugin has a new release (bundle ADR 0004).
+# - A merged pull request that changes the bundle releases it if it has a release label (bundle ADR 0003).
+# - A pull request, or a manual run on a branch, only builds. The installers are the run's downloads.
+# Releases are published here, tagged open-plugins-bundle/vX.Y.Z and marked as this repository's latest.
+#
+# Nothing is released until the repository variable BUNDLE_RELEASES_HERE is "true". Set it only once
+# the workflows of hamelatoire-plugins/open-plugins-bundle are off, so two places never publish.
+#
+# No job may share a name with one in build.yml: the "Protect main" ruleset goes by name.
 
 on:
   push:
     branches: [main]
-    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+    paths: &paths
+      - bundle/**
+      - '!bundle/**/*.md'
+      - scripts/bundle_release.py
+      - .github/workflows/bundle.yml
   pull_request:
+    paths: *paths
   workflow_dispatch:
-  # Once a day the bundle checks the plugins' releases and is released again if one changed
-  # (ADR 0004).
+  # After updates.yml's daily run, which makes the files this reads.
   schedule:
     - cron: '17 6 * * *'
 
 defaults:
   run:
     shell: bash
+    working-directory: bundle
 
-# Runs on main go one at a time, so two releases can't pick the same version.
+permissions:
+  contents: read
+
+# Runs on main go one at a time and none is dropped, so two releases can't pick the same version
+# and a label's release isn't lost.
 concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: bundle-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  queue: max
 
 jobs:
   # Which plugin releases go in the bundle, whether this run is released, and as which version.
-  # - A merged pull request is released only with a release:patch|minor|major label (ADR 0003).
-  # - The daily run (and a manual run) releases a patch when the plugins' latest releases differ
-  #   from the ones in the latest bundle (ADR 0004).
-  # - Pushing a tag such as v0.2.0 releases that version as is.
-  # It also decides whether to build anything: a run that releases nothing builds only for a manual
-  # run or a pull request that changes more than docs or the bots. GitHub counts a skipped job as
-  # passed, so `Build windows` still satisfies the ruleset.
   version:
-    name: Version
-    runs-on: ubuntu-latest
+    name: Bundle version
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: read
@@ -39,26 +54,23 @@ jobs:
       version: ${{ steps.next.outputs.version }}
       release: ${{ steps.next.outputs.release }}
       build: ${{ steps.next.outputs.build }}
-      manifest: ${{ steps.manifest.outputs.manifest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Test the scripts
         run: python3 -m unittest discover -s installer
 
-      # The newest release of every plugin that has one, and their versions as
-      # {"open-guitar-tuner": "v0.3.0", ...}. Every build job downloads exactly these files, so the
-      # release notes and the installers agree. A failed lookup stops the run.
-      - id: manifest
+      # The newest release of every plugin that has one. Every build job downloads exactly these
+      # files, so the release notes and the installers agree. A failed lookup stops the run.
+      - name: Find the plugins' releases
         run: |
           python3 installer/find_releases.py "$RUNNER_TEMP/releases.json" --manifest "$RUNNER_TEMP/manifest.json"
-          manifest=$(cat "$RUNNER_TEMP/manifest.json")
-          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
-          echo "Plugins: $manifest"
+          cat "$RUNNER_TEMP/manifest.json"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plugin-releases
           path: ${{ runner.temp }}/releases.json
@@ -67,73 +79,50 @@ jobs:
       - id: next
         env:
           GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ steps.manifest.outputs.manifest }}
+          BUNDLE_RELEASES_HERE: ${{ vars.BUNDLE_RELEASES_HERE }}
+        run: ../scripts/bundle_release.py --manifest "$RUNNER_TEMP/manifest.json" --github-output
+
+  # A released plugin that isn't in plugins.json gets an issue (bundle ADR 0011).
+  new-plugins:
+    name: Find plugins the bundle lacks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'push' && vars.BUNDLE_RELEASES_HERE == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Open an issue for each
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          bump=patch
-          release=false
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
-            labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
-              --jq '.[0].labels[].name' 2>/dev/null || true)
-            for level in major minor patch; do
-              if grep -qx "release:$level" <<< "$labels"; then
-                bump=$level
-                release=true
-                break
-              fi
-            done
-          elif [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            # A failure here stops the run: read as "no bundle yet", it would release for nothing.
-            gh release download --repo "$GITHUB_REPOSITORY" --pattern manifest.json --output previous.json
-            previous=$(cat previous.json)
-            if [[ "$(jq -S -c . <<< "$MANIFEST")" != "$(jq -S -c . <<< "$previous")" ]]; then
-              echo "The plugins changed since the latest bundle: $previous"
-              release=true
-            fi
-          fi
-
-          latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            version=${GITHUB_REF#refs/tags/v}
-            release=true
-          elif [[ -z "$latest" ]]; then
-            version=0.1.0
-          else
-            IFS=. read -r major minor patch <<< "${latest#v}"
-            case $bump in
-              major) version="$((major + 1)).0.0" ;;
-              minor) version="$major.$((minor + 1)).0" ;;
-              *) version="$major.$minor.$((patch + 1))" ;;
-            esac
-          fi
-
-          # A pull request's checkout is the pull request merged into its base, so HEAD^1 is the base.
-          build=$release
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            build=true
-          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            if grep -qvE '^(docs/.*|[^/]+\.md|\.gitignore|installer/(find_new_plugins|test_[^/]+)\.py|\.github/workflows/(release-bot|auto-author-assign)\.yml)$' <<< "$changed"; then
-              build=true
-            fi
-          fi
-
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "Version: $version (built: $build, released: $release)"
+          python3 installer/find_new_plugins.py --report "$RUNNER_TEMP/report.json"
+          open=$(gh issue list --state open --limit 1000 --json title --jq '.[].title')
+          jq -r '.new[] | [.repo, .tag] | @tsv' "$RUNNER_TEMP/report.json" | while IFS=$'\t' read -r repo tag; do
+            title="Add $repo to the bundle"
+            if grep -qxF "$title" <<< "$open"; then continue; fi
+            gh issue create --title "$title" \
+              --body "$repo has a release ($tag) but isn't in bundle/plugins.json, so the bundle doesn't install it. It needs a row there, with its display name and a short description, and one in the table in bundle/README.md."
+          done
 
   build:
-    name: Build windows
+    name: Bundle for Windows
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       - name: Build the installer
         shell: pwsh
@@ -143,19 +132,18 @@ jobs:
           choco install innosetup -y --no-progress
           ./installer/windows/build.ps1 -Version $env:VERSION -Releases plugin-releases/releases.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-windows
           path: |
-            build/installer/*.exe
-            build/manifest.json
-            build/versions.txt
+            bundle/build/installer/*.exe
+            bundle/build/manifest.json
+            bundle/build/versions.txt
           if-no-files-found: error
 
-  # The macOS installer (ADR 0009). Don't rename `Build windows` above: the "Protect main"
-  # ruleset requires it by name.
+  # The macOS installer (bundle ADR 0009).
   build-macos:
-    name: Build macos
+    name: Bundle for macOS
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: macos-latest
@@ -168,12 +156,14 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       # Puts the Developer ID certificates in a throwaway keychain and tells build.sh their
       # names through MACOS_APP_IDENTITY and MACOS_INSTALLER_IDENTITY.
@@ -193,7 +183,9 @@ jobs:
             rm "$RUNNER_TEMP/cert.p12"
           done
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          others=()
+          while read -r other; do others+=("${other//\"/}"); done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$keychain" "${others[@]}"
           echo "MACOS_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           identity() { security find-identity -v "$keychain" | grep -o "\"$1: [^\"]*\"" | head -n 1 | tr -d '"'; }
           [[ -n $MACOS_APP_CERT_P12 ]] && echo "MACOS_APP_IDENTITY=$(identity 'Developer ID Application')" >> "$GITHUB_ENV"
@@ -248,11 +240,17 @@ jobs:
           EOF
           sudo installer -pkg "$pkg" -target / -applyChoiceChangesXML "$RUNNER_TEMP/changes.plist"
           pkgutil --pkgs='com\.hamelatoire\.bundle\..*' | tee "$RUNNER_TEMP/partial.txt"
-          expected=$(ls build/macos/packages | grep -v -e '\.au\.pkg$' -e "^$first\." | wc -l | tr -d ' ')
+          expected=0
+          for component in build/macos/packages/*.pkg; do
+            case $(basename "$component") in
+              *.au.pkg|"$first".*) ;;
+              *) expected=$((expected + 1)) ;;
+            esac
+          done
           ! grep -q -e '\.au$' -e "\.$first\." "$RUNNER_TEMP/partial.txt" &&
             [[ $(wc -l < "$RUNNER_TEMP/partial.txt" | tr -d ' ') -eq $expected ]] ||
             { echo "::error::Unticking a format and a plugin installed the wrong packages"; exit 1; }
-          for id in $(cat "$RUNNER_TEMP/partial.txt"); do sudo pkgutil --forget "$id" >/dev/null; done
+          while read -r id; do sudo pkgutil --forget "$id" < /dev/null >/dev/null; done < "$RUNNER_TEMP/partial.txt"
 
           sudo installer -pkg "$pkg" -target /
           for folder in VST3 CLAP Components; do
@@ -275,30 +273,32 @@ jobs:
               done
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-macos
           path: |
-            build/macos/installer/*.pkg
-            build/macos/distribution.xml
-            build/macos/versions.txt
+            bundle/build/macos/installer/*.pkg
+            bundle/build/macos/distribution.xml
+            bundle/build/macos/versions.txt
           if-no-files-found: error
 
-  # The Linux packages (ADR 0010): one .deb, .rpm and Arch package, each built from the plugins'
-  # Linux zips. Each job checks that the package installs every plugin, then removes it. They aren't
-  # required checks, but the release waits for them.
+  # The Linux packages (bundle ADR 0010): one .deb, .rpm and Arch package, each built from the plugins'
+  # Linux zips. Each job checks that the package installs every plugin, then removes it. The
+  # release waits for them.
   packages-deb:
-    name: Linux package (.deb)
+    name: Bundle for Linux (.deb)
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       - name: Build the .deb
         env:
@@ -309,33 +309,32 @@ jobs:
       - name: Install the .deb and check the plugins
         run: |
           pkg=$(ls build/linux/installer/*.deb)
-          expected=$(jq length build/linux/manifest.json)
           sudo apt-get install -y "./$pkg"
-          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
-          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          installer/linux/check_install.sh installed
           sudo apt-get remove -y open-plugins-bundle
-          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
-            { echo "::error::Removing the package left plugins behind"; exit 1; }
+          installer/linux/check_install.sh removed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-linux-deb
-          path: build/linux/installer/*.deb
+          path: bundle/build/linux/installer/*.deb
           if-no-files-found: error
 
   packages-rpm:
-    name: Linux package (.rpm)
+    name: Bundle for Linux (.rpm)
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     container: fedora:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       - name: Build the .rpm
         env:
@@ -347,33 +346,32 @@ jobs:
       - name: Install the .rpm and check the plugins
         run: |
           pkg=$(ls build/linux/installer/*.rpm)
-          expected=$(jq length build/linux/manifest.json)
           dnf install -y "./$pkg"
-          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
-          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          installer/linux/check_install.sh installed
           dnf remove -y open-plugins-bundle
-          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
-            { echo "::error::Removing the package left plugins behind"; exit 1; }
+          installer/linux/check_install.sh removed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-linux-rpm
-          path: build/linux/installer/*.rpm
+          path: bundle/build/linux/installer/*.rpm
           if-no-files-found: error
 
   packages-arch:
-    name: Linux package (Arch)
+    name: Bundle for Linux (Arch)
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       # makepkg refuses to run as root, so the package is built as a normal user.
       - name: Build the Arch package
@@ -389,38 +387,37 @@ jobs:
       - name: Install the Arch package and check the plugins
         run: |
           pkg=$(ls build/linux/installer/*.pkg.tar.zst)
-          expected=$(jq length build/linux/manifest.json)
           pacman -U --noconfirm "./$pkg"
-          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
-          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          installer/linux/check_install.sh installed
           pacman -R --noconfirm open-plugins-bundle
-          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
-            { echo "::error::Removing the package left plugins behind"; exit 1; }
+          installer/linux/check_install.sh removed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-linux-arch
-          path: build/linux/installer/*.pkg.tar.zst
+          path: bundle/build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
-  # The same packages for ARM64 Linux (ADR 0012), from the plugins' -linux-arm64 zips. A plugin
+  # The same packages for ARM64 Linux (bundle ADR 0012), from the plugins' -linux-arm64 zips. A plugin
   # whose latest release has no such zip yet is left out with a warning. The .deb and .rpm are
   # built and installed on GitHub's ARM runner; Docker Hub has no ARM64 archlinux image, so the
   # Arch package is built for aarch64 in the x86_64 container and not installed. Until the plugins
   # have released with ARM64 zips these jobs may fail, so they don't hold the release back.
   packages-deb-arm64:
-    name: Linux package (.deb, ARM64)
+    name: Bundle for Linux (.deb, ARM64)
     continue-on-error: true
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       - name: Build the .deb
         env:
@@ -431,34 +428,33 @@ jobs:
       - name: Install the .deb and check the plugins
         run: |
           pkg=$(ls build/linux/installer/*.deb)
-          expected=$(jq length build/linux/manifest.json)
           sudo apt-get install -y "./$pkg"
-          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
-          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          installer/linux/check_install.sh installed
           sudo apt-get remove -y open-plugins-bundle
-          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
-            { echo "::error::Removing the package left plugins behind"; exit 1; }
+          installer/linux/check_install.sh removed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-linux-arm64-deb
-          path: build/linux/installer/*.deb
+          path: bundle/build/linux/installer/*.deb
           if-no-files-found: error
 
   packages-rpm-arm64:
-    name: Linux package (.rpm, ARM64)
+    name: Bundle for Linux (.rpm, ARM64)
     continue-on-error: true
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04-arm
     container: fedora:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       - name: Build the .rpm
         env:
@@ -470,34 +466,33 @@ jobs:
       - name: Install the .rpm and check the plugins
         run: |
           pkg=$(ls build/linux/installer/*.rpm)
-          expected=$(jq length build/linux/manifest.json)
           dnf install -y "./$pkg"
-          [[ $(ls /usr/lib/vst3 | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/vst3"; exit 1; }
-          [[ $(ls /usr/lib/clap | wc -l) -eq $expected ]] || { echo "::error::Not every plugin is in /usr/lib/clap"; exit 1; }
+          installer/linux/check_install.sh installed
           dnf remove -y open-plugins-bundle
-          [[ -z $(ls -A /usr/lib/vst3 /usr/lib/clap 2>/dev/null | grep -E '\.(vst3|clap)$' || true) ]] ||
-            { echo "::error::Removing the package left plugins behind"; exit 1; }
+          installer/linux/check_install.sh removed
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-linux-arm64-rpm
-          path: build/linux/installer/*.rpm
+          path: bundle/build/linux/installer/*.rpm
           if-no-files-found: error
 
   packages-arch-arm64:
-    name: Linux package (Arch, ARM64)
+    name: Bundle for Linux (Arch, ARM64)
     continue-on-error: true
     needs: version
     if: needs.version.outputs.build == 'true'
     runs-on: ubuntu-22.04
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: plugin-releases
-          path: plugin-releases
+          path: bundle/plugin-releases
 
       # makepkg refuses to run as root, so the package is built as a normal user.
       - name: Build the Arch package
@@ -510,58 +505,61 @@ jobs:
           runuser -u builder -- env VERSION="$VERSION" \
             bash installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format arch --arch aarch64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: open-plugins-bundle-linux-arm64-arch
-          path: build/linux/installer/*.pkg.tar.zst
+          path: bundle/build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
   release:
-    name: Release
+    name: Release the bundle
     if: needs.version.outputs.release == 'true'
     needs: [version, build, build-macos, packages-deb, packages-rpm, packages-arch, packages-deb-arm64, packages-rpm-arm64, packages-arch-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    defaults:
+      run:
+        working-directory: .
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: open-plugins-bundle-windows
           path: release
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: open-plugins-bundle-macos
           path: release-macos
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: open-plugins-bundle-linux-deb
           path: release-linux
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: open-plugins-bundle-linux-rpm
           path: release-linux
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: open-plugins-bundle-linux-arch
           path: release-linux
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: open-plugins-bundle-linux-arm64-deb
           path: release-linux
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: open-plugins-bundle-linux-arm64-rpm
           path: release-linux
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: open-plugins-bundle-linux-arm64-arch
@@ -571,7 +569,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: v${{ needs.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           {
             echo "One installer for every plugin in the family: \`*-windows-setup.exe\` for Windows,"
@@ -580,8 +578,9 @@ jobs:
             echo
             sed 's/\r$//; s/^/- /' release/versions.txt
           } > notes.md
-          gh release create "$VERSION" release/installer/*.exe release-macos/installer/*.pkg \
+          gh release create "open-plugins-bundle/v$VERSION" release/installer/*.exe release-macos/installer/*.pkg \
             release-linux/*.deb release-linux/*.rpm release-linux/*.pkg.tar.zst release/manifest.json \
             --target "$GITHUB_SHA" \
-            --title "Open Plugins Bundle $VERSION" \
+            --title "Open Plugins Bundle v$VERSION" \
+            --latest \
             --notes-file notes.md

@@ -52,7 +52,11 @@ Done: `identities_are_unique`, with the identity registry, now `packaging/identi
 - [ ] Try Open Pitch Shifter's MIDI in Logic, and the main-thread patch on an AUv2 without an AUv3 (ADR 0015).
 - [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
-- [ ] Switch the bundle over: check that `bundle/` still matches `open-plugins-bundle`, as it did on 28 December 2026, turn that repository's workflows off, then run its daily release and release bot here and publish to it (ADR 0011).
+- [ ] Release the bundle from here, then archive `open-plugins-bundle` (ADR 0011). `bundle.yml` builds it here and releases nothing yet. Next, in this order:
+  1. A manual run of `bundle.yml` on `main` passes, and its installers hold the same plugins as the last bundle's.
+  2. The owner turns off the workflows in `open-plugins-bundle` and sets the repository variable `BUNDLE_RELEASES_HERE` to `true`. The next daily run, or a manual one, releases the bundle here once a plugin has a new release.
+  3. The hub's download buttons and Source link, and the links in `bundle/README.md`, point here, each one checked.
+  4. `open-plugins-bundle` has no open issue or pull request and its README points here. Then it's archived.
 - [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. None is retired yet. It refuses open-de-esser and open-gate, the two released from here, because the commit that removed `dependabot.yml` from their `main` on 28 December 2026 isn't in what moved here. First, make it accept a difference that only removes that file. The owner then runs it with `--apply`. Before open-pad-sampler's turn, the hub's page needs its own copy of the screenshot it shows from that `main`. Then the `update-nice-plug` workflow goes too.
 
 ## 6. Archiving the release homes
