@@ -5,7 +5,7 @@ use crate::{Meters, NamPlayer, NamPlayerParams, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use file_picker::{neighbour, Dialog, FilePicker};
-use look::{choice, panel, set, title, FileAction, FileRow, Knob, Theme};
+use look::{choice, fill_to, knob_row, on_off, panel, set, title, Axis, FileAction, FileRow, HzLabels, Knob, Plot, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -330,29 +330,9 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
     panel(&painter, rect, THEME.graph);
     panel_title(&painter, rect, "TONE");
     let plot = Rect::from_min_max(rect.min + Vec2::new(36.0, 30.0), rect.max - Vec2::new(12.0, 26.0));
-    let (top_db, bottom_db) = (15.0, -15.0);
-    let y_of = |db: f32| plot.top() + (top_db - db.clamp(bottom_db, top_db)) / (top_db - bottom_db) * plot.height();
-    let x_of = |hz: f32| plot.left() + plot.width() * (hz / 20.0).ln() / (1000.0f32).ln();
-    for db in [-12.0f32, -6.0, 0.0, 6.0, 12.0] {
-        let y = y_of(db);
-        painter.line_segment(
-            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }),
-        );
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), THEME.dim);
-    }
-    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")]
-    {
-        let x = x_of(hz);
-        painter.line_segment(
-            [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
-            Stroke::new(1.0, if label.is_empty() { THEME.faint } else { THEME.grid }),
-        );
-        if !label.is_empty() {
-            painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.dim);
-        }
-    }
-    let n = 160;
+    let graph = Plot::new(plot, Axis::log(20.0, 20_000.0), Axis::linear(-15.0, 15.0));
+    graph.y_lines(&painter, &THEME, [-12.0, -6.0, 0.0, 6.0, 12.0], Some(0.0), |db| format!("{db:+.0}"));
+    graph.hz_lines(&painter, &THEME, HzLabels::Decades);
     let stack = [
         Coefficients::bass(params.bass.value(), sample_rate),
         Coefficients::middle(params.middle.value(), sample_rate),
@@ -368,7 +348,7 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
         let points: Vec<Pos2> = (0..m)
             .map(|i| {
                 let hz = response_frequency(i, m);
-                Pos2::new(x_of(hz), y_of(cab.response[i] - reference + tone_at(hz)))
+                graph.at(hz, cab.response[i] - reference + tone_at(hz))
             })
             .filter(|p| p.x <= plot.right())
             .collect();
@@ -382,17 +362,8 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
         );
     }
 
-    let points: Vec<Pos2> = (0..n)
-        .map(|i| {
-            let hz = 20.0 * 1000f32.powf(i as f32 / (n - 1) as f32);
-            Pos2::new(x_of(hz), y_of(tone_at(hz)))
-        })
-        .collect();
-    let zero = y_of(0.0);
-    for pair in points.windows(2) {
-        let quad = vec![Pos2::new(pair[0].x, zero), pair[0], pair[1], Pos2::new(pair[1].x, zero)];
-        painter.add(Shape::convex_polygon(quad, THEME.accent.gamma_multiply(0.1), Stroke::NONE));
-    }
+    let points = graph.curve(160, tone_at);
+    fill_to(&painter, &points, graph.y_of(0.0), THEME.accent.gamma_multiply(0.1));
     painter.add(Shape::line(points, Stroke::new(2.0, THEME.accent)));
 }
 
@@ -493,20 +464,19 @@ fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bo
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams) {
     panel(ui.painter(), rect, THEME.panel);
-    // Each arc fills from the plain value at the end.
-    let knobs: [(&FloatParam, &str, &str, f32); 6] = [
-        (&params.input, "INPUT", "How hard the model is driven. Captures are made for a DI guitar around -18 dBFS", 1.0),
-        (&params.gate, "GATE", "Silences the input while it's below this level, so the amp doesn't amplify hiss and hum", GATE_OFF_DB),
-        (&params.bass, "BASS", "A shelf below about 120 Hz, after the model", 0.0),
-        (&params.middle, "MIDDLE", "A wide peak or dip around 650 Hz, after the model", 0.0),
-        (&params.treble, "TREBLE", "A shelf above about 2.8 kHz, after the model", 0.0),
-        (&params.output, "OUTPUT", "The level after everything else", 1.0),
+    let knobs = [
+        Knob::new(&params.input, "INPUT")
+            .hover("How hard the model is driven. Captures are made for a DI guitar around -18 dBFS")
+            .origin(1.0),
+        Knob::new(&params.gate, "GATE")
+            .hover("Silences the input while it's below this level, so the amp doesn't amplify hiss and hum")
+            .origin(GATE_OFF_DB),
+        Knob::new(&params.bass, "BASS").hover("A shelf below about 120 Hz, after the model").origin(0.0),
+        Knob::new(&params.middle, "MIDDLE").hover("A wide peak or dip around 650 Hz, after the model").origin(0.0),
+        Knob::new(&params.treble, "TREBLE").hover("A shelf above about 2.8 kHz, after the model").origin(0.0),
+        Knob::new(&params.output, "OUTPUT").hover("The level after everything else").origin(1.0),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover, centre)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        Knob::new(param, label).hover(hover).origin(centre).show(ui, setter, &THEME, area);
-    }
+    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 10.0), knobs);
 }
 
 fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams, available: bool) {
@@ -519,15 +489,7 @@ fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
     ui.painter().text(rect.center_top() + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, "NORMALIZE", FontId::proportional(13.0), THEME.text);
     let mut child =
         ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
-    child.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        let on = params.normalize.value();
-        for (text, value) in [("ON", true), ("OFF", false)] {
-            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
-                set(setter, &params.normalize, value);
-            }
-        }
-    });
+    on_off(&mut child, setter, &params.normalize, hover);
     if !available {
         ui.painter().text(
             rect.center_bottom() - Vec2::new(0.0, 14.0),
@@ -585,7 +547,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["Load model", "Load IR", "Cab o", "INPUT: ", "GATE: ", "OUTPUT: ", "ON", "OFF"] {
+            for control in ["Load model", "Load IR", "Cab o", "INPUT: ", "GATE: ", "OUTPUT: ", "Normalize: ON", "Normalize: OFF"] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
