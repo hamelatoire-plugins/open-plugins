@@ -1,7 +1,7 @@
 # Open Step Sequencer
 
-A MIDI step sequencer synced to your DAW, in VST3 and CLAP formats (plus Audio Unit on macOS),
-written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
+A step sequencer synced to your DAW, for playing a synth over MIDI and samples of your own, in VST3
+and CLAP formats (plus Audio Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
 <img src="docs/screenshots/plugin.png" alt="Open Step Sequencer playing a 16-step pattern: the pattern slots, rate, swing, direction, seed, root, scale and channel along the top, the lanes and their lengths on the left, and a grid with the steps row, the pitch lane as bars with the note names under them and the tie row, with the playhead on step 10" width="720">
 
@@ -17,6 +17,12 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 - **Direction**: forward, reverse, ping-pong or random.
 - **Chance** and the random direction follow a **Seed**: the same seed plays the same way every
   time from the same song position, so what you bounce is what you heard.
+- **Sample rows**: up to 16 rows of steps beside the line of notes, each playing a WAV, AIFF or FLAC
+  file of its own, as in a drum machine. Each row has a level, mute, solo, choke group and colour,
+  and in each pattern its own length and its steps' velocity, pitch, chance and ratchet. The files
+  are saved inside the session, up to 32 MB of them.
+- Each row also sends a **MIDI note** on channel 10, from C2 up, to play a drum plugin. **Send
+  MIDI** turns that off.
 - **8 pattern slots**, switched by the **Pattern** parameter, which the host can automate.
 - **MIDI transpose**: play a key and the pattern moves by its distance from the root. **MIDI
   thru** passes incoming MIDI on. **MIDI channel** 1 to 16.
@@ -26,9 +32,28 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a
   day, it asks GitHub for the latest release, and never downloads anything.
 
-## Using it in a DAW
+## Playing samples
 
-Open Step Sequencer makes MIDI, not sound, so its MIDI output has to reach a synth:
+<img src="docs/screenshots/rows.png" alt="The sample rows: seven coloured rows named Kick to Shaker, each with its file, mute, solo and length on the left and its steps on the right, and the selected row's sample, level, choke group and MIDI note at the bottom" width="720">
+
+Click **Sample rows**, at the top right, then **+ Add row** and **Load sample…**. Click or drag across
+the row's steps to turn them on and off, and press play in the host. The samples come out of the
+plugin's own stereo output, so they need no synth. **◀** and **▶** go through the files in the
+sample's folder, and **Play** lets you hear it on its own.
+
+To change how steps play, pick **Velocity**, **Pitch**, **Chance** or **Ratchet** at the top, click a
+row to open it, and draw. Rows in the same **choke** group cut each other, as a closed hi-hat cuts an
+open one. The line of notes goes on playing: **Note line** and **Sample rows** only choose what's shown.
+
+A file that can't be loaded is named in red on its row, with the reason. The row keeps the sample it
+had.
+
+**In Logic**, the plugin is a MIDI effect, which can't make sound. Put Open Pad Sampler in the
+instrument slot below it: the rows play its first 16 pads.
+
+## Playing a synth
+
+The line of notes makes MIDI, not sound, so the plugin's MIDI output has to reach a synth:
 
 - **Bitwig, Reaper:** put it before the synth on the same instrument track (Reaper: in the FX
   chain before the synth).
