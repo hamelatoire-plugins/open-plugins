@@ -63,7 +63,7 @@ These are the same in several windows, but wait for the pull requests that are c
 
 One group of similar plugins to a pull request, with before and after pictures. The windows with the least drift go first, then the tinted five, then the four with displays of their own. The 13 with the update notice wait for [ADR 0017](0017-one-update-notice-for-every-plugin.md) to land. Its notice then needs no change in the plugins: `Theme::apply` sets egui's own widgets, which its button and menu are made of, and its yellow for a new version can become `Theme::warn`.
 
-Each plugin's test draws its whole window at its smallest size and checks that Tab reaches every control by name (`look::headless`). With `LOOK_PICTURES` set to a folder, it also writes the picture there. README and website screenshots are retaken with each plugin's next release.
+Each plugin's test draws its whole window at its smallest size and checks that Tab reaches every control by name (`look::headless`). With `LOOK_PICTURES` set to a folder, it also writes the picture there. README and website screenshots are retaken in the pull request that visibly changes a window ([ADR 0023](0023-one-look-for-every-website.md)).
 
 ## Considered Options
 

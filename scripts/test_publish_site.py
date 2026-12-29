@@ -83,6 +83,27 @@ class Assemble(Temporary):
         with self.assertRaisesRegex(SystemExit, "writes itself"):
             assemble(self.tmp, lambda repo: [])
 
+    def test_only_a_site_that_links_to_the_shared_look_gets_it(self):
+        write(self.tmp, {"site/index.html": '<link rel="stylesheet" href="look.css">'})
+        self.assertEqual(sorted(assemble(self.tmp)), ["index.html", "look.css", "ubuntu-font-licence.txt", "ubuntu-light.woff2"])
+        write(self.tmp, {"site/look.css": ""})
+        with self.assertRaisesRegex(SystemExit, "comes from website/"):
+            assemble(self.tmp)
+
+    def test_every_site_has_the_shared_look_and_its_windows_accent(self):
+        blue = re.search(r"BLUE: Color32 = Color32::from_rgb\(([^)]*)\)", (ROOT / "crates/look/src/theme.rs").read_text(encoding="utf-8"))[1]
+        for site in sorted(ROOT.glob("plugins/*/site")):
+            code = "".join(p.read_text(encoding="utf-8") for p in sorted((site.parent / "src").rglob("*.rs")))
+            accent = re.search(r"Theme::new\(Color32::from_rgb\(([^)]*)\)", code)
+            color = "#" + "".join(f"{int(n):02x}" for n in (accent[1] if accent else blue).split(","))
+            with self.subTest(site.parent.name):
+                self.assertIn('href="look.css"', (site / "index.html").read_text(encoding="utf-8"))
+                self.assertIn(f"--accent: {color};", (site / "style.css").read_text(encoding="utf-8"))
+
+    def test_a_change_to_the_look_builds_the_hub(self):
+        self.assertTrue(publish_site.hub_changed([], ["website/look.css"]))
+        self.assertFalse(publish_site.hub_changed([], ["docs/roadmap.md"]))
+
     def test_a_symbolic_link_is_refused(self):
         write(self.tmp, {"site/index.html": "", "outside": "secret"})
         (self.tmp / "site/link").symlink_to(self.tmp / "outside")
