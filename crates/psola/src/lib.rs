@@ -1,5 +1,6 @@
 //! Pitch-synchronous overlap-add (TD-PSOLA): moves the pitch and the formants of one note apart
-//! from each other, for the lead and the harmony voices at once (ADR 0015).
+//! from each other, for up to three voices at once
+//! (Open Formant Shifter ADR 0015).
 //!
 //! The tracker is `PitchDetector` from `crates/pitch-detect`. Marks are placed one period apart
 //! on the input, each where the last period best matches the period before the previous mark,
@@ -403,5 +404,75 @@ impl Psola {
             let c3 = 0.5 * (d - a) + 1.5 * (b - c);
             ((c3 * t + c2) * t + c1) * t + b
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nice_assert_no_alloc::{assert_no_alloc, AllocDisabler};
+    use pitch_detect::Analyzer;
+    use std::f32::consts::TAU;
+
+    /// Aborts the test when code inside `assert_no_alloc` allocates.
+    #[global_allocator]
+    static ALLOCATOR: AllocDisabler = AllocDisabler;
+
+    const SR: f32 = 48_000.0;
+
+    /// A low B with six harmonics.
+    fn low_b(i: usize) -> f32 {
+        let t = i as f32 / SR;
+        (1..=6).map(|k| 0.2 / k as f32 * (TAU * 30.868 * k as f32 * t).sin()).sum()
+    }
+
+    #[test]
+    fn unmoved_it_passes_the_input_through_after_the_latency() {
+        let mut psola = Psola::new(SR);
+        let late = psola.latency();
+        assert_eq!(late, 2 * (SR / MIN_FREQ).ceil() as usize);
+        let mut voices = [[0.0; 2]; VOICES];
+        for i in 0..48_000 {
+            let x = low_b(i);
+            let dry = psola.process([x, -x], x, &[Some(Shift { pitch: 1.0, formant: 1.0 }), None, None], &mut voices);
+            let want = if i >= late { low_b(i - late) } else { 0.0 };
+            assert_eq!(dry, [want, -want], "sample {i}");
+            assert!((voices[0][0] - want).abs() < 1e-5, "sample {i}: {} for {want}", voices[0][0]);
+            assert_eq!(voices[1], [0.0; 2], "a voice that's off is silent");
+        }
+    }
+
+    #[test]
+    fn each_voice_lands_on_its_own_pitch() {
+        let shifts = [2.0f32, 1.5, 0.89].map(|pitch| Some(Shift { pitch, formant: 1.0 }));
+        let mut psola = Psola::new(SR);
+        let mut tuners: [Analyzer; VOICES] = std::array::from_fn(|_| Analyzer::new(SR));
+        let mut voices = [[0.0; 2]; VOICES];
+        for i in 0..72_000 {
+            let x = low_b(i);
+            psola.process([x, x], x, &shifts, &mut voices);
+            for (tuner, voice) in tuners.iter_mut().zip(&voices) {
+                tuner.push(voice[0]);
+            }
+        }
+        for (tuner, shift) in tuners.iter().zip(shifts) {
+            let want = 30.868 * shift.map_or(1.0, |s| s.pitch);
+            let cents = 1200.0 * (tuner.freq().expect("a pitch") / want).log2();
+            assert!(cents.abs() < 5.0, "{want} Hz: {cents:.1} cents off");
+        }
+    }
+
+    #[test]
+    fn processing_never_allocates() {
+        let mut psola = Psola::new(SR);
+        let shift = Some(Shift { pitch: 1.3, formant: 0.8 });
+        let mut voices = [[0.0; 2]; VOICES];
+        assert_no_alloc(|| {
+            for i in 0..24_000 {
+                let x = low_b(i);
+                psola.process([x, x], x, &[shift; VOICES], &mut voices);
+            }
+            psola.reset();
+        });
     }
 }

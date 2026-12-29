@@ -1650,6 +1650,7 @@ dependencies = [
  "nice-plug-egui",
  "notes",
  "pitch-detect",
+ "psola",
  "user_presets",
 ]
 
@@ -3566,6 +3567,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "notes",
+ "psola",
  "realfft",
  "update_notice",
  "user_presets",
@@ -3712,6 +3714,14 @@ name = "profiling"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
+
+[[package]]
+name = "psola"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pitch-detect",
+]
 
 [[package]]
 name = "pxfm"

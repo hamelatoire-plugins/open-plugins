@@ -7,7 +7,7 @@ status: accepted (built)
 Open Formant Shifter moves a note's pitch and its formants (the spectral envelope, the body and the
 vowel of the note) independently, and adds up to two harmony voices. It's made for bass, and works on
 any single note, a voice included. The engine is pitch-synchronous overlap-add (PSOLA), in
-`src/psola.rs`; `src/engine.rs` puts the crossover, the voices and the mix around it.
+`crates/psola`; `src/engine.rs` puts the crossover, the voices and the mix around it.
 
 It hasn't been listened to on a real bass or voice yet, only measured on synthetic notes. That's due
 before the first release.

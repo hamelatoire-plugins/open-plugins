@@ -5,12 +5,14 @@ use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 mod editor;
+pub mod engine;
 #[cfg(test)]
 mod pitch;
 pub mod presets;
 pub mod shifter;
 
-use shifter::{Settings, Shifter, MAX_CHANNELS, MAX_GRAIN_MS, MAX_SEMITONES, MIN_GRAIN_MS};
+use engine::Engine;
+use shifter::{Settings, MAX_CHANNELS, MAX_GRAIN_MS, MAX_SEMITONES, MIN_GRAIN_MS};
 
 /// No MIDI note held, in [`Shared::midi_note`].
 pub const NO_NOTE: i32 = -1;
@@ -25,7 +27,7 @@ pub struct Shared {
     pub shift: AtomicF32,
     /// The MIDI note shifting the sound, or [`NO_NOTE`].
     pub midi_note: AtomicI32,
-    /// The latency of the grain size, in seconds.
+    /// The latency being reported to the host, in seconds.
     pub latency_seconds: AtomicF32,
     /// The input's peak and the shift for each 10 ms, in a ring that `graph_head` points one
     /// past the end of.
@@ -65,6 +67,10 @@ pub struct PitchShifterParams {
     /// Line each grain up with the one before it.
     #[id = "correlate"]
     pub correlate: BoolParam,
+    /// Follow the note instead of cutting grains, for one note at a time (ADR 0015). Off, as it was
+    /// before this existed, so old sessions sound the same.
+    #[id = "follow"]
+    pub follow: BoolParam,
     /// The shifted sound over the dry one.
     #[id = "mix"]
     pub mix: FloatParam,
@@ -114,6 +120,7 @@ impl Default for PitchShifterParams {
             .with_unit(" ms"),
             jitter: percent("Jitter", 0.0),
             correlate: BoolParam::new("Correlate", true),
+            follow: BoolParam::new("Follow note", false),
             mix: percent("Mix", 1.0),
             midi: BoolParam::new("MIDI control", false),
             root: IntParam::new("Root note", 60, IntRange::Linear { min: 0, max: 127 })
@@ -136,9 +143,10 @@ pub struct PitchShifter {
     editor_state: Arc<EguiEditorState>,
     shared: Arc<Shared>,
     /// Created in `activate()`, once the sample rate is known.
-    shifter: Option<Shifter>,
+    engine: Option<Engine>,
     sample_rate: f32,
-    grain_ms: f32,
+    /// The latency last reported, in samples.
+    latency: usize,
     /// The MIDI notes held, oldest first.
     held: [u8; HELD_NOTES],
     held_len: usize,
@@ -153,9 +161,9 @@ impl Default for PitchShifter {
             params: Arc::new(PitchShifterParams::default()),
             editor_state: editor::default_state(),
             shared: Arc::new(Shared::default()),
-            shifter: None,
+            engine: None,
             sample_rate: 48_000.0,
-            grain_ms: 60.0,
+            latency: 0,
             held: [0; HELD_NOTES],
             held_len: 0,
             graph_peak: 0.0,
@@ -165,8 +173,9 @@ impl Default for PitchShifter {
 }
 
 impl PitchShifter {
-    fn publish_latency(&self, shifter: &Shifter) {
-        self.shared.latency_seconds.store(shifter.latency() as f32 / self.sample_rate, Ordering::Relaxed);
+    fn publish_latency(&mut self, samples: usize) {
+        self.latency = samples;
+        self.shared.latency_seconds.store(samples as f32 / self.sample_rate, Ordering::Relaxed);
     }
 
     fn release(&mut self, note: u8) {
@@ -257,33 +266,31 @@ impl Plugin for PitchShifter {
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         self.sample_rate = buffer_config.sample_rate;
-        self.grain_ms = self.params.grain.value();
-        let shifter = Shifter::new(self.sample_rate, self.grain_ms);
-        context.set_latency_samples(shifter.latency() as u32);
-        self.publish_latency(&shifter);
-        self.shifter = Some(shifter);
+        let engine = Engine::new(self.sample_rate, self.params.grain.value(), self.params.follow.value());
+        context.set_latency_samples(engine.latency() as u32);
+        self.publish_latency(engine.latency());
+        self.engine = Some(engine);
         true
     }
 
     fn reset(&mut self) {
-        if let Some(shifter) = self.shifter.as_mut() {
-            shifter.reset();
+        if let Some(engine) = self.engine.as_mut() {
+            engine.reset();
         }
         self.held_len = 0;
         self.shared.midi_note.store(NO_NOTE, Ordering::Relaxed);
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let Some(mut shifter) = self.shifter.take() else {
+        let Some(mut engine) = self.engine.take() else {
             return ProcessStatus::Normal;
         };
         let params = self.params.clone();
-        let grain_ms = params.grain.value();
-        if grain_ms != self.grain_ms {
-            self.grain_ms = grain_ms;
-            shifter.set_grain_ms(grain_ms);
-            latency_changed(context, shifter.latency() as u32);
-            self.publish_latency(&shifter);
+        engine.set_grain_ms(params.grain.value());
+        engine.set_follow(params.follow.value());
+        if engine.latency() != self.latency {
+            latency_changed(context, engine.latency() as u32);
+            self.publish_latency(engine.latency());
         }
         let midi = params.midi.value();
         let root = params.root.value();
@@ -314,7 +321,7 @@ impl Plugin for PitchShifter {
                 self.graph_peak = self.graph_peak.max(x.abs());
             }
             let mix = params.mix.smoothed.next();
-            shifter.process(&input[..channels], &settings, &mut wet, &mut dry);
+            engine.process(&input[..channels], &settings, &mut wet, &mut dry);
             for c in 0..channels {
                 if let Some(sample) = samples.get_mut(c) {
                     *sample = dry[c] + (wet[c] - dry[c]) * mix;
@@ -341,7 +348,7 @@ impl Plugin for PitchShifter {
         self.shared.shift.store(shift, Ordering::Relaxed);
         let note = self.current_note().filter(|_| midi).map_or(NO_NOTE, i32::from);
         self.shared.midi_note.store(note, Ordering::Relaxed);
-        self.shifter = Some(shifter);
+        self.engine = Some(engine);
         ProcessStatus::Normal
     }
 }
@@ -425,7 +432,10 @@ mod tests {
     /// CLAP lets a plugin report a latency change only from `activate`.
     #[test]
     fn a_latency_change_while_processing_restarts_a_clap_host() {
-        for api in [PluginApi::Clap, PluginApi::Vst3] {
+        let longer_grains = |params: &PitchShifterParams| set_plain(&params.grain, 120.0);
+        let follow = |params: &PitchShifterParams| set_plain(&params.follow, true);
+        let changes: [&dyn Fn(&PitchShifterParams); 2] = [&longer_grains, &follow];
+        for (api, change) in [PluginApi::Clap, PluginApi::Vst3].into_iter().flat_map(|api| changes.map(|change| (api, change))) {
             let mut host = Host { api, transport: Transport::new(48_000.0), latency: Default::default(), restarts: Default::default() };
             let mut plugin = PitchShifter::default();
             let layout = PitchShifter::AUDIO_IO_LAYOUTS[0];
@@ -441,7 +451,7 @@ mod tests {
             run(&mut plugin, &mut host);
             assert_eq!((host.latency.get(), host.restarts.get()), (None, 0), "nothing changed");
 
-            set_plain(&plugin.params.grain, 120.0);
+            change(&plugin.params);
             run(&mut plugin, &mut host);
             run(&mut plugin, &mut host);
             if api == PluginApi::Clap {
