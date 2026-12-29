@@ -24,6 +24,8 @@ pub struct BandSettings {
     pub curve: GainComputer,
     pub attack_ms: f32,
     pub release_ms: f32,
+    /// Releases in two stages instead of over `release_ms` (ADR 0016).
+    pub auto_release: bool,
     pub makeup_db: f32,
     /// Only the soloed bands are heard (ADR 0005).
     pub solo: bool,
@@ -39,6 +41,7 @@ impl BandSettings {
             curve: GainComputer { threshold_db, ratio: 3.0, knee_db: 6.0 },
             attack_ms,
             release_ms,
+            auto_release: false,
             makeup_db: 0.0,
             solo: false,
             mute: false,
@@ -134,7 +137,7 @@ impl MultibandCompressor {
         for (band, b) in self.bands.iter_mut().zip(&s.bands) {
             for c in 0..MAX_CHANNELS {
                 band.detectors[c].set_mode(s.detection);
-                band.envelopes[c].set_times(b.attack_ms, b.release_ms, false);
+                band.envelopes[c].set_times(b.attack_ms, b.release_ms, b.auto_release);
             }
         }
         self.settings = *s;
@@ -327,6 +330,33 @@ mod tests {
         assert!(last.gain_reduction_db[0] > -0.001, "{:?}", last.gain_reduction_db);
         assert!(last.gain_reduction_db[1] > -0.001, "{:?}", last.gain_reduction_db);
         assert!(last.gain_reduction_db[2] < -10.0, "{:?}", last.gain_reduction_db);
+    }
+
+    /// One band's auto release: a short peak recovers fast, and compression that lasted lets go
+    /// slowly. The other bands keep their release knobs.
+    #[test]
+    fn auto_release_adapts_to_how_long_a_band_compressed() {
+        let rate = 48_000.0;
+        // The low band's reduction 300 ms after a bass note of `ms`, against its deepest.
+        let left = |auto_release: bool, ms: usize| {
+            let mut s = neutral();
+            s.bands[0].curve = GainComputer { threshold_db: -30.0, ratio: 10.0, knee_db: 0.0 };
+            s.bands[0].auto_release = auto_release;
+            // Its own knob is far away from both stages.
+            s.bands[0].release_ms = 20.0;
+            let mut comp = MultibandCompressor::new(rate);
+            comp.set(&s);
+            let note = 48 * ms;
+            let mut deepest = 0.0f32;
+            let mut last = 0.0;
+            for (i, x) in tone(50.0, 0.5, rate, note + 14_400).into_iter().enumerate() {
+                last = comp.process(&[if i < note { x } else { 0.0 }], &mut [0.0]).gain_reduction_db[0];
+                deepest = deepest.min(last);
+            }
+            last / deepest
+        };
+        let (short, long, knob) = (left(true, 30), left(true, 3_000), left(false, 3_000));
+        assert!(short < 0.15 && long > 0.5 && knob < 0.01, "short {short}, long {long}, knob {knob}");
     }
 
     #[test]

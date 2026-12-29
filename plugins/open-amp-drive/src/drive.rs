@@ -2,10 +2,10 @@
 //! (ADR 0016, ADR 0035). Gain into a soft clipper, a fixed speaker-like low-pass, then bass,
 //! mid, treble and presence, with clean bass blended beside it.
 //!
-//! Not yet ported: the 2x oversampling the pedalboard runs the clipper through (ADR 0053), so
-//! the clipper aliases here. Its latency is 0 for now.
+//! The clipper runs at twice the sample rate (ADR 0053 there), so the drive is always
+//! `OVERSAMPLE_LATENCY` samples late, on or off (ADR 0001 here).
 
-use pedal_blocks::{db_to_gain, Biquad, Coeffs, Fade};
+use pedal_blocks::{db_to_gain, ln_cosh, Aligned, Biquad, Coeffs, Fade, Oversampler};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DriveSettings {
@@ -64,6 +64,11 @@ pub fn drive_curve(x: f32) -> f32 {
     (x + DRIVE_BIAS).tanh() - DRIVE_BIAS.tanh()
 }
 
+/// An antiderivative of `drive_curve` that is 0 at 0, for anti-aliasing.
+pub fn drive_antiderivative(x: f32) -> f32 {
+    ln_cosh(x + DRIVE_BIAS) - ln_cosh(DRIVE_BIAS) - x * DRIVE_BIAS.tanh()
+}
+
 pub const DRIVE_CAB_HZ: f32 = 6_000.0;
 pub const DRIVE_TREBLE_HZ: f32 = 2_500.0;
 pub const DRIVE_PRESENCE_HZ: f32 = 5_000.0;
@@ -101,6 +106,10 @@ struct DriveChannel {
     tight_post: Biquad,
     cab: Biquad,
     tone: [Biquad; 4],
+    /// Runs the clipper at twice the sample rate, so the wet path is `OVERSAMPLE_LATENCY` late.
+    os: Oversampler,
+    /// The dry path, as late as the wet one, for the blend, the fade and the bypass.
+    dry: Aligned,
 }
 
 /// The drive for up to two channels. Nothing here allocates after construction.
@@ -124,6 +133,8 @@ impl AmpDrive {
             tight_post: Biquad::new(Coeffs::PASS),
             cab: Biquad::new(Coeffs::lowpass(sample_rate, DRIVE_CAB_HZ, 0.707)),
             tone: [Biquad::new(Coeffs::PASS); 4],
+            os: Oversampler::new(),
+            dry: Aligned::default(),
         };
         let mut drive = Self { channels: [c; 2], gain: 1.0, blend: 0.0, level: 1.0, sample_rate, on: true, fade: None };
         drive.set(sample_rate, &DriveSettings::default());
@@ -159,6 +170,8 @@ impl AmpDrive {
             c.tight_pre.reset();
             c.tight_post.reset();
             c.cab.reset();
+            c.os.reset();
+            c.dry.reset();
             for b in &mut c.tone {
                 b.reset();
             }
@@ -166,8 +179,8 @@ impl AmpDrive {
     }
 
     /// Processes one frame of `channels` samples (1 or 2). When the drive is off the frame
-    /// passes through bit-exact (ADR 0003), once the 10 ms fade of the switch is over.
-    /// Non-finite input is silence, on or off.
+    /// passes through bit-exact, once the 10 ms fade of the switch is over. Either way it comes out
+    /// `OVERSAMPLE_LATENCY` samples late, so the latency never changes. Non-finite input is silence.
     pub fn process(&mut self, frame: &mut [f32]) {
         for x in frame.iter_mut().filter(|x| !x.is_finite()) {
             *x = 0.0;
@@ -175,13 +188,16 @@ impl AmpDrive {
         let fade = self.fade.get_or_insert(Fade::new(self.on, self.sample_rate));
         fade.set(self.on);
         if fade.off() {
+            for (x, c) in frame.iter_mut().zip(&mut self.channels) {
+                *x = c.dry.process(*x);
+            }
             return;
         }
         let on = fade.next();
         for (x, c) in frame.iter_mut().zip(&mut self.channels) {
-            let dry = *x;
-            let driven = c.tight_pre.process(dry) * self.gain;
-            let clipped = drive_curve(driven);
+            let driven = c.tight_pre.process(*x) * self.gain;
+            let clipped = c.os.process(driven, drive_curve, drive_antiderivative);
+            let dry = c.dry.process(*x);
             let hot = c.tight_post.process(c.cab.process(c.pre.process(clipped)));
             let toned = c.tone.iter_mut().fold(hot, |v, b| b.process(v));
             let wet = toned * self.level + dry * self.blend;

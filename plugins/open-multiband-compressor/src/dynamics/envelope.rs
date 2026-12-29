@@ -52,6 +52,13 @@ impl Ballistics {
     pub fn set_times(&mut self, attack_ms: f32, release_ms: f32, auto_release: bool) {
         self.attack = coefficient(attack_ms, self.sample_rate);
         self.release = coefficient(release_ms, self.sample_rate);
+        if auto_release != self.auto_release {
+            // The slow stage rests while auto release is off, so both stages carry on from the gain
+            // reduction in use: switching never jumps.
+            let now = if self.auto_release { self.fast.min(self.slow) } else { self.fast };
+            self.fast = now;
+            self.slow = now;
+        }
         self.auto_release = auto_release;
     }
 
@@ -122,6 +129,19 @@ mod tests {
             }
             let recovered = 1.0 - y / -20.0;
             assert!((recovered - (1.0 - (-1f32).exp())).abs() < 0.01, "release {release}: {recovered}");
+        }
+    }
+
+    #[test]
+    fn switching_auto_release_never_jumps() {
+        let mut env = Ballistics::new(RATE);
+        let mut last = 0.0f32;
+        for i in 0..samples(4_000.0) {
+            // Switched every 370 ms, in and out of compression that comes and goes.
+            env.set_times(5.0, 100.0, (i / samples(370.0)) % 2 == 1);
+            let y = env.process(if (i / samples(500.0)).is_multiple_of(2) { -12.0 } else { 0.0 });
+            assert!((y - last).abs() < 0.06, "sample {i}: {last} to {y}");
+            last = y;
         }
     }
 

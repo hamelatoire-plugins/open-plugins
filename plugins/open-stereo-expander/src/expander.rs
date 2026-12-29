@@ -16,6 +16,11 @@ pub const MOD_RATE_HZ: f32 = 0.37;
 /// The Q at no resonance (a Butterworth response) and at full resonance.
 pub const MIN_Q: f32 = std::f32::consts::FRAC_1_SQRT_2;
 pub const MAX_Q: f32 = 6.0;
+/// The Q of the high-pass that makes the lows mono: critically damped, so a panned sound leans as
+/// little as it can to the wrong side below the cutoff (ADR 0015).
+pub const MONO_LOWS_Q: f32 = 0.5;
+/// How long the mono lows take to switch on or off, in seconds.
+const MONO_LOWS_FADE_S: f32 = 0.03;
 
 /// Mid and side of a stereo pair, scaled so a mono signal's mid equals each channel.
 pub fn mid_side(left: f32, right: f32) -> (f32, f32) {
@@ -91,6 +96,11 @@ pub fn band_gain(freq: f32, high_pass: f32, low_pass: f32, q: f32) -> f32 {
     two_pole(h) * two_pole(l)
 }
 
+/// How much of the side is left at `freq` with the lows made mono below `mono_hz`. For drawing.
+pub fn mono_lows_gain(freq: f32, mono_hz: f32) -> f32 {
+    1.0 / (1.0 + (mono_hz / freq).powi(2))
+}
+
 /// A delay line read with linear interpolation, long enough for the longest swept delay.
 pub struct DelayLine {
     buffer: Vec<f32>,
@@ -132,18 +142,27 @@ pub struct Settings {
     pub delay_ms: f32,
     /// How far the delay sweeps, from 0 to 1.
     pub delay_depth: f32,
+    /// Takes the lows out of the whole side, below [`Expander::set_mono_lows`]'s frequency.
+    pub mono_lows: bool,
 }
 
 /// Builds a side signal out of the mid, and adds it to the input's own side. The mid is
 /// band-limited, delayed and added to the left and taken from the right, so the two channels get
 /// complementary comb filters and sound wider, while their sum, the mid, is untouched: the
-/// result folds down to mono exactly as the input does.
+/// result folds down to mono exactly as the input does. The mono lows only take away from the side,
+/// so they don't change that either.
 pub struct Expander {
     sample_rate: f32,
     high_pass: Svf,
     low_pass: Svf,
     delay: DelayLine,
     lfo_phase: f32,
+    /// The side's own high-pass, and how far it's faded in, from 0 to 1.
+    mono_lows: Svf,
+    mono_mix: f32,
+    mono_step: f32,
+    /// Set by `new` and `reset`: the switch starts where it is instead of fading there.
+    settle: bool,
 }
 
 impl Expander {
@@ -155,6 +174,10 @@ impl Expander {
             low_pass: Svf::new(sample_rate, 8000.0, MIN_Q),
             delay: DelayLine::new((max_ms / 1000.0 * sample_rate).ceil() as usize + 1),
             lfo_phase: 0.0,
+            mono_lows: Svf::new(sample_rate, 120.0, MONO_LOWS_Q),
+            mono_mix: 0.0,
+            mono_step: 1.0 / (MONO_LOWS_FADE_S * sample_rate),
+            settle: true,
         }
     }
 
@@ -163,12 +186,19 @@ impl Expander {
         self.low_pass.reset();
         self.delay.reset();
         self.lfo_phase = 0.0;
+        self.mono_lows.reset();
+        self.settle = true;
     }
 
     /// Moves the band. Cheap enough to call every few samples while a knob turns.
     pub fn set_band(&mut self, high_pass: f32, low_pass: f32, q: f32) {
         self.high_pass.set(self.sample_rate, high_pass, q);
         self.low_pass.set(self.sample_rate, low_pass, q);
+    }
+
+    /// Moves the frequency the lows are mono below, as [`Self::set_band`] moves the band.
+    pub fn set_mono_lows(&mut self, hz: f32) {
+        self.mono_lows.set(self.sample_rate, hz, MONO_LOWS_Q);
     }
 
     pub fn process(&mut self, left: f32, right: f32, s: Settings) -> (f32, f32) {
@@ -183,7 +213,15 @@ impl Expander {
         let delay = s.delay_ms / 1000.0 * self.sample_rate * sweep;
         let new_side = self.delay.tick(band, delay);
 
-        let side = side * s.width + new_side * s.depth;
+        let mut side = side * s.width + new_side * s.depth;
+        // It always runs, so it's ready when the switch fades in. Off, the side is untouched.
+        let high = self.mono_lows.tick(side).high;
+        let target = if s.mono_lows { 1.0 } else { 0.0 };
+        self.mono_mix = if self.settle { target } else { self.mono_mix + (target - self.mono_mix).clamp(-self.mono_step, self.mono_step) };
+        self.settle = false;
+        if self.mono_mix > 0.0 {
+            side += (high - side) * self.mono_mix;
+        }
         (mid + side, mid - side)
     }
 }
@@ -273,7 +311,7 @@ mod tests {
     }
 
     fn settings(depth: f32) -> Settings {
-        Settings { depth, width: 1.0, delay_ms: 8.0, delay_depth: 0.5 }
+        Settings { depth, width: 1.0, delay_ms: 8.0, delay_depth: 0.5, mono_lows: false }
     }
 
     /// Runs one second of a mono sine through a fresh expander, and returns its output.
@@ -286,14 +324,16 @@ mod tests {
     #[test]
     fn the_mono_sum_is_untouched_at_any_setting() {
         let mut e = Expander::new(SR);
+        e.set_mono_lows(400.0);
         e.set_band(80.0, 12_000.0, resonance_to_q(1.0));
-        let s = Settings { depth: 1.0, width: 2.0, delay_ms: 23.0, delay_depth: 1.0 };
+        let mut s = Settings { depth: 1.0, width: 2.0, delay_ms: 23.0, delay_depth: 1.0, mono_lows: false };
         let mut seed = 7u32;
         for i in 0..20_000 {
             seed ^= seed << 13;
             seed ^= seed >> 17;
             seed ^= seed << 5;
             let (l, r) = (sine(440.0, i), seed as f32 / u32::MAX as f32 - 0.5);
+            s.mono_lows = (i / 4_000) % 2 == 1;
             let (out_l, out_r) = e.process(l, r, s);
             assert!(((out_l + out_r) - (l + r)).abs() < 1e-5, "sample {i}");
         }
@@ -302,7 +342,7 @@ mod tests {
     #[test]
     fn no_depth_and_full_width_pass_the_input_through() {
         let mut e = Expander::new(SR);
-        let s = Settings { depth: 0.0, width: 1.0, delay_ms: 10.0, delay_depth: 1.0 };
+        let s = Settings { depth: 0.0, width: 1.0, delay_ms: 10.0, delay_depth: 1.0, mono_lows: false };
         for i in 0..1000 {
             let (l, r) = (sine(300.0, i), 0.3 * sine(1000.0, i));
             let (out_l, out_r) = e.process(l, r, s);
@@ -313,7 +353,7 @@ mod tests {
     #[test]
     fn no_width_and_no_depth_make_it_mono() {
         let mut e = Expander::new(SR);
-        let s = Settings { depth: 0.0, width: 0.0, delay_ms: 10.0, delay_depth: 0.0 };
+        let s = Settings { depth: 0.0, width: 0.0, delay_ms: 10.0, delay_depth: 0.0, mono_lows: false };
         let (l, r) = e.process(0.8, 0.2, s);
         assert_eq!((l, r), (0.5, 0.5));
     }
@@ -383,7 +423,9 @@ mod tests {
                 for (depth, width, delay_ms, delay_depth) in [(0.5, 1.0, 8.0, 0.0), (0.01, 0.0, 0.5, 1.0), (1.0, 2.0, 30.0, 1.0)] {
                     let mut e = Expander::new(sample_rate);
                     e.set_band(high_pass, low_pass, resonance_to_q(resonance));
-                    let s = Settings { depth, width, delay_ms, delay_depth };
+                    // The quietest one with the slowest mono lows too.
+                    e.set_mono_lows(40.0);
+                    let s = Settings { depth, width, delay_ms, delay_depth, mono_lows: width != 1.0 };
                     for i in 0..4_800 {
                         e.process(sine(440.0, i), 0.5 * sine(1000.0, i), s);
                     }
@@ -408,6 +450,67 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A tone in the left channel only, through the mono lows at 120 Hz: the levels of L and R.
+    fn panned(freq: f32, mono_lows: bool) -> (f32, f32) {
+        let mut e = Expander::new(SR);
+        let s = Settings { depth: 0.0, width: 1.0, delay_ms: 8.0, delay_depth: 0.0, mono_lows };
+        let out: Vec<(f32, f32)> = (0..SR as usize).map(|i| e.process(sine(freq, i), 0.0, s)).collect();
+        let level = |f: fn(&(f32, f32)) -> f32| rms(&out.iter().map(f).collect::<Vec<_>>());
+        (level(|o| o.0), level(|o| o.1))
+    }
+
+    fn side_db(freq: f32) -> f32 {
+        let mut e = Expander::new(SR);
+        let s = Settings { depth: 0.0, width: 1.0, delay_ms: 8.0, delay_depth: 0.0, mono_lows: true };
+        let side: Vec<f32> = (0..SR as usize).map(|i| e.process(sine(freq, i), -sine(freq, i), s).0).collect();
+        20.0 * (rms(&side) * 2f32.sqrt()).log10()
+    }
+
+    #[test]
+    fn the_mono_lows_take_the_low_side_out_and_leave_the_rest() {
+        for freq in [30.0, 60.0, 120.0, 480.0, 5_000.0] {
+            let (measured, drawn) = (side_db(freq), 20.0 * mono_lows_gain(freq, 120.0).log10());
+            assert!((measured - drawn).abs() < 0.1, "{freq} Hz: {measured} dB, drawn as {drawn}");
+        }
+        assert!(side_db(30.0) < -24.0 && side_db(60.0) < -13.9 && side_db(1_000.0) > -0.2);
+    }
+
+    #[test]
+    fn a_panned_sound_becomes_mono_in_the_lows_and_never_swaps_sides_above_them() {
+        let lean = |freq| {
+            let (l, r) = panned(freq, true);
+            20.0 * (l / r).log10()
+        };
+        assert!(lean(30.0).abs() < 1.0, "{}", lean(30.0));
+        for freq in [125.0, 150.0, 240.0, 1_000.0] {
+            assert!(lean(freq) > 0.0, "{freq} Hz leans {} dB to the left", lean(freq));
+        }
+        // Off, a sound on the left stays only there.
+        assert!(panned(30.0, false).1 < 1e-6);
+    }
+
+    #[test]
+    fn switching_the_mono_lows_fades_and_ends_exactly_off() {
+        let s = |mono_lows| Settings { depth: 0.0, width: 1.0, delay_ms: 8.0, delay_depth: 0.0, mono_lows };
+        let mut e = Expander::new(SR);
+        let mut last = 0.0;
+        for i in 0..24_000 {
+            let on = (6_000..12_000).contains(&i);
+            let (l, r) = (0.5 * sine(60.0, i), -0.5 * sine(60.0, i));
+            let out = e.process(l, r, s(on)).0;
+            // A 60 Hz sine at this level moves 0.004 a sample.
+            assert!((out - last).abs() < 0.006, "{last} to {out} at {i}");
+            last = out;
+            if !(6_000..13_441).contains(&i) {
+                assert_eq!(out, l, "{i}");
+            }
+        }
+        // A project that opens with it on starts there.
+        let mut e = Expander::new(SR);
+        e.process(0.5, -0.5, s(true));
+        assert_eq!(e.mono_mix, 1.0);
     }
 
     #[test]

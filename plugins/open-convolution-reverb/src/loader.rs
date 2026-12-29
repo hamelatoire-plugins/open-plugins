@@ -1,7 +1,8 @@
-//! Loads the chosen file, shapes it with Start, Length and Normalize, and posts a new engine to
+//! Loads the chosen file, shapes it with Decay, Start, Length and Normalize, and posts a new engine to
 //! the audio thread. Runs on the background thread, or on the host's thread in `activate()`
 //! (ADR 0004).
 
+use crate::decay::{self, faster_decay};
 use crate::ConvolutionReverbParams;
 use convolution::engine::{block_for, Engine, Mailbox};
 use convolution::ir::{self, Ir, MAX_LENGTH_MS, MAX_START_MS};
@@ -31,18 +32,21 @@ pub struct Status {
     pub file_truncated: bool,
     /// How much of it the engine convolves, after Start and Length.
     pub used_seconds: f32,
+    /// How long the file itself takes to fade by 60 dB, for Decay.
+    pub reverb_seconds: f32,
     /// The peaks of what was read, [`PEAKS_PER_SECOND`] of them per second.
     pub peaks: Vec<f32>,
     /// The shaped response's magnitude in dB at [`ir::response_frequency`]'s points.
     pub response: Vec<f32>,
 }
 
-/// The file as read and resampled to the current rate, so Start, Length and Normalize can be
-/// changed without reading it again.
+/// The file as read and resampled to the current rate, so Decay, Start, Length and Normalize can
+/// be changed without reading it again.
 struct Cached {
     path: PathBuf,
     sample_rate: f32,
     ir: Ir,
+    reverb_seconds: f32,
     file_channels: usize,
     file_sample_rate: f32,
     truncated: bool,
@@ -133,7 +137,8 @@ impl Loader {
         let start = self.params.start.value();
         let length = self.params.length.value();
         let normalize = self.params.normalize.value();
-        let shaped = ir::shape(&c.ir, start, length, normalize);
+        let faster = faster_decay(&c.ir, c.reverb_seconds, start, self.params.decay.value());
+        let shaped = ir::shape(faster.as_ref().unwrap_or(&c.ir), start, length, normalize);
         let engine = Engine::new(&shaped, bus_channels, block_for(sample_rate));
 
         let status = Status {
@@ -143,6 +148,7 @@ impl Loader {
             file_sample_rate: c.file_sample_rate,
             file_seconds: c.ir.seconds(),
             file_truncated: c.truncated,
+            reverb_seconds: c.reverb_seconds,
             used_seconds: shaped.first().map_or(0, Vec::len) as f32 / sample_rate,
             peaks: if fresh { ir::peaks(&c.ir.channels, (c.ir.seconds() * PEAKS_PER_SECOND).ceil().max(1.0) as usize) } else { Vec::new() },
             response: ir::response(&shaped, sample_rate, RESPONSE_POINTS),
@@ -171,10 +177,12 @@ fn read(path: &Path, sample_rate: f32) -> Result<Cached, String> {
             ir::resample(&c[..keep], file.sample_rate, sample_rate)
         })
         .collect();
+    let ir = Ir { channels, sample_rate };
     Ok(Cached {
         path: path.to_owned(),
         sample_rate,
-        ir: Ir { channels, sample_rate },
+        reverb_seconds: decay::reverb_seconds(&ir),
+        ir,
         file_channels: file.channels.len(),
         file_sample_rate: file.sample_rate,
         truncated,
