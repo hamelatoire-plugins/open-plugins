@@ -18,6 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/sync.rs`: the note lengths and the tempo fallback (ADR 0004).
 - `src/tape.rs`: wow and flutter, and the saturation (ADR 0006).
 - `src/echo.rs`: the engine: the crossfading taps (ADR 0005), the loop (ADR 0006), the three modes (ADR 0007), ducking, width and mix (ADR 0008), and `echo_taps`, the echoes the editor draws.
+- `crates/pedal-blocks`, at the root: `Bypass`, the bypass and its trail, shared with Open Reverb (ADR 0023).
 - `src/analogue.rs`: the bucket brigade (ADR 0022).
 - `src/host_tests.rs`: block-size, latency and saved-id checks (ADR 0019).
 - `crates/update-notice`, at the root: the opt-in update notice (ADR 0018, and ADR 0017 at the root). `src/accessibility.rs`: contrast checks (ADR 0021).

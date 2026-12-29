@@ -15,6 +15,8 @@ From Open Bass Pedalboard's spillover trails (its ADR 0062), applied to the plug
 
 The bypass and Trails are left alone by factory and user presets.
 
+The bypass is `Bypass` in `crates/pedal-blocks`, shared with Open Reverb (the root's ADR 0005).
+
 ## Consequences
 
 - A bypassed plugin still costs CPU while it rings.

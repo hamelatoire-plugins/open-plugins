@@ -14,13 +14,13 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
   refines a mode's own character in a slim row under it.
 - **8 factory presets** from the header's menu: Small Room, Short Ambience, Drum Room, Gated
   Drums, Vocal Plate, Concert Hall, Cathedral and Dark Ambient Tail. A preset sets everything
-  but the mix and output, goes through the host so it can be undone, and the menu shows
+  but the mix, output, Trails and bypass, goes through the host so it can be undone, and the menu shows
   **Custom** once a knob moves.
 - **User presets** in the same menu: **Save** keeps the current settings as a preset of your own,
   **Delete** removes one, and **Folder** opens where they are kept: `Documents\Hamelatoire\Open Reverb\Presets`
   on Windows, `~/Documents/Hamelatoire/Open Reverb/Presets` on Linux and
   `~/Library/Audio/Presets/Hamelatoire/Open Reverb/Presets` on macOS. Each preset is a plain JSON file
-  you can copy or share. Like a factory preset, it leaves the mix and output alone
+  you can copy or share. Like a factory preset, it leaves those four alone
   ([ADR 0018](docs/adr/0018-user-presets.md)).
 - **29 modes** in six groups, chosen from a menu or stepped through with the arrows:
   - **Rooms:** Room, Large Room, Dense Room, Bright Room, Dark Room (lo-fi, 11 kHz, 14-bit),
@@ -46,6 +46,10 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
 - **Duck** pushes the reverb down while you play and lets it bloom in the gaps. **Width** from
   mono to twice as wide, **Mix** (the dry stays at full level up to 50%, the reverb is at full
   level from 50%; at 0% the dry signal comes through bit for bit) and **Output** gain.
+- **Trails**: when your host bypasses the plugin, the tail rings out at its own decay, then the
+  plugin passes your sound through untouched. Off by default, so the tail stops with the bypass.
+  Needs a host that uses the plugin's own bypass
+  ([ADR 0020](docs/adr/0020-bypass-with-trails.md)).
 - A **decay display**: the early reflections, the late reverb's build and fall, the highs'
   faster fall, the gate in the gated mode, and the reverb's level now, plus **input, output and
   ducking meters**.
@@ -203,7 +207,8 @@ the lo-fi modes round to their bit depth, that random and smooth wander differ, 
 ducking, each mode's level, that size changes glide without clicks, the Hadamard matrix, the
 LFO, the damping filter, the modes' voicings, the note lengths, the interpolation, allpasses and
 filters, that every factory preset names real parameters in range and runs cleanly, that the
-preset menu recognises an applied preset until a knob moves, that a session saved
+preset menu recognises an applied preset until a knob moves, that a bypassed tail rings out in every
+mode, then passes the input through bit for bit, and never comes back late, that a session saved
 when the window had two views still opens, and that processing never allocates.
 
 ## Releases

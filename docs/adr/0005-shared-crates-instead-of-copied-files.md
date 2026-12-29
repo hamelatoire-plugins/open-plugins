@@ -16,7 +16,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` (built) | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard, Open Lo-fi (the quantizer) |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
-| `pedal-blocks` (built) | `dsp.rs`, the octaver's note tracker, the tremolo's photocell, the phaser's JFET stage and the chorus's bucket brigade | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator, Open Low-End Tools, Open Tremolo (the photocell), Open Phaser (the JFET stage), Open Vibrato (the bucket brigade), Open Drum Synth |
+| `pedal-blocks` (built) | `dsp.rs`, the octaver's note tracker, the tremolo's photocell, the phaser's JFET stage, the chorus's bucket brigade and Open Delay's bypass with a tail | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator, Open Low-End Tools, Open Tremolo (the photocell), Open Phaser (the JFET stage), Open Vibrato (the bucket brigade), Open Drum Synth, Open Delay and Open Reverb (the bypass) |
 | `di-preamp` (built) | the DI preamp of `effects.rs` | Open Bass Pedalboard, Open Bass DI Preamp |
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter, Open Low-End Tools (the two-way split), Open NAM Player and Open Saturator (`CleanLows`) |
@@ -38,6 +38,7 @@ More copies differ only a little. Those are merged one at a time, with a listeni
 - `sample-voice`: it renders what Open Pad Sampler rendered before, bit for bit, over 648 combinations of sample rate, pitch, filter, trim and direction, with chokes, steals and releases.
 - `di-preamp`: the pedalboard renders what it rendered before, bit for bit, over 408 renders: 64 settings of the pedal, each switched while a note plays, and four boards with the other drives, at three sample rates, in mono and stereo.
 - the photocell, the JFET stage and the bucket brigade in `pedal-blocks`: the pedalboard renders what it rendered before, bit for bit, over 28 renders of its tremolo, phaser and chorus at two sample rates. Open Vibrato uses the brigade's smoother `process_smooth`. Open Chorus keeps its own brigade, which `process_smooth` could replace with a small change of sound.
+- the bypass in `pedal-blocks`: Open Delay renders what it rendered before, bit for bit, over 54 renders of its three modes with the bypass and its trails, at three sample rates.
 - `crusher`: `crusher.rs` and `filter.rs` differed by Open Bitcrusher's steep filter, a setting that's off by default. With it off, the crate gives the pedalboard's old output bit for bit.
 
 ## Rules for a shared crate
