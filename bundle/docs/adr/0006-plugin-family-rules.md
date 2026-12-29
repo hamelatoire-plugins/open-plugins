@@ -4,6 +4,8 @@ status: accepted
 
 # The rules every plugin in the family follows
 
+**In open-plugins,** where every plugin now lives, these rules are replaced by the root `AGENTS.md`, `docs/coding-standards.md` and `docs/new-plugin.md` (open-plugins ADR 0011). What follows is how it was when each plugin had its own repository.
+
 The plugins share one stack and one repository layout, so CI, releases, installers, the website and this bundle work the same way for all of them. A new plugin starts as a copy of the newest sibling minus `src/` and `docs/`, and keeps these rules:
 
 - **Stack:** Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug), pinned to the same git commit as the siblings, and nice-plug-egui with `egui` 0.37 as a direct dependency. The editor is a `NiceEguiApp` with `EguiEditorState` on the plugin. VST3 and CLAP for Windows, macOS (universal) and Linux, plus a standalone, built with `cargo xtask bundle`.

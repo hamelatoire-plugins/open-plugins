@@ -1,6 +1,6 @@
 # Open Plugins Bundle
 
-One Windows installer, one macOS installer and Linux packages (.deb, .rpm and Arch) for every plugin in the hamelatoire-plugins family, built from each plugin's own GitHub release. It is also where the family's shared rules live: read `docs/adr/0006` to `0009` before creating or changing a plugin repository. `README.md` covers what the installer does and how to build it. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. An ADR marked `proposed` isn't built on `main`.
+One Windows installer, one macOS installer and Linux packages (.deb, .rpm and Arch) for every plugin in the hamelatoire-plugins family, built from each plugin's own GitHub release. `README.md` covers what the installer does and how to build it. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. An ADR marked `proposed` isn't built on `main`.
 
 ## Commands
 
@@ -41,16 +41,6 @@ Without `-Releases file.json` (`--releases` on macOS and Linux), a build looks u
 - **The Linux payload is the plugins' bundles only:** `installer/linux/build.sh` stages the same names the zips hold, and refuses two plugins with one bundle name. The `.deb`, `.rpm` and Arch packages all install to `/usr/lib/vst3` and `/usr/lib/clap`, so they overlap the single-plugin Linux packages (ADR 0010).
 - **Keep `build.sh` working with bash 3.2**, the one macOS ships: no associative arrays or `mapfile`.
 - **Keep `manifest.json` on every release** (ADR 0004); the daily run compares against it.
-
-## Rules for the plugin family
-
-When creating a plugin, or changing one in a way that affects the others:
-
-1. Follow ADR 0006 (stack, layout, ADR set, GitHub settings, website card). Start from the newest sibling.
-2. Pick fresh identities and add a row to the table in ADR 0008 in the same change: CLAP ID, VST3 class ID, AU subtype under `Hmlt`, and a new installer `AppId`. Never reuse or change an existing one.
-3. Keep the release asset names and zip layouts from ADR 0007 (Windows) and ADR 0009 (macOS).
-4. Add the plugin to `plugins.json` here through a pull request. It joins the bundle with its first release; the daily run picks it up.
-5. A rule changed in one plugin repository should be changed in all of them and here, or recorded as an exception in that plugin's ADRs.
 
 ## Pull requests
 
