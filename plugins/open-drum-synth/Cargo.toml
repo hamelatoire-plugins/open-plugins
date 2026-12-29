@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["hamelatoire"]
 license = "GPL-3.0-or-later"
-description = "A drum synth: synthesised kick, snare, hat and tom voices played from MIDI (VST3 and CLAP)"
+description = "A drum synth: synthesised kick, snare, clap, hats and tom played from MIDI (VST3 and CLAP)"
 
 [lib]
 # `lib` is needed for the standalone binary and for the tests.
@@ -16,6 +16,8 @@ path = "src/main.rs"
 
 [dependencies]
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+# The filters.
+pedal-blocks = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }
