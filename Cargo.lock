@@ -3508,6 +3508,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
