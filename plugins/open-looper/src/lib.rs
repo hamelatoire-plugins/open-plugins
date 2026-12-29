@@ -1,19 +1,100 @@
-//! Open Looper: a tempo-synced looper. This is the skeleton (ADR 0001): a stereo passthrough
-//! with one output gain, so the plugin builds, bundles and loads. The loop engine comes next.
+//! Open Looper: records whole bars of the input, plays them round and overdubs, in time with the
+//! host (ADR 0001). The engine is `looper.rs`; this is the parameters and the plugin.
 
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
+pub mod looper;
+
+use looper::{Controls, Gains, Looper, Song};
+
+/// The most bars a new loop records.
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LengthParam {
+    #[id = "1"]
+    #[name = "1 bar"]
+    One,
+    #[id = "2"]
+    #[name = "2 bars"]
+    Two,
+    #[id = "4"]
+    #[name = "4 bars"]
+    Four,
+    #[id = "8"]
+    #[name = "8 bars"]
+    Eight,
+}
+
+impl LengthParam {
+    pub fn bars(self) -> u32 {
+        match self {
+            Self::One => 1,
+            Self::Two => 2,
+            Self::Four => 4,
+            Self::Eight => 8,
+        }
+    }
+}
+
 #[derive(Params)]
 pub struct LooperParams {
+    /// Records the loop, then overdubs it for as long as it stays on.
+    #[id = "record"]
+    pub record: BoolParam,
+
+    /// Off stops the loop and keeps it.
+    #[id = "play"]
+    pub play: BoolParam,
+
+    /// Throws the loop away each time it's turned on.
+    #[id = "clear"]
+    pub clear: BoolParam,
+
+    #[id = "length"]
+    pub length: EnumParam<LengthParam>,
+
+    /// The tempo when the host gives none.
+    #[id = "bpm"]
+    pub bpm: FloatParam,
+
+    /// What an overdub keeps of the loop on each pass.
+    #[id = "feedback"]
+    pub feedback: FloatParam,
+
+    /// The loop against the input. Both are at full level at 50%.
+    #[id = "mix"]
+    pub mix: FloatParam,
+
     #[id = "gain"]
     pub gain: FloatParam,
+}
+
+/// Long enough not to click, in milliseconds.
+const SMOOTHING_MS: f32 = 20.0;
+
+fn percent(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max: 1.0 })
+        .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
+        .with_unit("%")
+        .with_value_to_string(formatters::v2s_f32_percentage(0))
+        .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
 impl Default for LooperParams {
     fn default() -> Self {
         Self {
+            record: BoolParam::new("Record", false),
+            play: BoolParam::new("Play", true),
+            clear: BoolParam::new("Clear", false),
+            length: EnumParam::new("Length", LengthParam::Four),
+            bpm: FloatParam::new("Tempo without a host", 120.0, FloatRange::Linear { min: 40.0, max: 240.0 })
+                .with_unit(" BPM")
+                .with_step_size(0.1)
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            feedback: percent("Feedback", 1.0),
+            mix: percent("Mix", 0.5),
             gain: FloatParam::new("Gain", 0.0, FloatRange::Linear { min: -24.0, max: 6.0 })
+                .with_smoother(SmoothingStyle::Linear(SMOOTHING_MS))
                 .with_unit(" dB")
                 .with_step_size(0.1)
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
@@ -21,13 +102,34 @@ impl Default for LooperParams {
     }
 }
 
+impl LooperParams {
+    /// The switches, on the host's tempo and time signature if it gives them, else at the Tempo
+    /// parameter in 4/4.
+    pub fn controls(&self, tempo: Option<f64>, time_signature: Option<(i32, i32)>) -> Controls {
+        let (beats, unit) = time_signature.filter(|(beats, unit)| *beats > 0 && *unit > 0).unwrap_or((4, 4));
+        Controls {
+            record: self.record.value(),
+            play: self.play.value(),
+            clear: self.clear.value(),
+            bars: self.length.value().bars(),
+            tempo_bpm: usable_tempo(tempo).unwrap_or(self.bpm.value() as f64),
+            beats_per_bar: beats as f64 * 4.0 / unit as f64,
+        }
+    }
+}
+
+fn usable_tempo(tempo: Option<f64>) -> Option<f64> {
+    tempo.filter(|t| t.is_finite() && *t > 0.0)
+}
+
 pub struct OpenLooper {
     params: Arc<LooperParams>,
+    engine: Option<Looper>,
 }
 
 impl Default for OpenLooper {
     fn default() -> Self {
-        Self { params: Arc::new(LooperParams::default()) }
+        Self { params: Arc::new(LooperParams::default()), engine: None }
     }
 }
 
@@ -46,7 +148,7 @@ impl Plugin for OpenLooper {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor window yet (the skeleton); the host shows its generic view.
+    // No editor window yet; the host shows its generic view.
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -55,12 +157,51 @@ impl Plugin for OpenLooper {
         self.params.clone()
     }
 
-    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+    fn activate(
+        &mut self,
+        _audio_io_layout: &AudioIOLayout,
+        buffer_config: &BufferConfig,
+        _context: &mut impl ActivateContext<Self>,
+    ) -> bool {
+        let controls = self.params.controls(None, None);
+        match self.engine.as_mut().filter(|e| e.sample_rate() == buffer_config.sample_rate) {
+            // The loop isn't saved anywhere else, so a host that only changes its block size mustn't lose it.
+            Some(engine) => engine.resume(controls),
+            None => self.engine = Some(Looper::new(buffer_config.sample_rate, controls)),
+        }
+        true
+    }
+
+    // There is no `reset`: hosts call it when playback starts or the plugin is bypassed, and that
+    // mustn't lose the loop either. Clear is what throws it away.
+
+    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+        let Some(engine) = self.engine.as_mut() else {
+            return ProcessStatus::Normal;
+        };
+        let transport = context.transport();
+        let tempo = usable_tempo(transport.tempo);
+        let time_signature = transport.time_sig_numerator.zip(transport.time_sig_denominator);
+        let song =
+            tempo.zip(transport.pos_beats()).filter(|(_, beats)| transport.playing && beats.is_finite()).map(|(tempo, beats)| Song {
+                beats,
+                beats_per_sample: tempo / 60.0 / engine.sample_rate() as f64,
+                bar_start: transport.bar_start_pos_beats().filter(|b| b.is_finite()).unwrap_or(0.0),
+            });
+        engine.begin_block(self.params.controls(tempo, time_signature), song);
+
         for mut samples in buffer.iter_samples() {
-            let gain = util::db_to_gain_fast(self.params.gain.smoothed.next());
-            for sample in samples.iter_mut() {
+            let mut frame = [0.0f32; 2];
+            for (value, sample) in frame.iter_mut().zip(samples.iter_mut()) {
                 // Non-finite input is silence.
-                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
+                *value = if sample.is_finite() { *sample } else { 0.0 };
+            }
+            let mix = self.params.mix.smoothed.next();
+            let gains =
+                Gains { dry: (2.0 - 2.0 * mix).min(1.0), wet: (2.0 * mix).min(1.0), feedback: self.params.feedback.smoothed.next() };
+            let gain = util::db_to_gain_fast(self.params.gain.smoothed.next());
+            for (sample, value) in samples.iter_mut().zip(engine.process_frame(frame, &gains)) {
+                *sample = value * gain;
             }
         }
         ProcessStatus::Normal
@@ -86,3 +227,6 @@ nice_export_vst3!(OpenLooper);
 
 #[cfg(test)]
 conformance::conforms!(OpenLooper);
+
+#[cfg(test)]
+mod tests;

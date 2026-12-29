@@ -1,24 +1,30 @@
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
 pub mod correlation;
+mod editor;
+pub mod meter;
+pub mod true_peak;
 
-use correlation::Correlation;
+use meter::{Meter, Shared};
 
+/// None: the meter only listens, and there's nothing to set. The first one will be permanent.
 #[derive(Params)]
 pub struct CorrelationParams {}
 
-/// The audio thread writes the reading here; the editor will read it. Skeleton only: no editor yet.
 pub struct CorrelationMeter {
     params: Arc<CorrelationParams>,
-    correlation: Option<Correlation>,
-    pub reading: AtomicF32,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
+    /// Created in `activate()`, once the sample rate is known.
+    meter: Option<Meter>,
 }
 
 impl Default for CorrelationMeter {
     fn default() -> Self {
-        Self { params: Arc::new(CorrelationParams {}), correlation: None, reading: AtomicF32::new(0.0) }
+        Self { params: Arc::new(CorrelationParams {}), editor_state: editor::default_state(), shared: Arc::default(), meter: None }
     }
 }
 
@@ -35,13 +41,16 @@ impl Plugin for CorrelationMeter {
         ..AudioIOLayout::const_default()
     }];
 
-    // No editor yet (PR 3); nice-plug's `()` editor means none.
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.shared.clone())
     }
 
     fn activate(
@@ -50,18 +59,19 @@ impl Plugin for CorrelationMeter {
         buffer_config: &BufferConfig,
         _context: &mut impl ActivateContext<Self>,
     ) -> bool {
-        self.correlation = Some(Correlation::new(buffer_config.sample_rate as f64));
+        self.meter = Some(Meter::new(buffer_config.sample_rate as f64));
         true
     }
 
     fn reset(&mut self) {
-        if let Some(c) = self.correlation.as_mut() {
-            c.reset();
+        if let Some(meter) = self.meter.as_mut() {
+            meter.reset();
+            meter.publish(&self.shared);
         }
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let Some(c) = self.correlation.as_mut() else {
+        let Some(meter) = self.meter.as_mut() else {
             return ProcessStatus::Normal;
         };
         // Non-finite input is silence.
@@ -75,9 +85,9 @@ impl Plugin for CorrelationMeter {
             let mut it = samples.iter_mut();
             let l = it.next().map(|s| *s).unwrap_or(0.0);
             let r = it.next().map(|s| *s).unwrap_or(l);
-            c.push(l, r);
+            meter.push(l, r);
         }
-        self.reading.store(c.value(), std::sync::atomic::Ordering::Relaxed);
+        meter.publish(&self.shared);
         ProcessStatus::Normal
     }
 }
