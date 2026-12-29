@@ -171,6 +171,7 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
 - [ ] An effects rack: one plugin where you build a chain from the family's own effects, in any order, and save it as a preset.
   - The chain can split into parallel paths (stereo, left and right, or mid and side) or into up to four bands, each with effects of its own. A pad blends between up to four chains.
   - A few macro knobs each move several settings at once. LFOs, an envelope follower and drawn curves can move any setting.
+  - Later, racks on several tracks can be linked: one leads, and the others take its chain and settings, so a stack of voices is changed in one place while each track keeps its own processing. Check first that linked racks can reach each other in hosts that run each plugin in a process of its own, and that a project opens the same whichever track loads first.
   - It doesn't host other makers' plugins.
   - It overlaps with the multi-effect that moves to drawn curves, above. Decide first whether they are one plugin, with the curves as this one's modulators, before either is started.
   - Start with an ADR: which effects come first, how a chain that changes is saved and automated when a plugin's parameters are fixed, and how latency adds up. Each effect's sound has to be in a shared crate before the rack can use it (ADR 0005). open-bass-pedalboard is the closest thing here.
