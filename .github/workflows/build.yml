@@ -49,11 +49,12 @@ defaults:
 # older one, and the release its label asked for is lost (ADR 0008). GitHub refuses `queue: max` with
 # `cancel-in-progress: true`, and doesn't say whether an expression counts, so nothing here has both.
 # A pull request's runs each get a group of their own here, and its jobs have one per job instead,
-# where a newer run's job cancels the older run's. On other runs those groups are unique. A manual run
-# that names plugins and a scheduled run release nothing, so they don't wait in main's queue, and a
-# release doesn't wait for them.
+# where a newer run's job cancels the older run's. On other runs those groups are unique. A
+# scheduled run and a manual one release nothing, so they don't wait in main's queue, and a release
+# doesn't wait for them. The exception is a manual run on a release tag that names no plugins: it
+# releases, so it waits with the tag's own runs.
 concurrency:
-  group: build-${{ (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.plugins) && github.run_id || github.ref }}
+  group: build-${{ (github.event_name == 'push' || (github.ref_type == 'tag' && !inputs.plugins)) && github.ref || github.run_id }}
   queue: max
 
 jobs:
