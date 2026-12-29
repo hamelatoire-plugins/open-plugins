@@ -115,6 +115,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 - [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, long drum-machine basses and a full mix.
   - The harmonics have a tone of their own: rich, for speakers with no bass, or tight, for ones that have some. A low cut and an expander on them keep the attack of each note clear.
   - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
+  - It should work on a full mix without eating the headroom: a limiter on the low band before the harmonics are made, and a low cut at the very end that takes back the weight while the bass still sounds as loud. Decide whether the limiter looks ahead, which is cleaner but adds latency.
+  - Try a control that scatters the phases of the harmonics, so they don't boost or cancel the low end they're added to, and a polarity switch for them.
   - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
   - Best before its first release, while its parameters can still change.
 - [ ] Rooms to choose from in Open Convolution Reverb, and room for the big ones. Today you have to find an impulse response yourself, and anything over two seconds is cut.
@@ -122,6 +124,15 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - A few built-in rooms, halls and plates. Each needs a licence that allows shipping it in a GPL plugin, or is made by us. Watch the size of the download.
   - A Damping control that shortens the highs sooner than the lows, and a Size that stretches the room. Its ADR 0012 left Size for later.
   - Best before its first release, since **Length** stops at two seconds and a parameter's range can't change after it (ADR 0010).
+- [ ] A voice's size and a fixed note in Open Pitch Shifter, for its Follow note mode. Today the formants go up with the pitch and stay put when it goes down, with no control over either.
+  - A Formant control makes a voice or an instrument sound larger or smaller at the same pitch, and another sets how far the formants follow the shift. `crates/psola` already moves the two apart. Its ADR 0015 says what keeping them in place costs in level on the way up, so solve that first.
+  - A fixed-note choice flattens whatever comes in to one note, so MIDI or automation can play a spoken or sung line as a new melody. Today the shift is always relative to the note that came in.
+  - A pad in the window moves pitch and formant together with one drag.
+  - The grains can't do any of this, so the window has to show that these need Follow note. The defaults keep today's sound (ADR 0010).
+- [ ] A smoother spread in Open Stereo Expander, and a picture of what it does. Today it widens with a delay, which can sound hollow, and shows only a width number before and after.
+  - A second way to make the added side: scatter the phase of the mid instead of delaying it. It still cancels in mono, so the fold-down stays exactly the input's. Compare both by ear on a voice, a synth and a mix.
+  - The window shows the stereo picture, a correlation meter and the left-right balance, before and after. open-stereo-scope and open-correlation-meter have all three, so share the parts rather than copy them.
+  - The delay stays the default and sounds the same (ADR 0010).
 
 ## New plugins
 
@@ -130,6 +141,8 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
   - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
   - Any setting can follow a curve of its own, drawn in the window over the sound it's shaping. The curve follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An LFO or an envelope follower can move a setting too, and a few macro knobs each move several at once.
+  - The time effect is a curve too: it draws where in the last two bars the sound is played from. Jumping back to the same place repeats, a falling line plays backwards and a gentler slope slows down, so stutters, scratches and tape stops are all shapes of one curve. A short fade at each jump keeps it from clicking.
+  - Curves are kept in numbered slots, for time and for volume. A MIDI note or automation switches slots while it plays, at once or on the next beat or bar, for as long as the note is held or until the next one. So a whole performance can be played from a keyboard.
   - The chain can split into parallel paths (stereo, left and right, or mid and side) or into up to four bands, each with effects and curves of its own. A pad blends between up to four chains.
   - Whole chains are saved as presets.
   - It doesn't host other makers' plugins.
@@ -171,3 +184,10 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - You draw the path in the window. The distance along it sets the pitch, the level, the pan and how dull the sound gets, so they always agree. The pitch change can be turned off, to keep a rhythmic part in tune.
   - A pass starts by hand, on a hit or in time with the song, once or in a loop.
   - open-rotary-speaker already bends the pitch of a turning source. Look there first, and at `crates/reverb-blocks` for the reflections around the path.
+- [ ] A player for sampled-instrument banks: it opens an `.sf2` file, the format many free pianos, strings and drum kits come in, and plays it from MIDI. open-pad-sampler puts one sample on each pad and can't spread an instrument across the keyboard.
+  - You pick a bank and an instrument from a list in the window. Its key and velocity layers, loops, tuning, filters and envelopes play as the file sets them.
+  - A few knobs change the whole instrument: attack, decay, sustain, release, brightness and level. It answers velocity, pitch bend, the mod wheel and the sustain pedal.
+  - The file's own reverb and chorus amounts go to two extra outputs, for the effects of your choice. The plugin has no reverb or chorus of its own.
+  - No bank ships with it unless its licence allows that in a GPL plugin.
+  - Look first at `crates/sample-voice`, `crates/samples` and `crates/file-picker`, and at open-pad-sampler's extra outputs.
+  - Start with an ADR: whether the bank is saved in the project or only its path, since some are hundreds of megabytes, whether to read the format ourselves or with a GPL-compatible crate, and how much of its modulation the first version follows.
