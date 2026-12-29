@@ -448,6 +448,7 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -472,5 +473,28 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: the Eighth Pulse preset at work, its trail of notches
+    /// drawn from every frame.
+    #[test]
+    fn the_window_shows_the_notches_sweep() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenPhaser>::new(crate::OpenPhaser::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        PRESETS.iter().find(|p| p.name == "Eighth Pulse").unwrap().apply(&*params, &window.gui(), &KEPT);
+        assert!(host.activate());
+        let song = |t| [0.6, 0.65].map(|level| level * (sound::drums(t) + sound::bass(t)));
+        let mut editor = PhaserEditor::new(params, shared);
+        editor.gui = Some(window.gui());
+        for _ in 0..(HISTORY + 8) {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("phaser-playing");
     }
 }

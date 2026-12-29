@@ -129,7 +129,8 @@ impl Plugin for Tuner {
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
         let mute = self.params.mute.value();
         // Measuring only matters while someone can see the result.
-        let mut measure = self.measure.as_mut().filter(|_| self.editor_state.is_open());
+        // The window's tests draw it without opening one.
+        let mut measure = self.measure.as_mut().filter(|_| cfg!(test) || self.editor_state.is_open());
 
         for mut samples in buffer.iter_samples() {
             // Non-finite input is silence, for the readings too.

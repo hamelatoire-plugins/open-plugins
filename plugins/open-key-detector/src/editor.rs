@@ -515,6 +515,7 @@ fn sector_outline(painter: &egui::Painter, center: Pos2, r0: f32, r1: f32, angle
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -531,5 +532,36 @@ mod tests {
             let names = window.tab_through(|ui| editor.draw(ui));
             assert!(names.iter().any(|name| name.starts_with("WINDOW: ")), "the knob isn\'t among {names:?}");
         }
+    }
+
+    /// The README's and the website's picture: a minute and a half of chords in A minor.
+    #[test]
+    fn the_window_shows_a_key() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::KeyDetector>::new(crate::KeyDetector::AUDIO_IO_LAYOUTS[0], 22_050.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        assert!(host.activate());
+        // A minor, F, D minor and E minor, two seconds each, from the bass up.
+        const CHORDS: [[i32; 4]; 4] = [[45, 57, 60, 64], [41, 57, 60, 65], [50, 57, 62, 65], [40, 55, 59, 64]];
+        let song = |t: f64| {
+            let chord = CHORDS[(t / 2.0) as usize % CHORDS.len()];
+            let hz = |midi: i32| 440.0 * 2f64.powf((midi - 69) as f64 / 12.0);
+            [0.3 * chord.map(|midi| sound::note(hz(midi), t, t % 2.0, 0.8)).iter().sum::<f32>(); 2]
+        };
+        let mut editor = DetectorEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        // The editor calls a key settled once it has stayed the best for a while.
+        host.perform(8.0, song);
+        window.frame(vec![], |ui| editor.draw(ui));
+        host.perform(81.0, song);
+        for _ in 0..60 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("key-detector-playing");
     }
 }

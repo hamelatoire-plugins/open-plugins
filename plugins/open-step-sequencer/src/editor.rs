@@ -624,6 +624,8 @@ fn value_row(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pattern::pitch_to_raw;
+    use conformance::Host;
     use look::headless::Headless;
 
     #[test]
@@ -642,5 +644,34 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a 16-step pattern playing, with the pitch lane open.
+    #[test]
+    fn the_window_shows_a_pattern() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::StepSequencer>::new(crate::StepSequencer::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        const REST: i32 = i32::MIN;
+        let line = [0, REST, 7, 0, 3, REST, 10, 12, 0, REST, 7, 0, 5, REST, 0, -2];
+        for (step, pitch) in line.into_iter().enumerate() {
+            params.bank.set(0, Lane::On, step, u8::from(pitch != REST));
+            params.bank.set(0, Lane::Pitch, step, pitch_to_raw(if pitch == REST { 0 } else { pitch }));
+        }
+        params.bank.set(0, Lane::Tie, 6, 1);
+        assert!(host.activate());
+        // At 120 BPM a step is an eighth of a second, so this is on step 10.
+        host.perform(1.15, |_| [0.0; 2]);
+        let mut editor = StepSequencerEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..2 {
+            host.perform(1.0 / 60.0, |_| [0.0; 2]);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("step-sequencer-playing");
     }
 }

@@ -389,6 +389,7 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Vibrat
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -430,5 +431,35 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: the Wide Shimmer preset at work, its waves drawn from
+    /// every frame.
+    #[test]
+    fn the_window_shows_the_pitch_move() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenVibrato>::new(crate::OpenVibrato::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        PRESETS.iter().find(|p| p.name == "Wide Shimmer").unwrap().apply(&*params, &window.gui(), &KEPT);
+        assert!(host.activate());
+        let song = |t| [0.5, 0.45].map(|level| level * (sound::drums(t) + sound::bass(t)));
+        let mut editor = VibratoEditor {
+            presets: PresetMenu::new(OpenVibrato::NAME, OpenVibrato::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: Some(window.gui()),
+            updates: Updates::new(PRODUCT),
+            meters: Meters::default(),
+            history: VecDeque::new(),
+        };
+        for _ in 0..(HISTORY + 20) {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("vibrato-playing");
     }
 }
