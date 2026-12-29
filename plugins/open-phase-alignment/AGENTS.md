@@ -1,6 +1,6 @@
 # Open Phase Alignment
 
-A phase and polarity alignment plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui: it lines up two signals in time and polarity, for two mics on one source or a DI and an amp. `docs/design.md` records the decisions and what's still open. `docs/adr/` will hold the ADRs once the design is settled; read the ADR before changing what it covers. An ADR marked `proposed` isn't built on `main`.
+A phase and polarity alignment plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui: it lines up two signals in time and polarity, for two mics on one source or a DI and an amp. `docs/design.md` records the decisions and what's still open. `docs/adr/` holds the ADRs; read the ADR before changing what it covers. An ADR marked `proposed` isn't built on `main`.
 
 ## Commands
 
@@ -14,13 +14,14 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/alignment.rs`: the delay line and the lag and polarity estimate. Pure maths, tested.
-- `src/lib.rs`: the parameters, the stereo layout, the constant latency and the `process` loop.
+- `src/alignment.rs`: the delay line, and `Search`, which finds the lag and polarity a little with every sample (ADR 0001). Pure maths, tested.
+- `src/lib.rs`: the parameters, what Auto found, the constant latency, the fade between settings and the `process` loop. Its tests are in `src/tests.rs`.
 - `src/main.rs`: the standalone entry point.
 
 ## Rules the code depends on
 
+- **The search does a fixed share of its work per sample** (ADR 0001), so it never depends on the block size (`the_block_size_never_changes_the_search_or_the_sound`).
 - **Real-time safe `process`:** allocate nothing in `process` and never lock on the audio thread. Size the delay lines in `initialize`.
 - **Latency is constant:** it's reported once, in `initialize`, and no parameter may change it. A control that changed the latency would need a restart in CLAP hosts (`docs/design.md`, decision 1).
 - **No NaNs or denormals out:** non-finite input is treated as silence.
-- **Saved identities are permanent:** the parameter `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID` and, once added, the AU codes and installer identifiers.
+- **Saved identities are permanent:** the parameter `#[id]`s, the persisted field `found`, `CLAP_ID`, `VST3_CLASS_ID` and, once added, the AU codes and installer identifiers.

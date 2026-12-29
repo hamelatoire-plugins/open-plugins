@@ -1,7 +1,6 @@
 # Design: phase and polarity alignment
 
-Status: proposed. The skeleton on this branch holds the delay and the polarity switch, and the
-lag estimator is tested but not yet wired to the plugin.
+Status: the delay, the polarity switch and the search that finds both are built. The window is not.
 
 ## What it is for
 
@@ -26,7 +25,7 @@ pair covers the common case.
 
 The plugin shifts B later than A by a set delay, in ms, up to `MAX_DELAY_MS` (10 ms for now).
 Both channels are always delayed by the full maximum, and A by less of it by the set delay, so
-the plugin's latency is constant: the maximum, reported once in `initialize`.
+the plugin's latency is constant: the maximum, reported once in `activate`.
 
 **Why:** the pedalboard's rule (AGENTS.md, "Latency") is that a control never changes the
 latency: nice-plug can only tell a CLAP host about a change outside `activate`, and CLAP 1.2
@@ -37,9 +36,8 @@ change.
 
 ### 2. Polarity is a switch, and the analysis suggests it
 
-The polarity switch flips B. Automatic analysis (step 4) suggests a setting from the sign of the
-correlation at the best lag, but the user decides. A switch is the honest first version: it's
-what a mixer's phase button does.
+The polarity switch flips B. The search (step 4) finds a setting from the sign of the correlation
+at the best lag, and the user decides whether to use it, by turning **Auto** on or off.
 
 ### 3. Time alignment first, not per-frequency phase
 
@@ -52,29 +50,20 @@ alignment is solid on real bass. The delay is in samples, so at 48 kHz the step 
 
 ### 4. The analysis
 
-- A brute-force normalised correlation over `±max_lag` samples (`alignment::best_lag`), taken
-  on the magnitude so an inverted match counts. The search window is `±MAX_DELAY_MS`, the range
-  the delay can reach, so the analysis and the delay agree.
-- The analysis runs off the audio thread, on a copy of the recent audio, and the result goes to
-  the editor. It must never block `process`.
-- A bass-specific caution: the correlation is only trustworthy over a window long enough for the
-  lowest notes. A bass low E is about 41 Hz (about 24 ms a cycle), so a window of at least a few
-  hundred ms is needed for a stable lag. Short windows will chase the highs.
-- **Open:** whether to low-pass the analysis (say below 500 Hz) so the estimate follows the
-  low end, which is what matters for cancellation, or use the full band. This needs listening
-  on real mics and a real DI and amp before it's chosen.
+Built as **Auto**, which [ADR 0001](adr/0001-auto-finds-the-delay-and-the-polarity.md) describes: one
+second of sound, correlated at every lag the delay can reach, a little with every sample on the audio
+thread.
 
 ### 5. Real-time safety
 
-The delay lines are sized in `initialize`, which may allocate. `process` allocates nothing and
+The delay lines are sized in `activate`, which may allocate. `process` allocates nothing and
 never locks. Non-finite input is silence (as in the pedalboard).
 
 ## Milestones
 
-1. **Skeleton (this branch):** the crate, the delay and polarity controls, the constant latency
+1. **Skeleton (built):** the crate, the delay and polarity controls, the constant latency
    and the `alignment` maths with tests. It builds and passes audio through.
-2. **Analysis:** an analysis thread that finds the lag and sign, wired to the editor, with
-   tests on synthetic signals (known lag, known inversion, silence).
+2. **Analysis (built):** the search that finds the lag and sign, with tests on synthetic signals.
 3. **Editor:** two channel meters, the correlation, the suggested delay and polarity, and the
    manual controls. Checked at the minimum size in a host.
 4. **Release:** VST3, CLAP, AU and the installers, following the other `open-*` plugins.
@@ -86,4 +75,4 @@ Each milestone is listed in its own pull request.
 - Mono input, and a sidechain second input.
 - Whether to keep the 10 ms maximum or raise it for the DI-and-amp case, where an amp's latency
   can be larger. That's to decide on real DI and amp recordings.
-- Whether the analysis window is fixed or follows the transport.
+- Whether one second, the full band and a correlation of 0.4 suit real mics and a real DI and amp.
