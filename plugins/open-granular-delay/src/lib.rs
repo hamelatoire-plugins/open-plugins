@@ -1,37 +1,84 @@
-//! Open Granular Delay: a granular delay and texture plugin for bass.
-//!
-//! This is the skeleton (see `docs/adr/0002-granular-delay-design.md`): the parameters exist and
-//! the plugin passes audio through bit-exact. The grain engine comes in the next pull requests.
+//! Open Granular Delay: the parameters and the plugin. The engine is in `grains.rs` (ADR 0002).
 
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
-/// The parameters, one per control in the design note that exists so far. None does anything yet.
+pub mod grains;
+
+use grains::{GranularDelay, Settings, MAX_CHANNELS};
+
 #[derive(Params)]
 pub struct GranularParams {
     /// Dry/wet. At 0 the output is the input, bit for bit.
     #[id = "mix"]
     pub mix: FloatParam,
+    /// The length of each grain, in ms.
+    #[id = "grain"]
+    pub grain: FloatParam,
+    /// How many grains start each second.
+    #[id = "density"]
+    pub density: FloatParam,
+    /// The grains' pitch, in semitones.
+    #[id = "pitch"]
+    pub pitch: FloatParam,
+    /// How far back from the delay the grains scatter, and how wide they are panned.
+    #[id = "spread"]
+    pub spread: FloatParam,
+    /// How much of the wet signal goes back into the buffer.
+    #[id = "feedback"]
+    pub feedback: FloatParam,
+    /// The low cut in the feedback, in Hz.
+    #[id = "tone"]
+    pub tone: FloatParam,
+    /// How far behind the input the grains read, in seconds, and never less than one grain.
+    #[id = "delay"]
+    pub delay: FloatParam,
+}
+
+fn percent(name: &'static str, default: f32, max: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: 0.0, max })
+        .with_smoother(SmoothingStyle::Linear(30.0))
+        .with_unit(" %")
+        .with_value_to_string(formatters::v2s_f32_percentage(0))
+        .with_string_to_value(formatters::s2v_f32_percentage())
 }
 
 impl Default for GranularParams {
     fn default() -> Self {
+        // Grain, Density, Pitch, Spread and Delay have no smoother: a grain takes them when it
+        // starts, and the grains' own fades hide the change.
         Self {
-            mix: FloatParam::new("Mix", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
-                .with_unit(" %")
-                .with_value_to_string(formatters::v2s_f32_percentage(0))
-                .with_string_to_value(formatters::s2v_f32_percentage()),
+            mix: percent("Mix", 0.0, 1.0),
+            grain: FloatParam::new("Grain", 150.0, FloatRange::Linear { min: 80.0, max: 400.0 })
+                .with_unit(" ms")
+                .with_value_to_string(formatters::v2s_f32_rounded(0)),
+            density: FloatParam::new("Density", 8.0, FloatRange::Skewed { min: 1.0, max: 40.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_unit(" grains/s")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            pitch: FloatParam::new("Pitch", 0.0, FloatRange::Linear { min: -12.0, max: 12.0 })
+                .with_unit(" st")
+                .with_value_to_string(formatters::v2s_f32_rounded(2)),
+            spread: percent("Spread", 0.2, 1.0),
+            feedback: percent("Feedback", 0.0, 0.9),
+            tone: FloatParam::new("Tone", 80.0, FloatRange::Skewed { min: 40.0, max: 400.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_smoother(SmoothingStyle::Logarithmic(30.0))
+                .with_unit(" Hz")
+                .with_value_to_string(formatters::v2s_f32_rounded(0)),
+            delay: FloatParam::new("Delay", 0.25, FloatRange::Skewed { min: 0.0, max: 2.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_unit(" s")
+                .with_value_to_string(formatters::v2s_f32_rounded(3)),
         }
     }
 }
 
 pub struct OpenGranularDelay {
     params: Arc<GranularParams>,
+    engine: Option<GranularDelay>,
 }
 
 impl Default for OpenGranularDelay {
     fn default() -> Self {
-        Self { params: Arc::new(GranularParams::default()) }
+        Self { params: Arc::new(GranularParams::default()), engine: None }
     }
 }
 
@@ -56,7 +103,7 @@ impl Plugin for OpenGranularDelay {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor yet: the stompbox panel comes in its own pull request.
+    // No editor yet: the stompbox panel comes in its own pull request (ADR 0002).
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -65,15 +112,54 @@ impl Plugin for OpenGranularDelay {
         self.params.clone()
     }
 
+    fn activate(
+        &mut self,
+        _audio_io_layout: &AudioIOLayout,
+        buffer_config: &BufferConfig,
+        context: &mut impl ActivateContext<Self>,
+    ) -> bool {
+        // Only the wet signal is delayed.
+        context.set_latency_samples(0);
+        // Every buffer is allocated here, never in `process`.
+        self.engine = Some(GranularDelay::new(buffer_config.sample_rate));
+        true
+    }
+
+    fn reset(&mut self) {
+        if let Some(engine) = self.engine.as_mut() {
+            engine.reset();
+        }
+    }
+
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        // Pass-through until the grain engine lands. Reports zero latency.
-        // Non-finite input is silence.
-        for sample in buffer.as_slice().iter_mut().flat_map(|channel| channel.iter_mut()) {
-            if !sample.is_finite() {
-                *sample = 0.0;
+        let Some(engine) = self.engine.as_mut() else {
+            return ProcessStatus::Normal;
+        };
+        let params = &*self.params;
+        let mut settings = Settings {
+            grain_ms: params.grain.value(),
+            density_hz: params.density.value(),
+            pitch_st: params.pitch.value(),
+            spread: params.spread.value(),
+            delay_s: params.delay.value(),
+            ..Settings::default()
+        };
+        for mut channels in buffer.iter_samples() {
+            settings.mix = params.mix.smoothed.next();
+            settings.feedback = params.feedback.smoothed.next();
+            settings.low_cut_hz = params.tone.smoothed.next();
+            let count = channels.len().min(MAX_CHANNELS);
+            let mut frame = [0.0; MAX_CHANNELS];
+            for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
+                *x = *sample;
+            }
+            engine.process(&settings, &mut frame[..count]);
+            for (x, sample) in frame.iter().zip(channels) {
+                *sample = *x;
             }
         }
-        ProcessStatus::Normal
+        // The grains go on after the input stops, so never report silence.
+        ProcessStatus::KeepAlive
     }
 }
 
@@ -101,8 +187,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mix_starts_at_zero_so_the_plugin_is_a_bit_exact_bypass() {
+    fn the_parameters_start_where_the_engine_does() {
         let params = GranularParams::default();
-        assert_eq!(params.mix.value(), 0.0);
+        let from_params = Settings {
+            mix: params.mix.value(),
+            grain_ms: params.grain.value(),
+            density_hz: params.density.value(),
+            pitch_st: params.pitch.value(),
+            spread: params.spread.value(),
+            feedback: params.feedback.value(),
+            low_cut_hz: params.tone.value(),
+            delay_s: params.delay.value(),
+        };
+        assert_eq!(from_params, Settings::default());
+    }
+
+    #[test]
+    fn mix_starts_at_zero_so_the_plugin_is_a_bit_exact_bypass() {
+        assert_eq!(GranularParams::default().mix.value(), 0.0);
+    }
+
+    #[test]
+    fn the_saved_ids_never_change() {
+        let ids: Vec<String> = GranularParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(ids, ["mix", "grain", "density", "pitch", "spread", "feedback", "tone", "delay"]);
     }
 }

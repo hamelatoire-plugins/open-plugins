@@ -1120,6 +1120,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -1894,6 +1895,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]
@@ -3848,6 +3850,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]

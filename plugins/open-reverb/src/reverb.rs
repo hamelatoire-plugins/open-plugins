@@ -3,7 +3,8 @@
 //! (ADR 0003), or the plate's own tank (ADR 0010), whose lines wander slowly (ADR 0008) and
 //! can be frozen (ADR 0007). Early
 //! reflections are tapped from the pre-delay line (ADR 0005). The wet signal then goes through
-//! the low and high cuts, ducking and width, and is mixed with the untouched dry (ADR 0009).
+//! the low and high cuts, ducking and width, and is mixed with the untouched dry (ADR 0009). The
+//! bypass can let the tail ring out (ADR 0020).
 
 use crate::line::{flush, Allpass, DelayLine, HighPass, LowPass};
 use crate::plate::Plate;
@@ -11,6 +12,7 @@ use crate::space::{
     early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, DIFFUSER_MS, GATED_TAPS, MAX_DIFFUSER_MS, MAX_EARLY, MAX_EARLY_MS,
     MAX_GATE_MS, MAX_LATE_DELAY_MS, MAX_LINE_MS, MAX_MOD_SCALE,
 };
+use pedal_blocks::{Bypass, Pass};
 
 pub const MAX_CHANNELS: usize = 2;
 /// The network's lines.
@@ -38,6 +40,11 @@ const DUCK_RELEASE_MS: f32 = 250.0;
 const GLIDE_MS: f32 = 80.0;
 /// How long freezing and unfreezing take.
 const FREEZE_MS: f32 = 30.0;
+/// A tail left ringing by the bypass parks once it has been under -80 dB for the pre-delay plus
+/// this: longer than any gap between its reflections (ADR 0020).
+const TAIL_QUIET_MS: f32 = MAX_LATE_DELAY_MS + MAX_EARLY_MS + MAX_LINE_MS + 100.0;
+/// The shortest cap on that tail. A long decay gets longer: see `tail_cap_ms`.
+const TAIL_CAP_MS: f32 = 6_000.0;
 /// No state in the network ever goes past this (about +30 dBFS), whatever happens: the
 /// guarantee that a frozen network stays bounded (ADR 0007).
 pub const LIMIT: f32 = 32.0;
@@ -76,6 +83,10 @@ pub struct BlockSettings {
     pub mod_depth: f32,
     /// Holds the tail forever and lets no new input in.
     pub freeze: bool,
+    /// The host's bypass (ADR 0020): the input stops feeding the reverb and the dry passes.
+    pub bypass: bool,
+    /// Whether the tail rings out when bypassed, or fades with the input.
+    pub trails: bool,
 }
 
 impl Default for BlockSettings {
@@ -90,6 +101,8 @@ impl Default for BlockSettings {
             mod_hz: 0.6,
             mod_depth: 0.3,
             freeze: false,
+            bypass: false,
+            trails: false,
         }
     }
 }
@@ -167,6 +180,12 @@ pub fn damping_pole(g: f32, g_high: f32, sample_rate: f32) -> f32 {
     (b - (b * b - 1.0).max(0.0).sqrt()).clamp(0.0, 0.999)
 }
 
+/// How long a tail may ring after the bypass: past the time it takes to fall from full level to
+/// -80 dB, which is 1.33 times the decay, so only a tail that isn't falling reaches it.
+fn tail_cap_ms(predelay_ms: f32, decay_s: f32) -> f32 {
+    TAIL_CAP_MS.max(predelay_ms + 1_500.0 * decay_s)
+}
+
 /// A cheap sine of `2 pi phase`, for the slow wandering of the lines: phase in 0 to 1.
 #[inline]
 fn lfo_sin(phase: f32) -> f32 {
@@ -195,6 +214,16 @@ fn hadamard(x: &mut [f32; LINES]) {
     }
     for v in x.iter_mut() {
         *v *= 0.25;
+    }
+}
+
+/// Moves `value` towards `target` by `step`, and lands on it.
+#[inline]
+fn ramp(value: f32, target: f32, step: f32) -> f32 {
+    if value < target {
+        (value + step).min(target)
+    } else {
+        (value - step).max(target)
     }
 }
 
@@ -263,8 +292,11 @@ pub struct Reverb {
     gated: [[(f32, f32); GATED_TAPS]; MAX_CHANNELS],
     early: [[(Glide, f32); MAX_EARLY]; MAX_CHANNELS],
     early_count: [usize; MAX_CHANNELS],
-    /// 0 to 1: how frozen the network is.
+    /// 0 to 1: how far the freeze keeps new sound out.
     freeze: f32,
+    /// 0 to 1: how frozen the network is. The same as `freeze`, except that a tail ringing out
+    /// after the bypass is let go, so it falls while new sound still stays out (ADR 0020).
+    hold: f32,
     freeze_step: f32,
     glide: f32,
     low_cut: [HighPass; MAX_CHANNELS],
@@ -272,6 +304,7 @@ pub struct Reverb {
     duck_env: f32,
     duck_attack: f32,
     duck_release: f32,
+    bypass: Bypass,
     /// Set by `new` and `reset`: the next block jumps straight to its lengths.
     settle: bool,
 }
@@ -313,6 +346,7 @@ impl Reverb {
             early: [[(Glide::new(1.0), 0.0); MAX_EARLY]; MAX_CHANNELS],
             early_count: [0; MAX_CHANNELS],
             freeze: 0.0,
+            hold: 0.0,
             freeze_step: 1.0 / (FREEZE_MS * 0.001 * sample_rate),
             glide: coef(GLIDE_MS),
             low_cut: [HighPass::default(); MAX_CHANNELS],
@@ -320,6 +354,7 @@ impl Reverb {
             duck_env: 0.0,
             duck_attack: coef(DUCK_ATTACK_MS),
             duck_release: coef(DUCK_RELEASE_MS),
+            bypass: Bypass::new(sample_rate),
             settle: true,
         };
         reverb.set_block(&BlockSettings::default());
@@ -417,11 +452,19 @@ impl Reverb {
         self.diffuser_gain = voicing.diffuser_gain(s.diffusion).min(ring_cap);
         if settle {
             self.freeze = if s.freeze { 1.0 } else { 0.0 };
+            self.hold = self.freeze;
+        }
+        self.bypass.set(s.bypass, s.trails);
+        self.bypass.set_lengths(predelay + TAIL_QUIET_MS, tail_cap_ms(predelay, decay));
+        if settle {
+            // A fresh start, or a session that opens bypassed, begins where it should be.
+            self.bypass.settle(s.bypass);
         }
         self.settle = false;
     }
 
-    pub fn reset(&mut self) {
+    /// Empties every line and filter.
+    fn clear(&mut self) {
         for line in self.pre.iter_mut().chain(self.lines.iter_mut()).chain(self.cloud.iter_mut()) {
             line.reset();
         }
@@ -440,6 +483,10 @@ impl Reverb {
         }
         self.damp_state = [0.0; LINES];
         self.duck_env = 0.0;
+    }
+
+    pub fn reset(&mut self) {
+        self.clear();
         self.settle = true;
         let block = self.block;
         self.set_block(&block);
@@ -460,8 +507,21 @@ impl Reverb {
             dry[c] = clean(input[c]);
             level = level.max(dry[c].abs());
         }
+        match self.bypass.advance() {
+            Pass::Parked => {
+                output[..channels].copy_from_slice(&dry[..channels]);
+                return Frame { duck_gain: 1.0, wet_level: 0.0 };
+            }
+            // An old tail must not come back, but one that's frozen is still being held.
+            Pass::Restart if !(self.block.freeze && self.hold >= 1.0) => self.clear(),
+            _ => {}
+        }
         // A mono input feeds both sides of the reverb.
         let mut x = if channels == 2 { dry } else { [dry[0]; 2] };
+        let send = self.bypass.send();
+        if send < 1.0 {
+            x = x.map(|v| v * send);
+        }
         let voicing = self.block.space.voicing();
         if voicing.bandwidth_hz < HIGH_CUT_OFF_HZ {
             for (c, v) in x.iter_mut().enumerate() {
@@ -472,13 +532,12 @@ impl Reverb {
 
         // The gated cloud has no tail to hold, so it ignores freeze.
         let target = if self.block.freeze && engine != Engine::Gated { 1.0 } else { 0.0 };
-        if self.freeze < target {
-            self.freeze = (self.freeze + self.freeze_step).min(1.0);
-        } else if self.freeze > target {
-            self.freeze = (self.freeze - self.freeze_step).max(0.0);
-        }
-        let freeze = self.freeze;
-        let open = 1.0 - freeze;
+        let hold_target = if self.bypass.ringing() { 0.0 } else { target };
+        self.freeze = ramp(self.freeze, target, self.freeze_step);
+        self.hold = ramp(self.hold, hold_target, self.freeze_step);
+        let open = 1.0 - self.freeze;
+        let freeze = self.hold;
+        let loose = 1.0 - freeze;
 
         // The pre-delay, and the early reflections tapped from the same line.
         let predelay = self.predelay.next(self.glide);
@@ -524,7 +583,7 @@ impl Reverb {
                 *from = *to;
                 *to = (*state >> 8) as f32 / (1u32 << 23) as f32 - 1.0;
             }
-            if self.line_mod[i] > 0.0 && open > 0.0 {
+            if self.line_mod[i] > 0.0 && loose > 0.0 {
                 let phase = self.phases[i];
                 let mut wander = lfo_sin(phase);
                 if self.mod_random > 0.0 {
@@ -533,13 +592,13 @@ impl Reverb {
                     let random = from + (to - from) * phase * phase * (3.0 - 2.0 * phase);
                     wander += self.mod_random * (random - wander);
                 }
-                delay += self.line_mod[i] * open * wander;
+                delay += self.line_mod[i] * loose * wander;
             }
             // Read before the push, so a length of D samples is D.
             let y = self.lines[i].read(delay - 1.0);
             // Frozen, the gain is 1 and the low-pass opens: the loop loses nothing (ADR 0007).
             let g = self.gains[i] + (1.0 - self.gains[i]) * freeze;
-            let p = self.poles[i] * open;
+            let p = self.poles[i] * loose;
             let damped = g * (1.0 - p) * y + p * self.damp_state[i];
             self.damp_state[i] = flush(damped);
             taps[i] = damped.clamp(-LIMIT, LIMIT);
@@ -619,8 +678,9 @@ impl Reverb {
             // At mix 0 the dry signal goes through bit for bit.
             // A NaN mix counts as 0 too.
             let mixed = if s.mix.is_nan() || s.mix <= 0.0 { dry[c] } else { dry[c] * dry_gain + wet[c] * wet_gain * duck_gain };
-            output[c] = mixed * s.output_gain;
+            output[c] = self.bypass.mix(dry[c], mixed * s.output_gain, wet[c] * wet_gain * duck_gain * s.output_gain);
         }
+        self.bypass.step(wet_level);
         Frame { duck_gain, wet_level }
     }
 }
@@ -900,6 +960,8 @@ mod tests {
                 mod_hz: MAX_MOD_HZ,
                 mod_depth: 1.0,
                 freeze: false,
+                bypass: false,
+                trails: false,
             },
             BlockSettings {
                 space: Space::Ambient,
@@ -911,6 +973,8 @@ mod tests {
                 mod_hz: MIN_MOD_HZ,
                 mod_depth: 0.0,
                 freeze: false,
+                bypass: false,
+                trails: false,
             },
             BlockSettings {
                 space: Space::Plate,
@@ -922,6 +986,8 @@ mod tests {
                 mod_hz: f32::NAN,
                 mod_depth: f32::NAN,
                 freeze: false,
+                bypass: false,
+                trails: false,
             },
             BlockSettings { space: Space::Hall, size: 1.0, decay_s: MAX_DECAY_S, mod_depth: 1.0, freeze: true, ..Default::default() },
         ];
@@ -1072,7 +1138,14 @@ mod tests {
             for i in 0..20_000 {
                 if i % 512 == 0 {
                     let space = Space::all().nth((i / 512) % Space::all().count()).unwrap();
-                    r.set_block(&BlockSettings { space, size: (i as f32 / 20_000.0), freeze: i % 3_000 < 1_000, ..Default::default() });
+                    r.set_block(&BlockSettings {
+                        space,
+                        size: (i as f32 / 20_000.0),
+                        freeze: i % 3_000 < 1_000,
+                        bypass: i % 5_000 > 3_500,
+                        trails: i % 10_000 < 5_000,
+                        ..Default::default()
+                    });
                 }
                 let s = SampleSettings { low_cut_hz: 150.0, high_cut_hz: 5_000.0, duck: 0.5, width: 1.5, mix: 0.5, ..Default::default() };
                 let x = (i as f32 * 0.01).sin();
@@ -1080,5 +1153,145 @@ mod tests {
             }
         });
         r.reset();
+    }
+
+    /// Half a second of a tone, then quieter noise, with the bypass coming on as the tone stops.
+    fn bypassed(block: BlockSettings, seconds: usize) -> (Reverb, Vec<f32>, Vec<f32>) {
+        let mut input: Vec<f32> = (0..24_000).map(|i| 0.5 * (i as f32 * 0.03).sin()).collect();
+        input.extend(noise(SR as usize * seconds, 11).iter().map(|x| x * 0.01));
+        let s = SampleSettings { mix: 0.5, ..Default::default() };
+        let mut r = reverb(SR, block);
+        let mut out = run(&mut r, &s, &input[..24_000]).0;
+        r.set_block(&BlockSettings { bypass: true, ..block });
+        out.extend(run(&mut r, &s, &input[24_000..]).0);
+        (r, input, out)
+    }
+
+    /// What the reverb adds to the input, over 100 ms from `at` seconds.
+    fn added(input: &[f32], out: &[f32], at: f32) -> f32 {
+        let from = (at * SR) as usize;
+        rms(&input[from..from + 4_800].iter().zip(&out[from..]).map(|(x, y)| y - x).collect::<Vec<_>>())
+    }
+
+    /// Every mode's tail keeps falling at its own rate after the bypass, then the output is the
+    /// input bit for bit (ADR 0020).
+    #[test]
+    fn a_bypassed_tail_rings_out_then_parks_into_a_bit_exact_bypass() {
+        for space in Space::all().filter(|s| s.engine() != Engine::Gated) {
+            let block = BlockSettings { space, decay_s: 1.5, trails: true, ..Default::default() };
+            let (r, input, out) = bypassed(block, 5);
+            let (early, late) = (added(&input, &out, 0.6), added(&input, &out, 1.1));
+            // The tone's tail alone falls 20 dB in half a second at this decay. The highs and the
+            // onset make that uneven between modes.
+            let fall = 20.0 * (early / late).log10();
+            assert!(early > 1e-3 && (8.0..32.0).contains(&fall), "{space:?}: {early}, falls {fall} dB");
+            assert!(r.bypass.parked(), "{space:?}");
+            let end = out.len() - 4_800;
+            assert!(out[end..].iter().zip(&input[end..]).all(|(y, x)| y.to_bits() == x.to_bits()), "{space:?}");
+        }
+    }
+
+    #[test]
+    fn without_trails_the_tail_stops_with_the_bypass() {
+        let (r, input, out) = bypassed(BlockSettings::default(), 1);
+        assert!(r.bypass.parked());
+        let end = 24_000 + 481;
+        assert!(out[end..].iter().zip(&input[end..]).all(|(y, x)| y.to_bits() == x.to_bits()));
+    }
+
+    #[test]
+    fn coming_back_from_the_bypass_does_not_replay_the_old_tail() {
+        let block = BlockSettings { decay_s: 10.0, ..Default::default() };
+        let (mut r, _, _) = bypassed(block, 1);
+        r.set_block(&block);
+        let (l, _) = run(&mut r, &SampleSettings::default(), &vec![0.0; SR as usize]);
+        assert!(l.iter().all(|&y| y == 0.0));
+    }
+
+    /// A 2 s pre-delay leaves a gap before the tail starts, and a 20 s decay outlasts the
+    /// shortest cap: neither may cut the tail.
+    #[test]
+    fn a_long_pre_delay_or_decay_does_not_cut_the_tail() {
+        let s = SampleSettings { mix: 0.5, ..Default::default() };
+        let mut r = reverb(SR, BlockSettings { predelay_ms: MAX_PREDELAY_MS, trails: true, ..Default::default() });
+        run(&mut r, &s, &noise(4_800, 5));
+        r.set_block(&BlockSettings { predelay_ms: MAX_PREDELAY_MS, trails: true, bypass: true, ..Default::default() });
+        let (l, _) = run(&mut r, &s, &vec![0.0; SR as usize * 3]);
+        assert!(rms(&l[96_000..110_000]) > 1e-3, "{}", rms(&l[96_000..110_000]));
+
+        let (r, input, out) = bypassed(BlockSettings { decay_s: MAX_DECAY_S, trails: true, ..Default::default() }, 9);
+        assert!(!r.bypass.parked());
+        assert!(added(&input, &out, 9.0) > 1e-3);
+    }
+
+    /// Frozen, the tail would never end. The bypass lets it go, and with trails off it's still
+    /// held when the plugin comes back.
+    #[test]
+    fn the_bypass_lets_a_frozen_tail_ring_out_or_holds_it() {
+        let s = SampleSettings::default();
+        for trails in [true, false] {
+            let block = BlockSettings { decay_s: 1.0, trails, ..Default::default() };
+            let mut r = reverb(SR, block);
+            run(&mut r, &s, &noise(24_000, 9));
+            let frozen = BlockSettings { freeze: true, ..block };
+            r.set_block(&frozen);
+            let held = rms(&run(&mut r, &s, &vec![0.0; 24_000]).0[12_000..]);
+            r.set_block(&BlockSettings { bypass: true, ..frozen });
+            run(&mut r, &s, &vec![0.0; SR as usize * 4]);
+            assert!(r.bypass.parked(), "trails {trails}");
+            r.set_block(&frozen);
+            let back = rms(&run(&mut r, &s, &vec![0.0; 24_000]).0[12_000..]);
+            if trails {
+                assert_eq!(back, 0.0);
+            } else {
+                assert!((back / held - 1.0).abs() < 0.1, "held {held}, back {back}");
+            }
+        }
+    }
+
+    #[test]
+    fn switching_the_bypass_does_not_click() {
+        let tone: Vec<f32> = (0..SR as usize * 2).map(|i| 0.5 * (std::f32::consts::TAU * 220.0 * i as f32 / SR).sin()).collect();
+        let s = SampleSettings { mix: 0.5, ..Default::default() };
+        let step = |x: &[f32]| x.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
+        for trails in [true, false] {
+            let block = BlockSettings { trails, ..Default::default() };
+            let mut r = reverb(SR, block);
+            let mut l = run(&mut r, &s, &tone[..48_000]).0;
+            r.set_block(&BlockSettings { bypass: true, ..block });
+            l.extend(run(&mut r, &s, &tone[48_000..60_000]).0);
+            r.set_block(&block);
+            l.extend(run(&mut r, &s, &tone[60_000..]).0);
+            let normal = step(&l[40_000..47_000]);
+            assert!(step(&l[47_000..62_000]) < normal * 1.5, "trails {trails}: {} against {normal}", step(&l[47_000..62_000]));
+        }
+    }
+
+    #[test]
+    fn a_session_that_opens_bypassed_passes_the_input_from_the_first_sample() {
+        let mut r = reverb(SR, BlockSettings { bypass: true, trails: true, ..Default::default() });
+        let input = noise(2_000, 8);
+        let (l, _) = run(&mut r, &SampleSettings { output_gain: 0.5, ..Default::default() }, &input);
+        assert!(l.iter().zip(&input).all(|(y, x)| y.to_bits() == x.to_bits()));
+    }
+
+    /// The host sets the bypass at a block's start, so the block size only decides when it can.
+    #[test]
+    fn the_block_size_does_not_change_a_ringing_tail() {
+        let input = noise(48_000, 4);
+        let s = SampleSettings { mix: 0.5, duck: 0.5, ..Default::default() };
+        let render = |size: usize| {
+            let mut r = Reverb::new(SR);
+            let mut out = Vec::new();
+            for (b, block) in input.chunks(size).enumerate() {
+                r.set_block(&BlockSettings { bypass: b * size >= 19_200, trails: true, decay_s: 0.3, ..Default::default() });
+                out.extend(run(&mut r, &s, block).0);
+            }
+            out
+        };
+        let reference = render(19_200);
+        for size in [1, 64, 480] {
+            assert!(render(size) == reference, "blocks of {size}");
+        }
     }
 }

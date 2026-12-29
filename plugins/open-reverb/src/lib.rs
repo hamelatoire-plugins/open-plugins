@@ -123,6 +123,12 @@ pub struct ReverbParams {
     pub mix: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// Whether the tail rings out when the host bypasses the plugin (ADR 0020).
+    #[id = "trails"]
+    pub trails: BoolParam,
+    /// The host's bypass. The plugin keeps running while bypassed so the tail can ring out.
+    #[id = "bypass"]
+    pub bypass: BoolParam,
 }
 
 pub fn hz_to_string(v: f32) -> String {
@@ -252,6 +258,9 @@ impl Default for ReverbParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            // Off, so a session from before it was there still cuts the tail.
+            trails: BoolParam::new("Trails", false),
+            bypass: BoolParam::new("Bypass", false).make_bypass(),
         }
     }
 }
@@ -282,6 +291,8 @@ impl ReverbParams {
             mod_hz: self.mod_rate.value(),
             mod_depth: self.mod_depth.value(),
             freeze: self.freeze.value(),
+            bypass: self.bypass.value(),
+            trails: self.trails.value(),
         }
     }
 
@@ -464,6 +475,7 @@ mod tests {
         assert_eq!(block.space, Space::Hall);
         assert_eq!(block.decay_s, 2.5);
         assert!(!block.freeze);
+        assert_eq!((block.bypass, block.trails), (false, false));
         assert_eq!(params.output.value(), 0.0);
     }
 
@@ -486,6 +498,22 @@ mod tests {
         loaded.deserialize_fields(&saved);
         assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
         assert!(!loaded.serialize_fields().contains_key("advanced_view"));
+    }
+
+    /// Hosts save parameters by id: every id a released version had is still here (ADR 0010 at
+    /// the root), and a session without the newer ones opens with the bypass as it was.
+    #[test]
+    fn saved_parameter_ids_are_still_there() {
+        let ids: Vec<String> = ReverbParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        let released = "algorithm predelay_sync predelay predelay_note size decay damping diffusion balance mod_rate mod_depth \
+                        low_cut high_cut freeze duck width mix output";
+        let expected: Vec<&str> = released.split_whitespace().chain(["trails", "bypass"]).collect();
+        assert_eq!(ids, expected);
+    }
+
+    #[test]
+    fn the_bypass_is_the_hosts_bypass() {
+        assert!(ReverbParams::default().bypass.flags().contains(ParamFlags::BYPASS));
     }
 
     #[test]
