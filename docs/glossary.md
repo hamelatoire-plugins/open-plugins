@@ -6,7 +6,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 
 - **Family:** every `open-*` plugin from hamelatoire-plugins, plus the bundle and the hub.
 - **Plugin repository:** a plugin's own GitHub repository, `hamelatoire-plugins/open-<name>`. After the plugin moves here, it becomes the plugin's **release home** (ADR 0007).
-- **Release home:** a plugin repository with no code, kept for the plugin's releases and update check. Never deleted, and archived only at roadmap stage 6 (ADR 0013).
+- **Release home:** a plugin repository with no code, kept for the plugin's releases and update check. Never deleted, and archived only at roadmap stage 6, or earlier if the plugin was never released (ADR 0013).
 - **Move:** bringing one plugin into `plugins/<repo>/` with its history, in one pull request that changes no code beyond the workspace wiring (ADR 0006).
 - **Shared crate:** code under `crates/` that two or more plugins depend on, in place of a copied file (ADR 0005).
 - **Copied file:** a file a plugin took unchanged from another, with the rule "a fix goes there too". What shared crates replace.
