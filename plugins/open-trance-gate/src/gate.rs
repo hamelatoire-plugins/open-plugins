@@ -1,25 +1,62 @@
-//! The trance gate's DSP, with no plugin types, so the tests can run it directly.
+//! The trance gate's patterns and its gain.
 //!
-//! The pattern is 16 steps per bar of four beats, so a step is a sixteenth note. Each step is
-//! open or closed; the gain follows the pattern through a one-pole smoother, so a change of
-//! step bends over `edge_ms` rather than jumping. See docs/adr/0001-trance-gate-design.md.
+//! A pattern is a row of steps, each open or closed, that repeats from the start of every bar. The gain
+//! follows it through a one-pole smoother, so a change of step bends over `edge_ms` rather than
+//! jumping. See docs/adr/0001-trance-gate-design.md.
 
-/// Steps in one bar.
-pub const STEPS: usize = 16;
+use nice_plug::prelude::Enum;
 
-/// Beats (quarter notes) in one bar, in 4/4.
-pub const BEATS_PER_BAR: f64 = 4.0;
+/// The built-in patterns.
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pattern {
+    /// Eighth notes, each open for a sixteenth.
+    #[id = "straight"]
+    #[name = "Straight"]
+    Straight,
+    /// Notes of three sixteenths across the beat, brought back into line by two eighths.
+    #[id = "dotted"]
+    #[name = "Dotted"]
+    Dotted,
+    /// Three notes a beat.
+    #[id = "triplet"]
+    #[name = "Triplet"]
+    Triplet,
+    /// Eighth notes with every second one late, on the triplet.
+    #[id = "swing"]
+    #[name = "Swing"]
+    Swing,
+    /// Closed on the beat and open after it.
+    #[id = "offbeat"]
+    #[name = "Offbeat"]
+    Offbeat,
+    /// An eighth, then two sixteenths.
+    #[id = "gallop"]
+    #[name = "Gallop"]
+    Gallop,
+}
 
-/// The straight factory pattern: open on the first and third eighths of each beat's pulse, a
-/// rhythm most trance gates start from.
-pub const STRAIGHT: [bool; STEPS] =
-    [true, false, true, false, true, false, true, false, true, false, true, false, true, false, true, false];
+impl Pattern {
+    /// The steps in one beat, and which steps are open.
+    pub fn steps(self) -> (usize, &'static [bool]) {
+        const X: bool = true;
+        const O: bool = false;
+        match self {
+            Self::Straight => (4, &[X, O]),
+            Self::Dotted => (4, &[X, X, O, X, X, O, X, X, O, X, X, O, X, O, X, O]),
+            Self::Triplet => (6, &[X, O]),
+            Self::Swing => (6, &[X, X, O, O, X, O]),
+            Self::Offbeat => (4, &[O, O, X, X]),
+            Self::Gallop => (8, &[X, X, X, O, X, O, X, O]),
+        }
+    }
 
-/// Which pattern step the song is on, from the song position in beats. Positions before the
-/// bar line count from the bar's start, so a negative position still lands on a step.
-pub fn step_at(pos_beats: f64) -> usize {
-    let sixteenths = (pos_beats * (STEPS as f64 / BEATS_PER_BAR)).floor() as i64;
-    sixteenths.rem_euclid(STEPS as i64) as usize
+    /// Whether the gate is open `bar_beat` beats into the bar.
+    #[inline]
+    pub fn is_open(self, bar_beat: f64) -> bool {
+        let (per_beat, steps) = self.steps();
+        let step = (bar_beat * per_beat as f64) as usize % steps.len();
+        steps[step]
+    }
 }
 
 /// One gate for one channel: the gain the pattern asks for, smoothed.
@@ -67,14 +104,19 @@ fn coefficient(sample_rate: f32, edge_ms: f32) -> f32 {
 mod tests {
     use super::*;
 
+    /// The pattern over a 4/4 bar, one character a step: `x` open, `.` closed.
+    fn drawn(pattern: Pattern, per_beat: usize) -> String {
+        (0..4 * per_beat).map(|i| if pattern.is_open((i as f64 + 0.5) / per_beat as f64) { 'x' } else { '.' }).collect()
+    }
+
     #[test]
-    fn a_step_is_a_sixteenth_note() {
-        assert_eq!(step_at(0.0), 0);
-        assert_eq!(step_at(0.25), 1);
-        assert_eq!(step_at(0.99), 3);
-        assert_eq!(step_at(1.0), 4);
-        assert_eq!(step_at(4.0), 0, "the next bar starts at step 0");
-        assert_eq!(step_at(-0.25), 15, "a position before the bar counts from its end");
+    fn each_pattern_opens_where_it_should() {
+        assert_eq!(drawn(Pattern::Straight, 4), "x.x.x.x.x.x.x.x.");
+        assert_eq!(drawn(Pattern::Dotted, 4), "xx.xx.xx.xx.x.x.");
+        assert_eq!(drawn(Pattern::Triplet, 6), "x.x.x.".repeat(4));
+        assert_eq!(drawn(Pattern::Swing, 6), "xx..x.".repeat(4));
+        assert_eq!(drawn(Pattern::Offbeat, 4), "..xx".repeat(4));
+        assert_eq!(drawn(Pattern::Gallop, 8), "xxx.x.x.".repeat(4));
     }
 
     #[test]
@@ -103,7 +145,7 @@ mod tests {
         let mut prev = 1.0f32;
         for n in 0..(sr as usize * 2) {
             let beat = n as f64 / sr as f64 * 2.0; // 120 BPM
-            let open = STRAIGHT[step_at(beat)];
+            let open = Pattern::Straight.is_open(beat);
             let g = gate.next(open, 1.0);
             worst = worst.max((g - prev).abs());
             prev = g;
