@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Low-End Tools: a free low-end plugin for bass and mixes, in development</title>
+  <meta name="description" content="A free, open-source set of four tools for the low end: a rumble filter, a sub, harmonics for small speakers and a mono low end. In development, with no release yet.">
+  <meta property="og:title" content="Open Low-End Tools">
+  <meta property="og:description" content="A free, open-source set of four tools for the low end: a rumble filter, a sub, harmonics for small speakers and a mono low end. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/low-end-tools.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Low-End Tools</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-low-end-tools">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Low-End Tools</h1>
+        <p class="lede">Four free tools for the low end of a bass or a mix: take out the rumble, add a sub,
+          make the bass heard on small speakers, and keep the lows in the centre.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-low-end-tools">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/low-end-tools.png" width="1440" height="880"
+             alt="Open Low-End Tools with all four tools on: a graph of the low end with the filter's curve, the mono part, the note at 55 Hz, the sub below it and three harmonics above, over one panel for each tool">
+        <figcaption>The development version, with all four tools on</figcaption>
+      </figure>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>It has a window</h3>
+            <p>The graph and every control are there, and you can resize it. Its layout can still
+              change.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-low-end-tools#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need mono lows today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-utility/">Open Utility</a> is
+              released, and can keep the bass of a track mono.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Rumble Filter</h3>
+            <p>Takes out what's below the notes, from 15 to 40&nbsp;Hz, at 12 or 24&nbsp;dB per
+              octave.</p>
+          </div>
+          <div class="card">
+            <h3>Sub</h3>
+            <p>Adds a sine an octave below the note. It's of most use from about the D at
+              73&nbsp;Hz up: lower than that, few speakers play it.</p>
+          </div>
+          <div class="card">
+            <h3>Harmonics</h3>
+            <p>Adds harmonics 2, 3 and 4 of the note, so a phone or a laptop carries the bass
+              line.</p>
+          </div>
+          <div class="card">
+            <h3>Mono Low End</h3>
+            <p>Puts everything below 40 to 300&nbsp;Hz in the centre and leaves the stereo above
+              it. It shows how much is lost if the two sides cancel.</p>
+          </div>
+          <div class="card">
+            <h3>One note at a time</h3>
+            <p>The sub and the harmonics follow the lowest note. They're made for held notes, and
+              lag behind fast 16ths.</p>
+          </div>
+          <div class="card">
+            <h3>See the low end</h3>
+            <p>One graph shows the filter, the mono part, the note, the sub and the harmonics.</p>
+          </div>
+          <div class="card">
+            <h3>Use only what you need</h3>
+            <p>Each tool has its own switch. With all four off, the sound passes through
+              unchanged.</p>
+          </div>
+          <div class="card">
+            <h3>Presets</h3>
+            <p>Seven to start from, and you can save your own.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing you play through it is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Low-End Tools is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-low-end-tools/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-low-end-tools">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

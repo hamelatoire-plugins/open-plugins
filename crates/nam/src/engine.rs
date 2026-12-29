@@ -16,6 +16,9 @@ pub struct ModelEngine {
     /// The network just after prewarming, to go back to on reset without running it again.
     rest: Option<Model>,
     bridge: Option<RateBridge>,
+    /// The last [`Self::latency`] samples of a signal that skips the model, for [`Self::delay_block`].
+    beside: Vec<f32>,
+    beside_pos: usize,
     /// The gain that brings the model to [`TARGET_LOUDNESS_DB`], or 1 if it doesn't say how loud it is.
     pub normalize_gain: f32,
 }
@@ -23,7 +26,7 @@ pub struct ModelEngine {
 impl ModelEngine {
     /// No model: the input passes through.
     pub fn empty() -> Self {
-        Self { model: None, rest: None, bridge: None, normalize_gain: 1.0 }
+        Self { model: None, rest: None, bridge: None, beside: Vec::new(), beside_pos: 0, normalize_gain: 1.0 }
     }
 
     /// Prewarms the model and builds the bridge from `host_rate` to `model_rate`, if they differ.
@@ -35,7 +38,8 @@ impl ModelEngine {
             .map(|r| RateBridge::new(host_rate.round() as u32, r));
         model.prewarm();
         let normalize_gain = loudness.map_or(1.0, |l| 10f32.powf((TARGET_LOUDNESS_DB - l) / 20.0));
-        Self { rest: Some(model.clone()), model: Some(model), bridge, normalize_gain }
+        let beside = vec![0.0; bridge.as_ref().map_or(0, RateBridge::latency)];
+        Self { rest: Some(model.clone()), model: Some(model), bridge, beside, beside_pos: 0, normalize_gain }
     }
 
     /// Whether no model is loaded, so the input passes through.
@@ -56,6 +60,8 @@ impl ModelEngine {
         if let Some(b) = &mut self.bridge {
             b.reset();
         }
+        self.beside.fill(0.0);
+        self.beside_pos = 0;
     }
 
     /// Runs `input` through the model into `output`, at the model's rate.
@@ -70,6 +76,16 @@ impl ModelEngine {
                 output.copy_from_slice(input);
                 model.process_block(output);
             }
+        }
+    }
+
+    /// Delays a signal that skips the model by the model's latency, in place, so it stays in step
+    /// with what [`Self::process_block`] gives for the same samples.
+    pub fn delay_block(&mut self, io: &mut [f32]) {
+        for x in io {
+            let Some(oldest) = self.beside.get_mut(self.beside_pos) else { return };
+            std::mem::swap(oldest, x);
+            self.beside_pos = (self.beside_pos + 1) % self.beside.len();
         }
     }
 
@@ -185,6 +201,30 @@ mod tests {
         assert!(worst < 2e-3, "{worst}");
         e.reset();
         assert_eq!(e.process(1.0), 0.0, "reset empties the bridge");
+    }
+
+    #[test]
+    fn what_skips_the_model_is_delayed_as_much_as_what_goes_through_it() {
+        for (model_rate, host_rate) in [(48_000, 48_000.0), (48_000, 44_100.0), (44_100, 96_000.0), (48_000, 192_000.0)] {
+            let f = gain_model(1.0, model_rate);
+            let mut e = ModelEngine::new(f.model, f.sample_rate, host_rate, None);
+            for pass in 0..2 {
+                let x: Vec<f32> = (0..12_800).map(|i| (i as f32 * 0.02).sin()).collect();
+                let (mut through, mut beside) = (vec![0.0; x.len()], x.clone());
+                // Odd block sizes, which the delay must not depend on.
+                for (x, (y, b)) in x.chunks(61).zip(through.chunks_mut(61).zip(beside.chunks_mut(61))) {
+                    e.process_block(x, y);
+                    e.delay_block(b);
+                }
+                assert!(beside[..e.latency()].iter().all(|&v| v == 0.0), "pass {pass}: reset empties the delay");
+                let worst = through[2_000..].iter().zip(&beside[2_000..]).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+                assert!(worst < 2e-3, "{model_rate} in {host_rate}: {worst}");
+                e.reset();
+            }
+        }
+        let mut x = [0.5];
+        ModelEngine::empty().delay_block(&mut x);
+        assert_eq!(x, [0.5]);
     }
 
     #[test]
