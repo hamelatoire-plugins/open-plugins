@@ -1,17 +1,60 @@
-//! A phase and polarity alignment plugin (VST3 and CLAP): the skeleton. It holds channel B
-//! back behind channel A by a set delay, and can flip B's polarity. The analysis that finds
-//! the delay and the polarity for you comes next; see `docs/design.md`.
+//! A phase and polarity alignment plugin (VST3 and CLAP). It holds channel B back behind channel
+//! A by a set delay, and can flip B's polarity. With Auto on, it finds the delay and the polarity
+//! itself, and can hold back either channel (ADR 0001).
 
+use nice_plug::params::persist::PersistentField;
 use nice_plug::prelude::*;
 use std::num::NonZeroU32;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 pub mod alignment;
-use alignment::Delay;
+use alignment::{Delay, Search};
 
-/// The most channel B can be held back, in ms. The plugin reports this as its latency, and the
+/// The most a channel can be held back, in ms. The plugin reports this as its latency, and the
 /// latency never changes (`docs/design.md`, "Latency").
 pub const MAX_DELAY_MS: f32 = 10.0;
+
+/// How long a change of delay or polarity fades, in ms.
+const FADE_MS: f32 = 10.0;
+
+/// What Auto found.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Found {
+    /// How far to hold B back behind A, in ms. Negative holds A back instead.
+    pub delay_ms: f32,
+    pub invert: bool,
+}
+
+/// What Auto last found, or nothing yet. It's saved with the session, and the audio thread writes
+/// it, so it's one atomic: the delay's bits, then the polarity, then whether there is one.
+#[derive(Default)]
+pub struct FoundCell(AtomicU64);
+
+impl FoundCell {
+    pub fn get(&self) -> Option<Found> {
+        let bits = self.0.load(Ordering::Relaxed);
+        (bits & 1 == 1).then(|| Found { delay_ms: f32::from_bits((bits >> 32) as u32), invert: bits & 2 == 2 })
+    }
+
+    pub fn put(&self, found: Option<Found>) {
+        let bits = found.map_or(0, |f| u64::from(f.delay_ms.to_bits()) << 32 | u64::from(f.invert) << 1 | 1);
+        self.0.store(bits, Ordering::Relaxed);
+    }
+}
+
+impl<'a> PersistentField<'a, Option<(f32, bool)>> for FoundCell {
+    fn set(&self, saved: Option<(f32, bool)>) {
+        self.put(saved.map(|(delay_ms, invert)| Found { delay_ms, invert }));
+    }
+
+    fn map<F, R>(&self, f: F) -> R
+    where
+        F: Fn(&Option<(f32, bool)>) -> R,
+    {
+        f(&self.get().map(|found| (found.delay_ms, found.invert)))
+    }
+}
 
 #[derive(Params)]
 pub struct PhaseParams {
@@ -21,6 +64,12 @@ pub struct PhaseParams {
     /// Flips channel B's polarity.
     #[id = "invert"]
     pub invert: BoolParam,
+    /// Finds the delay and the polarity, and uses them instead of the two controls above.
+    #[id = "auto"]
+    pub auto: BoolParam,
+    /// What Auto found, so a session opens with it and doesn't search again.
+    #[persist = "found"]
+    pub found: FoundCell,
 }
 
 impl Default for PhaseParams {
@@ -30,7 +79,27 @@ impl Default for PhaseParams {
                 .with_unit(" ms")
                 .with_value_to_string(formatters::v2s_f32_rounded(2)),
             invert: BoolParam::new("Invert B", false),
+            auto: BoolParam::new("Auto", false),
+            found: FoundCell::default(),
         }
+    }
+}
+
+/// How the two channels are lined up: how late each comes out, in samples, and B's polarity.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Setting {
+    delay_a: usize,
+    delay_b: usize,
+    invert: bool,
+}
+
+impl Setting {
+    /// B held back `held_back` samples behind A, or A behind B when it's negative. The channel held
+    /// back is always `max` late, the plugin's latency, and the other one less.
+    fn new(held_back: isize, invert: bool, max: usize) -> Self {
+        let less = max - held_back.unsigned_abs().min(max);
+        let (delay_a, delay_b) = if held_back >= 0 { (less, max) } else { (max, less) };
+        Self { delay_a, delay_b, invert }
     }
 }
 
@@ -42,6 +111,15 @@ pub struct PhaseAlignment {
     max_delay: usize,
     delay_a: Delay,
     delay_b: Delay,
+    /// The setting heard, and the one it's fading to, with how far that fade is, from 0 to 1.
+    /// `None` until the first sample, which starts at its setting.
+    setting: Option<Setting>,
+    next: Setting,
+    fade: f32,
+    search: Search,
+    /// Whether Auto was on in the last block, and what it had found then.
+    auto: bool,
+    found: Option<Found>,
 }
 
 impl Default for PhaseAlignment {
@@ -52,6 +130,12 @@ impl Default for PhaseAlignment {
             max_delay: 0,
             delay_a: Delay::new(0),
             delay_b: Delay::new(0),
+            setting: None,
+            next: Setting::default(),
+            fade: 0.0,
+            search: Search::new(0, 48_000.0),
+            auto: false,
+            found: None,
         }
     }
 }
@@ -68,6 +152,35 @@ fn finite(x: f32) -> f32 {
         x
     } else {
         0.0
+    }
+}
+
+impl PhaseAlignment {
+    /// The setting to use now: what Auto found, or the controls. Until it finds something, Auto
+    /// leaves the channels as they came.
+    fn target(&self) -> Setting {
+        if !self.auto {
+            let held_back = delay_samples(self.params.delay.value(), self.sample_rate, self.max_delay);
+            return Setting::new(held_back as isize, self.params.invert.value(), self.max_delay);
+        }
+        let Some(found) = self.found else { return Setting::new(0, false, self.max_delay) };
+        // A cast from a float saturates, and NaN is 0, so nothing in a saved session can break this.
+        Setting::new((found.delay_ms * self.sample_rate / 1000.0).round() as isize, found.invert, self.max_delay)
+    }
+
+    /// Follows the Auto switch. Turning it on forgets the last result and searches again, unless a
+    /// session or a preset has just brought both the switch and a result.
+    fn follow_auto(&mut self) {
+        let auto = self.params.auto.value();
+        let saved = self.params.found.get();
+        if auto && !self.auto {
+            if saved.is_some() && saved == self.found {
+                self.params.found.put(None);
+            }
+            self.search.restart();
+        }
+        self.auto = auto;
+        self.found = self.params.found.get();
     }
 }
 
@@ -111,6 +224,12 @@ impl Plugin for PhaseAlignment {
         self.max_delay = delay_samples(MAX_DELAY_MS, self.sample_rate, usize::MAX);
         self.delay_a = Delay::new(self.max_delay);
         self.delay_b = Delay::new(self.max_delay);
+        self.search = Search::new(self.max_delay, self.sample_rate);
+        self.setting = None;
+        self.fade = 0.0;
+        // The saved session is loaded by now, so an Auto that's on keeps what it found.
+        self.auto = self.params.auto.value();
+        self.found = self.params.found.get();
         // Reported once, here, and never again: a footswitch-style change would need a
         // restart in CLAP hosts (docs/design.md, "Latency").
         context.set_latency_samples(self.max_delay as u32);
@@ -120,30 +239,56 @@ impl Plugin for PhaseAlignment {
     fn reset(&mut self) {
         self.delay_a.clear();
         self.delay_b.clear();
+        self.search.restart();
+        self.setting = None;
+        self.fade = 0.0;
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let max = self.max_delay;
-        let held_back = delay_samples(self.params.delay.value(), self.sample_rate, max);
-        // Both channels are delayed by the full latency, and A by less of it, so B comes out
-        // `held_back` samples behind A whatever the delay is set to.
-        let delay_a = max - held_back;
-        let delay_b = max;
-        let invert = self.params.invert.value();
+        self.follow_auto();
+        let mut target = self.target();
+        let step = 1000.0 / (FADE_MS * self.sample_rate);
 
         for mut frame in buffer.iter_samples() {
-            let a_in = finite(frame.get_mut(0).map_or(0.0, |s| *s));
-            let b_in = finite(frame.get_mut(1).map_or(0.0, |s| *s));
-            let b_in = if invert { -b_in } else { b_in };
+            let a = finite(frame.get_mut(0).map_or(0.0, |s| *s));
+            let b = finite(frame.get_mut(1).map_or(0.0, |s| *s));
+            self.delay_a.push(a);
+            self.delay_b.push(b);
 
-            let a_out = self.delay_a.process(a_in, delay_a);
-            let b_out = self.delay_b.process(b_in, delay_b);
-
-            if let Some(s) = frame.get_mut(0) {
-                *s = a_out;
+            if self.auto && self.found.is_none() {
+                if let Some(found) = self.search.process(a, b) {
+                    // `b` arriving late means `a` has to wait for it.
+                    let delay_ms = -(found.lag as f32) * 1000.0 / self.sample_rate;
+                    self.found = Some(Found { delay_ms, invert: found.correlation < 0.0 });
+                    self.params.found.put(self.found);
+                    target = self.target();
+                }
             }
-            if let Some(s) = frame.get_mut(1) {
-                *s = b_out;
+
+            let heard = *self.setting.get_or_insert(target);
+            if self.fade == 0.0 && heard != target {
+                self.next = target;
+                self.fade = step;
+            }
+            let play = |s: Setting| {
+                let b = self.delay_b.read(s.delay_b);
+                [self.delay_a.read(s.delay_a), if s.invert { -b } else { b }]
+            };
+            let mut out = play(heard);
+            if self.fade > 0.0 {
+                for (out, next) in out.iter_mut().zip(play(self.next)) {
+                    *out += (next - *out) * self.fade;
+                }
+                self.fade += step;
+                if self.fade >= 1.0 {
+                    self.setting = Some(self.next);
+                    self.fade = 0.0;
+                }
+            }
+            for (i, value) in out.into_iter().enumerate() {
+                if let Some(s) = frame.get_mut(i) {
+                    *s = value;
+                }
             }
         }
         ProcessStatus::Normal
@@ -168,3 +313,6 @@ nice_export_vst3!(PhaseAlignment);
 
 #[cfg(test)]
 conformance::conforms!(PhaseAlignment);
+
+#[cfg(test)]
+mod tests;
