@@ -118,8 +118,9 @@ pub struct PadSamplerEditor {
     /// The waveform's columns, and what they were worked out from.
     columns: Vec<(f32, f32)>,
     columns_of: (Weak<Sample>, View, usize),
-    /// The height of everything under the waveform in the last frame: it takes the rest.
-    under_waveform: f32,
+    /// The height of everything under the waveform when the simple and the advanced view were
+    /// last drawn: it takes the rest.
+    under_waveform: [f32; 2],
     /// The preset menu for the selected pad's sound.
     presets: PresetMenu,
     jobs: Arc<Mutex<Vec<Done>>>,
@@ -371,7 +372,7 @@ impl PadSamplerEditor {
             viewed: (0, Weak::new()),
             columns: Vec::new(),
             columns_of: (Weak::new(), View::default(), 0),
-            under_waveform: 330.0,
+            under_waveform: [230.0, 390.0],
             presets: PresetMenu::new(<crate::PadSampler as Plugin>::NAME, <crate::PadSampler as ClapPlugin>::CLAP_ID),
             jobs: Arc::new(Mutex::new(Vec::new())),
             busy: Arc::new(AtomicBool::new(false)),
@@ -420,11 +421,26 @@ impl PadSamplerEditor {
 }
 
 impl PadSamplerEditor {
+    /// Whether the window shows every control (ADR 0019).
+    fn advanced(&self) -> bool {
+        self.params.advanced_view.load(Ordering::Relaxed)
+    }
+
     fn top_bar(&mut self, ui: &mut egui::Ui) {
         let params = self.params.clone();
         ui.horizontal(|ui| {
             title(ui, &THEME, "OPEN PAD SAMPLER");
-            ui.add_space(14.0);
+            ui.add_space(6.0);
+            let advanced = self.advanced();
+            for (text, value, hover) in [
+                ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
+                ("ADVANCED", true, "Every control: 16 levels, chopping, the pitch and filter envelopes, outputs and MIDI notes too"),
+            ] {
+                if choice(ui, advanced == value, text, hover, 0.0).clicked() {
+                    params.advanced_view.store(value, Ordering::Relaxed);
+                }
+            }
+            ui.add_space(6.0);
             for bank in 0..BANKS {
                 let text = ((b'A' + bank as u8) as char).to_string();
                 if choice(
@@ -440,42 +456,9 @@ impl PadSamplerEditor {
                     self.selected = bank * BANK_PADS + self.selected % BANK_PADS;
                 }
             }
-            ui.add_space(14.0);
-
-            let mut levels = params.kit.levels();
-            let was = levels;
-            if choice(
-                ui,
-                levels.enabled,
-                "16 LEVELS",
-                "Spread the selected pad's sound over the 16 pads of this bank, by velocity or by tune",
-                92.0,
-            )
-            .clicked()
-            {
-                levels = if levels.enabled {
-                    LevelsValues { enabled: false, ..levels }
-                } else {
-                    LevelsValues { enabled: true, source: self.selected, bank: self.bank, ..levels }
-                };
-            }
-            egui::ComboBox::from_id_salt("levels-mode")
-                .width(84.0)
-                .selected_text(match levels.mode {
-                    LevelsMode::Velocity => "Velocity",
-                    LevelsMode::Tune => "Tune",
-                })
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut levels.mode, LevelsMode::Velocity, "Velocity");
-                    ui.selectable_value(&mut levels.mode, LevelsMode::Tune, "Tune");
-                });
-            if levels.enabled {
-                ui.label(
-                    RichText::new(format!("{} on bank {}", pad_name(levels.source), (b'A' + levels.bank as u8) as char)).color(THEME.label),
-                );
-            }
-            if levels != was {
-                params.kit.set_levels(levels);
+            if advanced {
+                ui.add_space(6.0);
+                self.levels_controls(ui);
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -488,6 +471,46 @@ impl PadSamplerEditor {
                 }
             });
         });
+    }
+
+    /// The 16 levels switch and what the levels change.
+    fn levels_controls(&mut self, ui: &mut egui::Ui) {
+        let params = self.params.clone();
+        let mut levels = params.kit.levels();
+        let was = levels;
+        if choice(
+            ui,
+            levels.enabled,
+            "16 LEVELS",
+            "Spread the selected pad's sound over the 16 pads of this bank, by velocity or by tune",
+            92.0,
+        )
+        .clicked()
+        {
+            levels = if levels.enabled {
+                LevelsValues { enabled: false, ..levels }
+            } else {
+                LevelsValues { enabled: true, source: self.selected, bank: self.bank, ..levels }
+            };
+        }
+        egui::ComboBox::from_id_salt("levels-mode")
+            .width(84.0)
+            .selected_text(match levels.mode {
+                LevelsMode::Velocity => "Velocity",
+                LevelsMode::Tune => "Tune",
+            })
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut levels.mode, LevelsMode::Velocity, "Velocity");
+                ui.selectable_value(&mut levels.mode, LevelsMode::Tune, "Tune");
+            });
+        if levels.enabled {
+            ui.label(
+                RichText::new(format!("{} on bank {}", pad_name(levels.source), (b'A' + levels.bank as u8) as char)).color(THEME.label),
+            );
+        }
+        if levels != was {
+            params.kit.set_levels(levels);
+        }
     }
 
     /// Volume, voices and full level, below the pads.
@@ -697,8 +720,9 @@ impl PadSamplerEditor {
             }
         });
         ui.add_space(4.0);
+        let advanced = self.advanced();
         // The waveform takes the height the controls under it leave.
-        let height = (ui.available_height() - self.under_waveform).max(90.0);
+        let height = (ui.available_height() - self.under_waveform[advanced as usize]).max(90.0);
         let wave_rect = Rect::from_min_size(ui.cursor().min, Vec2::new(ui.available_width(), height));
         ui.allocate_rect(wave_rect, Sense::hover());
         self.waveform(ui, wave_rect, sample.as_ref(), &mut values);
@@ -713,17 +737,23 @@ impl PadSamplerEditor {
                 section(ui, &THEME, "SOUND");
                 egui::Grid::new("sound").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                     row(ui, "Tune", &mut values.tune, defaults.tune, |v| egui::Slider::new(v, -36.0..=36.0).step_by(1.0).suffix(" st"));
-                    row(ui, "Fine", &mut values.cents, defaults.cents, |v| egui::Slider::new(v, -100.0..=100.0).step_by(1.0).suffix(" ct"));
+                    if advanced {
+                        row(ui, "Fine", &mut values.cents, defaults.cents, |v| {
+                            egui::Slider::new(v, -100.0..=100.0).step_by(1.0).suffix(" ct")
+                        });
+                    }
                     row(ui, "Level", &mut values.level_db, defaults.level_db, |v| {
                         egui::Slider::new(v, -60.0..=12.0).step_by(0.1).suffix(" dB")
                     });
                     row(ui, "Pan", &mut values.pan, defaults.pan, |v| {
                         egui::Slider::new(v, -1.0..=1.0).custom_formatter(|v, _| pan_text(v as f32))
                     });
-                    row(ui, "Velocity", &mut values.velocity, defaults.velocity, |v| {
-                        egui::Slider::new(v, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                    })
-                    .on_hover_text("How much the velocity changes the level");
+                    if advanced {
+                        row(ui, "Velocity", &mut values.velocity, defaults.velocity, |v| {
+                            egui::Slider::new(v, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                        })
+                        .on_hover_text("How much the velocity changes the level");
+                    }
                 });
                 ui.add_space(6.0);
                 section(ui, &THEME, "FILTER");
@@ -743,36 +773,38 @@ impl PadSamplerEditor {
                         })
                     });
                     ui.end_row();
-                    ui.label(RichText::new("Resonance").color(THEME.label));
-                    ui.add_enabled_ui(on, |ui| {
-                        slider(ui, &mut values.resonance, defaults.resonance, |v| {
-                            egui::Slider::new(v, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                        })
-                    });
-                    ui.end_row();
-                    ui.label(RichText::new("Velocity").color(THEME.label))
-                        .on_hover_text("How far the softest notes lower the cutoff: softer is darker with a low-pass");
-                    ui.add_enabled_ui(on, |ui| {
-                        slider(ui, &mut values.filter_velocity, defaults.filter_velocity, |v| {
-                            egui::Slider::new(v, -8.0..=8.0).step_by(0.1).custom_formatter(|v, _| octaves_text(v as f32))
-                        })
-                    });
-                    ui.end_row();
-                    ui.label(RichText::new("Envelope").color(THEME.label))
-                        .on_hover_text("How far above the cutoff each note starts, before it settles on it, or below it");
-                    ui.add_enabled_ui(on, |ui| {
-                        slider(ui, &mut values.filter_env, defaults.filter_env, |v| {
-                            egui::Slider::new(v, -8.0..=8.0).step_by(0.1).custom_formatter(|v, _| octaves_text(v as f32))
-                        })
-                    });
-                    ui.end_row();
-                    ui.label(RichText::new("Env decay").color(THEME.label)).on_hover_text("How long the cutoff takes to settle");
-                    ui.add_enabled_ui(on && values.filter_env != 0.0, |ui| {
-                        slider(ui, &mut values.filter_env_ms, defaults.filter_env_ms, |v| {
-                            egui::Slider::new(v, 1.0..=5_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
-                        })
-                    });
-                    ui.end_row();
+                    if advanced {
+                        ui.label(RichText::new("Resonance").color(THEME.label));
+                        ui.add_enabled_ui(on, |ui| {
+                            slider(ui, &mut values.resonance, defaults.resonance, |v| {
+                                egui::Slider::new(v, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                            })
+                        });
+                        ui.end_row();
+                        ui.label(RichText::new("Velocity").color(THEME.label))
+                            .on_hover_text("How far the softest notes lower the cutoff: softer is darker with a low-pass");
+                        ui.add_enabled_ui(on, |ui| {
+                            slider(ui, &mut values.filter_velocity, defaults.filter_velocity, |v| {
+                                egui::Slider::new(v, -8.0..=8.0).step_by(0.1).custom_formatter(|v, _| octaves_text(v as f32))
+                            })
+                        });
+                        ui.end_row();
+                        ui.label(RichText::new("Envelope").color(THEME.label))
+                            .on_hover_text("How far above the cutoff each note starts, before it settles on it, or below it");
+                        ui.add_enabled_ui(on, |ui| {
+                            slider(ui, &mut values.filter_env, defaults.filter_env, |v| {
+                                egui::Slider::new(v, -8.0..=8.0).step_by(0.1).custom_formatter(|v, _| octaves_text(v as f32))
+                            })
+                        });
+                        ui.end_row();
+                        ui.label(RichText::new("Env decay").color(THEME.label)).on_hover_text("How long the cutoff takes to settle");
+                        ui.add_enabled_ui(on && values.filter_env != 0.0, |ui| {
+                            slider(ui, &mut values.filter_env_ms, defaults.filter_env_ms, |v| {
+                                egui::Slider::new(v, 1.0..=5_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
+                            })
+                        });
+                        ui.end_row();
+                    }
                 });
             });
             ui.add_space(16.0);
@@ -783,33 +815,37 @@ impl PadSamplerEditor {
                     row(ui, "Attack", &mut values.attack_ms, defaults.attack_ms, |v| {
                         egui::Slider::new(v, 0.0..=2000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
                     });
-                    row(ui, "Decay", &mut values.decay_ms, defaults.decay_ms, |v| {
-                        egui::Slider::new(v, 1.0..=10_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
-                    });
-                    row(ui, "Sustain", &mut values.sustain, defaults.sustain, |v| {
-                        egui::Slider::new(v, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
-                    });
+                    if advanced {
+                        row(ui, "Decay", &mut values.decay_ms, defaults.decay_ms, |v| {
+                            egui::Slider::new(v, 1.0..=10_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
+                        });
+                        row(ui, "Sustain", &mut values.sustain, defaults.sustain, |v| {
+                            egui::Slider::new(v, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0))
+                        });
+                    }
                     row(ui, "Release", &mut values.release_ms, defaults.release_ms, |v| {
                         egui::Slider::new(v, 1.0..=10_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
                     })
                     .on_hover_text("Gate mode only: how long the sound fades after the note ends");
                 });
                 ui.add_space(6.0);
-                section(ui, &THEME, "PITCH ENVELOPE");
-                egui::Grid::new("pitch-envelope").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
-                    row(ui, "Amount", &mut values.pitch_env, defaults.pitch_env, |v| {
-                        egui::Slider::new(v, -48.0..=48.0).step_by(1.0).suffix(" st")
-                    })
-                    .on_hover_text("How far above its pitch each note starts, before it settles on it: a drop adds punch to a kick");
-                    ui.label(RichText::new("Decay").color(THEME.label)).on_hover_text("How long the pitch takes to settle");
-                    ui.add_enabled_ui(values.pitch_env != 0.0, |ui| {
-                        slider(ui, &mut values.pitch_env_ms, defaults.pitch_env_ms, |v| {
-                            egui::Slider::new(v, 1.0..=5_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
+                if advanced {
+                    section(ui, &THEME, "PITCH ENVELOPE");
+                    egui::Grid::new("pitch-envelope").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
+                        row(ui, "Amount", &mut values.pitch_env, defaults.pitch_env, |v| {
+                            egui::Slider::new(v, -48.0..=48.0).step_by(1.0).max_decimals(0).suffix(" st")
                         })
+                        .on_hover_text("How far above its pitch each note starts, before it settles on it: a drop adds punch to a kick");
+                        ui.label(RichText::new("Decay").color(THEME.label)).on_hover_text("How long the pitch takes to settle");
+                        ui.add_enabled_ui(values.pitch_env != 0.0, |ui| {
+                            slider(ui, &mut values.pitch_env_ms, defaults.pitch_env_ms, |v| {
+                                egui::Slider::new(v, 1.0..=5_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
+                            })
+                        });
+                        ui.end_row();
                     });
-                    ui.end_row();
-                });
-                ui.add_space(6.0);
+                    ui.add_space(6.0);
+                }
                 section(ui, &THEME, "PLAYBACK");
                 egui::Grid::new("playback").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                     ui.label(RichText::new("Mode").color(THEME.label));
@@ -834,25 +870,27 @@ impl PadSamplerEditor {
                             }
                         });
                     ui.end_row();
-                    ui.label(RichText::new("Output").color(THEME.label));
-                    egui::ComboBox::from_id_salt("output")
-                        .width(90.0)
-                        .selected_text(output_name(values.output))
-                        .show_ui(ui, |ui| {
-                            for o in 0..=AUX_OUTPUTS as u8 {
-                                ui.selectable_value(&mut values.output, o, output_name(o));
-                            }
-                        })
-                        .response
-                        .on_hover_text("Aux outputs need the multi-out layout in the host. Without it, every pad plays through Main");
-                    ui.end_row();
-                    ui.label(RichText::new("MIDI note").color(THEME.label));
-                    ui.add(
-                        egui::DragValue::new(&mut values.note)
-                            .range(0..=127)
-                            .custom_formatter(|v, _| format!("{} ({})", note_name(v as u8), v as u8)),
-                    );
-                    ui.end_row();
+                    if advanced {
+                        ui.label(RichText::new("Output").color(THEME.label));
+                        egui::ComboBox::from_id_salt("output")
+                            .width(90.0)
+                            .selected_text(output_name(values.output))
+                            .show_ui(ui, |ui| {
+                                for o in 0..=AUX_OUTPUTS as u8 {
+                                    ui.selectable_value(&mut values.output, o, output_name(o));
+                                }
+                            })
+                            .response
+                            .on_hover_text("Aux outputs need the multi-out layout in the host. Without it, every pad plays through Main");
+                        ui.end_row();
+                        ui.label(RichText::new("MIDI note").color(THEME.label));
+                        ui.add(
+                            egui::DragValue::new(&mut values.note)
+                                .range(0..=127)
+                                .custom_formatter(|v, _| format!("{} ({})", note_name(v as u8), v as u8)),
+                        );
+                        ui.end_row();
+                    }
                 });
             });
         });
@@ -861,9 +899,34 @@ impl PadSamplerEditor {
         }
 
         ui.add_space(8.0);
-        let chop = ui.scope(|ui| self.chop_controls(ui, pad, sample.as_ref()));
-        self.chop_hovered = chop.response.contains_pointer();
-        self.under_waveform = ui.min_rect().bottom() - wave_rect.bottom();
+        if advanced {
+            let chop = ui.scope(|ui| self.chop_controls(ui, pad, sample.as_ref()));
+            self.chop_hovered = chop.response.contains_pointer();
+        } else {
+            self.hidden_note(ui, pad, &values);
+        }
+        self.under_waveform[advanced as usize] = ui.min_rect().bottom() - wave_rect.bottom();
+    }
+
+    /// In the simple view, says which hidden controls are away from their defaults and still
+    /// shaping the sound. Clicking it opens the advanced view.
+    fn hidden_note(&self, ui: &mut egui::Ui, pad: usize, values: &PadValues) {
+        let mut hidden = values.hidden_changes(pad);
+        if self.params.kit.levels().enabled {
+            hidden.insert(0, "16 levels");
+        }
+        let (text, color, hover) = if hidden.is_empty() {
+            let text = "Envelopes, chopping, 16 levels, outputs and MIDI notes are in Advanced".to_owned();
+            (text, THEME.label, "Click to show every control".to_owned())
+        } else {
+            let names = hidden.join(", ");
+            let hover = format!("Hidden here but still shaping the sound: {names}. Click to show them");
+            (format!("Also set in Advanced: {names}"), THEME.accent, hover)
+        };
+        let label = egui::Label::new(RichText::new(text).size(12.0).color(color)).truncate().sense(Sense::click());
+        if ui.add(label).on_hover_text(hover).clicked() {
+            self.params.advanced_view.store(true, Ordering::Relaxed);
+        }
     }
 
     fn chop_controls(&mut self, ui: &mut egui::Ui, pad: usize, sample: Option<&Arc<Sample>>) {
@@ -910,7 +973,7 @@ impl PadSamplerEditor {
 
     /// Whether the waveform shows where chopping would cut.
     fn shows_slices(&self) -> bool {
-        self.preview_slices || self.chop_hovered
+        self.advanced() && (self.preview_slices || self.chop_hovered)
     }
 
     /// The row under the waveform: the file's format, the trim in seconds and the zoom.
@@ -1214,9 +1277,13 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "pad-sampler-smallest"), (WINDOW_SIZE, "pad-sampler")] {
+        const BOTH: [&str; 11] =
+            ["SIMPLE", "ADVANCED", "A", "FULL LEVEL", "A1", "Load…", "One shot", "Reverse", "Save kit", "Zoom in", "Zoom to the part"];
+        const ADVANCED: [&str; 4] = ["16 LEVELS", "Even grid", "Preview", "Chop to pads"];
+        for (size, advanced, picture) in [(MIN_SIZE, false, "pad-sampler-simple-smallest"), (MIN_SIZE, true, "pad-sampler-smallest")] {
             // With a sample, since an empty pad has no zoom or trim controls.
             let mut editor = with_clicks(&[0.0, 0.5]);
+            editor.params.advanced_view.store(advanced, Ordering::Relaxed);
             let mut window = Headless::new(size.width, size.height);
             apply_style(window.ctx());
             editor.gui = Some(window.gui());
@@ -1224,22 +1291,49 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in [
-                "A",
-                "16 LEVELS",
-                "FULL LEVEL",
-                "A1",
-                "Load…",
-                "One shot",
-                "Reverse",
-                "Even grid",
-                "Save kit",
-                "Preview",
-                "Zoom in",
-                "Zoom to the part",
-            ] {
-                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            let has = |control: &str| names.iter().any(|name| name.starts_with(control));
+            for control in BOTH {
+                assert!(has(control), "{control} isn't among {names:?}");
             }
+            for control in ADVANCED {
+                assert_eq!(has(control), advanced, "{control}, with the advanced view {advanced}: {names:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn everything_at_once_fits_at_the_smallest_size() {
+        let mut editor = with_clicks(&[0.0]);
+        let params = editor.params.clone();
+        params.kit.set_levels(LevelsValues { enabled: true, source: 63, bank: 3, ..LevelsValues::default() });
+        params.kit.pads[0].set(&PadValues {
+            note: 127,
+            cents: -100.0,
+            level_db: -59.9,
+            pan: -0.99,
+            velocity: 0.5,
+            filter: FilterMode::LowPass,
+            resonance: 1.0,
+            filter_velocity: -8.0,
+            filter_env: -8.0,
+            attack_ms: 2_000.0,
+            decay_ms: 10_000.0,
+            sustain: 0.5,
+            release_ms: 10_000.0,
+            pitch_env: -48.0,
+            output: 8,
+            choke: 16,
+            ..PadValues::for_pad(0)
+        });
+        for advanced in [false, true] {
+            params.advanced_view.store(advanced, Ordering::Relaxed);
+            let mut window = Headless::new(MIN_SIZE.width, MIN_SIZE.height);
+            apply_style(window.ctx());
+            editor.gui = Some(window.gui());
+            for _ in 0..3 {
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(if advanced { "pad-sampler-full" } else { "pad-sampler-simple-full" });
         }
     }
 
@@ -1363,6 +1457,7 @@ mod tests {
         let mut editor = with_clicks(&[0.0]);
         editor.params.kit.set_sample(0, Some(Arc::new(sample)));
         editor.preview_slices = true;
+        editor.params.advanced_view.store(true, Ordering::Relaxed);
         let mut window = Headless::new(MIN_SIZE.width, MIN_SIZE.height);
         apply_style(window.ctx());
         editor.gui = Some(window.gui());
@@ -1426,9 +1521,12 @@ mod tests {
         let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
         apply_style(window.ctx());
         editor.gui = Some(window.gui());
-        window.frame(vec![], |ui| editor.draw(ui));
-        window.frame(vec![], |ui| editor.draw(ui));
-        window.picture("pad-sampler-kit");
+        for (advanced, picture) in [(false, "pad-sampler-kit-simple"), (true, "pad-sampler-kit")] {
+            editor.params.advanced_view.store(advanced, Ordering::Relaxed);
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+        }
         (editor.preview_slices, editor.chop_transients) = (true, false);
         editor.view = View { start: 0.02, len: 0.1 };
         for _ in 0..2 {
