@@ -92,11 +92,10 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Next, judge the other five on screen: open-chorus, open-flanger, open-reverb, open-de-esser and open-delay. Keep both views only where one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
-- [ ] Sound improvements from Open Bass Pedalboard that ten plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.
+- [ ] Sound improvements from Open Bass Pedalboard that these plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.
   - open-pitch-shifter: pitch shifting that follows the note (the pedalboard's ADR 0057).
   - open-nam-player: clean lows beside the model, and the dBu readout (0047).
   - open-pitch-to-midi: the guard against octave errors on weak low notes, and the finer tuning fit (0034, 0049).
-  - open-tremolo: the optical shape, and steady lows (0044).
   - open-phaser: the JFET character (0033).
   - open-reverb: a tail that rings out when bypassed (0062).
   - open-saturator: clean lows below a crossover.
