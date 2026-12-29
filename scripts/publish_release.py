@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Publishes one plugin's release in its release home, then tags this repository (ADR 0007, ADR 0008).
+"""Publishes one plugin's release in its release home, tags this repository, then publishes it here too (ADR 0007, ADR 0008, ADR 0020).
 
     scripts/publish_release.py publish --repo open-tilt-eq --version 0.2.0 --title "Open Tilt EQ" \\
         --assets release/open-tilt-eq --home hamelatoire-plugins/open-tilt-eq --source hamelatoire-plugins/open-plugins
     scripts/publish_release.py tag --repo open-tilt-eq --version 0.2.0
+    scripts/publish_release.py here --repo open-tilt-eq --version 0.2.0 --title "Open Tilt EQ" \\
+        --assets release/open-tilt-eq --source hamelatoire-plugins/open-plugins [--check]
 
-Both are safe to run again on the same commit. The release notes hold a line, invisible on the
+`here` does nothing for a plugin that RELEASED in scripts/update_files.py doesn't list as released
+here. With --check it changes nothing, and stops if this repository couldn't take the release: run
+that first, so a release never goes up in one place only for a reason that was there all along.
+
+All are safe to run again on the same commit. The release notes hold a line, invisible on the
 page, with this repository and the full commit the release was built from. A release that is
 already published is accepted only if it has that line for this commit and every asset this run
 would publish; anything else with the same version stops the job, and nothing is ever overwritten.
-A version older than the release home's newest stops it too, such as a mistyped tag.
+A version older than the newest one there stops it too, such as a mistyped tag.
 A lookup that fails stops the job too: it doesn't mean there is nothing there. `publish` needs
-GH_TOKEN for the release home, `tag` a checkout that can push. Runs on Python 3.10.
+GH_TOKEN for the release home, `here` one for this repository, `tag` a checkout that can push. Runs on Python 3.10.
 """
 
 import argparse
@@ -22,6 +28,7 @@ from pathlib import Path
 
 from check_assets import main as check_assets
 from release_plan import VERSION, built_from, releases_in, run, source_line
+from update_files import READS, RELEASED
 
 NOTES_LIMIT = 50
 
@@ -104,43 +111,80 @@ def write_notes(repo, version, source, commit):
     return notes(repo, source, commit, (merged + moved_in)[:NOTES_LIMIT], made_here)
 
 
-def publish(args):
-    commit = run("git", "rev-parse", "HEAD").strip()
-    files = sorted(p for p in args.assets.iterdir() if p.is_file()) if args.assets.is_dir() else []
-    if not files:
-        sys.exit(f"::error::No assets in {args.assets}")
-    names = [p.name for p in files]
-    check_tag(f"{args.repo}/v{args.version}", commit)
+def ready(where, prefix, args, commit, names):
+    """Whether this release still has to be published in the repository `where`, tagged `prefix` and the version.
 
-    releases = releases_in(args.home)
-    tag = f"v{args.version}"
+    False if it's already there, complete and from this commit. Stops if it can't be published.
+    """
+    releases = releases_in(where)
+    tag = f"{prefix}{args.version}"
     same = [r for r in releases if r["tag_name"] == tag]
     if any(r["draft"] for r in same):
-        sys.exit(f"::error::{args.home} has an unpublished draft of {tag}, probably from an upload that stopped half-way. "
+        sys.exit(f"::error::{where} has an unpublished draft of {tag}, probably from an upload that stopped half-way. "
                  "Delete the draft there, then rerun this job.")
     if same:
         wrong = problems(same[0], args.source, commit, names)
         if wrong:
-            sys.exit(f"::error::{args.home} already has {tag}, and it isn't this release: {'; '.join(wrong)}. Nothing was changed. "
+            sys.exit(f"::error::{where} already has {tag}, and it isn't this release: {'; '.join(wrong)}. Nothing was changed. "
                      "If another commit took the version, make sure that commit's run has tagged this repository, then re-run all jobs here.")
-        print(f"{args.home} already has {tag}, complete and built from {commit}: nothing to publish")
-        return 0
+        print(f"{where} already has {tag}, complete and built from {commit}: nothing to publish")
+        return False
 
-    published = {r["tag_name"][1:]: r for r in releases if r["tag_name"].startswith("v") and not r["prerelease"]}
+    published = {r["tag_name"][len(prefix):]: r for r in releases if r["tag_name"].startswith(prefix) and not r["prerelease"]}
     previous = newest(published)
     if previous is None:
-        print(f"No earlier release in {args.home}")
+        print(f"No earlier release in {where}")
     elif newest([previous, args.version]) == previous:
-        sys.exit(f"::error::{args.home} already has v{previous}, which is newer than {tag}. Nothing was published. "
+        sys.exit(f"::error::{where} already has {prefix}{previous}, which is newer than {tag}. Nothing was published. "
                  "Release a higher version, or installed copies would never be told of this one.")
     elif check_assets([previous, args.version, *(a["name"] for a in published[previous]["assets"]), "--", *names]):
-        return 1
+        sys.exit(1)
+    return True
 
+
+def create(where, tag, args, commit, files, *options):
     with tempfile.TemporaryDirectory() as tmp:
         notes_file = Path(tmp) / "notes.md"
         notes_file.write_text(write_notes(args.repo, args.version, args.source, commit), encoding="utf-8")
-        print(run("gh", "release", "create", tag, *map(str, files), "-R", args.home,
-                  "--title", f"{args.title} {tag}", "--notes-file", str(notes_file)).strip())
+        print(run("gh", "release", "create", tag, *map(str, files), "-R", where,
+                  "--title", f"{args.title} v{args.version}", "--notes-file", str(notes_file), *options).strip())
+
+
+def assets(args):
+    files = sorted(p for p in args.assets.iterdir() if p.is_file()) if args.assets.is_dir() else []
+    if not files:
+        sys.exit(f"::error::No assets in {args.assets}")
+    return files
+
+
+def publish(args):
+    commit = run("git", "rev-parse", "HEAD").strip()
+    files = assets(args)
+    check_tag(f"{args.repo}/v{args.version}", commit)
+    if ready(args.home, "v", args, commit, [p.name for p in files]):
+        create(args.home, f"v{args.version}", args, commit, files)
+    return 0
+
+
+def publish_here(args):
+    """The same release in this repository, on the tag it already has, for a plugin that is released here too."""
+    if "here" not in READS[RELEASED.get(args.repo, "home")]:
+        print(f"{args.repo} is released in its release home only (RELEASED in scripts/update_files.py)")
+        return 0
+    commit = run("git", "rev-parse", "HEAD").strip()
+    # latest.json is for the old update check, and names the release home.
+    files = [p for p in assets(args) if p.name != "latest.json"]
+    tag = f"{args.repo}/v{args.version}"
+    tagged = check_tag(tag, commit)
+    if not ready(args.source, f"{args.repo}/v", args, commit, [p.name for p in files]):
+        return 0
+    if args.check:
+        print(f"{args.source} can take {tag}")
+        return 0
+    if not tagged:
+        sys.exit(f"::error::{args.source} has no tag {tag} yet. Nothing was published.")
+    # Never GitHub's "Latest", which is one per repository, whatever the plugin.
+    create(args.source, tag, args, commit, files, "--verify-tag", "--latest=false")
     return 0
 
 
@@ -158,16 +202,19 @@ def tag_here(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, function in (("publish", publish), ("tag", tag_here)):
+    for name, function in (("publish", publish), ("tag", tag_here), ("here", publish_here)):
         command = commands.add_parser(name)
         command.set_defaults(function=function)
         command.add_argument("--repo", required=True, help="the plugin's directory under plugins/")
         command.add_argument("--version", required=True)
-        if name == "publish":
+        if name != "tag":
             command.add_argument("--title", required=True, help="the plugin's name")
             command.add_argument("--assets", type=Path, required=True, help="the folder with the release's files")
-            command.add_argument("--home", required=True, help="the release home, <owner>/<repo>")
             command.add_argument("--source", required=True, help="this repository, <owner>/<repo>")
+        if name == "publish":
+            command.add_argument("--home", required=True, help="the release home, <owner>/<repo>")
+        if name == "here":
+            command.add_argument("--check", action="store_true", help="only check that it can be published")
     args = parser.parse_args(argv)
     if not VERSION.fullmatch(args.version):
         sys.exit(f"::error::Not a version: {args.version}")
