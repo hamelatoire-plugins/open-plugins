@@ -113,6 +113,9 @@ pub enum NoiseKindParam {
     #[id = "record"]
     #[name = "Record"]
     Record,
+    #[id = "radio"]
+    #[name = "Radio"]
+    Radio,
 }
 
 impl NoiseKindParam {
@@ -120,6 +123,7 @@ impl NoiseKindParam {
         match self {
             Self::Original => NoiseKind::Original,
             Self::Record => NoiseKind::Record,
+            Self::Radio => NoiseKind::Radio,
         }
     }
 }
