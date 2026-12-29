@@ -18,6 +18,7 @@
       <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
       <a href="#features">Features</a>
       <a href="#formats">Formats</a>
+      <a href="#download" data-released hidden>Download</a>
       <a class="notes" href="patch-notes.html">Patch notes</a>
       <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-rotary-speaker">GitHub</a>
     </nav>
@@ -30,29 +31,36 @@
         <p class="lede">A free rotary speaker for bass. A spinning horn swings the highs in level and pitch,
           over a bass rotor that keeps the low end solid.</p>
         <ul class="tags">
-          <li>Not released yet</li>
+          <li data-unreleased>Not released yet</li>
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
           <li>Free and open source (GPL)</li>
         </ul>
         <div class="actions">
+          <a class="button primary" href="#download" data-released hidden>Download</a>
           <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-rotary-speaker">Source on GitHub</a>
         </div>
       </div>
       <figure class="shot">
         <img src="screenshots/plugin.png" width="1280" height="800"
              alt="Open Rotary Speaker's window: the Stop, Slow and Fast switch with Slow chosen, a circle with a dot for the horn's turn, and the Horn, Bass rotor, Crossover, Mix and Output knobs at their defaults">
-        <figcaption>The development version, with its default settings</figcaption>
+        <figcaption>The window, with its default settings</figcaption>
       </figure>
     </div>
 
-    <section id="status">
+    <section id="status" data-unreleased>
       <div class="wrap">
         <h2>Still in development</h2>
         <p class="sub">There's nothing to download yet, and the controls can still change.</p>
         <div class="grid">
           <div class="card">
-            <h3>An early window</h3>
-            <p>It has every control and a picture of the horn turning, and you can
-              resize it. Its full layout is still to come.</p>
+            <h3>What's left</h3>
+            <p>Listening to it on a real bass. That can still change the defaults
+              and how fast the rotors change speed.</p>
           </div>
           <div class="card">
             <h3>Try it from source</h3>
@@ -76,8 +84,8 @@
 
     <section id="features">
       <div class="wrap">
-        <h2>What it does today</h2>
-        <p class="sub">What the source code does now, before any release.</p>
+        <h2>What it does</h2>
+        <p class="sub">A horn for the highs, a rotor for the lows, and a crossover between them.</p>
         <div class="grid">
           <div class="card">
             <h3>Stop, Slow or Fast</h3>
@@ -130,7 +138,7 @@
     <section id="formats">
       <div class="wrap">
         <h2>Formats</h2>
-        <p class="sub">What the source builds. VST3 and CLAP are for Windows, macOS and Linux.</p>
+        <p class="sub">All three run the same effect. VST3 and CLAP are for Windows, macOS and Linux.</p>
         <div class="grid">
           <div class="card">
             <h3>VST3</h3>
@@ -147,6 +155,128 @@
         </div>
       </div>
     </section>
+
+    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
+         what's marked data-unreleased, and points each link at its file. -->
+    <section id="download" data-released hidden>
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the plugin's
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">latest release on GitHub</a>.</p>
+
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-rotary-speaker-plugins-windows\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>VST3 and CLAP</strong><span>open-rotary-speaker-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-macos\.pkg$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Installer</strong><span>Installs the VST3, CLAP and Audio Unit plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-rotary-speaker-plugins-macos-universal\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-rotary-speaker-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-amd64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-rotary-speaker-plugins-linux\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>VST3 and CLAP</strong><span>open-rotary-speaker-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>ARM64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-arm64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-rotary-speaker-plugins-linux-arm64\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">
+                  <strong>VST3 and CLAP</strong><span>open-rotary-speaker-plugins-linux-arm64.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-rotary-speaker">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows and macOS, the installers put the plugins in the right folders for you. On Linux,
+            the packages install them system-wide: <code>sudo apt install ./<em>file</em>.deb</code>,
+            <code>sudo dnf install ./<em>file</em>.rpm</code> or <code>sudo pacman -U ./<em>file</em>.pkg.tar.zst</code>.
+            Otherwise, unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>/usr/lib/vst3</code> (packages) or <code>~/.vst3</code> (zip)</td><td><code>/usr/lib/clap</code> (packages) or <code>~/.clap</code> (zip)</td></tr>
+            </tbody>
+          </table>
+          <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+          <p>The macOS installer isn't signed yet either. On macOS 15 and later, open it once,
+            then choose Open Anyway under System Settings → Privacy &amp; Security. On earlier
+            versions, Control-click it and choose Open.</p>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -159,5 +289,7 @@
       VST is a trademark of Steinberg Media Technologies GmbH.
     </div>
   </footer>
+
+  <script src="download.js" defer></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ cargo xtask bundle pitch_to_midi --release    # target/bundled/Pitch to MIDI.vst
 cargo run --release --bin pitch-to-midi-standalone -- --input-device ""
 ```
 
-Check changes to the editor or the MIDI output in a host that takes MIDI from an audio effect, such as Reaper or Bitwig, since the tests only cover detection and note tracking.
+Check changes to the editor or the MIDI output in a host that takes MIDI from an audio effect, such as Reaper, Bitwig or Ableton Live, since the tests only cover detection and note tracking.
 
 The opt-in update notice is `crates/update-notice`, at the root (the root's ADR 0017).
 
@@ -26,6 +26,7 @@ The window's colours and controls are `crates/look`, at the root, shared with ot
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 - **The detector is shared:** it's `crates/pitch-detect`, at the root, which the tuner, the pedalboard and other plugins use too.
 - **Octave guard and Fine tuning are off by default** (ADR 0013), so old sessions send the same MIDI. `src/fine.rs` is the fine tuning.
+- **The Setup view and the README give the same steps for Ableton Live** (ADR 0014): change both together, and `docs/screenshots/setup.png`.
 - **Note names are shared:** they come from `crates/notes`, at the root, which three other plugins use.
 
 ## Pull requests

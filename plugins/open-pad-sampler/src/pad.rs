@@ -181,6 +181,16 @@ pad_fields! {
     output: u8 = 0,
     /// How much the velocity changes the level, from 0 (not at all) to 1 (fully).
     velocity: f32 = 1.0,
+    /// How far above its pitch the sound starts, in semitones, from -48 to 48. 0 is off.
+    pitch_env: f32 = 0.0,
+    /// How long the pitch takes to settle, in milliseconds.
+    pitch_env_ms: f32 = 60.0,
+    /// How far above its cutoff the filter starts, in octaves, from -8 to 8. 0 is off.
+    filter_env: f32 = 0.0,
+    /// How long the cutoff takes to settle, in milliseconds.
+    filter_env_ms: f32 = 200.0,
+    /// How far the softest note lowers the cutoff, in octaves, from -8 to 8. Negative raises it.
+    filter_velocity: f32 = 0.0,
 }
 
 impl PadValues {
@@ -221,6 +231,11 @@ impl PadValues {
             choke: self.choke.min(CHOKE_GROUPS),
             output: self.output.min(AUX_OUTPUTS as u8),
             velocity: c(self.velocity, 0.0, 1.0, 1.0),
+            pitch_env: c(self.pitch_env, -48.0, 48.0, 0.0),
+            pitch_env_ms: c(self.pitch_env_ms, 1.0, 5_000.0, d.pitch_env_ms),
+            filter_env: c(self.filter_env, -8.0, 8.0, 0.0),
+            filter_env_ms: c(self.filter_env_ms, 1.0, 5_000.0, d.filter_env_ms),
+            filter_velocity: c(self.filter_velocity, -8.0, 8.0, 0.0),
         }
     }
 
@@ -231,6 +246,30 @@ impl PadValues {
         PadValues { note: self.note, start: self.start, end: self.end, output: self.output, ..sound.sanitized() }
     }
 
+    /// The names of the settings only the advanced view shows that are away from their defaults on
+    /// pad `index`, so that the simple view can say that something it hides is shaping the sound
+    /// (ADR 0019). A setting that does nothing now doesn't count, such as the filter's with the
+    /// filter off.
+    pub fn hidden_changes(&self, index: usize) -> Vec<&'static str> {
+        let d = Self::for_pad(index);
+        let filter = self.filter != FilterMode::Off;
+        [
+            ("Fine", self.cents != d.cents),
+            ("Velocity", self.velocity != d.velocity),
+            ("Resonance", filter && self.resonance != d.resonance),
+            ("Velocity to filter", filter && self.filter_velocity != 0.0),
+            ("Filter envelope", filter && self.filter_env != 0.0),
+            // At full sustain there is nothing to decay to.
+            ("Decay and sustain", self.sustain != d.sustain),
+            ("Pitch envelope", self.pitch_env != 0.0),
+            ("Output", self.output != d.output),
+            ("MIDI note", self.note != d.note),
+        ]
+        .into_iter()
+        .filter_map(|(name, changed)| changed.then_some(name))
+        .collect()
+    }
+
     /// The gain for a note of `velocity` (0 to 1), before the envelope and the pan.
     pub fn gain(&self, velocity: f32) -> f32 {
         let velocity = velocity.clamp(0.0, 1.0);
@@ -238,6 +277,12 @@ impl PadValues {
         // sensitivity.
         let scaled = 1.0 - self.velocity * (1.0 - velocity * velocity);
         db_to_gain(self.level_db) * scaled
+    }
+
+    /// The filter's cutoff in Hz for a note of `velocity` (0 to 1), before the filter envelope:
+    /// as set at full velocity, and up to `filter_velocity` octaves lower for softer notes.
+    pub fn cutoff_for(&self, velocity: f32) -> f32 {
+        self.cutoff * (-self.filter_velocity * (1.0 - velocity.clamp(0.0, 1.0))).exp2()
     }
 }
 
@@ -304,6 +349,46 @@ mod tests {
         assert!(v.start <= v.end);
         assert_eq!(v.choke, CHOKE_GROUPS);
         assert_eq!(v.output, AUX_OUTPUTS as u8);
+    }
+
+    #[test]
+    fn only_hidden_settings_that_shape_the_sound_are_named() {
+        assert!(PadValues::for_pad(20).hidden_changes(20).is_empty());
+        // What the simple view shows, and what does nothing as the pad is set.
+        let shown = PadValues {
+            tune: 5.0,
+            level_db: -3.0,
+            pan: 0.5,
+            cutoff: 500.0,
+            attack_ms: 10.0,
+            release_ms: 10.0,
+            start: 0.2,
+            reverse: true,
+            mode: PlayMode::Gate,
+            choke: 2,
+            resonance: 0.9,
+            filter_env: 3.0,
+            filter_velocity: 3.0,
+            decay_ms: 50.0,
+            pitch_env_ms: 5.0,
+            ..PadValues::for_pad(0)
+        };
+        assert!(shown.hidden_changes(0).is_empty(), "{:?}", shown.hidden_changes(0));
+        let on = PadValues { filter: FilterMode::LowPass, sustain: 0.0, pitch_env: 12.0, output: 1, note: 40, ..shown };
+        assert_eq!(
+            on.hidden_changes(0),
+            ["Resonance", "Velocity to filter", "Filter envelope", "Decay and sustain", "Pitch envelope", "Output", "MIDI note"]
+        );
+    }
+
+    #[test]
+    fn softer_notes_lower_the_cutoff() {
+        let off = PadValues::default();
+        assert_eq!(off.cutoff_for(0.1), off.cutoff);
+        let on = PadValues { cutoff: 4_000.0, filter_velocity: 2.0, ..off };
+        assert_eq!(on.cutoff_for(1.0), 4_000.0);
+        assert!((on.cutoff_for(0.5) - 2_000.0).abs() < 0.01);
+        assert!((on.cutoff_for(0.0) - 1_000.0).abs() < 0.01);
     }
 
     #[test]

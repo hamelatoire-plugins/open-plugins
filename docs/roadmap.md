@@ -8,8 +8,7 @@ Reviewed on 28 December 2026. Every plugin is here, and all 77 are linted and te
 
 1. **The other 35 released plugins,** in batches, each heard first where its sound changed. All have changes waiting that no user has. They waited for Open De-Esser v0.7.2, which brought the new update check on 29 December 2026 (ADR 0020).
 2. **Open De-Esser's next release,** the first to be published here as well as in its release home (stage 6), then checked.
-3. **New plugins released without a release home** (stage 6): the bundle and the hub's cards read the new address, so what's left is the release job for a plugin at `here`.
-4. **The first new plugin** (stage 1). Open Rotary Speaker is closest.
+3. **The first new plugin** (stage 1): Open Rotary Speaker, released here only. It's ready but for its listening check.
 
 ## 0. Before the first plugin
 
@@ -26,9 +25,9 @@ Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open
 - [ ] Smaller gaps: open-looper's undo.
 - [ ] A window, then screenshots, for the 34 unreleased plugins without one: all but open-bass-di-preamp, open-convolution-reverb, open-correlation-meter, open-formant-shifter, open-low-end-tools, open-metronome and open-rotary-speaker.
 - [ ] A website for the 8 unreleased plugins without one: open-ab-comparator, open-amp-drive, open-correlation-meter, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment and open-vocoder. open-convolution-reverb's is written but not in `HUB_SITES`.
-- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (none of the 41 has it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site.
+- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (only open-rotary-speaker has it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site (only open-rotary-speaker has one, which shows itself once there's a release).
 - [ ] Listening checks already due: open-looper with a real bass in a host and in the standalone, open-granular-delay with a real bass (its ADR 0002), open-shimmer-reverb and open-spring-reverb with a real bass and a guitar (each one's ADR 0002), open-vocoder with a real bass and a voice (its ADR 0001), open-rotary-speaker with a real bass (the checklist is in pull request 150), open-formant-shifter with a real bass and a voice (its ADR 0015), open-low-end-tools (pull request 142), and open-amp-drive, open-phase-alignment, open-convolution-reverb and open-ab-comparator (pull requests 194, 197, 200 and 202).
-- [ ] First release of one of them, published here only (ADR 0020, step 7), checked: `latest.json`, the site's download button, the bundle's next daily run.
+- [ ] First release of one of them, open-rotary-speaker, published here only (ADR 0020, step 7: the release job does it, but hasn't yet), checked: `latest.json`, the site's download button, the bundle's next daily run.
 
 ## 2. Released plugins with no copied code
 
@@ -92,7 +91,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
-  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay and open-reverb.
+  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay and open-reverb; and open-bass-pedalboard (its ADR 0074).
 - [ ] Use the new parts of `crates/look` in the windows that still draw their own copies (ADR 0018, `docs/new-plugin.md`). Do it when a plugin's window is changed anyway, and compare pictures before and after.
   - `Plot` with its grids, and `fill_to`: open-auto-filter, open-channel-strip, open-chorus, open-compressor, open-flanger, open-multiband-compressor, open-phaser, open-reverb, open-ring-modulator, open-stereo-expander, open-vibrato.
   - `waveform`: open-gate, open-transient-shaper. `trace`: open-auto-pitch, open-chorus.
@@ -116,6 +115,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 - [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, long drum-machine basses and a full mix.
   - The harmonics have a tone of their own: rich, for speakers with no bass, or tight, for ones that have some. A low cut and an expander on them keep the attack of each note clear.
   - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
+  - It should work on a full mix without eating the headroom: a limiter on the low band before the harmonics are made, and a low cut at the very end that takes back the weight while the bass still sounds as loud. Decide whether the limiter looks ahead, which is cleaner but adds latency.
+  - Try a control that scatters the phases of the harmonics, so they don't boost or cancel the low end they're added to, and a polarity switch for them.
   - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
   - Best before its first release, while its parameters can still change.
 - [ ] Rooms to choose from in Open Convolution Reverb, and room for the big ones. Today you have to find an impulse response yourself, and anything over two seconds is cut.
@@ -123,6 +124,15 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - A few built-in rooms, halls and plates. Each needs a licence that allows shipping it in a GPL plugin, or is made by us. Watch the size of the download.
   - A Damping control that shortens the highs sooner than the lows, and a Size that stretches the room. Its ADR 0012 left Size for later.
   - Best before its first release, since **Length** stops at two seconds and a parameter's range can't change after it (ADR 0010).
+- [ ] A voice's size and a fixed note in Open Pitch Shifter, for its Follow note mode. Today the formants go up with the pitch and stay put when it goes down, with no control over either.
+  - A Formant control makes a voice or an instrument sound larger or smaller at the same pitch, and another sets how far the formants follow the shift. `crates/psola` already moves the two apart. Its ADR 0015 says what keeping them in place costs in level on the way up, so solve that first.
+  - A fixed-note choice flattens whatever comes in to one note, so MIDI or automation can play a spoken or sung line as a new melody. Today the shift is always relative to the note that came in.
+  - A pad in the window moves pitch and formant together with one drag.
+  - The grains can't do any of this, so the window has to show that these need Follow note. The defaults keep today's sound (ADR 0010).
+- [ ] A smoother spread in Open Stereo Expander, and a picture of what it does. Today it widens with a delay, which can sound hollow, and shows only a width number before and after.
+  - A second way to make the added side: scatter the phase of the mid instead of delaying it. It still cancels in mono, so the fold-down stays exactly the input's. Compare both by ear on a voice, a synth and a mix.
+  - The window shows the stereo picture, a correlation meter and the left-right balance, before and after. open-stereo-scope and open-correlation-meter have all three, so share the parts rather than copy them.
+  - The delay stays the default and sounds the same (ADR 0010).
 
 ## New plugins
 
@@ -131,6 +141,8 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
   - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
   - Any setting can follow a curve of its own, drawn in the window over the sound it's shaping. The curve follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An LFO or an envelope follower can move a setting too, and a few macro knobs each move several at once.
+  - The time effect is a curve too: it draws where in the last two bars the sound is played from. Jumping back to the same place repeats, a falling line plays backwards and a gentler slope slows down, so stutters, scratches and tape stops are all shapes of one curve. A short fade at each jump keeps it from clicking.
+  - Curves are kept in numbered slots, for time and for volume. A MIDI note or automation switches slots while it plays, at once or on the next beat or bar, for as long as the note is held or until the next one. So a whole performance can be played from a keyboard.
   - The chain can split into parallel paths (stereo, left and right, or mid and side) or into up to four bands, each with effects and curves of its own. A pad blends between up to four chains.
   - Whole chains are saved as presets.
   - It doesn't host other makers' plugins.
@@ -172,3 +184,10 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - You draw the path in the window. The distance along it sets the pitch, the level, the pan and how dull the sound gets, so they always agree. The pitch change can be turned off, to keep a rhythmic part in tune.
   - A pass starts by hand, on a hit or in time with the song, once or in a loop.
   - open-rotary-speaker already bends the pitch of a turning source. Look there first, and at `crates/reverb-blocks` for the reflections around the path.
+- [ ] A player for sampled-instrument banks: it opens an `.sf2` file, the format many free pianos, strings and drum kits come in, and plays it from MIDI. open-pad-sampler puts one sample on each pad and can't spread an instrument across the keyboard.
+  - You pick a bank and an instrument from a list in the window. Its key and velocity layers, loops, tuning, filters and envelopes play as the file sets them.
+  - A few knobs change the whole instrument: attack, decay, sustain, release, brightness and level. It answers velocity, pitch bend, the mod wheel and the sustain pedal.
+  - The file's own reverb and chorus amounts go to two extra outputs, for the effects of your choice. The plugin has no reverb or chorus of its own.
+  - No bank ships with it unless its licence allows that in a GPL plugin.
+  - Look first at `crates/sample-voice`, `crates/samples` and `crates/file-picker`, and at open-pad-sampler's extra outputs.
+  - Start with an ADR: whether the bank is saved in the project or only its path, since some are hundreds of megabytes, whether to read the format ourselves or with a GPL-compatible crate, and how much of its modulation the first version follows.

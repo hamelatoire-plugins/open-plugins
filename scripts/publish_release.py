@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Publishes one plugin's release in its release home, tags this repository, then publishes it here too (ADR 0007, ADR 0008, ADR 0020).
+"""Publishes one plugin's release in its release home, here, or both, and tags this repository (ADR 0007, ADR 0008, ADR 0020).
 
     scripts/publish_release.py publish --repo open-tilt-eq --version 0.2.0 --title "Open Tilt EQ" \\
         --assets release/open-tilt-eq --home hamelatoire-plugins/open-tilt-eq --source hamelatoire-plugins/open-plugins
     scripts/publish_release.py tag --repo open-tilt-eq --version 0.2.0
     scripts/publish_release.py here --repo open-tilt-eq --version 0.2.0 --title "Open Tilt EQ" \\
-        --assets release/open-tilt-eq --source hamelatoire-plugins/open-plugins [--check]
+        --assets release/open-tilt-eq --source hamelatoire-plugins/open-plugins [--check] [--github-output]
 
 `here` does nothing for a plugin that RELEASED in scripts/update_files.py doesn't list as released
 here. With --check it changes nothing, and stops if this repository couldn't take the release: run
 that first, so a release never goes up in one place only for a reason that was there all along.
+With --github-output it also writes `home`, true or false, to $GITHUB_OUTPUT: whether the plugin
+is published in a release home at all. `publish` refuses one that isn't.
 
 All are safe to run again on the same commit. The release notes hold a line, invisible on the
 page, with this repository and the full commit the release was built from. A release that is
@@ -21,6 +23,7 @@ GH_TOKEN for the release home, `here` one for this repository, `tag` a checkout 
 """
 
 import argparse
+import os
 import re
 import sys
 import tempfile
@@ -157,7 +160,14 @@ def assets(args):
     return files
 
 
+def places(repo):
+    """Where `repo` is published: "home", "here" or both."""
+    return READS[RELEASED.get(repo, "home")]
+
+
 def publish(args):
+    if "home" not in places(args.repo):
+        sys.exit(f"::error::{args.repo} is released in this repository only (RELEASED in scripts/update_files.py). Nothing was published.")
     commit = run("git", "rev-parse", "HEAD").strip()
     files = assets(args)
     check_tag(f"{args.repo}/v{args.version}", commit)
@@ -167,8 +177,11 @@ def publish(args):
 
 
 def publish_here(args):
-    """The same release in this repository, on the tag it already has, for a plugin that is released here too."""
-    if "here" not in READS[RELEASED.get(args.repo, "home")]:
+    """The release in this repository, on the tag it already has, for a plugin that is released here."""
+    if args.github_output:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+            out.write(f"home={'true' if 'home' in places(args.repo) else 'false'}\n")
+    if "here" not in places(args.repo):
         print(f"{args.repo} is released in its release home only (RELEASED in scripts/update_files.py)")
         return 0
     commit = run("git", "rev-parse", "HEAD").strip()
@@ -215,6 +228,7 @@ def main(argv=None):
             command.add_argument("--home", required=True, help="the release home, <owner>/<repo>")
         if name == "here":
             command.add_argument("--check", action="store_true", help="only check that it can be published")
+            command.add_argument("--github-output", action="store_true", help="write whether it has a release home to publish in")
     args = parser.parse_args(argv)
     if not VERSION.fullmatch(args.version):
         sys.exit(f"::error::Not a version: {args.version}")

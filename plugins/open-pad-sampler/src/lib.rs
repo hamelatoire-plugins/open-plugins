@@ -1,7 +1,7 @@
 use nice_plug::midi::Key;
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 pub mod chop;
@@ -12,6 +12,7 @@ pub mod pad;
 pub mod presets;
 pub mod user_presets;
 pub mod voice;
+pub mod wave;
 
 use engine::{Engine, CHUNK, MAX_POLYPHONY};
 use kit::Kit;
@@ -55,6 +56,10 @@ pub struct PadSamplerParams {
     #[persist = "kit"]
     pub kit: Kit,
 
+    /// Whether the window shows every control rather than the main ones (ADR 0019).
+    #[persist = "advanced_view"]
+    pub advanced_view: Arc<AtomicBool>,
+
     /// The level of every output.
     #[id = "volume"]
     pub volume: FloatParam,
@@ -70,6 +75,7 @@ impl Default for PadSamplerParams {
     fn default() -> Self {
         Self {
             kit: Kit::default(),
+            advanced_view: Arc::new(AtomicBool::new(false)),
             volume: FloatParam::new(
                 "Volume",
                 util::db_to_gain(0.0),
@@ -307,3 +313,23 @@ nice_export_vst3!(PadSampler);
 
 #[cfg(test)]
 conformance::conforms!(PadSampler);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_view_is_saved_and_an_old_session_opens_in_the_simple_one() {
+        let saved = PadSamplerParams::default();
+        saved.advanced_view.store(true, Ordering::Relaxed);
+        let mut fields = saved.serialize_fields();
+        let loaded = PadSamplerParams::default();
+        loaded.deserialize_fields(&fields);
+        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+
+        assert!(fields.remove("advanced_view").is_some());
+        let old = PadSamplerParams::default();
+        old.deserialize_fields(&fields);
+        assert!(!old.advanced_view.load(Ordering::Relaxed));
+    }
+}

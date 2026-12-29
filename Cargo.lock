@@ -3938,6 +3938,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
 ]
 
 [[package]]

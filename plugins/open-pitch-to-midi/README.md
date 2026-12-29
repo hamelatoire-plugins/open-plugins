@@ -25,11 +25,29 @@ in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
 ## Hosts
 
-The plugin is an audio effect that sends MIDI, so the host has to route MIDI out of an effect.
-Reaper and Bitwig do: route the plugin's MIDI output to a synth track. Ableton Live doesn't take
-MIDI from audio effects. To play a synth in Live, run the standalone app (below) with its MIDI
-output on a virtual MIDI port, such as [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html)
-on Windows or the IAC Driver on macOS, and turn that port on as a MIDI input in Live.
+The plugin is an audio effect that sends MIDI, so the host has to take MIDI from an audio effect.
+Reaper, Bitwig and Ableton Live do. In Reaper and Bitwig, route the plugin's MIDI output to a synth
+track.
+
+### Ableton Live
+
+Live loads the VST3. The **Setup** button in the plugin's window shows these steps too:
+
+1. Put Pitch to MIDI on your guitar's audio track, and set the track's **Monitor** to **In**.
+2. Add a MIDI track with a synth on it, and set its **Monitor** to **In**.
+3. On the MIDI track, under **MIDI From**, choose the guitar's track. In the menu below it, choose
+   **Pitch to MIDI**.
+4. Play. To record the notes, arm the MIDI track.
+
+To hear only the synth, turn on **Mute guitar**. Live merges MIDI channels between tracks, so the
+**Channel** knob makes no difference there.
+
+<img src="docs/screenshots/setup.png" alt="The Setup view, with the four steps for Ableton Live" width="480">
+
+For a program that doesn't take MIDI from an audio effect, run the standalone app (below) with its
+MIDI output on a virtual MIDI port, such as
+[loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) on Windows or the IAC Driver on
+macOS, and turn that port on as a MIDI input in the program.
 
 ## How it works
 
