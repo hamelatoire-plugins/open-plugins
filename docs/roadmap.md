@@ -117,6 +117,11 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
   - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
   - Best before its first release, while its parameters can still change.
+- [ ] Rooms to choose from in Open Convolution Reverb, and room for the big ones. Today you have to find an impulse response yourself, and anything over two seconds is cut.
+  - Responses longer than two seconds, so a hall or a church rings out. Its ADR 0003 says what that needs first: partitions of several sizes, with the work spread out so no block is slow. Still no latency.
+  - A few built-in rooms, halls and plates. Each needs a licence that allows shipping it in a GPL plugin, or is made by us. Watch the size of the download.
+  - A Damping control that shortens the highs sooner than the lows, and a Size that stretches the room. Its ADR 0012 left Size for later.
+  - Best before its first release, since **Length** stops at two seconds and a parameter's range can't change after it (ADR 0010).
 
 ## New plugins
 
