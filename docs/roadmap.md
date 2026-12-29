@@ -162,3 +162,9 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - You draw the path in the window. The distance along it sets the pitch, the level, the pan and how dull the sound gets, so they always agree. The pitch change can be turned off, to keep a rhythmic part in tune.
   - A pass starts by hand, on a hit or in time with the song, once or in a loop.
   - open-rotary-speaker already bends the pitch of a turning source. Look there first, and at `crates/reverb-blocks` for the reflections around the path.
+- [ ] An effects rack: one plugin where you build a chain from the family's own effects, in any order, and save it as a preset.
+  - The chain can split into parallel paths (stereo, left and right, or mid and side) or into up to four bands, each with effects of its own. A pad blends between up to four chains.
+  - A few macro knobs each move several settings at once. LFOs, an envelope follower and drawn curves can move any setting.
+  - It doesn't host other makers' plugins.
+  - It overlaps with the multi-effect that moves to drawn curves, above. Decide first whether they are one plugin, with the curves as this one's modulators, before either is started.
+  - Start with an ADR: which effects come first, how a chain that changes is saved and automated when a plugin's parameters are fixed, and how latency adds up. Each effect's sound has to be in a shared crate before the rack can use it (ADR 0005). open-bass-pedalboard is the closest thing here.
