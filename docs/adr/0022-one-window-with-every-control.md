@@ -20,11 +20,13 @@ Only what's drawn changes. Parameters, their IDs and the sound stay the same (AD
 
 ## Done
 
-Open Auto Pitch, Open Parametric EQ, Open Phaser, Open Ring Modulator, Open Saturator, Open Tremolo and Open Vibrato.
+Open Auto Pitch, Open Chorus, Open Delay, Open Flanger, Open Parametric EQ, Open Phaser, Open Reverb, Open Ring Modulator, Open Saturator, Open Tremolo and Open Vibrato.
 
 Open Compressor, Open Multiband Compressor, Open Channel Strip and Open Gate too. None of them is crowded at its smallest size, once the row for what you reach for is apart from a slimmer one for the detector and the sidechain, or a band's or a section's controls stay together. Open Channel Strip has the most, 44 controls in seven sections. Its simple view hid the whole gate, with its switch.
 
 In Open Parametric EQ, a cut has a slope and no gain, and the bell and shelves have a gain and no slope, so the two share a row under each band.
+
+Open Delay and Open Reverb have 15 and 16 controls, tight in one row. The main ones have the row, and the less used ones a slim one under it, with their names beside the knobs.
 
 ## Considered Options
 
