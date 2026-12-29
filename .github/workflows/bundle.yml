@@ -3,9 +3,12 @@ name: Bundle
 # Builds and releases the bundle, one installer per platform with every released plugin, from the
 # plugins' own releases (ADR 0011; the bundle's own ADRs are in bundle/docs/adr/, and "bundle ADR"
 # below means one of those). scripts/bundle_release.py decides what a run does:
-# - Once a day, and on a manual run, it releases a patch if a plugin has a new release (bundle ADR 0004).
+# - After every plugin release, once updates.yml has served the new update files, it releases a patch.
+#   A daily run does the same, for one that failed, and so does a manual run (bundle ADR 0004).
 # - A merged pull request that changes the bundle releases it if it has a release label (bundle ADR 0003).
-# - A pull request, or a manual run on a branch, only builds. The installers are the run's downloads.
+# - Any other merge that isn't only documentation builds it, in a run of its own that releases nothing.
+# - A pull request that changes the bundle, or a manual run on a branch, only builds.
+# The installers of a run that only builds are its downloads.
 # Releases are published here, tagged open-plugins-bundle/vX.Y.Z and marked as this repository's latest.
 #
 # Nothing is released until the repository variable BUNDLE_RELEASES_HERE is "true". Set it only once
@@ -16,14 +19,25 @@ name: Bundle
 on:
   push:
     branches: [main]
-    paths: &paths
+    # Everything but documentation.
+    paths: ['**', '!**/*.md', '!docs/**', '!**/docs/**']
+  pull_request:
+    # The bundle's own files, BUNDLE_FILES in scripts/bundle_release.py.
+    paths:
       - bundle/**
       - '!bundle/**/*.md'
       - scripts/bundle_release.py
       - .github/workflows/bundle.yml
-  pull_request:
-    paths: *paths
   workflow_dispatch:
+    inputs:
+      only_if_changed:
+        description: Build nothing if no plugin has a new release. updates.yml sets it.
+        type: boolean
+        default: false
+      build_only:
+        description: Release nothing. The run after a merge sets it.
+        type: boolean
+        default: false
   # After updates.yml's daily run, which makes the files this reads.
   schedule:
     - cron: '17 6 * * *'
@@ -37,9 +51,10 @@ permissions:
   contents: read
 
 # Runs on main go one at a time and none is dropped, so two releases can't pick the same version
-# and a label's release isn't lost.
+# and a label's release isn't lost. Runs that only build after a merge have a line of their own, so
+# a release never waits for them.
 concurrency:
-  group: bundle-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  group: bundle-${{ github.event_name == 'pull_request' && github.run_id || inputs.build_only && 'merges' || github.ref }}
   queue: max
 
 jobs:
@@ -80,12 +95,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUNDLE_RELEASES_HERE: ${{ vars.BUNDLE_RELEASES_HERE }}
+          ONLY_IF_CHANGED: ${{ inputs.only_if_changed }}
+          BUILD_ONLY: ${{ inputs.build_only }}
+          BEFORE: ${{ github.event.before }}
         run: ../scripts/bundle_release.py --manifest "$RUNNER_TEMP/manifest.json" --github-output
+
+  # A merge that releases nothing still gets its installers, from a run in the other line.
+  after-merge:
+    name: Start a build for the merge
+    needs: version
+    if: github.event_name == 'push' && needs.version.outputs.release != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bundle.yml -R "$GITHUB_REPOSITORY" --ref main -f build_only=true
 
   # A released plugin that isn't in plugins.json gets an issue (bundle ADR 0011).
   new-plugins:
     name: Find plugins the bundle lacks
-    if: github.ref == 'refs/heads/main' && github.event_name != 'push' && vars.BUNDLE_RELEASES_HERE == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'push' && !inputs.build_only && vars.BUNDLE_RELEASES_HERE == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read

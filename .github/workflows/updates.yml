@@ -10,6 +10,7 @@ name: Update files
 # - A pull request that changes the script or this file only builds.
 # - By hand. `allow` names plugins that may lose their file or go down a version:
 #   gh workflow run updates.yml -f allow="open-gate"
+# Once the files are served, it starts bundle.yml, so every plugin release gets a new bundle.
 # Nothing is deployed until this repository's Pages source is "GitHub Actions".
 
 on:
@@ -136,3 +137,16 @@ jobs:
           mkdir updates
           tar -xf artifact.tar -C updates
           scripts/update_files.py check updates
+
+  # The bundle reads the files just served, and releases if a plugin's version changed (bundle ADR 0004).
+  bundle:
+    name: Start the bundle
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bundle.yml -R "$GITHUB_REPOSITORY" --ref main -f only_if_changed=true
