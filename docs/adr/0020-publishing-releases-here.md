@@ -4,11 +4,11 @@ status: accepted
 
 # Releases are published here, and one address per plugin says which is newest
 
-This is the design of the two release items in stage 6 of the [roadmap](../roadmap.md), steps 2 and 3 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Step 1 of the [order of work](#order-of-work) is built. The files have been served since 28 December 2026. Step 2, the new check, is out: Open De-Esser v0.7.2 has it, since 29 December 2026. Step 3 is built, and Open De-Esser's next release is the first to be published here too. Step 5 is built, in [the bundle](https://github.com/hamelatoire-plugins/open-plugins-bundle/pull/31) and [the hub](https://github.com/hamelatoire-plugins/hamelatoire-plugins.github.io/pull/62). The rest isn't built.
+This is the design of the two release items in stage 6 of the [roadmap](../roadmap.md), steps 2 and 3 of the archive plan in [ADR 0013](0013-releasing-every-plugin-from-here.md). Step 1 of the [order of work](#order-of-work) is built. The files have been served since 28 December 2026. Step 2, the new check, is out: Open De-Esser v0.7.2 has it, since 29 December 2026. Step 3 is built, and Open De-Esser's next release is the first to be published here too. Step 5 is built, in [the bundle](https://github.com/hamelatoire-plugins/open-plugins-bundle/pull/31) and, for the hub's cards, `scripts/hub_cards.py` here. The rest isn't built.
 
 - **Releases:** each plugin's releases are published in this repository, tagged `<repo>/vX.Y.Z`, with the same asset names as now.
 - **The newest one:** `https://hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json` says which release is a plugin's newest. This repository's own GitHub Pages serves it.
-- **The readers:** the update check, the sites' download buttons, the bundle and the hub's bot all read that file. None asks GitHub for a "latest release" any more.
+- **The readers:** the update check, the sites' download buttons, the bundle and the check of the hub's cards all read that file. None asks GitHub for a "latest release" any more.
 - **The changeover:** a plugin that is already released is published in both places until its release home is archived. So old copies keep getting updates, and each step can be undone.
 
 **Observed** below means tried on 27 December 2026 with read-only requests.
@@ -147,7 +147,7 @@ Old releases stay in the release homes. They aren't copied.
 
 - **The bundle** reads each plugin's `latest.json` for the version, the download address and the checksum, in its workflow and its three build scripts. Its `manifest.json` keeps versions as `vX.Y.Z`. Otherwise the daily run would see every plugin as changed and release for nothing.
 - **A failed lookup must stop the bundle.** Today its workflow reads any error as "no release yet", so a network fault can drop a plugin from the bundle.
-- **`find_new_plugins.py` and the hub's `sync_releases.py`** read `releases.json`. Today both list the organisation's repositories without the archived ones, so an archived plugin would vanish from their view.
+- **`find_new_plugins.py` and `hub_cards.py`** read `releases.json`. Today both list the organisation's repositories without the archived ones, so an archived plugin would vanish from their view.
 - **Each site's `download.js`** reads `latest.json` in place of the API, which also ends its 60 requests an hour. The 36 sites with a `download.js` also have fixed links to the release home in `index.html`, for when the script can't run. In `both` they stay right. Before the archive they change to this repository's releases, filtered by plugin (`releases?q=<repo>`).
 
 ## Order of work
@@ -160,7 +160,7 @@ Each step is one small pull request, or one for each batch of plugins.
 | 2, done | The new check in `crates/update-notice`. **Open De-Esser is released with it first,** and no other plugin until it's checked. | A build stamped with an older version shows the notice and opens the right page. An installed v0.7.1 is offered the release. | Revert, and release Open De-Esser again. Copies that have the new check keep working, because the file stays |
 | 3, built, no release yet | The release job can publish here too (`publish_release.py here`). Open De-Esser goes to `both`, for its next release. | Both releases have the same files. The notice opens the page here. Running the job again changes nothing. A trial withdrawal, and back. | Set it back to `home`. The file points to the release home again |
 | 4 | Open De-Esser's site reads the file, then the others in batches. | Every download button, with and without JavaScript | Revert |
-| 5, built | The bundle (`installer/find_releases.py`) and the hub's bot (`scripts/sync_releases.py`) read the files. | Before the switch, the new way gives the same `manifest.json` as the old. It did, for all 35 plugins, on 29 December 2026 | Revert |
+| 5, built | The bundle (`installer/find_releases.py`) and the hub's cards (`scripts/hub_cards.py`, ADR 0016) read the files. | Before the switch, the new way gives the same `manifest.json` as the old. It did, for all 35 plugins, on 29 December 2026 | Revert |
 | 6 | Turn on immutable releases. The other released plugins go to `both`, in batches. | The next release of each | Set them back to `home` |
 | 7 | New plugins are released `here` only. | The first one, end to end, including the bundle | Create its release home and set it to `both` |
 | 8 | Release homes are archived, one first, and their plugins set to `here`. Their links and README point here before that. | The old address still answers | Unarchive it and set it back to `both` |
