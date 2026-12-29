@@ -3461,6 +3461,7 @@ name = "pedal-blocks"
 version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
+ "realfft",
 ]
 
 [[package]]
