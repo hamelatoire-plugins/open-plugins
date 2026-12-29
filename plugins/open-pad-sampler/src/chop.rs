@@ -9,27 +9,34 @@ const HISTORY: usize = 4;
 /// The shortest slice transient detection makes, in seconds.
 const MIN_GAP_SECONDS: f32 = 0.05;
 
-/// `count` equal slices, as (start, end) fractions of the sample.
-pub fn grid(count: usize) -> Vec<(f32, f32)> {
+/// `count` equal slices of the part of a sample from `start` to `end`, all as fractions of the
+/// whole sample.
+pub fn grid(count: usize, (start, end): (f32, f32)) -> Vec<(f32, f32)> {
     let count = count.max(1);
-    (0..count).map(|i| (i as f32 / count as f32, (i + 1) as f32 / count as f32)).collect()
+    let cut = |i: usize| if i == count { end } else { start + (end - start) * i as f32 / count as f32 };
+    (0..count).map(|i| (cut(i), cut(i + 1))).collect()
 }
 
-/// Up to `max` slices cut at the strongest transients. `sensitivity` from 0 to 1 lowers the
-/// rise in level a transient needs, from 12 dB to 3 dB. The first slice always starts at the
-/// beginning.
-pub fn transients(sample: &Sample, max: usize, sensitivity: f32) -> Vec<(f32, f32)> {
-    let frames = sample.frames();
+/// Up to `max` slices of the part of a sample from `start` to `end`, cut at its strongest
+/// transients, all as fractions of the whole sample. `sensitivity` from 0 to 1 lowers the
+/// rise in level a transient needs, from 12 dB to 3 dB. The first slice always starts at
+/// `start`.
+pub fn transients(sample: &Sample, max: usize, sensitivity: f32, (start, end): (f32, f32)) -> Vec<(f32, f32)> {
+    let total = sample.frames();
     let max = max.max(1);
+    let first = ((start as f64 * total as f64).round() as usize).min(total);
+    let last = ((end as f64 * total as f64).round() as usize).clamp(first, total);
+    let (left, right) = (&sample.left[first..last], &sample.right[first..last]);
+    let frames = left.len();
     if frames < HOP * 2 {
-        return vec![(0.0, 1.0)];
+        return vec![(start, end)];
     }
     let energy: Vec<f32> = (0..frames / HOP)
         .map(|h| {
             let range = h * HOP..(h + 1) * HOP;
-            let sum: f32 = sample.left[range.clone()]
+            let sum: f32 = left[range.clone()]
                 .iter()
-                .zip(&sample.right[range])
+                .zip(&right[range])
                 .map(|(l, r)| {
                     let m = 0.5 * (l + r);
                     m * m
@@ -62,30 +69,32 @@ pub fn transients(sample: &Sample, max: usize, sensitivity: f32) -> Vec<(f32, f3
         }
     }
     cuts.sort_unstable();
-    let mut starts = vec![0usize];
+    let mut starts = vec![start];
     // Start each slice a little before the hop that jumped, at the quietest frame, so the attack
     // is whole.
     starts.extend(cuts.into_iter().map(|h| {
         let from = (h - 1) * HOP;
-        (from..h * HOP)
+        let quietest = (from..h * HOP)
             .min_by(|&a, &b| {
-                let level = |n: usize| sample.left[n].abs() + sample.right[n].abs();
+                let level = |n: usize| left[n].abs() + right[n].abs();
                 level(a).total_cmp(&level(b))
             })
-            .unwrap_or(h * HOP)
+            .unwrap_or(h * HOP);
+        ((first + quietest) as f64 / total as f64) as f32
     }));
-    let mut slices: Vec<(f32, f32)> = starts.windows(2).map(|w| (w[0] as f32 / frames as f32, w[1] as f32 / frames as f32)).collect();
-    slices.push((*starts.last().unwrap_or(&0) as f32 / frames as f32, 1.0));
-    slices
+    let ends = starts[1..].iter().copied().chain([end]);
+    starts.iter().copied().zip(ends).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const WHOLE: (f32, f32) = (0.0, 1.0);
+
     #[test]
     fn the_grid_covers_the_sample_evenly() {
-        let slices = grid(4);
+        let slices = grid(4, WHOLE);
         assert_eq!(slices, vec![(0.0, 0.25), (0.25, 0.5), (0.5, 0.75), (0.75, 1.0)]);
     }
 
@@ -109,7 +118,7 @@ mod tests {
     fn finds_the_hits() {
         let hits = [0.0, 0.25, 0.5, 0.75];
         let sample = loop_with_hits(48_000.0, &hits);
-        let slices = transients(&sample, 16, 0.5);
+        let slices = transients(&sample, 16, 0.5, WHOLE);
         assert_eq!(slices.len(), 4, "{slices:?}");
         for ((start, _), hit) in slices.iter().zip(hits) {
             assert!((start - hit).abs() < 0.012, "{start} vs {hit}");
@@ -123,12 +132,30 @@ mod tests {
     #[test]
     fn keeps_to_the_maximum() {
         let sample = loop_with_hits(48_000.0, &[0.0, 0.2, 0.4, 0.6, 0.8]);
-        assert_eq!(transients(&sample, 3, 0.5).len(), 3);
+        assert_eq!(transients(&sample, 3, 0.5, WHOLE).len(), 3);
     }
 
     #[test]
     fn silence_is_one_slice() {
         let sample = Sample::from_frames("quiet", 48_000.0, vec![0.0; 48_000], None);
-        assert_eq!(transients(&sample, 16, 1.0), vec![(0.0, 1.0)]);
+        assert_eq!(transients(&sample, 16, 1.0, WHOLE), vec![(0.0, 1.0)]);
+    }
+
+    #[test]
+    fn a_trimmed_part_is_chopped_on_its_own() {
+        assert_eq!(grid(2, (0.25, 0.75)), vec![(0.25, 0.5), (0.5, 0.75)]);
+
+        let sample = loop_with_hits(48_000.0, &[0.0, 0.25, 0.5, 0.75]);
+        let slices = transients(&sample, 16, 0.5, (0.2, 0.7));
+        let starts: Vec<f32> = slices.iter().map(|s| s.0).collect();
+        assert_eq!(starts.len(), 3, "{slices:?}");
+        for (start, want) in starts.iter().zip([0.2, 0.25, 0.5]) {
+            assert!((start - want).abs() < 0.012, "{start} vs {want}");
+        }
+        assert_eq!((slices[0].0, slices[2].1), (0.2, 0.7));
+
+        // Too short to look for transients in, or nothing at all.
+        assert_eq!(transients(&sample, 16, 0.5, (0.5, 0.505)), vec![(0.5, 0.505)]);
+        assert_eq!(transients(&sample, 16, 0.5, (1.0, 1.0)), vec![(1.0, 1.0)]);
     }
 }
