@@ -13,6 +13,7 @@ The words this repository, its ADRs and the plugins' own docs use, and what they
 - **Family rule:** something every plugin does, such as never allocating in `process`. The ones a test can check are the `Rule`s of `crates/conformance` (ADR 0014).
 - **Conformance:** keeping the family rules, checked by one test each plugin runs, `conforms_to_the_family_rules`. An **exception** is a rule a plugin may break for now, with its reason (ADR 0014).
 - **Affected plugins:** the plugins a change can alter: those whose directory it changed, and those that use a shared crate it changed. CI builds these (ADR 0009).
+- **Plugin label:** `plugin:<repo>` on a pull request: it changes that plugin's directory or affects its shipped code. `plugin:many` stands for more than ten. Set by `labels.yml`; it releases nothing, unlike a **release label** (ADR 0009).
 - **Bundle:** `open-plugins-bundle`, the one installer per platform with every released plugin, built from the release homes.
 - **Hub:** `hamelatoire-plugins.github.io`, the family's website with a card per plugin, which also serves each plugin's own website (ADR 0016).
 - **Registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, and the bundle's, checked by `test_identities_are_unique` (ADR 0010).

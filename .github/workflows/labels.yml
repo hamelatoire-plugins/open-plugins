@@ -1,0 +1,45 @@
+name: Labels
+
+# Labels each pull request with the plugins it affects, the shared crates it changes and the kind of
+# change (ADR 0009): plugin:<repo>, crate:<name>, area:<kind>. scripts/pr_labels.py says which, and
+# touches no other label. It runs again on every push, so a label that no longer fits comes off.
+#
+# `pull_request`, not `pull_request_target`, which the organization blocks (auto-author-assign.yml).
+# A pull request from a fork gets a read-only token, so it's skipped. Labels set with the workflow's
+# own token start no other workflow, so build.yml, which runs on `labeled`, doesn't run twice.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+defaults:
+  run:
+    shell: bash
+
+# `issues: write` is for creating a label the first time it's used.
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    steps:
+      # The pull request merged into its base, and its two parents: HEAD^1 is the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Label the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: scripts/pr_labels.py --base HEAD^1 --repository "$GITHUB_REPOSITORY" --pr "$PR"

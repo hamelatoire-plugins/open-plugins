@@ -36,14 +36,14 @@ IGNORED = [
     re.compile(r"^docs/"),
     re.compile(r"^\.claude/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint|updates)\.yml$"),
+    re.compile(r"^\.github/workflows/(pages|auto-author-assign|labels|lint|updates)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
     re.compile(r"^scripts/lint\.py$"),
     # Scripts no build job runs: the scripts' tests, which the Affected job runs on every change,
-    # and those for moves, websites, release homes, the update files and the release job. A script not listed affects everything.
+    # and those for moves, websites, release homes, pull requests' labels, the update files and the release job. A script not listed affects everything.
     re.compile(r"^scripts/test_[^/]+\.py$"),
-    re.compile(r"^scripts/(check_assets|hub_site|identities|patch_notes|publish_release|publish_site|release_plan|retire_home|update_files|wire_manifest)\.py$"),
+    re.compile(r"^scripts/(check_assets|hub_site|identities|patch_notes|pr_labels|publish_release|publish_site|release_plan|retire_home|update_files|wire_manifest)\.py$"),
     re.compile(r"^scripts/move-plugin\.sh$"),
     # The record of the packaging identities: only scripts/identities.py reads it.
     re.compile(r"^packaging/identities\.json$"),

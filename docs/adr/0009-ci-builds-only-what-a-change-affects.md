@@ -16,6 +16,7 @@ A pull request builds and tests the **affected** plugins: those whose directory 
 - **Installers without a release are made on demand,** by a manual run of `build.yml` that names the plugins, from `main` or any branch: `gh workflow run build.yml --ref <branch> -f plugins="open-limiter open-gate"`. It builds their Windows installers, and builds and checks their Linux packages. It makes the macOS installers only with `-f macos=true`. It doesn't wait in `main`'s queue.
 - **Those installers can't pass for a release.** The run makes no tag, release, release zip or `latest.json`, and skips the release job even when run on a release tag. The downloads are named `unreleased-installers-*` and kept for 7 days, and each file's name starts with `unreleased-` and its commit. The plugin keeps the version in its `Cargo.toml`, 0.1.0, so any release above that updates it.
 - **Linting is its own workflow,** `lint.yml`, on a hosted Linux runner: actionlint on the workflows, and rustfmt and Clippy, through `scripts/lint.py`, on `xtask`, every shared crate and the plugins cleaned up so far. It runs in full on every pull request, so a change to it, to `scripts/lint.py` or to `.github/actionlint.yaml` affects no plugin.
+- **Each pull request is labelled with what it affects,** by `labels.yml` and `scripts/pr_labels.py`, from the same affected set: `plugin:<repo>`, `crate:<name>` and `area:<kind>`. Unlike the build, it counts a plugin's documentation and website, and leaves out the plugins that use a crate only in their tests and those built only because CI changed. More than ten plugins get `plugin:many` in place of a label each, since a widely shared crate has 27 users or more. It never touches the release labels or `build:all`. Pull requests from forks aren't labelled: their token is read-only.
 
 ## Considered Options
 
@@ -26,6 +27,7 @@ A pull request builds and tests the **affected** plugins: those whose directory 
 - **Installers for the plugins every merge changed:** a broken installer would be found without anyone asking. But the pushes to `main` of 26 and 27 December 2026 mostly waited 4 to 20 hours for their turn, then took up to 104 minutes on Windows and 147 on macOS, and 11 were waiting at once. The installers would come long after the merge, and make the queue longer.
 - **Only Windows and Linux installers on every merge:** no more work for the Macs, but they would wait in the same queue, and most would never be downloaded.
 - **A workflow of its own for installers:** `build.yml` would stay as it was, but its build and Linux package jobs would be copied.
+- **`actions/labeler` for the labels:** no script, but it matches paths only, so a change to a shared crate would name none of its plugins, and its list would need a line for each new plugin.
 
 ## Consequences
 
