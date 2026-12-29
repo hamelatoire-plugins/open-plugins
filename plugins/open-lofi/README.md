@@ -38,7 +38,9 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
   100%. Each amount slides from clean towards its module's knobs, so the macro is a smooth
   "more worn" control.
 - **Mix** with the dry signal (delayed to match, so nothing combs) and **Output** gain.
-- **Factory presets**: Cassette, Vinyl, Old Radio, Dusty Sampler and Broken Tape. They set the
+- **Factory presets**: 25 of them. Cassette, Vinyl, Old Radio, Dusty Sampler and Broken Tape come
+  first, then five each for a dusty record, a worn cassette, an old sampler and a cheap radio, from
+  Dusty LP to Torn Speaker. Point at a name to read what it does. They set the
   modules and leave the Lo-fi, mix, output and oversampling where they are. The menu shows a
   preset's name until a knob moves.
 - **User presets**: **Save** the current settings under a name, pick them from the same menu

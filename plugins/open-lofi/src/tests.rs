@@ -16,6 +16,12 @@ const NEW_DRIFTS: [&str; 5] = ["sat_drift", "deg_drift", "noise_drift", "tone_dr
 /// The noise settings that came after the drifts (ADR 0020).
 const NEW_NOISE: [&str; 4] = ["noise_duck", "noise_kind", "rumble", "scratches"];
 
+/// The presets from before the wear, the drifts, the new noises and the other distortions, which
+/// keep the sound they had (ADR 0010).
+fn first_presets() -> &'static [user_presets::Preset] {
+    &PRESETS[..5]
+}
+
 /// Sets a parameter the way a host does.
 fn set_plain<P: Param>(param: &P, value: P::Plain) {
     // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
@@ -316,7 +322,7 @@ fn nan_free_through_every_preset() {
 fn the_wear_is_off_by_default_and_in_every_preset_from_before_it() {
     let params = LofiParams::default();
     assert!(!params.wear_on.value());
-    for preset in &PRESETS {
+    for preset in first_presets() {
         assert!(!preset.values.iter().any(|(id, _)| id.starts_with("wear") || *id == "dropouts"), "{}", preset.name);
     }
 }
@@ -363,7 +369,7 @@ fn the_drifts_are_zero_by_default_and_in_every_preset_from_before_them() {
             assert_eq!(unsafe { ptr.unmodulated_plain_value() }, 0.0, "{id}");
         }
     }
-    for preset in &PRESETS {
+    for preset in first_presets() {
         assert!(!preset.values.iter().any(|(id, _)| NEW_DRIFTS.contains(id)), "{}", preset.name);
     }
 }
@@ -526,7 +532,7 @@ fn a_project_from_before_the_new_noise_settings_loads_with_none_of_them() {
     assert_eq!(save(&loaded), save(&params));
     let noise = loaded.settings().noise;
     assert_eq!((noise.kind, noise.duck, noise.rumble, noise.scratches), (NoiseKind::Original, 0.0, 0.0, 0.0));
-    for preset in &PRESETS {
+    for preset in first_presets() {
         assert!(!preset.values.iter().any(|(id, _)| NEW_NOISE.contains(id)), "{}", preset.name);
     }
 }
@@ -628,7 +634,9 @@ fn presets_name_real_parameters_in_range() {
     let params = LofiParams::default();
     let map = params.param_map();
     let names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
-    assert_eq!(names, ["Cassette", "Vinyl", "Old Radio", "Dusty Sampler", "Broken Tape"]);
+    assert_eq!(names[..5], ["Cassette", "Vinyl", "Old Radio", "Dusty Sampler", "Broken Tape"]);
+    let unique: std::collections::BTreeSet<_> = names.iter().collect();
+    assert_eq!(unique.len(), names.len(), "preset names must be unique");
     for preset in &presets::PRESETS {
         for &(id, plain) in preset.values {
             let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
@@ -777,7 +785,7 @@ fn the_distortion_is_the_tape_by_default_and_in_every_preset_from_before_the_oth
     let params = LofiParams::default();
     assert_eq!(params.saturate_kind.value(), DistortionParam::Tape);
     assert_eq!(params.settings().saturate.kind, Kind::Tape);
-    for preset in &PRESETS {
+    for preset in first_presets() {
         assert!(!preset.values.iter().any(|(id, _)| *id == "sat_kind"), "{}", preset.name);
     }
     let mut old = save(&params);

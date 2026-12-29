@@ -16,7 +16,7 @@ A choice in Saturate says what it distorts like. The other settings mean the sam
 
 **Changing the kind fades** over 20 ms. The one coming in starts from silence.
 
-**The default is the tape,** so projects and presets saved before the choice, which have no value for it, sound the same. The parameter is `sat_kind`, with the values `tape`, `speaker` and `four_track`, all permanent (root ADR 0010). New kinds go at the end. The factory presets don't use the new ones yet.
+**The default is the tape,** so projects and presets saved before the choice, which have no value for it, sound the same. The parameter is `sat_kind`, with the values `tape`, `speaker` and `four_track`, all permanent (root ADR 0010). New kinds go at the end. The first five factory presets don't use the new ones; later ones do ([ADR 0010](0010-factory-presets-in-the-editor.md)).
 
 ## Considered Options
 

@@ -157,7 +157,7 @@ After the movement step has merged, each a pull request:
 4. Done: **Radio.**
 5. **Tape,** if it's wanted.
 
-The factory presets use the new noises in the roadmap's step 5.
+The factory presets after the first five use the new noises ([ADR 0010](0010-factory-presets-in-the-editor.md)).
 
 ## What the owner decided
 
