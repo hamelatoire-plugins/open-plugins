@@ -5,8 +5,6 @@ use nice_plug::prelude::*;
 use std::sync::Arc;
 
 pub mod grain;
-#[cfg(test)]
-mod measure;
 pub mod shimmer;
 
 use shimmer::{Settings, Shimmer, MAX_CHANNELS};

@@ -1,6 +1,6 @@
 # Open Shimmer Reverb
 
-A stereo shimmer reverb (VST3 and CLAP) in Rust, built with nice-plug and egui. Read the ADR in `docs/adr/` before changing what it covers. `src/shimmer.rs` is the engine, `src/grain.rs` the pitch shifter, `src/lib.rs` the parameters and the plugin, and `src/measure.rs` what the tests measure with.
+A stereo shimmer reverb (VST3 and CLAP) in Rust, built with nice-plug and egui. Read the ADR in `docs/adr/` before changing what it covers. `src/shimmer.rs` is the engine, `src/grain.rs` the pitch shifter, `src/lib.rs` the parameters and the plugin, and `crates/reverb-blocks` has what they share with Open Spring Reverb, and what the tests measure with.
 
 ## Commands
 

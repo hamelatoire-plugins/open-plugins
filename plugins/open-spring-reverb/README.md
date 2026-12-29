@@ -3,27 +3,29 @@
 A spring reverb, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** It's an early skeleton. There's nothing to download yet, and the controls
+**Status: unreleased.** There's nothing to download yet, and the controls
 can still change. It has no window yet, so the host shows its generic controls.
 
 ## What it does
 
-There are no springs yet. **The wet sound is only the input through the low cut and the high cut,**
-with no echo or tail. The springs, their chirp and their drip are designed but not built.
+It sounds like the spring tank in a guitar amplifier. Four springs, two a side, turn each note into
+a string of echoes, and each echo into a chirp: the lows arrive first and the highs last. When a
+note starts, the springs rattle. The dry sound is never filtered, and by default the lows stay out
+of the springs, so a bass keeps its low end.
 
-Mono or stereo. No latency.
+Mono or stereo. No latency: at a mix of 0% the sound passes through untouched.
 
 ## Controls
 
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
-| **Mix** | 0 to 100% | 30% | The filtered sound against the dry one. At 0% the sound isn't filtered |
-| **Low cut** | 20 Hz to 1 kHz | 180 Hz | Takes lows out of the wet sound, 6 dB per octave |
-| **High cut** | 1 to 20 kHz | 8 kHz | Takes highs out of the wet sound, 6 dB per octave |
+| **Mix** | 0 to 100% | 30% | The springs against the dry sound. At 50% both are at full level |
+| **Low cut** | 20 Hz to 1 kHz | 180 Hz | Takes lows out of the springs' sound, 12 dB per octave |
+| **High cut** | 1 to 20 kHz | 8 kHz | Takes highs out of the springs' sound, 12 dB per octave |
 | **Output** | −24 to +6 dB | 0 dB | The output level |
-| **Decay** | 0.3 to 8 s | 2 s | Does nothing yet |
-| **Tension** | 0 to 100% | 50% | Does nothing yet |
-| **Drip** | 0 to 100% | 30% | Does nothing yet |
+| **Decay** | 0.3 to 8 s | 2 s | How long the tail takes to fall by 60 dB |
+| **Tension** | 0 to 100% | 50% | Low is a soft, dark tank with short chirps. High is a bright one with long chirps |
+| **Drip** | 0 to 100% | 30% | How much the springs rattle when a note starts. A held note isn't changed |
 
 ## Building
 
@@ -48,8 +50,7 @@ An empty `--input-device` lists the available inputs. Pass one of the names to p
 cargo test -p spring --lib
 ```
 
-The design, and what's still planned, is in
-[`docs/adr/0001-spring-reverb-design.md`](docs/adr/0001-spring-reverb-design.md).
+The design is in [`docs/adr/`](docs/adr/).
 
 ## Releases
 
