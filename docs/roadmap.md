@@ -110,6 +110,10 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
   - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
 - [ ] A phase control in Open Phase Alignment, beside its delay and polarity: all-pass filters that turn the phase of B around a frequency you choose. A delay moves every frequency by the same time, so it can't line up a DI and an amp whose phase differs only in the lows. Best before its first release, while its parameters can still change.
+- [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, 808s and a full mix.
+  - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
+  - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
+  - Best before its first release, while its parameters can still change.
 
 ## New plugins
 
@@ -141,3 +145,8 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - A few large knobs for brightness, attack and decay come first, so a sound can be changed without knowing FM.
   - It answers pitch bend, the mod wheel and the sustain pedal, which open-polysynth ignores.
   - Start with an ADR: how many voices and operators, how aliasing is kept down, and whether it can load the DX7's sound files.
+- [ ] A doubler: up to four copies of a voice or a guitar, each a little late, a little out of tune and in its own place, so one take sounds like several.
+  - Each voice has a delay up to 100 ms, a detune up to a semitone either way, a level and a pan, dragged in one picture of the stereo field. Its timing and pitch can drift at random, as a second take would.
+  - The voices share a low and a high cut. The dry sound stays in the middle with no added latency.
+  - open-chorus sweeps its voices with an LFO and can't detune one steadily, open-pitch-shifter makes one copy, and open-formant-shifter's two voices have no delay.
+  - Look first at open-pitch-shifter's grains for the detune, and check what the result does in mono.
