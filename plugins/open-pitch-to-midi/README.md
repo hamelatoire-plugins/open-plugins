@@ -4,7 +4,7 @@ A plugin that turns a guitar or bass into a MIDI controller. Put it on your inst
 and the notes you play come out as MIDI to drive a synth. It's in VST3 and CLAP formats, written
 in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="The plugin set to the guitar range, waiting for a note" width="480">
+<img src="docs/screenshots/plugin.png" alt="The plugin set to the guitar range, hearing an A2 5 cents sharp and sending MIDI note 45" width="480">
 
 - Monophonic: one note at a time, from a 5-string bass's low B up to the top of a guitar neck.
 - Pick a range to trade latency for low notes: about 36 ms from a guitar's low D, 86 ms from a

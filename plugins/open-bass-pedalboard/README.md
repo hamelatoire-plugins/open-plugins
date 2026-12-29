@@ -6,7 +6,7 @@ chain. Then seven slots, each holding one of twenty-one bass-voiced effects, or 
 send the chain down two paths and join it again. Every effect keeps the low end solid. Free software
 under the GPL-3.0-or-later.
 
-<img src="docs/screenshots/builtin-tuner.png" alt="The board with the tuner in the Input column, a compressor, octaver and amp drive on, an empty slot 4, and chorus, delay and graphic EQ on the second row, with a cable running from the input to the output in signal order">
+<img src="docs/screenshots/builtin-tuner.png" alt="The board with the tuner in the Input column, a compressor, octaver and amp drive on, and an envelope filter, chorus, delay and graphic EQ off, with a cable running from the input to the output in signal order">
 
 ## The board
 
