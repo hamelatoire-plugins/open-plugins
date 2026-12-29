@@ -14,7 +14,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 ## Where things are
 
-- `src/psola.rs`: the pitch tracking, the marks and the grains, for the lead and the voices (ADR 0015). `src/engine.rs`: the crossover, the voices' levels and pans, the scale snap and the mix around it. `src/scale.rs`: the scales.
+- `crates/psola`, at the root and shared with Open Pitch Shifter: the pitch tracking, the marks and the grains, for the lead and the voices (ADR 0015). `src/engine.rs`: the crossover, the voices' levels and pans, the scale snap and the mix around it. `src/scale.rs`: the scales.
 - `crates/crossover` and `crates/pitch-detect`, at the root: the low end's crossover and the pitch detector, shared with other plugins.
 - `src/lib.rs`: parameters, MIDI control (ADR 0006), latency reporting and what the editor reads. `src/editor.rs`: the window. `src/presets.rs`: the factory presets (ADR 0011).
 - `crates/presets`, at the root: user presets as JSON files (ADR 0013). `crates/notes`: note names.
