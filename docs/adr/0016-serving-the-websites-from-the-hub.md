@@ -53,6 +53,8 @@ Not confirmed: that the old deployment stays up when a new one fails inside Page
 
 On 29 December 2026 the hub's page moved from the hub repository to `hub/` here, so everything on the website is edited in one place. The hub repository keeps what can't move: its name, which is what gives the family its address, its Pages settings and the workflow that deploys.
 
+**A release that needs a card changed gets an issue** (`hub-cards.yml`, `scripts/hub_cards.py`). This replaces the hub's release bot, which was meant to open and merge a pull request by itself. It never did: it needed a GitHub App that was never made. A workflow's own token can open an issue, but a pull request it opens starts no checks, so it could never merge.
+
 **The hub repository is never archived.** An archived repository runs no workflow, so every website would stay online but could never change again.
 
 ## Limits

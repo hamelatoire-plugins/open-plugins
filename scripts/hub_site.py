@@ -99,8 +99,6 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("build", help="put the website together and check it")
-    # The hub's pages.yml named its own checkout here while the page was still in it. Ignored.
-    p.add_argument("old_hub", nargs="?", help=argparse.SUPPRESS)
     p.add_argument("out", type=Path)
     p = commands.add_parser("check", help="wait until the website is served as built")
     p.add_argument("built", type=Path)

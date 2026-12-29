@@ -82,11 +82,10 @@ class Build(Hub):
         build(ROOT / "hub", self.out, (), ROOT, lambda path: None)
         self.assertEqual(self.files(), sorted([SITES_FILE, "index.html", "style.css", *(p.name for p in publish_site.WEBSITE.iterdir())]))
 
-    def test_the_command_takes_the_page_from_here_with_or_without_the_old_argument(self):
-        for args in (["build", "site"], ["build", "hub", "site"]):
-            with mock.patch("hub_site.build", return_value=1) as built, contextlib.redirect_stdout(io.StringIO()):
-                main(args)
-            built.assert_called_once_with(ROOT / "hub", Path("site"))
+    def test_the_command_takes_the_page_from_here(self):
+        with mock.patch("hub_site.build", return_value=1) as built, contextlib.redirect_stdout(io.StringIO()):
+            main(["build", "site"])
+        built.assert_called_once_with(ROOT / "hub", Path("site"))
 
     def test_a_website_over_the_limit_stops_the_build(self):
         with self.assertRaisesRegex(SystemExit, "over the 10 allowed"):
