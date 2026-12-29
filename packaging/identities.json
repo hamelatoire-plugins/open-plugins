@@ -327,7 +327,11 @@
     "macos_package_clap": "com.hamelatoire.open-key-detector.clap",
     "macos_package_au": "com.hamelatoire.open-key-detector.au",
     "linux_package": "open-key-detector",
-    "checked_release": "0.3.0"
+    "checked_release": "0.3.0",
+    "auv3_code": "aufx Hmlt Key3",
+    "auv3_identifier": "com.hamelatoire.key-detector-auv3",
+    "auv3_extension_identifier": "com.hamelatoire.key-detector-auv3.extension",
+    "macos_package_auv3": "com.hamelatoire.open-key-detector.auv3"
   },
   "open-limiter": {
     "clap_id": "com.hamelatoire.limiter",
@@ -339,7 +343,11 @@
     "macos_package_clap": "com.hamelatoire.open-limiter.clap",
     "macos_package_au": "com.hamelatoire.open-limiter.au",
     "linux_package": "open-limiter",
-    "checked_release": "0.5.0"
+    "checked_release": "0.5.0",
+    "auv3_code": "aufx Hmlt Lmt3",
+    "auv3_identifier": "com.hamelatoire.limiter-auv3",
+    "auv3_extension_identifier": "com.hamelatoire.limiter-auv3.extension",
+    "macos_package_auv3": "com.hamelatoire.open-limiter.auv3"
   },
   "open-lofi": {
     "clap_id": "com.hamelatoire.lofi",
