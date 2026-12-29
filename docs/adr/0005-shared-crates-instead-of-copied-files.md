@@ -16,7 +16,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` (built) | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard, Open Lo-fi (the quantizer) |
 | `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
-| `pedal-blocks` (built) | `dsp.rs`, the octaver's note tracker and the tremolo's photocell | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator, Open Low-End Tools, Open Tremolo (the photocell) |
+| `pedal-blocks` (built) | `dsp.rs`, the octaver's note tracker, the tremolo's photocell and the phaser's JFET stage | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator, Open Low-End Tools, Open Tremolo (the photocell), Open Phaser (the JFET stage) |
 | `di-preamp` (built) | the DI preamp of `effects.rs` | Open Bass Pedalboard, Open Bass DI Preamp |
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter and Open Low-End Tools (the two-way split) |
@@ -36,7 +36,7 @@ More copies differ only a little. Those are merged one at a time, with a listeni
 - `convolution`: the copies of `convolver.rs` and `ir.rs` differed only in comments and a test's file name. `filters.rs` stays in Open IR Loader and Open Convolution Reverb, where the two differ.
 - `sample-voice`: it renders what Open Pad Sampler rendered before, bit for bit, over 648 combinations of sample rate, pitch, filter, trim and direction, with chokes, steals and releases.
 - `di-preamp`: the pedalboard renders what it rendered before, bit for bit, over 408 renders: 64 settings of the pedal, each switched while a note plays, and four boards with the other drives, at three sample rates, in mono and stereo.
-- the photocell in `pedal-blocks`: the pedalboard renders what it rendered before, bit for bit, over 28 renders of its tremolo, phaser and chorus at two sample rates.
+- the photocell and the JFET stage in `pedal-blocks`: the pedalboard renders what it rendered before, bit for bit, over 28 renders of its tremolo, phaser and chorus at two sample rates.
 - `crusher`: `crusher.rs` and `filter.rs` differed by Open Bitcrusher's steep filter, a setting that's off by default. With it off, the crate gives the pedalboard's old output bit for bit.
 
 ## Rules for a shared crate

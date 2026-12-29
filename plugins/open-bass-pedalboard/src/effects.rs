@@ -8,7 +8,7 @@ use crate::pedals::{Frame, MAX_CHANNELS};
 use crate::stretch_fit::StretchFit;
 use crusher::{period_for_hz, Crusher, Settings as CrusherSettings};
 use nice_plug::prelude::Enum;
-use pedal_blocks::{db_to_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, Photocell, Svf, Svf2, Trail};
+use pedal_blocks::{db_to_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, Jfet, Photocell, Svf, Svf2, Trail};
 use pitch_detect::Analyzer;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -1065,12 +1065,6 @@ pub struct PhaserSettings {
 }
 
 const PHASER_STAGES: usize = 4;
-/// The JFET stage: tanh drive and a small bias, so its distortion is mostly third harmonic at
-/// bass levels (ADR 0033 measured H2 about -25 dBc and H3 about -47 dBc at -12 dBFS).
-const PHASER_JFET_DRIVE: f32 = 2.0;
-const PHASER_JFET_BIAS: f32 = 0.1;
-/// The drive of the feedback path with the JFET stage.
-const PHASER_JFET_FB: f32 = 2.0;
 /// The phaser works above this; the lows pass under it untouched, so the bass stays solid.
 pub const PHASER_CROSSOVER_HZ: f32 = 120.0;
 pub const PHASER_MIN_HZ: f32 = 150.0;
@@ -1080,16 +1074,11 @@ pub fn phaser_hz(lfo: f32, depth: f32) -> f32 {
     PHASER_MIN_HZ * (1.0 + depth * 15.0).powf(lfo)
 }
 
-/// The JFET stage's saturation of a stage's input, normalised so its slope at zero is 1, so
-/// small signals pass as they do through the ideal stage. `tb` and `den` are `tanh(drive * bias)`
-/// and `drive * (1 - tb^2)`, worked out once per block.
-fn jfet_sat(u: f32, tb: f32, den: f32) -> f32 {
-    ((PHASER_JFET_DRIVE * (u + PHASER_JFET_BIAS)).tanh() - tb) / den
-}
-
 pub struct Phaser {
     pub(crate) fade: Fade,
     sr: f32,
+    /// The curve of the stages (ADR 0033 measured H2 about -25 dBc and H3 about -47 dBc at -12 dBFS).
+    jfet: Jfet,
     /// Trapezoidal (TPT) integrator state of each one-pole all-pass, per channel and stage.
     state: [[f32; PHASER_STAGES]; MAX_CHANNELS],
     last: [f32; MAX_CHANNELS],
@@ -1105,6 +1094,7 @@ impl Phaser {
         Self {
             fade: Fade::new(false, sr),
             sr,
+            jfet: Jfet::default(),
             state: [[0.0; PHASER_STAGES]; MAX_CHANNELS],
             last: [0.0; MAX_CHANNELS],
             lows: [[Biquad::new(Coeffs::lowpass(sr, PHASER_CROSSOVER_HZ, 0.707)); 2]; MAX_CHANNELS],
@@ -1129,9 +1119,6 @@ impl Phaser {
             return;
         }
         advance(&mut self.phase, self.s.rate_hz, self.sr);
-        // The JFET's saturation constants, once per frame (they depend on nothing per sample).
-        let k_tb = (PHASER_JFET_DRIVE * PHASER_JFET_BIAS).tanh();
-        let k_den = PHASER_JFET_DRIVE * (1.0 - k_tb * k_tb);
         for (c, x) in frame[..n].iter_mut().enumerate() {
             // The right channel's sweep runs a quarter cycle ahead.
             let lfo = 0.5 + 0.5 * ((self.phase + 0.25 * c as f32) * TAU).sin();
@@ -1145,16 +1132,10 @@ impl Phaser {
             // The JFET stage saturates the feedback too, which keeps the resonance bounded (ADR
             // 0033): a loud note in the loop would otherwise run the stages out of their linear
             // range and the peak would climb.
-            let fb = (PHASER_JFET_FB * self.last[c]).tanh() / PHASER_JFET_FB;
+            let fb = Jfet::feedback(self.last[c]);
             let mut y = highs + fb * self.s.feedback.clamp(0.0, 0.9);
             for z in &mut self.state[c] {
-                // A first-order all-pass as a trapezoidal integrator, with the JFET stage's
-                // saturated input (ADR 0033).
-                let input = jfet_sat(y - *z, k_tb, k_den);
-                let v = gg * input;
-                let lp = v + *z;
-                *z = flush(lp + v);
-                y = flush(2.0 * lp - y);
+                y = self.jfet.all_pass(y, z, gg);
             }
             self.last[c] = flush(y);
             let out = lows + highs * (1.0 - 0.5 * self.s.mix) + y * 0.5 * self.s.mix;
