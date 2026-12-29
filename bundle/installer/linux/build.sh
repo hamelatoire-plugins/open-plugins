@@ -125,7 +125,7 @@ deb_depends='libasound2, libgl1, libx11-xcb1, libxcb1, libxkbcommon0, libxcursor
 rpm_requires='alsa-lib, mesa-libGL, libX11-xcb, libxcb, libxkbcommon, libXcursor'
 arch_depends="'alsa-lib' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxcursor' 'libx11'"
 
-homepage=https://github.com/hamelatoire-plugins/open-plugins-bundle
+homepage=https://github.com/hamelatoire-plugins/open-plugins/tree/main/bundle
 summary='Every free hamelatoire-plugins plugin (VST3 and CLAP)'
 description='One package with every plugin in the hamelatoire-plugins family, installed system-wide to /usr/lib/vst3 and /usr/lib/clap. Use it instead of the single-plugin packages, which install the same files.'
 

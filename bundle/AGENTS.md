@@ -4,6 +4,8 @@ One Windows installer, one macOS installer and Linux packages (.deb, .rpm and Ar
 
 ## Commands
 
+Run from `bundle/`.
+
 ```powershell
 ./installer/windows/build.ps1 -SkipInstaller      # download the releases, write build/plugins.iss (no Inno Setup needed)
 ./installer/windows/build.ps1 -Version 0.1.0      # also build build/installer/open-plugins-bundle-0.1.0-windows-setup.exe
@@ -27,8 +29,8 @@ Without `-Releases file.json` (`--releases` on macOS and Linux), a build looks u
 - `installer/windows/bundle.iss`: the wizard, formats, `AppId` and checks; it `#include`s the generated `plugins.iss`.
 - `installer/macos/build.sh`: downloads each macOS release zip, builds one component package per plugin and format, writes `build/macos/distribution.xml` (the choices), then runs productbuild (ADR 0009).
 - `installer/linux/build.sh`: downloads each Linux zip, stages `usr/lib/vst3` and `usr/lib/clap`, and builds the `.deb`, `.rpm` and Arch packages (ADR 0010).
-- `.github/workflows/release-bot.yml` and `installer/find_new_plugins.py`: the hourly release bot, which opens an issue (and, with a Claude token, a draft pull request) for a released plugin missing from `plugins.json` (ADR 0011).
-- `.github/workflows/build.yml`: the manifest, the label and daily release logic (ADRs 0003, 0004), the `Build windows` and `Build macos` jobs, the `packages-deb`, `packages-rpm` and `packages-arch` jobs, and the release with every installer.
+- `installer/find_new_plugins.py`: the released plugins missing from `plugins.json`. The daily run opens an issue for each (ADR 0011).
+- `.github/workflows/bundle.yml` and `scripts/bundle_release.py`, both at the root of open-plugins: when the bundle is built and released, and as which version (ADRs 0003, 0004), a job for each platform, and the release with every installer.
 
 ## Rules for this repository
 
@@ -52,7 +54,5 @@ When creating a plugin, or changing one in a way that affects the others:
 
 ## Pull requests
 
-- `main` only accepts pull requests, and the "Protect main" ruleset requires the check `Build windows` by name. Renaming the job in `build.yml` means updating the ruleset. Auto-merge is on.
-- A merged pull request publishes a release only with a `release:patch`, `release:minor` or `release:major` label (ADR 0003). Leave the label to the user unless they name one.
-- Commit with the GitHub noreply address. The repository is public, so personal email addresses, local paths and credentials stay out of commits.
-- Stage files by exact path.
+- The root `AGENTS.md` has the rules for pull requests and commits. No job in `bundle.yml` may share a name with one in `build.yml`, because the ruleset goes by name.
+- A merged pull request that changes the bundle releases it only with a `release:patch`, `release:minor` or `release:major` label (ADR 0003). Leave the label to the user unless they name one.

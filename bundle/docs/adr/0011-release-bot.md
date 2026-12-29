@@ -4,6 +4,8 @@ status: accepted (built)
 
 # A release bot catches plugins that aren't in the bundle or on the hub yet
 
+**In open-plugins,** where the bundle now lives, the bundle's half is a job of the daily run. It opens the issue with the workflow's own token, so it needs no App, and Claude no longer drafts the row (open-plugins ADR 0011). The hub's half is unchanged.
+
 The daily run (ADR 0004) already ships a listed plugin's new version, and the hub's cards link to each plugin's own site, so a plugin's later releases need no change here or on the hub. A plugin's first release is different. If it isn't in `plugins.json`, the bundle doesn't install it, and its hub card still says "Coming soon" until someone remembers to change it.
 
 A GitHub App, the release bot, runs a workflow every hour in this repository and in the hub:
