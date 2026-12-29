@@ -1,8 +1,8 @@
 use crate::presets::{KEPT, PRESETS};
 use crate::shifter::{ratio_of, MAX_SEMITONES};
 use crate::{PitchShifter, PitchShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
-use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme, BLUE};
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use look::{knob_row, on_off, panel, set, stepper, title, trace, waveform, Axis, Knob, Plot, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -278,51 +278,21 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
     let head = shared.graph_head.load(Ordering::Relaxed);
     let point = |ring: &[AtomicF32], i: usize| ring[(head + i) % GRAPH_LENGTH].load(Ordering::Relaxed);
     let x_of = |i: usize| plot.left() + plot.width() * i as f32 / (GRAPH_LENGTH - 1) as f32;
-    let y_of = |st: f32| plot.center().y - st / MAX_SEMITONES * plot.height() / 2.0;
-
-    for st in [-24.0f32, -12.0, 0.0, 12.0, 24.0] {
-        let y = y_of(st);
-        painter.line_segment(
-            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0, if st == 0.0 { Color32::from_rgb(40, 48, 60) } else { Color32::from_rgb(26, 32, 41) }),
-        );
-        let label = if st == 0.0 { "0".to_owned() } else { format!("{st:+.0}") };
-        painter.text(Pos2::new(plot.left() - 8.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(11.0), THEME.dim);
-    }
+    let graph = Plot::new(plot, Axis::linear(0.0, 1.0), Axis::linear(-MAX_SEMITONES, MAX_SEMITONES));
+    let y_of = |st: f32| graph.y_of(st);
+    let name = |st: f32| if st == 0.0 { "0".to_owned() } else { format!("{st:+.0}") };
+    graph.y_lines(&painter, &THEME, [-24.0, -12.0, 0.0, 12.0, 24.0], Some(0.0), name);
 
     // The waveform as a mirrored peak envelope, on a decibel scale so quiet parts still show.
-    let half = plot.height() * 0.42;
-    for i in 0..GRAPH_LENGTH {
-        let peak = point(&shared.graph_level, i);
-        if peak <= 1e-4 {
-            continue;
-        }
-        let db = 20.0 * peak.log10();
-        let height = ((db + 60.0) / 60.0).clamp(0.0, 1.0) * half;
-        let x = x_of(i);
-        painter.line_segment(
-            [Pos2::new(x, plot.center().y - height), Pos2::new(x, plot.center().y + height)],
-            Stroke::new(1.5, WAVE.gamma_multiply(0.55)),
-        );
-    }
+    let level = (0..GRAPH_LENGTH).map(|i| (point(&shared.graph_level, i), WAVE.gamma_multiply(0.7)));
+    waveform(&painter, plot.shrink2(Vec2::new(0.0, plot.height() * 0.08)), -60.0, level);
 
     // The shift, coloured by direction.
-    let mut line: Vec<Pos2> = Vec::with_capacity(GRAPH_LENGTH);
-    let mut last_color = None;
-    for i in 0..GRAPH_LENGTH {
+    let shift = (0..GRAPH_LENGTH).map(|i| {
         let st = point(&shared.graph_shift, i);
-        let color = shift_color(st);
-        let p = Pos2::new(x_of(i), y_of(st));
-        if last_color.is_some_and(|c| c != color) {
-            line.push(p);
-            painter.add(Shape::line(std::mem::take(&mut line), Stroke::new(2.5, last_color.unwrap_or(color))));
-        }
-        line.push(p);
-        last_color = Some(color);
-    }
-    if line.len() > 1 {
-        painter.add(Shape::line(line, Stroke::new(2.5, last_color.unwrap_or(THEME.accent))));
-    }
+        Some((Pos2::new(x_of(i), y_of(st)), shift_color(st)))
+    });
+    trace(&painter, 2.5, shift);
     let now = shared.shift.load(Ordering::Relaxed);
     painter.circle_filled(Pos2::new(plot.right(), y_of(now)), 4.5, shift_color(now));
 
@@ -331,29 +301,17 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
     panel(ui.painter(), rect, THEME.panel);
-    let jitter_off = params.correlate.value();
-    let knobs: [(&FloatParam, &str, &str, bool); 5] = [
-        (&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way", true),
-        (&params.fine, "FINE", "Adds up to a semitone either way, in cents", true),
-        (
-            &params.grain,
-            "GRAIN SIZE",
-            "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency",
-            true,
-        ),
-        (
-            &params.jitter,
-            "JITTER",
-            "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it",
-            !jitter_off,
-        ),
-        (&params.mix, "MIX", "The shifted sound against the original", true),
+    let knob = |param, name, hover| Knob::new(param, name).hover(hover).from_zero();
+    let grain = "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency";
+    let jitter = "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it";
+    let knobs = [
+        knob(&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way"),
+        knob(&params.fine, "FINE", "Adds up to a semitone either way, in cents"),
+        knob(&params.grain, "GRAIN SIZE", grain),
+        knob(&params.jitter, "JITTER", jitter).active(!params.correlate.value()),
+        knob(&params.mix, "MIX", "The shifted sound against the original"),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area);
-    }
+    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 10.0), knobs);
 }
 
 /// Correlate and MIDI control as on/off switches, and the MIDI root note.
@@ -374,30 +332,15 @@ fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchSh
     ui.horizontal(|ui| {
         let enabled = params.midi.value();
         ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new("Root").color(if enabled { THEME.text } else { THEME.dim })));
-        let root = params.root.value();
-        if ui.add_sized([28.0, 24.0], egui::Button::new("−")).on_hover_text("A semitone lower").clicked() && root > 0 {
-            set(setter, &params.root, root - 1);
-        }
-        ui.add_sized(
-            [56.0, 24.0],
-            egui::Label::new(RichText::new(notes::note_name(root)).size(15.0).color(if enabled { THEME.accent } else { THEME.dim })),
-        )
-        .on_hover_text("The MIDI note that shifts by nothing");
-        if ui.add_sized([28.0, 24.0], egui::Button::new("+")).on_hover_text("A semitone higher").clicked() && root < 127 {
-            set(setter, &params.root, root + 1);
-        }
+        let steps = ["A semitone lower", "A semitone higher"];
+        stepper(ui, setter, &THEME, &params.root, "The MIDI note that shifts by nothing", steps, enabled);
     });
 }
 
 fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str) {
     ui.horizontal(|ui| {
         ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(THEME.text))).on_hover_text(hover);
-        let on = param.value();
-        for (text, value) in [("ON", true), ("OFF", false)] {
-            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
-                set(setter, param, value);
-            }
-        }
+        on_off(ui, setter, param, hover);
     });
 }
 

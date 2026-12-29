@@ -2,7 +2,7 @@ use crate::presets::{KEPT, PRESETS};
 use crate::utility::{ChannelMode, PanLaw};
 use crate::{Shared, UtilityParams, UtilityPlugin};
 use egui::{self, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
-use look::{choice, level_bar, panel, section, set, title, toggle, Knob, Theme, BLUE};
+use look::{choices, level_bar, panel, section, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -156,17 +156,6 @@ fn top_bar(
             toggle(ui, setter, &THEME, &params.mute, "Mute", "Silences the output", THEME.clip);
         });
     });
-}
-
-/// A row of choices for an enum parameter.
-fn choices<E: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &ParamSetter, param: &EnumParam<E>, options: &[(E, &str)]) {
-    let current = param.value();
-    for &(option, hover) in options {
-        let name = E::variants()[option.to_index()];
-        if choice(ui, current == option, name, hover, 0.0).clicked() {
-            set(setter, param, option);
-        }
-    }
 }
 
 fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParams) {

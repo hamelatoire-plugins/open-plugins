@@ -1,9 +1,9 @@
 //! The window: the bar's beats across the top, lit as they play, and the controls under them.
 
 use crate::clock::MAX_BEATS;
-use crate::{Beat, Metronome, MetronomeParams, Shared, NO_BEAT};
+use crate::{Beat, Follow, Metronome, MetronomeParams, Output, Shared, SoundChoice, Subdivision, NO_BEAT};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, Role, Sense, Stroke, StrokeKind, Vec2, WidgetInfo};
-use look::{at_right, choice, header, mix, panel, panel_title, section, set, title, toggle, Knob, Theme};
+use look::{at_right, choices, focus_outline, header, mix, panel, panel_title, section, set, title, toggle, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -152,28 +152,16 @@ fn beats(ui: &mut egui::Ui, setter: &ParamSetter, params: &MetronomeParams, shar
             let fill = Rect::from_min_max(Pos2::new(pad.left(), pad.bottom() - height * pad.height()), pad.max);
             painter.rect_filled(fill, 4.0, if lit { mix(color, Color32::WHITE, 0.25) } else { color });
         }
-        if lit || response.hovered() || response.has_focus() {
-            let color = if lit || response.has_focus() { Color32::WHITE } else { THEME.grid };
+        if lit || response.hovered() {
+            let color = if lit { Color32::WHITE } else { THEME.grid };
             painter.rect_stroke(pad, 4.0, Stroke::new(1.5, color), StrokeKind::Inside);
         }
+        focus_outline(ui, &response, pad, 4.0);
         // Dark behind the number, whatever the pad's height.
         let number = Rect::from_center_size(Pos2::new(pad.center().x, pad.bottom() - 13.0), Vec2::new(20.0, 16.0));
         painter.rect_filled(number, 3.0, THEME.graph);
         painter.text(number.center(), Align2::CENTER_CENTER, format!("{}", i + 1), FontId::proportional(12.0), THEME.text);
     }
-}
-
-/// A row of choices for an enum parameter, with what each one does.
-fn choices<E: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &ParamSetter, param: &EnumParam<E>, hovers: &[&str]) {
-    let current = param.value();
-    ui.horizontal(|ui| {
-        for (i, (name, hover)) in E::variants().iter().zip(hovers).enumerate() {
-            let option = E::from_index(i);
-            if choice(ui, current == option, name, hover, 0.0).clicked() {
-                set(setter, param, option);
-            }
-        }
-    });
 }
 
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &MetronomeParams, rect: Rect) {
@@ -185,28 +173,40 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &MetronomeParams, r
     left.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
     section(&mut left, &THEME, "FOLLOW");
     let follow = [
-        "Clicks with the host, and is silent while it's stopped",
-        "Clicks with the host, and at its own tempo while the host is stopped",
-        "Always clicks at its own tempo, whatever the host does",
+        (Follow::Host, "Clicks with the host, and is silent while it's stopped"),
+        (Follow::HostThenOwn, "Clicks with the host, and at its own tempo while the host is stopped"),
+        (Follow::Own, "Always clicks at its own tempo, whatever the host does"),
     ];
-    choices(&mut left, setter, &params.follow, &follow);
+    left.horizontal(|ui| choices(ui, setter, &params.follow, &follow));
     left.add_space(6.0);
     section(&mut left, &THEME, "CLICKS PER BEAT");
-    let subdivision = ["The beats alone", "Two clicks in each beat", "Three clicks in each beat", "Four clicks in each beat"];
-    choices(&mut left, setter, &params.subdivision, &subdivision);
+    let subdivision = [
+        (Subdivision::One, "The beats alone"),
+        (Subdivision::Two, "Two clicks in each beat"),
+        (Subdivision::Three, "Three clicks in each beat"),
+        (Subdivision::Four, "Four clicks in each beat"),
+    ];
+    left.horizontal(|ui| choices(ui, setter, &params.subdivision, &subdivision));
 
     let right = Rect::from_min_size(Pos2::new(inner.left() + half + 14.0, inner.top()), Vec2::new(inner.width() - half - 14.0, 130.0));
     let mut right = ui.new_child(egui::UiBuilder::new().id_salt("right").max_rect(right));
     right.spacing_mut().item_spacing = Vec2::new(6.0, 4.0);
     section(&mut right, &THEME, "SOUND");
-    choices(&mut right, setter, &params.sound, &["A short, bright tick", "A plain tone", "A wood block", "A burst of noise"]);
+    let sound = [
+        (SoundChoice::Click, "A short, bright tick"),
+        (SoundChoice::Beep, "A plain tone"),
+        (SoundChoice::Wood, "A wood block"),
+        (SoundChoice::Noise, "A burst of noise"),
+    ];
+    right.horizontal(|ui| choices(ui, setter, &params.sound, &sound));
     right.add_space(6.0);
     section(&mut right, &THEME, "OUTPUT");
-    choices(&mut right, setter, &params.output, &["The input with the click on top", "The click without the input"]);
+    let output = [(Output::Mix, "The input with the click on top"), (Output::ClickOnly, "The click without the input")];
+    right.horizontal(|ui| choices(ui, setter, &params.output, &output));
 
-    let subdivided = params.subdivision.value() != crate::Subdivision::One;
+    let subdivided = params.subdivision.value() != Subdivision::One;
     // The own beats do nothing while it only follows the host. The tempo does if the host gives none.
-    let own = params.follow.value() != crate::Follow::Host;
+    let own = params.follow.value() != Follow::Host;
     let row = Rect::from_min_max(Pos2::new(inner.left(), inner.bottom() - 82.0), inner.max);
     let cell = row.width() / 5.0;
     let area = |i: usize| Rect::from_min_size(Pos2::new(row.left() + cell * i as f32, row.top()), Vec2::new(cell, row.height()));
