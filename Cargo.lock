@@ -3837,6 +3837,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "reverb-blocks"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+]
+
+[[package]]
 name = "rfd"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4191,6 +4198,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]

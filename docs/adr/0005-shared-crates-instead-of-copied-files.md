@@ -27,6 +27,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `file-picker` (built, as the crate `file_picker`) | the file dialog and the stepping through a folder in each `editor.rs` | Open IR Loader, Open Convolution Reverb, Open NAM Player, Open Bass Pedalboard, Open Pad Sampler (the stepping) |
 | `samples` (built) | `sample.rs`, and the sample table of `kit.rs` | Open Pad Sampler, then Open Step Sequencer ([its ADR 0016](../../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md)) |
 | `sample-voice` (built) | `voice.rs` | Open Pad Sampler, then Open Step Sequencer |
+| `reverb-blocks` (built) | the delay line, allpass and decay gains of Open Reverb's `line.rs` and `reverb.rs` | Open Shimmer Reverb, then Open Spring Reverb. Open Reverb still has its own |
 | … | the smaller pairs | two plugins each |
 
 More copies differ only a little. Those are merged one at a time, with a listening check, not in the move. These crates needed no listening check:

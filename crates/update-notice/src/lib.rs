@@ -3,9 +3,9 @@
 //! or installs anything. Open Bass Pedalboard's ADR 0051 has the reasons for the design.
 //!
 //! Off by default. When the user turns it on, the editor starts one background thread that reads the
-//! release's `latest.json` (or the REST API, if the file is missing) with a timeout, and stores the
-//! answer in a shared slot the UI reads without waiting. Failures are silent. Nothing here runs on
-//! the audio thread, and `process` never touches it.
+//! plugin's `latest.json`, which says which release is its newest (ADR 0020), with a timeout, and
+//! stores the answer in a shared slot the UI reads without waiting. Failures are silent. Nothing here
+//! runs on the audio thread, and `process` never touches it.
 //!
 //! A plugin passes its [`Product`] to [`Updates::new`], calls [`Updates::start`] when its window opens
 //! and draws [`Updates::menu`] in it.
@@ -27,15 +27,16 @@ const NEW_VERSION: Color32 = Color32::from_rgb(230, 200, 80);
 const NOTE: &str = "Off by default. When on, at most once a day, it asks GitHub for the latest release. Sent: your IP address and this plugin's version. Nothing is downloaded or installed.";
 
 const TIMEOUT: Duration = Duration::from_secs(5);
-/// Larger than any `latest.json` or release-API answer we need, so a huge response stops early.
+/// Larger than any `latest.json`, which is about 4 KB, so a huge response stops early.
 const MAX_BYTES: u64 = 64 * 1024;
 const DAY: u64 = 24 * 60 * 60;
 
 /// What differs between plugins.
 #[derive(Clone, Copy, Debug)]
 pub struct Product {
-    /// The plugin's repository, its release home (ADR 0007), such as `open-gate`. It is also the
-    /// folder `update.json` is in, so it never changes: a new one would forget the user's choice.
+    /// The plugin's directory in `plugins/`, and its release home's name (ADR 0007), such as
+    /// `open-gate`. It is also the folder `update.json` is in, so it never changes: a new one would
+    /// forget the user's choice.
     pub repo: &'static str,
     /// The name the check sends as its User-Agent, such as `OpenGate`.
     pub name: &'static str,
@@ -44,17 +45,19 @@ pub struct Product {
 }
 
 impl Product {
-    /// Every release URL must start with this, so a bad file never opens another site.
-    fn repo_prefix(&self) -> String {
-        format!("https://github.com/hamelatoire-plugins/{}/", self.repo)
+    /// The file that says which release is the newest. Every installed copy reads this address, so
+    /// it never changes (ADR 0020).
+    fn latest_file(&self) -> String {
+        format!("https://hamelatoire-plugins.github.io/open-plugins/{}/latest.json", self.repo)
     }
 
-    fn latest_asset(&self) -> String {
-        format!("{}releases/latest/download/latest.json", self.repo_prefix())
-    }
-
-    fn latest_api(&self) -> String {
-        format!("https://api.github.com/repos/hamelatoire-plugins/{}/releases/latest", self.repo)
+    /// The only pages a notice may open: this version's release in the plugins' shared repository,
+    /// or in the plugin's release home. Compared whole, because a browser follows a `/../` in an
+    /// address that only starts right to another project's page.
+    fn is_release_page(&self, url: &str, version: Version) -> bool {
+        let (repo, tag) = (self.repo, tag_of(version));
+        url == format!("https://github.com/hamelatoire-plugins/open-plugins/releases/tag/{repo}/{tag}")
+            || url == format!("https://github.com/hamelatoire-plugins/{repo}/releases/tag/{tag}")
     }
 
     /// The only User-Agent the check sends: the plugin's name and version.
@@ -71,10 +74,17 @@ impl Product {
 /// A version as the tags are written: `v<major>.<minor>.<patch>`.
 type Version = (u64, u64, u64);
 
-/// A release newer than the running build, as the check found it.
+/// A version as it is shown and as "Skip this version" saves it, the same wherever it was released.
+fn tag_of((major, minor, patch): Version) -> String {
+    format!("v{major}.{minor}.{patch}")
+}
+
+/// The newest release, as the check found it. Older installed copies read this from `update.json`
+/// too, and a missing field would turn their check off, so the fields stay as they are.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Notice {
     version: Version,
+    /// Always [`tag_of`] the version.
     tag: String,
     url: String,
 }
@@ -115,25 +125,13 @@ fn parse_part(part: &str) -> Option<u64> {
     part.parse().ok()
 }
 
-/// Builds a notice from a tag and URL, refusing a tag that isn't a version or a URL outside this repository.
-fn notice_from(tag: &str, url: &str, repo_prefix: &str) -> Option<Notice> {
-    let version = parse_version(tag)?;
-    if !url.starts_with(repo_prefix) {
-        return None;
-    }
-    Some(Notice { version, tag: tag.to_string(), url: url.to_string() })
-}
-
-/// Reads the `latest.json` each release carries. Malformed input is `None`.
-fn parse_latest(json: &str, repo_prefix: &str) -> Option<Notice> {
+/// Reads `latest.json`. Malformed input, a version that isn't one, or a page that isn't that
+/// version's release is `None`. The file's own `tag` isn't used: it depends on where the release is.
+fn parse_latest(json: &str, product: &Product) -> Option<Notice> {
     let value: serde_json::Value = serde_json::from_str(json).ok()?;
-    notice_from(value.get("tag")?.as_str()?, value.get("url")?.as_str()?, repo_prefix)
-}
-
-/// Reads the REST API's answer for `releases/latest` (the fallback for releases without the file).
-fn parse_release_api(json: &str, repo_prefix: &str) -> Option<Notice> {
-    let value: serde_json::Value = serde_json::from_str(json).ok()?;
-    notice_from(value.get("tag_name")?.as_str()?, value.get("html_url")?.as_str()?, repo_prefix)
+    let version = parse_version(value.get("version")?.as_str()?)?;
+    let url = value.get("url")?.as_str()?;
+    product.is_release_page(url, version).then(|| Notice { version, tag: tag_of(version), url: url.to_string() })
 }
 
 /// Whether to show a notice: the release is newer than the running build and not skipped.
@@ -212,24 +210,20 @@ fn run_check(path: &Path, now: u64, fetch: impl FnOnce() -> Option<Notice>) -> O
     }
 }
 
-/// The real fetch: `latest.json` from the release, then the REST API if that file is missing.
-/// Every error is `None`. Only called from the background thread.
-fn fetch_notice(product: &Product) -> Option<Notice> {
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).user_agent(product.user_agent()).build().into();
-    let prefix = product.repo_prefix();
-    match get_text(&agent, &product.latest_asset()) {
-        Ok(text) => parse_latest(&text, &prefix),
-        Err(ureq::Error::StatusCode(404)) => get_text(&agent, &product.latest_api()).ok().and_then(|t| parse_release_api(&t, &prefix)),
-        Err(_) => None,
-    }
+/// One GET of `latest.json` at `address`. Every error is `None`. Only called from the background thread.
+fn fetch_notice(product: &Product, agent: &ureq::Agent, address: &str) -> Option<Notice> {
+    let mut response = agent.get(address).call().ok()?;
+    let text = response.body_mut().with_config().limit(MAX_BYTES).read_to_string().ok()?;
+    parse_latest(&text, product)
 }
 
-fn get_text(agent: &ureq::Agent, url: &str) -> Result<String, ureq::Error> {
-    let mut response = agent.get(url).call()?;
-    response.body_mut().with_config().limit(MAX_BYTES).read_to_string()
+/// What makes the request. `timeout` covers all of it, from the name lookup to the last byte. With
+/// `https_only`, which only the tests turn off, a redirect to plain HTTP fails too.
+fn agent(product: &Product, timeout: Duration, https_only: bool) -> ureq::Agent {
+    ureq::Agent::config_builder().timeout_global(Some(timeout)).https_only(https_only).user_agent(product.user_agent()).build().into()
 }
 
-/// Opens the release page in the user's browser. Only ever called with a URL that passed [`Product::repo_prefix`].
+/// Opens the release page in the user's browser. Only ever called with a URL that passed [`Product::is_release_page`].
 fn open_release_page(url: &str) {
     let mut command = if cfg!(target_os = "windows") {
         let mut c = std::process::Command::new("rundll32");
@@ -290,7 +284,7 @@ impl Updates {
             return;
         };
         std::thread::spawn(move || {
-            let result = run_check(&path, now_secs(), || fetch_notice(&product));
+            let result = run_check(&path, now_secs(), || fetch_notice(&product, &agent(&product, TIMEOUT, true), &product.latest_file()));
             if let Ok(mut found) = slot.lock() {
                 *found = result;
             }
@@ -321,14 +315,16 @@ impl Updates {
     }
 
     /// The notice to show now, if any: the check is on, the user hasn't dismissed it or skipped that release,
-    /// and the release is newer than this build. Never waits for the check thread.
+    /// and the release is newer than this build. Its page is checked again here, because the notice can
+    /// come from `update.json`, which older copies write too. Never waits for the check thread.
     fn visible(&self) -> Option<Notice> {
         if !self.state.enabled || self.dismissed {
             return None;
         }
         let found = self.found.try_lock().ok()?.clone()?;
         let current = parse_version(self.product.version)?;
-        should_show(&found, current, self.state.skipped.as_deref()).then_some(found)
+        let genuine = self.product.is_release_page(&found.url, found.version) && found.tag == tag_of(found.version);
+        (genuine && should_show(&found, current, self.state.skipped.as_deref())).then_some(found)
     }
 
     /// Draws the menu: the notice when a newer release is out, and the opt-in setting, with exactly
@@ -379,16 +375,23 @@ impl Updates {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
 
-    const PREFIX: &str = "https://github.com/hamelatoire-plugins/open-bass-pedalboard/";
     const PRODUCT: Product = Product { repo: "open-bass-pedalboard", name: "OpenBassPedalboard", version: "0.6.0" };
+    const HOME: &str = "https://github.com/hamelatoire-plugins/open-bass-pedalboard/releases/tag/v";
+    const HERE: &str = "https://github.com/hamelatoire-plugins/open-plugins/releases/tag/open-bass-pedalboard/v";
 
-    fn latest(tag: &str, url: &str) -> String {
-        format!(r#"{{"version":"{}","tag":"{tag}","url":"{url}","published":"2026-12-01T10:00:00Z"}}"#, tag.trim_start_matches('v'))
+    /// A `latest.json` as `scripts/update_files.py` writes it, with one file.
+    fn latest(version: &str, url: &str) -> String {
+        format!(
+            r#"{{"version": "{version}", "tag": "open-bass-pedalboard/v{version}", "url": "{url}", "published": "2027-01-20T10:00:00Z",
+                "files": [{{"name": "a.zip", "url": "https://github.com/a.zip", "size": 5, "sha256": "abc"}}]}}"#
+        )
     }
 
     fn notice(tag: &str) -> Notice {
-        parse_latest(&latest(tag, &format!("{PREFIX}releases/tag/{tag}")), PREFIX).expect("valid")
+        let version = tag.trim_start_matches('v');
+        parse_latest(&latest(version, &format!("{HERE}{version}")), &PRODUCT).expect("valid")
     }
 
     /// A scratch file in the temp folder, unique to the test, removed when dropped.
@@ -433,35 +436,49 @@ mod tests {
     }
 
     #[test]
-    fn parses_a_latest_json_for_this_plugin() {
-        let json = latest("v0.6.0", "https://github.com/hamelatoire-plugins/open-bass-pedalboard/releases/tag/v0.6.0");
-        let notice = parse_latest(&json, PREFIX).expect("valid file");
-        assert_eq!(notice.version, (0, 6, 0));
-        assert_eq!(notice.tag, "v0.6.0");
+    fn a_release_in_the_shared_repository_or_the_release_home_is_accepted() {
+        for page in [HERE, HOME] {
+            let url = format!("{page}0.6.1");
+            let expected = Notice { version: (0, 6, 1), tag: "v0.6.1".into(), url: url.clone() };
+            assert_eq!(parse_latest(&latest("0.6.1", &url), &PRODUCT), Some(expected));
+        }
     }
 
     #[test]
-    fn parses_the_rest_api_answer_for_this_plugin() {
-        let json = r#"{"tag_name":"v0.6.1","html_url":"https://github.com/hamelatoire-plugins/open-bass-pedalboard/releases/tag/v0.6.1","draft":false}"#;
-        let notice = parse_release_api(json, PREFIX).expect("valid answer");
-        assert_eq!(notice.version, (0, 6, 1));
-        assert_eq!(parse_release_api(r#"{"tag_name":"v0.6.1"}"#, PREFIX), None, "no page URL");
-    }
-
-    #[test]
-    fn refuses_a_url_outside_this_repository() {
-        let json = latest("v0.6.0", "https://example.com/evil");
-        assert_eq!(parse_latest(&json, PREFIX), None);
-        let other_repo = latest("v0.6.0", "https://github.com/hamelatoire-plugins/open-lofi/releases/tag/v0.6.0");
-        assert_eq!(parse_latest(&other_repo, PREFIX), None);
+    fn any_other_address_is_refused() {
+        let version = "0.6.1";
+        for url in [
+            "https://example.com/evil".to_string(),
+            // Starts right, but a browser opens another project's page.
+            format!("{HERE}{version}/../../../../../../atom/atom"),
+            "https://github.com/hamelatoire-plugins/open-bass-pedalboard/../../atom/atom".to_string(),
+            // Another plugin, another version, the list of releases.
+            format!("https://github.com/hamelatoire-plugins/open-plugins/releases/tag/open-lofi/v{version}"),
+            format!("https://github.com/hamelatoire-plugins/open-lofi/releases/tag/v{version}"),
+            format!("{HERE}0.6.2"),
+            format!("{HOME}0.6.2"),
+            "https://github.com/hamelatoire-plugins/open-plugins/releases".to_string(),
+            // Nearly right.
+            format!("{HERE}{version}?x=1"),
+            format!("{HERE}{version}").replace("https", "http"),
+            format!("https://github.com.example.com/hamelatoire-plugins/open-plugins/releases/tag/open-bass-pedalboard/v{version}"),
+            String::new(),
+        ] {
+            assert_eq!(parse_latest(&latest(version, &url), &PRODUCT), None, "{url}");
+        }
     }
 
     #[test]
     fn malformed_files_fail_silently() {
-        assert_eq!(parse_latest("", PREFIX), None);
-        assert_eq!(parse_latest("not json", PREFIX), None);
-        assert_eq!(parse_latest(r#"{"tag":"v0.6.0"}"#, PREFIX), None);
-        assert_eq!(parse_latest(&latest("latest", &format!("{PREFIX}releases/tag/latest")), PREFIX), None);
+        let page = format!("{HERE}0.6.1");
+        let no_url = r#"{"version": "0.6.1"}"#.to_string();
+        let no_version = format!(r#"{{"url": "{page}"}}"#);
+        let number = format!(r#"{{"version": 6, "url": "{page}"}}"#);
+        let cut_off = latest("0.6.1", &page)[..60].to_string();
+        for bad in ["".into(), "not json".into(), "[]".into(), "null".into(), no_url, no_version, number, cut_off, latest("newest", &page)]
+        {
+            assert_eq!(parse_latest(&bad, &PRODUCT), None, "{bad}");
+        }
     }
 
     #[test]
@@ -552,18 +569,143 @@ mod tests {
         assert_eq!(keys.len(), 4, "no identifiers beyond the four fields: {keys:?}");
     }
 
-    /// Installed copies read these addresses and this file, so they never change here (ADR 0007).
+    /// Installed copies read this address and this file, so they never change (ADR 0020).
     #[test]
-    fn the_addresses_and_the_saved_file_are_the_plugins_own() {
-        assert_eq!(PRODUCT.repo_prefix(), PREFIX);
-        assert_eq!(
-            PRODUCT.latest_asset(),
-            "https://github.com/hamelatoire-plugins/open-bass-pedalboard/releases/latest/download/latest.json"
-        );
-        assert_eq!(PRODUCT.latest_api(), "https://api.github.com/repos/hamelatoire-plugins/open-bass-pedalboard/releases/latest");
+    fn the_address_and_the_saved_file_are_the_plugins_own() {
+        assert_eq!(PRODUCT.latest_file(), "https://hamelatoire-plugins.github.io/open-plugins/open-bass-pedalboard/latest.json");
         if let Some(path) = PRODUCT.state_path() {
             assert!(path.ends_with("open-bass-pedalboard/update.json"), "{path:?}");
         }
+    }
+
+    /// Copies with the old check share `update.json` with this one, both ways. The fields are theirs.
+    #[test]
+    fn an_older_copy_and_this_one_read_each_others_file() {
+        let scratch = Scratch::new("older-copy");
+        fs::create_dir_all(scratch.0.parent().unwrap()).unwrap();
+        let old = format!(
+            r#"{{"enabled": true, "last_attempt": 5, "skipped": "v0.6.1", "found": {{"version": [0, 6, 1], "tag": "v0.6.1", "url": "{HOME}0.6.1"}}}}"#
+        );
+        fs::write(&scratch.0, old).unwrap();
+        let mut updates = Updates::with_path(PRODUCT, Some(scratch.0.clone()));
+        assert!(updates.state.enabled, "the choice is kept");
+        assert_eq!(updates.visible(), None, "and so is the skipped version");
+        updates.state.skipped = None;
+        assert_eq!(updates.visible().map(|n| n.tag), Some("v0.6.1".to_string()));
+
+        update(&scratch.0, |s| s.found = Some(notice("v0.7.0")));
+        let value: serde_json::Value = serde_json::from_str(&fs::read_to_string(&scratch.0).unwrap()).unwrap();
+        assert_eq!(value["found"], serde_json::json!({"version": [0, 7, 0], "tag": "v0.7.0", "url": format!("{HERE}0.7.0")}));
+    }
+
+    #[test]
+    fn a_saved_notice_with_another_address_is_not_shown() {
+        let scratch = Scratch::new("saved-address");
+        for (tag, url) in
+            [("v0.6.1", "https://github.com/hamelatoire-plugins/open-bass-pedalboard/../../atom/atom"), ("hello", &format!("{HERE}0.6.1"))]
+        {
+            update(&scratch.0, |s| {
+                s.enabled = true;
+                s.found = Some(Notice { version: (0, 6, 1), tag: tag.into(), url: url.into() });
+            });
+            assert_eq!(Updates::with_path(PRODUCT, Some(scratch.0.clone())).visible(), None, "{tag} {url}");
+        }
+    }
+
+    /// Answers one request on this machine with `answer`, or never if it's empty. Gives its address
+    /// and, once it's asked, the request.
+    fn server(answer: String) -> (String, std::sync::mpsc::Receiver<String>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+        let address = format!("http://{}/open-bass-pedalboard/latest.json", listener.local_addr().unwrap());
+        let (asked, request) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("a request");
+            let mut buffer = [0; 4096];
+            let read = stream.read(&mut buffer).unwrap_or(0);
+            let _ = asked.send(String::from_utf8_lossy(&buffer[..read]).into_owned());
+            if answer.is_empty() {
+                std::thread::sleep(Duration::from_secs(5));
+            }
+            let _ = stream.write_all(answer.as_bytes());
+        });
+        (address, request)
+    }
+
+    fn response(status: &str, body: &str) -> String {
+        format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    }
+
+    /// The fetch as shipped, but for plain HTTP and a shorter timeout.
+    fn fetch(address: &str) -> Option<Notice> {
+        fetch_notice(&PRODUCT, &agent(&PRODUCT, Duration::from_millis(500), false), address)
+    }
+
+    #[test]
+    fn the_check_reads_the_file_and_sends_only_the_plugins_name_and_version() {
+        let (address, request) = server(response("200 OK", &latest("0.6.1", &format!("{HERE}0.6.1"))));
+        assert_eq!(fetch(&address), Some(notice("v0.6.1")));
+        let request = request.recv().expect("asked").to_lowercase();
+        let headers: Vec<&str> = request.lines().skip(1).filter_map(|l| l.split_once(':')).map(|(name, _)| name).collect();
+        assert!(request.contains("user-agent: openbasspedalboard/0.6.0\r\n"), "{request}");
+        for name in headers {
+            assert!(["host", "user-agent", "accept", "accept-encoding"].contains(&name), "sends {name}");
+        }
+    }
+
+    #[test]
+    fn a_missing_file_a_bad_file_and_a_failing_server_are_quiet() {
+        let page = response("200 OK", "<!DOCTYPE html><title>Not a release</title>");
+        let huge = response("200 OK", &format!("{}{}", " ".repeat(MAX_BYTES as usize), latest("0.6.1", &format!("{HERE}0.6.1"))));
+        for answer in
+            [response("404 Not Found", "<!DOCTYPE html>"), response("500 Internal Server Error", ""), page, huge, "nonsense".into()]
+        {
+            let (address, request) = server(answer.clone());
+            assert_eq!(fetch(&address), None, "{}", &answer[..answer.len().min(40)]);
+            assert!(request.recv().is_ok(), "the server was asked");
+        }
+    }
+
+    #[test]
+    fn no_network_and_a_server_that_never_answers_are_quiet() {
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).unwrap();
+        assert_eq!(fetch(&format!("http://{closed}/latest.json")), None);
+        let (address, _request) = server(String::new());
+        let start = std::time::Instant::now();
+        assert_eq!(fetch(&address), None);
+        // The timeout is 0.5 s and the server's silence 5 s. The room between is for a busy machine.
+        assert!(start.elapsed() < Duration::from_secs(4), "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn the_shipped_check_refuses_plain_http() {
+        let (address, request) = server(response("200 OK", &latest("0.6.1", &format!("{HERE}0.6.1"))));
+        assert_eq!(fetch_notice(&PRODUCT, &agent(&PRODUCT, Duration::from_millis(500), true), &address), None);
+        assert!(request.try_recv().is_err(), "nothing was sent");
+    }
+
+    #[test]
+    fn a_withdrawn_release_stops_being_offered_and_a_missing_file_keeps_the_last_answer() {
+        let scratch = Scratch::new("withdrawn");
+        update(&scratch.0, |s| s.enabled = true);
+        let shown = |now: u64, answer: String| {
+            let (address, _request) = server(answer);
+            run_check(&scratch.0, now, || fetch(&address));
+            Updates::with_path(PRODUCT, Some(scratch.0.clone())).visible().map(|n| n.tag)
+        };
+        let file = |version: &str| response("200 OK", &latest(version, &format!("{HERE}{version}")));
+        assert_eq!(shown(DAY, file("0.7.0")).as_deref(), Some("v0.7.0"));
+        assert_eq!(shown(2 * DAY, response("404 Not Found", "")).as_deref(), Some("v0.7.0"));
+        assert_eq!(shown(3 * DAY, file("0.6.0")), None);
+    }
+
+    #[test]
+    fn the_window_never_waits_for_the_check() {
+        let scratch = Scratch::new("waiting");
+        let mut updates = with_a_newer_release(&scratch);
+        let found = updates.found.clone();
+        // As if the check's thread were writing its answer.
+        let _writing = found.lock().unwrap();
+        assert_eq!(words(drawn(|ui| updates.menu(ui))), ["Updates"]);
     }
 
     /// Every piece of text drawn, in order, and the width it was laid out to.

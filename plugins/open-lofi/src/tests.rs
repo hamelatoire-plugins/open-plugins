@@ -78,10 +78,10 @@ fn everything_drifting() -> Settings {
     s
 }
 
-/// Every module on with its drift at full, and the noise a record with every knob up.
-fn everything_drifting_on_a_record() -> Settings {
+/// Every module on with its drift at full, and the noise of this kind with every knob up.
+fn everything_drifting_on_a(kind: NoiseKind) -> Settings {
     let mut s = everything_drifting();
-    s.noise.kind = NoiseKind::Record;
+    s.noise.kind = kind;
     s.noise.density = 1.0;
     s.noise.crackle = 1.0;
     s.noise.rumble = 1.0;
@@ -241,7 +241,16 @@ fn healthy(v: f32) -> bool {
 
 #[test]
 fn no_nans_or_denormals_even_at_the_extremes() {
-    let mut s = everything_drifting_on_a_record();
+    stays_healthy_at_the_extremes_on_a(NoiseKind::Record);
+}
+
+#[test]
+fn no_nans_or_denormals_even_at_the_extremes_of_the_radio() {
+    stays_healthy_at_the_extremes_on_a(NoiseKind::Radio);
+}
+
+fn stays_healthy_at_the_extremes_on_a(kind: NoiseKind) {
+    let mut s = everything_drifting_on_a(kind);
     s.saturate.drive_db = MAX_DRIVE_DB;
     s.degrade.bits = MIN_BITS;
     s.degrade.rate_hz = MIN_RATE_HZ;
@@ -522,9 +531,22 @@ fn a_project_from_before_the_new_noise_settings_loads_with_none_of_them() {
     }
 }
 
+/// Hosts save the choice by its ID and presets by its place, so neither may change.
+#[test]
+fn each_kind_of_noise_keeps_its_place_and_its_id() {
+    assert_eq!(NoiseKindParam::ids(), Some(&["original", "record", "radio"][..]));
+    let params = LofiParams::default();
+    for (place, kind) in [NoiseKind::Original, NoiseKind::Record, NoiseKind::Radio].into_iter().enumerate() {
+        let param = params.noise_kind.as_ptr();
+        // SAFETY: the parameter outlives the calls, and nothing else reads it meanwhile.
+        unsafe { param._internal_set_normalized_value(param.preview_normalized(place as f32)) };
+        assert_eq!(params.settings().noise.kind, kind);
+    }
+}
+
 #[test]
 fn processing_never_allocates() {
-    let mut s = everything_drifting_on_a_record();
+    let mut s = everything_drifting_on_a(NoiseKind::Record);
     let mut engine = Engine::new(96_000.0, Factor::X4);
     engine.reset(&s);
     nice_assert_no_alloc::assert_no_alloc(|| {
@@ -533,6 +555,7 @@ fn processing_never_allocates() {
                 engine.set_oversampling(Factor::X2);
             }
             s.saturate.kind = Kind::ALL[i / 3_000 % 3];
+            s.noise.kind = [NoiseKind::Radio, NoiseKind::Record, NoiseKind::Original][i / 3_000 % 3];
             engine.process(&s, &signal(i), &mut [0.0; 2]);
         }
     });
