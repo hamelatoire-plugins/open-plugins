@@ -39,6 +39,16 @@ class Build(Hub):
         self.build()
         self.assertEqual(self.files(), [SITES_FILE, "index.html", "style.css"])
 
+    def test_the_hubs_page_gets_the_shared_look_if_it_links_to_it(self):
+        write(self.hub, {"index.html": '<link rel="stylesheet" href="look.css">'})
+        self.build()
+        self.assertIn("look.css", self.files())
+
+    def test_a_look_of_the_hubs_own_stops_the_build(self):
+        write(self.hub, {"index.html": '<link rel="stylesheet" href="look.css">', "look.css": ""})
+        with self.assertRaisesRegex(SystemExit, "its own look.css"):
+            self.build()
+
     def test_a_missing_page_stops_the_build(self):
         with self.assertRaisesRegex(SystemExit, "index.html"):
             self.build("open-fuzz")

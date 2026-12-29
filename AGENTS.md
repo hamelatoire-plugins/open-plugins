@@ -41,7 +41,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
 - **The identity registry:** `packaging/identities.json`, every plugin's CLAP and VST3 IDs and packaging identities, checked by `scripts/identities.py` (ADR 0010). For a new or never released plugin, `scripts/identities.py --record` updates it.
 - **Which release is each plugin's newest:** `updates.yml` with `scripts/update_files.py`, served as this repository's Pages (ADR 0020).
-- **Websites:** the hub serves them (ADR 0016). `pages.yml` starts its build, which runs `scripts/hub_site.py`, for the sites in `HUB_SITES` in `scripts/publish_site.py`. `scripts/patch_notes.py` makes a site's patch notes page from its releases (ADR 0021). After a release, the `update-website` skill brings a plugin's `site/` up to date.
+- **Websites:** the hub serves them (ADR 0016). `pages.yml` starts its build, which runs `scripts/hub_site.py`, for the sites in `HUB_SITES` in `scripts/publish_site.py`. `scripts/patch_notes.py` makes a site's patch notes page from its releases (ADR 0021). `website/look.css` is the look of every site and the hub, and a site's own `style.css` sets only its accent (ADR 0023). After a release, the `update-website` skill brings a plugin's `site/` up to date.
 - **Packaging scripts:** `packaging/` builds every Audio Unit, installer and Linux package, for the plugins with a `packaging.toml`; `packaging/README.md` says how to run them (ADR 0015).
 
 ## Rules

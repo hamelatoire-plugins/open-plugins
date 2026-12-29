@@ -124,8 +124,8 @@ class Page(unittest.TestCase):
         for index in sites:
             with self.subTest(index.parent.parent.name):
                 self.page([("0.1.0", RELEASE)], index.read_text(encoding="utf-8"))
-                # Their own style hides the header's links on a phone, all but the ones it names.
-                self.assertIn(":not(.notes)", (index.parent / "style.css").read_text(encoding="utf-8"))
+                # The look hides the header's links on a phone, all but the ones it names.
+                self.assertIn(":not(.notes)", (ROOT / "website/look.css").read_text(encoding="utf-8"))
                 self.assertIn('class="notes"', index.read_text(encoding="utf-8"))
 
 

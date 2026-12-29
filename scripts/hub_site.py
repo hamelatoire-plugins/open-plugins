@@ -5,7 +5,8 @@
     scripts/hub_site.py check <built folder>               # until its pages are what the internet gets
 
 Run by the hub repository's pages.yml, which checks this repository out beside its own. The sites
-are the ones HUB_SITES names in publish_site.py, each in a folder with the plugin's name. `build`
+are the ones HUB_SITES names in publish_site.py, each in a folder with the plugin's name. The hub's
+own page gets the shared look if it links to it (ADR 0023). `build`
 stops, so nothing is deployed, when a page is missing, two things want one path, the website is
 too big, or a site the hub serves now would vanish while its plugin's own Pages is off. Both read
 GitHub through gh (GH_TOKEN). Runs on Python 3.10.
@@ -18,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-from publish_site import ADDRESS, HUB_SITES, OWNER, ROOT, assemble, check_name, fetch, gh_api, releases_of, write_site
+from publish_site import ADDRESS, HUB_SITES, OWNER, ROOT, assemble, check_name, fetch, gh_api, look_for, releases_of, write_site
 
 # Served with the website, so the next build knows which sites the hub has now.
 SITES_FILE = "hub-sites.json"
@@ -42,12 +43,17 @@ def build(hub, out, sites=HUB_SITES, root=ROOT, served=fetch, own_pages=has_own_
     if SITES_FILE in taken:
         raise SystemExit(f"The hub has a {SITES_FILE}, which this script writes itself")
 
+    look = look_for((hub / "index.html").read_text(encoding="utf-8"))
+    if own := sorted(look.keys() & taken):
+        raise SystemExit(f"The hub has its own {', '.join(own)}, which comes from website/ in open-plugins")
+
     before = served(SITES_FILE)
     gone = [repo for repo in (json.loads(before) if before else []) if repo not in sites and not own_pages(repo)]
     if gone:
         raise SystemExit(f"The hub serves {', '.join(gone)} now, this build doesn't, and their own Pages is off, so their addresses would stop working")
 
     shutil.copytree(hub, out, ignore=shutil.ignore_patterns(".git", ".github"))
+    write_site(look, out)
     for repo in sites:
         check_name(repo, root)
         if repo in taken:

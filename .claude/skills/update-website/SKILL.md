@@ -46,8 +46,8 @@ Read `site/index.html` in full. Each of these must hold for the release, not for
 
 ## 3. Edit and look at it
 
-- Edit only `plugins/<repo>/site/`. It is plain HTML and CSS with no build step: match the page's style and wording.
-- Open `site/index.html` in a browser at desktop and mobile widths. Check every changed link, and that `download.js` shows or hides each one correctly for this release.
+- Edit only `plugins/<repo>/site/`. It is plain HTML: match the page's structure and wording. Its look is `website/look.css`, shared by every site (ADR 0023).
+- Write the site with `scripts/publish_site.py preview <repo> <new folder>`, since `site/index.html` has no style on its own, and open its `index.html` in a browser at desktop and mobile widths. Check every changed link, and that `download.js` shows or hides each one correctly for this release.
 - Take screenshots of the changed sections.
 
 ## 4. Open the pull request
