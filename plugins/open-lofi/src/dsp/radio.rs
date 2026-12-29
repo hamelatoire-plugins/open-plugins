@@ -207,7 +207,9 @@ mod tests {
     fn level_at(x: &[f32], hz: f32, sample_rate: f32) -> f32 {
         let step = std::f32::consts::TAU * hz / sample_rate;
         let energy: f32 = x
-            .chunks_exact(1_024)
+            .as_chunks::<1_024>()
+            .0
+            .iter()
             .map(|w| {
                 let (re, im) = w.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, &v)| {
                     let hann = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / 1_024.0).cos();
@@ -240,7 +242,7 @@ mod tests {
     #[test]
     fn the_hiss_swells_slowly_and_by_a_bounded_amount() {
         let hiss = play(&HISS, 48_000.0, 60.0);
-        let levels: Vec<f32> = hiss.chunks_exact(24_000).map(rms_db).collect();
+        let levels: Vec<f32> = hiss.as_chunks::<24_000>().0.iter().map(|half| rms_db(half)).collect();
         let (low, high) = levels.iter().fold((0.0f32, -100.0f32), |(l, h), &x| (l.min(x), h.max(x)));
         // Up to 6 dB either way, and a little for what half a second of noise varies by itself.
         assert!((5.0..13.0).contains(&(high - low)), "{low} to {high}");
@@ -280,16 +282,13 @@ mod tests {
         assert!(loudest <= CEILING && loudest > 0.5, "{loudest}");
     }
 
+    /// The hiss: the strokes are below.
     #[test]
     fn it_sounds_as_loud_at_any_sample_rate() {
-        for (name, s) in [("hiss", HISS), ("crashes", CRASHES)] {
-            let at_48k = rms_db(&play(&s, 48_000.0, 60.0));
-            for sample_rate in [44_100.0, 192_000.0] {
-                let db = rms_db(&play(&s, sample_rate, 60.0));
-                // The crashes are few and random, so their level over a minute is too.
-                let near = if name == "hiss" { 1.0 } else { 4.0 };
-                assert!((db - at_48k).abs() < near, "{name} at {sample_rate}: {db} dB, not {at_48k} dB");
-            }
+        let at_48k = rms_db(&play(&HISS, 48_000.0, 15.0));
+        for sample_rate in [44_100.0, 192_000.0] {
+            let db = rms_db(&play(&HISS, sample_rate, 15.0));
+            assert!((db - at_48k).abs() < 1.0, "{sample_rate}: {db} dB, not {at_48k} dB");
         }
     }
 
