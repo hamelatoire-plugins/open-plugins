@@ -3261,6 +3261,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3461,6 +3462,7 @@ name = "pedal-blocks"
 version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
+ "realfft",
 ]
 
 [[package]]
@@ -5058,10 +5060,10 @@ name = "vocoder"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "egui",
+ "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
- "nice-plug-egui",
+ "reverb-blocks",
 ]
 
 [[package]]

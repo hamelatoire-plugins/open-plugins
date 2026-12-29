@@ -1,53 +1,13 @@
-//! Open A/B Comparator: a level-matched A/B switch.
-//!
-//! Skeleton. The audio passes through unchanged. The plugin measures the loudness of the
-//! state that is audible (A or B) and keeps the last loudness it measured for the other one.
-//! With level matching on, the audible state is turned by the difference, so switching does
-//! not change how loud it sounds. See `docs/design.md`.
+//! Open A/B Comparator: a level-matched switch between two sounds. A is the plugin's own input and B
+//! its sidechain. B is turned to A's loudness, so switching between them doesn't change how loud it
+//! sounds (ADR 0001).
 
 use nice_plug::prelude::*;
+use pedal_blocks::Fade;
 use std::sync::Arc;
 
-/// The most the matcher will turn a state, either way, in dB.
-pub const MATCH_LIMIT_DB: f32 = 24.0;
-
-/// Loudness floor for a measurement, so silence doesn't produce -infinity.
-pub const FLOOR_DB: f32 = -120.0;
-
-/// The gain, in dB, that brings the audible state to the other state's loudness.
-///
-/// `audible_db` is the measured loudness of the state that is heard now, `other_db` the last
-/// loudness measured for the state that is not. The result is clamped to `MATCH_LIMIT_DB`.
-pub fn match_gain_db(audible_db: f32, other_db: f32) -> f32 {
-    (other_db - audible_db).clamp(-MATCH_LIMIT_DB, MATCH_LIMIT_DB)
-}
-
-/// Turn a level in dB into a linear gain factor.
-pub fn db_to_gain(db: f32) -> f32 {
-    10.0_f32.powf(db / 20.0)
-}
-
-/// The gain, in dB, for the state at `index`, given the loudness measured for each. It is 0 until
-/// both have been heard: with nothing to compare with, the state is left alone.
-pub fn state_gain_db(loudness_db: &[Option<f32>; 2], index: usize) -> f32 {
-    match (loudness_db[index], loudness_db[1 - index]) {
-        (Some(audible), Some(other)) => match_gain_db(audible, other),
-        _ => 0.0,
-    }
-}
-
-/// The loudness of a block of samples, as RMS in dB.
-pub fn rms_db(sum_of_squares: f64, count: usize) -> f32 {
-    if count == 0 {
-        return FLOOR_DB;
-    }
-    let rms = (sum_of_squares / count as f64).sqrt();
-    if rms <= 0.0 {
-        FLOOR_DB
-    } else {
-        (20.0 * rms.log10()).max(FLOOR_DB as f64) as f32
-    }
-}
+pub mod loudness;
+use loudness::Matcher;
 
 #[derive(Enum, Debug, PartialEq, Clone, Copy)]
 pub enum Compare {
@@ -61,11 +21,11 @@ pub enum Compare {
 
 #[derive(Params)]
 pub struct ComparatorParams {
-    /// Which state is audible.
+    /// Which of the two is heard.
     #[id = "compare"]
     pub compare: EnumParam<Compare>,
 
-    /// Turn the audible state so both states sound equally loud.
+    /// Turn B so it sounds as loud as A.
     #[id = "match"]
     pub level_match: BoolParam,
 }
@@ -78,14 +38,30 @@ impl Default for ComparatorParams {
 
 pub struct ComparatorPlugin {
     params: Arc<ComparatorParams>,
-    /// Last measured loudness of each state, in dB, kept on the audio thread. `None` until the
-    /// state has been heard.
-    loudness_db: [Option<f32>; 2],
+    /// How far the switch is towards B.
+    fade: Fade,
+    matcher: Matcher,
 }
 
 impl Default for ComparatorPlugin {
     fn default() -> Self {
-        Self { params: Arc::new(ComparatorParams::default()), loudness_db: [None, None] }
+        Self { params: Arc::new(ComparatorParams::default()), fade: Fade::new(false, 48_000.0), matcher: Matcher::new(48_000.0) }
+    }
+}
+
+impl ComparatorPlugin {
+    fn wants_b(&self) -> bool {
+        self.params.compare.value() == Compare::B
+    }
+}
+
+/// A value the audio can use: NaN and infinities become silence.
+#[inline]
+fn finite(x: f32) -> f32 {
+    if x.is_finite() {
+        x
+    } else {
+        0.0
     }
 }
 
@@ -99,6 +75,14 @@ impl Plugin for ComparatorPlugin {
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[AudioIOLayout {
         main_input_channels: NonZeroU32::new(2),
         main_output_channels: NonZeroU32::new(2),
+        aux_input_ports: &[new_nonzero_u32(2)],
+        names: PortNames {
+            layout: None,
+            main_input: Some("A"),
+            main_output: Some("Output"),
+            aux_inputs: &["B (sidechain)"],
+            aux_outputs: &[],
+        },
         ..AudioIOLayout::const_default()
     }];
 
@@ -106,45 +90,44 @@ impl Plugin for ComparatorPlugin {
 
     type SysExMessage = ();
     type BackgroundTask = ();
-    /// No editor yet: the skeleton has no window.
+    /// No editor yet: the host shows its own controls.
     type Editor = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
     }
 
-    fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let index = match self.params.compare.value() {
-            Compare::A => 0,
-            Compare::B => 1,
-        };
+    fn activate(
+        &mut self,
+        _audio_io_layout: &AudioIOLayout,
+        buffer_config: &BufferConfig,
+        _context: &mut impl ActivateContext<Self>,
+    ) -> bool {
+        self.fade = Fade::new(self.wants_b(), buffer_config.sample_rate);
+        self.matcher = Matcher::new(buffer_config.sample_rate);
+        true
+    }
 
-        // Measure the audible state's loudness over this block (passthrough, so the input is
-        // what is heard).
-        let mut sum = 0.0_f64;
-        let mut count = 0_usize;
-        for channel in buffer.as_slice_immutable() {
-            for sample in channel.iter() {
-                let s = if sample.is_finite() { *sample as f64 } else { 0.0 };
-                sum += s * s;
-                count += 1;
-            }
-        }
-        let loudness = rms_db(sum, count);
-        // A pause says nothing about how loud the state is, so it keeps its last loudness.
-        if loudness > FLOOR_DB {
-            self.loudness_db[index] = Some(loudness);
-        }
+    /// Keeps the match: a host can call this each time playback starts.
+    fn reset(&mut self) {
+        self.matcher.clear_filters();
+    }
 
-        let mut gain_db = 0.0;
-        if self.params.level_match.value() {
-            gain_db = state_gain_db(&self.loudness_db, index);
-        }
-        let gain = db_to_gain(gain_db);
-        for channel in buffer.as_slice() {
-            for sample in channel.iter_mut() {
-                // Non-finite input is silence.
-                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
+    fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+        self.fade.set(self.wants_b());
+        let level_match = self.params.level_match.value();
+        // A host can leave the sidechain out. B is then silent.
+        let sidechain = aux.inputs.first().map_or(&[][..], |b| b.as_slice_immutable());
+        for (i, mut frame) in buffer.iter_samples().enumerate() {
+            let a: [f32; 2] = std::array::from_fn(|c| frame.get_mut(c).map_or(0.0, |x| finite(*x)));
+            let b: [f32; 2] = std::array::from_fn(|c| sidechain.get(c).and_then(|x| x.get(i)).map_or(0.0, |x| finite(*x)));
+            let gain = self.matcher.process(a, b, level_match);
+            let towards_b = self.fade.next();
+            for (c, (a, b)) in a.into_iter().zip(b).enumerate() {
+                if let Some(x) = frame.get_mut(c) {
+                    // At rest on A nothing is added, so A stays exact.
+                    *x = if towards_b == 0.0 { a } else { a + (b * gain - a) * towards_b };
+                }
             }
         }
         ProcessStatus::Normal
@@ -153,7 +136,7 @@ impl Plugin for ComparatorPlugin {
 
 impl ClapPlugin for ComparatorPlugin {
     const CLAP_ID: &'static str = "com.hamelatoire.open-ab-comparator";
-    const CLAP_DESCRIPTION: Option<&'static str> = Some("A level-matched A/B comparator");
+    const CLAP_DESCRIPTION: Option<&'static str> = Some("Switches between a track and its sidechain at matched loudness");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Utility];
@@ -168,9 +151,7 @@ nice_export_clap!(ComparatorPlugin);
 nice_export_vst3!(ComparatorPlugin);
 
 #[cfg(test)]
-conformance::conforms!(ComparatorPlugin, except: [
-    (Rule::BlockSize, "a skeleton that matches the loudness of each host block, until docs/design.md's question 2 is settled"),
-]);
+conformance::conforms!(ComparatorPlugin);
 
 #[cfg(test)]
 mod tests {
@@ -220,19 +201,50 @@ mod tests {
         fn set_current_voice_capacity(&self, _: u32) {}
     }
 
-    /// Plays one block of `samples`, the same in both channels, and returns the left output.
-    fn play(plugin: &mut ComparatorPlugin, context: &mut Context, samples: &[f32]) -> Vec<f32> {
-        let (mut left, mut right) = (samples.to_vec(), samples.to_vec());
-        let mut buffer = Buffer::default();
-        // SAFETY: both channels are `samples.len()` long and outlive the buffer.
-        unsafe {
-            buffer.set_slices(samples.len(), |slices| {
-                slices.clear();
-                slices.extend([&mut left[..], &mut right[..]]);
-            })
-        };
-        plugin.process(&mut buffer, &mut AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] }, context);
-        left
+    struct Host {
+        plugin: ComparatorPlugin,
+        context: Context,
+        blocks: &'static [usize],
+    }
+
+    const BLOCKS: &[usize] = &[512];
+
+    impl Host {
+        fn new(blocks: &'static [usize]) -> Self {
+            let (mut plugin, mut context) = (ComparatorPlugin::default(), Context::new());
+            let config = BufferConfig { sample_rate: SR, min_buffer_size: None, max_buffer_size: 512, process_mode: ProcessMode::Realtime };
+            assert!(plugin.activate(&ComparatorPlugin::AUDIO_IO_LAYOUTS[0], &config, &mut context));
+            Self { plugin, context, blocks }
+        }
+
+        /// Plays `a` into the track and `b` into the sidechain, the same in both channels, in the
+        /// host's block sizes. Returns the left output. With no `b`, the host leaves the sidechain out.
+        fn play(&mut self, a: &[f32], b: Option<&[f32]>) -> Vec<f32> {
+            let (mut left, mut right) = (a.to_vec(), a.to_vec());
+            let mut side = b.map(|b| [b.to_vec(), b.to_vec()]);
+            let mut at = 0;
+            for &size in self.blocks.iter().cycle() {
+                let end = (at + size).min(a.len());
+                let mut main = Buffer::default();
+                // SAFETY: every slice is `end - at` long and outlives its buffer, here and below.
+                unsafe { main.set_slices(end - at, |slices| slices.extend([&mut left[at..end], &mut right[at..end]])) };
+                let mut inputs: Vec<Buffer> = side
+                    .iter_mut()
+                    .map(|side| {
+                        let mut buffer = Buffer::default();
+                        unsafe { buffer.set_slices(end - at, |slices| slices.extend(side.iter_mut().map(|c| &mut c[at..end]))) };
+                        buffer
+                    })
+                    .collect();
+                let mut aux = AuxiliaryBuffers { inputs: &mut inputs, outputs: &mut [] };
+                nice_assert_no_alloc::assert_no_alloc(|| self.plugin.process(&mut main, &mut aux, &mut self.context));
+                at = end;
+                if at == a.len() {
+                    return left;
+                }
+            }
+            unreachable!("the block sizes repeat for ever")
+        }
     }
 
     /// Sets a parameter as the host's automation does.
@@ -241,58 +253,83 @@ mod tests {
         unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
     }
 
-    fn level(samples: &[f32]) -> f32 {
-        rms_db(samples.iter().map(|x| (x * x) as f64).sum(), samples.len())
+    fn tone(hz: f32, level: f32, len: usize) -> Vec<f32> {
+        (0..len).map(|i| level * (std::f32::consts::TAU * hz * i as f32 / SR).sin()).collect()
+    }
+
+    fn level_db(x: &[f32]) -> f32 {
+        10.0 * (x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32).log10()
     }
 
     #[test]
-    fn a_state_never_heard_leaves_the_other_alone() {
-        let (mut plugin, mut context) = (ComparatorPlugin::default(), Context::new());
-        assert_eq!(play(&mut plugin, &mut context, &[0.5; 256]), [0.5; 256]);
-        set(&plugin.params.compare, Compare::B);
-        let b = play(&mut plugin, &mut context, &[0.25; 256]);
-        assert!((level(&b) - level(&[0.5; 256])).abs() < 0.01, "B came out at {} dB", level(&b));
+    fn a_is_the_track_bit_for_bit_whatever_the_sidechain_does() {
+        let a = tone(110.0, 0.5, 48_000);
+        let mut host = Host::new(BLOCKS);
+        assert_eq!(host.play(&a, Some(&tone(300.0, 0.05, 48_000))), a);
+        assert_eq!(host.play(&a, None), a);
     }
 
     #[test]
-    fn a_pause_does_not_count_as_a_states_loudness() {
-        let (mut plugin, mut context) = (ComparatorPlugin::default(), Context::new());
-        play(&mut plugin, &mut context, &[0.5; 256]);
-        play(&mut plugin, &mut context, &[0.0; 256]);
-        set(&plugin.params.compare, Compare::B);
-        let b = play(&mut plugin, &mut context, &[0.25; 256]);
-        assert!((level(&b) - level(&[0.5; 256])).abs() < 0.01, "B came out at {} dB", level(&b));
+    fn b_is_the_sidechain_at_the_tracks_loudness() {
+        let mut host = Host::new(BLOCKS);
+        let a = tone(1_000.0, 0.5, 48_000);
+        for b in [0.05, 0.9] {
+            let b = tone(1_000.0, b, 48_000);
+            set(&host.plugin.params.compare, Compare::A);
+            // Several seconds, for the average to follow the change of level.
+            for _ in 0..25 {
+                host.play(&a, Some(&b));
+            }
+            set(&host.plugin.params.compare, Compare::B);
+            let heard = host.play(&a, Some(&b));
+            let difference = level_db(&heard[4_800..]) - level_db(&a);
+            assert!(difference.abs() < 0.1, "B is {difference} dB from A");
+            // And back: A is still itself.
+            set(&host.plugin.params.compare, Compare::A);
+            assert_eq!(host.play(&a, Some(&b))[4_800..], a[4_800..]);
+        }
     }
 
     #[test]
-    fn match_gain_brings_the_audible_state_to_the_other_one() {
-        assert_eq!(match_gain_db(-6.0, -9.0), -3.0);
-        assert_eq!(match_gain_db(-9.0, -6.0), 3.0);
-        assert_eq!(match_gain_db(-9.0, -9.0), 0.0);
+    fn without_level_match_b_is_the_sidechain_bit_for_bit() {
+        let mut host = Host::new(BLOCKS);
+        set(&host.plugin.params.level_match, false);
+        set(&host.plugin.params.compare, Compare::B);
+        let (a, b) = (tone(1_000.0, 0.5, 48_000), tone(1_000.0, 0.05, 48_000));
+        let heard = host.play(&a, Some(&b));
+        assert!(heard[4_800..].iter().zip(&b[4_800..]).all(|(x, y)| (x - y).abs() < 1e-7));
     }
 
     #[test]
-    fn match_gain_is_limited() {
-        assert_eq!(match_gain_db(FLOOR_DB, 0.0), MATCH_LIMIT_DB);
-        assert_eq!(match_gain_db(0.0, FLOOR_DB), -MATCH_LIMIT_DB);
+    fn b_with_nothing_routed_to_it_is_silent() {
+        let mut host = Host::new(BLOCKS);
+        set(&host.plugin.params.compare, Compare::B);
+        let heard = host.play(&tone(110.0, 0.5, 48_000), None);
+        assert!(heard[4_800..].iter().all(|&x| x == 0.0));
     }
 
     #[test]
-    fn db_to_gain_is_unity_at_zero() {
-        assert!((db_to_gain(0.0) - 1.0).abs() < 1e-6);
-        assert!((db_to_gain(6.0206) - 2.0).abs() < 1e-3);
+    fn switching_does_not_click() {
+        let mut host = Host::new(BLOCKS);
+        let (a, b) = (vec![0.5; 5_120], vec![-0.5; 5_120]);
+        let mut heard = host.play(&a, Some(&b));
+        set(&host.plugin.params.compare, Compare::B);
+        heard.extend(host.play(&a, Some(&b)));
+        let jump = heard.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        // A full swing of 1 over the 480 samples of the fade.
+        assert!(jump < 0.0025, "a jump of {jump}");
     }
 
     #[test]
-    fn rms_of_a_full_scale_sine_is_minus_three_db() {
-        // Mean square of a unit sine is 0.5, so RMS is 1/sqrt(2), about -3.01 dB.
-        let db = rms_db(0.5 * 1000.0, 1000);
-        assert!((db + 3.0103).abs() < 1e-3);
-    }
-
-    #[test]
-    fn silence_and_empty_blocks_sit_at_the_floor() {
-        assert_eq!(rms_db(0.0, 512), FLOOR_DB);
-        assert_eq!(rms_db(0.0, 0), FLOOR_DB);
+    fn the_block_size_never_changes_the_sound() {
+        let (a, b) = (tone(110.0, 0.5, 60_000), tone(700.0, 0.1, 60_000));
+        let [long, mixed] = [BLOCKS, &[37, 100, 1, 64, 256]].map(|blocks| {
+            let mut host = Host::new(blocks);
+            let mut heard = host.play(&a, Some(&b));
+            set(&host.plugin.params.compare, Compare::B);
+            heard.extend(host.play(&a, Some(&b)));
+            heard
+        });
+        assert_eq!(long, mixed);
     }
 }

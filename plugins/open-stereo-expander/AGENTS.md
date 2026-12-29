@@ -20,7 +20,7 @@ The window's colours and controls are `crates/look`, at the root, shared with ot
 
 ## Rules the code depends on
 
-- **The mono fold-down never changes:** the expander only adds to and scales the side, so `(L+R)/2` of the output equals that of the input (ADR 0003). `the_mono_sum_is_untouched_at_any_setting` checks it; keep it passing.
+- **The mono fold-down never changes:** the expander only adds to, scales and filters the side, so `(L+R)/2` of the output equals that of the input (ADR 0003). The mono lows are a high-pass on the side for that reason, not `crates/crossover` (ADR 0015). `the_mono_sum_is_untouched_at_any_setting` checks it; keep it passing.
 - **Real-time safe `process`:** the expander and the meters run on the audio thread (ADR 0004). Allocate every buffer when the plugin is created or the sample rate is set, and never lock there.
 - **The meters show the stereo result:** the listen mode only changes what leaves the plugin (ADR 0005).
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Listen` variant `#[id]`s, the `user-preset` persist key, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0009), the installer's `AppId` (ADR 0008), the macOS package identifier (ADR 0012) and the Linux package name (ADR 0014). User preset files also store `CLAP_ID` and sit in a folder named after `Plugin::NAME` (ADR 0013).

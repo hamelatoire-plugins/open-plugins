@@ -13,12 +13,11 @@ cargo xtask bundle open_amp_drive --release
 
 ## Rules the code depends on
 
-- Off, the drive is a bit-exact bypass.
+- Off, the drive is a bit-exact bypass, 3 samples late. The latency is always those 3 samples (ADR 0001 in `docs/adr/`).
 - No NaNs or denormals out: non-finite output is replaced with silence.
 - Saved identities are permanent: parameter `#[id]`s and the CLAP and VST3 IDs in `src/lib.rs`.
 - Every control is voiced for bass guitar: keep the low end solid.
 
 ## Still to port from the pedalboard
 
-- The 2x oversampling and the 3-sample dry alignment (the pedalboard's `src/oversampling.rs`, its ADR 0053).
-- The editor, and the bypass fade (`Fade` in `crates/pedal-blocks`).
+- The editor.

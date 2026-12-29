@@ -111,6 +111,9 @@ pub struct BandParams {
     pub mute: BoolParam,
     #[id = "bypass"]
     pub bypass: BoolParam,
+    /// Releases in two stages, instead of over the release time (ADR 0016).
+    #[id = "auto_release"]
+    pub auto_release: BoolParam,
 }
 
 fn milliseconds(name: String, default: f32, min: f32, max: f32) -> FloatParam {
@@ -214,6 +217,7 @@ impl BandParams {
             solo: BoolParam::new(format!("{name} Solo"), false),
             mute: BoolParam::new(format!("{name} Mute"), false),
             bypass: BoolParam::new(format!("{name} Bypass"), false),
+            auto_release: BoolParam::new(format!("{name} Auto release"), defaults.auto_release),
         }
     }
 
@@ -231,6 +235,7 @@ impl BandParams {
             },
             attack_ms: self.attack.value(),
             release_ms: self.release.value(),
+            auto_release: self.auto_release.value(),
             makeup_db: self.makeup.smoothed.next(),
             solo: self.solo.value(),
             mute: self.mute.value(),
@@ -522,13 +527,25 @@ mod tests {
     fn every_band_parameter_has_its_own_id() {
         let params = MultibandParams::default();
         let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
-        for name in ["threshold", "ratio", "knee", "attack", "release", "makeup", "solo", "mute", "bypass"] {
+        for name in ["threshold", "ratio", "knee", "attack", "release", "makeup", "solo", "mute", "bypass", "auto_release"] {
             for n in 1..=BANDS {
                 assert!(ids.contains(&format!("{name}_{n}")), "{name}_{n} missing from {ids:?}");
             }
         }
         for id in ["xover_low", "xover_high", "detection", "input", "output", "mix", "link"] {
             assert!(ids.contains(&id.to_owned()), "{id}");
+        }
+    }
+
+    /// A session from before auto release opens with it off, so it sounds as it did (ADR 0016).
+    #[test]
+    fn auto_release_is_off_by_default_and_in_every_preset() {
+        let off = |params: &MultibandParams| params.bands.iter().all(|b| !b.auto_release.value());
+        let params = MultibandParams::default();
+        assert!(off(&params));
+        for preset in &presets::PRESETS {
+            load(&params, preset);
+            assert!(off(&params), "{}", preset.name);
         }
     }
 
