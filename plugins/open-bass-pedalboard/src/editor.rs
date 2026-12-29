@@ -36,6 +36,8 @@ use std::sync::Arc;
 use std::time::Instant;
 use update_notice::{Product, Updates};
 
+mod tuner;
+
 const BACKGROUND: Color32 = Color32::from_rgb(16, 17, 20);
 /// The board the pedals sit on.
 const BOARD: Color32 = Color32::from_rgb(24, 25, 29);
@@ -356,6 +358,7 @@ pub struct PedalboardEditor {
     shared: Arc<Shared>,
     /// The MIDI and expression window (ADR 0059, ADR 0060).
     midi: MidiPanel,
+    tuner: tuner::TunerView,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
     meters: Meters,
@@ -427,6 +430,7 @@ impl PedalboardEditor {
             files,
             scenes: SceneBar::default(),
             midi: MidiPanel::default(),
+            tuner: tuner::TunerView::default(),
         }
     }
 
@@ -445,6 +449,8 @@ impl PedalboardEditor {
         self.meters.update(shared);
         let meters = &self.meters;
         let midi = &mut self.midi;
+        let tuner = &mut self.tuner;
+        tuner.begin_frame(ui.ctx(), params, shared);
         ui.ctx().request_repaint();
 
         // A scene the host set (automation, or a recorded scene number) is recalled once.
@@ -487,11 +493,12 @@ impl PedalboardEditor {
                 ui.new_child(egui::UiBuilder::new().max_rect(update_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
             updates.menu(&mut update_ui);
             let board = Rect::from_min_max(Pos2::new(full.left(), bar.bottom() + 4.0), full.max);
-            pedalboard(ui, setter, board, params, shared, meters, files);
+            pedalboard(ui, setter, board, params, shared, meters, files, tuner);
         });
         if midi.open {
             midi_window(ui.ctx(), midi, params, shared, setter);
         }
+        tuner.end_frame(ui.ctx());
     }
 }
 
@@ -657,6 +664,7 @@ fn on_page(r: &Rect) -> bool {
     r.min.x.is_finite() && r.min.y.is_finite() && r.max.x.is_finite() && r.max.y.is_finite()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn pedalboard(
     ui: &mut egui::Ui,
     setter: &ParamSetter,
@@ -665,7 +673,15 @@ fn pedalboard(
     shared: &Shared,
     meters: &Meters,
     files: &Files,
+    tuner: &mut tuner::TunerView,
 ) {
+    // Escape closes the large tuner, unless the Output column's TOOLS menu is open to take it.
+    let tools_open = ui.data(|d| d.get_temp::<bool>(output_tools_id(ui))).unwrap_or(false);
+    if tuner.is_open() && tuner.escape() && !tools_open {
+        tuner.close(ui, setter, p);
+    }
+    // The large tuner takes the pedals' place for this whole frame, whatever is clicked in it.
+    let tuning = tuner.is_open();
     ui.painter().rect_filled(area, 12.0, BOARD);
     let inner = area.shrink(10.0);
     let side = 78.0;
@@ -682,9 +698,11 @@ fn pedalboard(
     // With a Split, an overview of the whole chain and a tab for each page sit above the page
     // (ADR 0024). Without one, the board is one page, as before.
     let page_area = if split_merge.is_some() {
-        overview(ui, setter, p, &layout, Rect::from_min_size(board.min, Vec2::new(board.width(), OVERVIEW_H)));
         let tabs = Rect::from_min_size(Pos2::new(board.left(), board.top() + OVERVIEW_H + STRIP_GAP), Vec2::new(board.width(), TABS_H));
-        page_tabs(ui, p, &layout, tabs);
+        if !tuning {
+            overview(ui, setter, p, &layout, Rect::from_min_size(board.min, Vec2::new(board.width(), OVERVIEW_H)));
+            page_tabs(ui, p, &layout, tabs);
+        }
         Rect::from_min_max(Pos2::new(board.left(), tabs.bottom() + STRIP_GAP), board.max)
     } else {
         board
@@ -721,8 +739,16 @@ fn pedalboard(
     let output_y = last.map_or(page_area.top() + 62.0, jack_y);
     let input = Pos2::new(in_rect.right(), input_y);
     let output = Pos2::new(out_rect.left(), output_y);
-    page_cables(ui, &slots, &rows, input, output, gap, row_gap, split_merge);
-    input_column(ui, setter, in_rect, p, meters, shared, input_y);
+    if tuning {
+        cable(ui, &[input, Pos2::new(board.left(), input_y)]);
+        cable(ui, &[Pos2::new(board.right(), output_y), output]);
+    } else {
+        page_cables(ui, &slots, &rows, input, output, gap, row_gap, split_merge);
+    }
+    input_column(ui, setter, in_rect, p, meters, shared, input_y, tuner);
+    if tuning {
+        tuner::large(ui, setter, board, p, tuner);
+    }
     let tools = [
         (&p.rumble, "RUMBLE", "Rumble filter: a 20 Hz high-pass that takes out the sub-bass rumble, and leaves the low E and B alone"),
         (&p.mono_low, "MONO LOW", "Mono below 120 Hz: sums the low end of both channels. Out-of-phase stereo basses cancel when summed, so use it for a mono bass"),
@@ -743,6 +769,9 @@ fn pedalboard(
         Some(&p.auto_gain),
         &tools,
     );
+    if tuning {
+        return;
+    }
 
     if rows.is_empty() {
         // An empty path says so, and how to fill it.
@@ -2322,6 +2351,11 @@ fn cable(ui: &egui::Ui, points: &[Pos2]) {
     }
 }
 
+/// Where the Output column keeps whether its TOOLS menu is open.
+fn output_tools_id(ui: &egui::Ui) -> egui::Id {
+    ui.scope_id().with("output-tools")
+}
+
 /// The input or output end of the board: its level knob, meters and jack.
 #[allow(clippy::too_many_arguments)]
 fn io_column(
@@ -2372,7 +2406,7 @@ fn io_column(
     if !toggles.is_empty() {
         let lit = toggles.iter().filter(|(param, _, _)| param.value()).count();
         let button = Rect::from_min_size(Pos2::new(rect.left() + 8.0, cursor), Vec2::new(rect.width() - 16.0, 18.0));
-        let id = ui.scope_id().with("output-tools");
+        let id = output_tools_id(ui);
         let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
         let text = if lit == 0 { "TOOLS".to_owned() } else { format!("TOOLS {lit}") };
         let text = egui::RichText::new(text).size(9.0).color(if lit > 0 { Color32::BLACK } else { LABEL });
@@ -3279,6 +3313,7 @@ fn empty_slot(ui: &egui::Ui, rect: Rect, number: usize) {
 /// The Input column (ADR 0026, ADR 0049, ADR 0068): the built-in tuner first in the chain, which
 /// hears the bass before any pedal, then TUNE and MUTE, the A4 reference, and the input meter with
 /// the LEVEL knob beside it. The meter and knob match the Output column's, so the two read as a pair.
+#[allow(clippy::too_many_arguments)]
 fn input_column(
     ui: &mut egui::Ui,
     setter: &ParamSetter,
@@ -3287,6 +3322,7 @@ fn input_column(
     meters: &Meters,
     shared: &Shared,
     jack_y: f32,
+    tuner: &mut tuner::TunerView,
 ) {
     // Laid out like the Output column, so the two read as a pair: LEVEL on top, then the tuner
     // (screen, TUNE and MUTE, the A4 reference), then the meters to the bottom.
@@ -3308,98 +3344,13 @@ fn input_column(
         knob_area,
     );
 
-    // The tuner's screen: the note and its octave, the stretch-fit cents, and a needle for -50
-    // to +50 cents (ADR 0026, ADR 0049).
-    let on = p.tuner.on.value();
+    // The tuner's screen (ADR 0026, ADR 0049), then TUNE and MUTE, stacked: the column is too
+    // narrow for the two side by side once one says ON.
     let screen = Rect::from_min_size(Pos2::new(rect.left() + 8.0, knob_area.bottom() + 6.0), Vec2::new(rect.width() - 16.0, 70.0));
-    painter.rect_filled(screen, 6.0, SCREEN);
-    if on {
-        painter.rect_stroke(screen, 6.0, Stroke::new(1.0, TUNER.gamma_multiply(0.6)), StrokeKind::Inside);
-    }
-    let hz = if on { shared.tuner_hz.load(Ordering::Relaxed) } else { 0.0 };
-    let fit_hz = if on { shared.tuner_fit_hz.load(Ordering::Relaxed) } else { 0.0 };
-    let reference = shared.tuner_reference_hz.load(Ordering::Relaxed).max(1.0);
-    // The last note held, so the screen doesn't go blank between notes (shown dimmed).
-    let memory = ui.scope_id().with("tuner-last");
-    let last: Option<(&'static str, i32)> = ui.data(|d| d.get_temp(memory));
-    let center = screen.center().x;
-    let note_y = screen.top() + 24.0;
-    let bar =
-        Rect::from_min_max(Pos2::new(screen.left() + 8.0, screen.bottom() - 13.0), Pos2::new(screen.right() - 8.0, screen.bottom() - 8.0));
-    painter.rect_filled(bar, 2.0, Color32::from_gray(if hz > 0.0 { 30 } else { 24 }));
-    painter
-        .line_segment([Pos2::new(bar.center().x, bar.top() - 3.0), Pos2::new(bar.center().x, bar.bottom() + 3.0)], Stroke::new(1.0, DIM));
-    if hz > 0.0 {
-        // The needle is the fast reading (ADR 0026); the number is the stretch fit's, once the
-        // note has held for 0.4 s (ADR 0049).
-        let needle = note_at(hz, reference);
-        let fit = (fit_hz > 0.0).then(|| note_at(fit_hz, reference));
-        let (name, octave) = fit.map_or((needle.0, needle.1), |(n, o, _)| (n, o));
-        ui.data_mut(|d| d.insert_temp(memory, (name, octave)));
-        let shown = fit.map_or(needle.2, |(_, _, c)| c);
-        let color = tune_color(shown);
-        painter.text(Pos2::new(center - 4.0, note_y), Align2::CENTER_CENTER, name, FontId::proportional(28.0), color);
-        painter.text(Pos2::new(center + 12.0, note_y - 6.0), Align2::LEFT_CENTER, octave.to_string(), FontId::proportional(11.0), LABEL);
-        let (text, text_color) = match fit {
-            Some((_, _, c)) => (format!("{c:+.1} cents"), color),
-            None => ("--".to_owned(), LABEL),
-        };
-        painter.text(Pos2::new(center, screen.top() + 46.0), Align2::CENTER_CENTER, text, FontId::proportional(10.0), text_color);
-        let x = bar.center().x + (needle.2 / 50.0).clamp(-1.0, 1.0) * bar.width() / 2.0;
-        painter.line_segment([Pos2::new(x, bar.top() - 4.0), Pos2::new(x, bar.bottom() + 4.0)], Stroke::new(3.0, tune_color(needle.2)));
-    } else {
-        let (name, octave) = last.map_or(("--", String::new()), |(n, o)| (n, o.to_string()));
-        painter.text(Pos2::new(center - 4.0, note_y), Align2::CENTER_CENTER, name, FontId::proportional(28.0), DIM);
-        painter.text(Pos2::new(center + 12.0, note_y - 6.0), Align2::LEFT_CENTER, octave, FontId::proportional(11.0), DIM);
-        let hint = if on { "play a note" } else { "TUNER" };
-        painter.text(Pos2::new(center, screen.top() + 46.0), Align2::CENTER_CENTER, hint, FontId::proportional(10.0), DIM);
-    }
-    let _ = ui.interact(screen, ui.scope_id().with("tuner-display"), Sense::hover()).on_hover_text(
-        "The tuner, always first in the chain: it hears your bass before any pedal, down to a five-string's low B. The needle is -50 to +50 cents: green within half a cent, amber within 5, red past that",
-    );
-
-    // TUNE and MUTE: two switches styled like the Output column's AUTO, lit when on. The text
-    // says ON as well, so the state isn't colour alone (ADR 0068).
-    // Stacked: the column is too narrow for the two side by side once one says ON.
+    tuner::small(ui, setter, screen, p, tuner);
     let tune = Rect::from_min_size(Pos2::new(screen.left(), screen.bottom() + 6.0), Vec2::new(screen.width(), 20.0));
     let mute_rect = Rect::from_min_size(Pos2::new(screen.left(), tune.bottom() + 4.0), Vec2::new(screen.width(), 20.0));
-    let switch = |ui: &mut egui::Ui, r: Rect, label: &str, lit: bool, color: Color32, hover: &str| {
-        let text = egui::RichText::new(label).size(9.5).strong().color(if lit { Color32::BLACK } else { LABEL });
-        ui.put(
-            r,
-            egui::Button::new(text)
-                .fill(if lit { color } else { Color32::from_gray(40) })
-                .stroke(Stroke::new(1.0, GRID))
-                .wrap_mode(egui::TextWrapMode::Extend),
-        )
-        .on_hover_text(hover)
-    };
-    let response = switch(
-        ui,
-        tune,
-        if on { "TUNE ON" } else { "TUNE" },
-        on,
-        TUNER,
-        "Turn the tuner on or off. It sits first in the chain, before any pedal",
-    );
-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, "Tuner, TUNE"));
-    if response.clicked() {
-        set(setter, &p.tuner.on, !on);
-    }
-    let mute = p.tuner.mute.value();
-    let response = switch(
-        ui,
-        mute_rect,
-        if mute { "MUTE ON" } else { "MUTE" },
-        mute,
-        // Dimmed while the tuner is off, since it only mutes while tuning.
-        if on { WARM } else { mix(Color32::from_gray(40), WARM, 0.45) },
-        "Mute while tuning: silences the board while the tuner is on, as a tuner pedal does. Turn it off to let the bass through",
-    );
-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, mute, "Mute while tuning"));
-    if response.clicked() {
-        set(setter, &p.tuner.mute, !mute);
-    }
+    tuner::switches(ui, setter, tune, mute_rect, 9.5, p, tuner);
 
     // The A4 reference (ADR 0049), 430 to 450 Hz: a setting, so small and plain, under the switches.
     let a4_row = Rect::from_min_size(Pos2::new(screen.left(), mute_rect.bottom() + 4.0), Vec2::new(screen.width(), 16.0));
@@ -3479,17 +3430,6 @@ fn input_column(
     let painter = ui.painter();
     painter.circle_filled(jack, 9.0, Color32::from_gray(150));
     painter.circle_filled(jack, 6.0, Color32::from_gray(30));
-}
-
-/// The tuner's colour bands (ADR 0049): green within half a cent, amber within 5 cents, red past.
-fn tune_color(cents: f32) -> Color32 {
-    if cents.abs() <= 0.5 {
-        LEVEL
-    } else if cents.abs() <= 5.0 {
-        WARM
-    } else {
-        HOT
-    }
 }
 
 /// The synth's voice, picked by clicking the arrows either side, and the note it's following.
