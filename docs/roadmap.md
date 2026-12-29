@@ -113,7 +113,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
   - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
 - [ ] A phase control in Open Phase Alignment, beside its delay and polarity: all-pass filters that turn the phase of B around a frequency you choose. A delay moves every frequency by the same time, so it can't line up a DI and an amp whose phase differs only in the lows. Best before its first release, while its parameters can still change.
-- [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, 808s and a full mix.
+- [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, long drum-machine basses and a full mix.
   - The harmonics have a tone of their own: rich, for speakers with no bass, or tight, for ones that have some. A low cut and an expander on them keep the attack of each note clear.
   - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
   - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
@@ -128,11 +128,15 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
 
-- [ ] A multi-effect whose effects all move to curves you draw, in time with the song: one window in place of a chain of a gate, a filter, a panner and a stutter. Its name isn't chosen.
-  - The effects: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
-  - Each effect has a curve of its own, drawn in the window over the sound it's shaping. It follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An envelope follower can move the effect too.
-  - Each effect can work on three bands, with a curve for each.
-  - Start with an ADR: the name, which effects the first version has, how the curves are saved, and what comes from the shared crates (`crates/crossover`, `crates/crusher` and `crates/lfo` look closest) or from plugins already here, such as open-trance-gate, open-stutter and open-auto-filter.
+- [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
+  - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
+  - Any setting can follow a curve of its own, drawn in the window over the sound it's shaping. The curve follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An LFO or an envelope follower can move a setting too, and a few macro knobs each move several at once.
+  - The chain can split into parallel paths (stereo, left and right, or mid and side) or into up to four bands, each with effects and curves of its own. A pad blends between up to four chains.
+  - Whole chains are saved as presets.
+  - It doesn't host other makers' plugins.
+  - The first version is one chain of a few effects with their curves: one window in place of a gate, a filter, a panner and a stutter. Splits, the pad and more effects come after it.
+  - Last, instances on several tracks can be linked: one leads, and the others take its chain and settings, so a stack of voices is changed in one place while each track keeps its own processing. Check first that linked instances can reach each other in hosts that run each plugin in a process of its own, and that a project opens the same whichever track loads first.
+  - Start with an ADR: the name, which effects the first version has, how the curves are saved, how a chain that changes is saved and automated when a plugin's parameters are fixed, and how latency adds up. Each effect's sound has to be in a shared crate before this can use it (ADR 0005): `crates/crossover`, `crates/crusher` and `crates/lfo` are there, and open-trance-gate, open-stutter and open-auto-filter have parts to share. open-bass-pedalboard is the closest thing here to a chain you can reorder.
 - [ ] A level rider: it turns a voice, a bass or a solo up and down as a hand on the fader would, so it stays on top of the mix without the sound of heavy compression.
   - It holds the track at a level you set or, with the rest of the mix sent to its sidechain, at a set distance above the mix.
   - It has a range, a speed, and a hold in silence so breaths and noise aren't turned up. The window shows the gain it's applying over time.
@@ -153,7 +157,7 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - Six operators, each with its own tuning ratio, level, envelope and velocity response. A grid sets how much each one modulates every other, itself included.
   - A few large knobs for brightness, attack and decay come first, so a sound can be changed without knowing FM.
   - It answers pitch bend, the mod wheel and the sustain pedal, which open-polysynth ignores.
-  - Start with an ADR: how many voices and operators, how aliasing is kept down, and whether it can load the DX7's sound files.
+  - Start with an ADR: how many voices and operators, how aliasing is kept down, and whether it can load the sound files of older FM synths.
 - [ ] A doubler: up to four copies of a voice or a guitar, each a little late, a little out of tune and in its own place, so one take sounds like several.
   - Each voice has a delay up to 100 ms, a detune up to a semitone either way, a level and a pan, dragged in one picture of the stereo field. Its timing and pitch can drift at random, as a second take would.
   - The voices share a low and a high cut. The dry sound stays in the middle with no added latency.
@@ -168,10 +172,3 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - You draw the path in the window. The distance along it sets the pitch, the level, the pan and how dull the sound gets, so they always agree. The pitch change can be turned off, to keep a rhythmic part in tune.
   - A pass starts by hand, on a hit or in time with the song, once or in a loop.
   - open-rotary-speaker already bends the pitch of a turning source. Look there first, and at `crates/reverb-blocks` for the reflections around the path.
-- [ ] An effects rack: one plugin where you build a chain from the family's own effects, in any order, and save it as a preset.
-  - The chain can split into parallel paths (stereo, left and right, or mid and side) or into up to four bands, each with effects of its own. A pad blends between up to four chains.
-  - A few macro knobs each move several settings at once. LFOs, an envelope follower and drawn curves can move any setting.
-  - Later, racks on several tracks can be linked: one leads, and the others take its chain and settings, so a stack of voices is changed in one place while each track keeps its own processing. Check first that linked racks can reach each other in hosts that run each plugin in a process of its own, and that a project opens the same whichever track loads first.
-  - It doesn't host other makers' plugins.
-  - It overlaps with the multi-effect that moves to drawn curves, above. Decide first whether they are one plugin, with the curves as this one's modulators, before either is started.
-  - Start with an ADR: which effects come first, how a chain that changes is saved and automated when a plugin's parameters are fixed, and how latency adds up. Each effect's sound has to be in a shared crate before the rack can use it (ADR 0005). open-bass-pedalboard is the closest thing here.
