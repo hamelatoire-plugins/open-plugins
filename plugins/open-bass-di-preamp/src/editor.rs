@@ -5,7 +5,9 @@ use crate::presets::{KEPT, PRESETS};
 use crate::{BassDiPreamp, LowCut, PreampParams, Shared, Voicing};
 use di_preamp::{Settings, MAX_CHANNELS};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, choice, header, in_out_meters, panel, panel_title, section, set, title, together, toggle, Knob, Theme};
+use look::{
+    at_right, choice, header, in_out_meters, panel, panel_title, section, set, title, together, toggle, Axis, HzLabels, Knob, Plot, Theme,
+};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -204,43 +206,23 @@ fn tone_view(ui: &mut egui::Ui, rect: Rect, params: &PreampParams, s: &Settings,
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(36.0, 32.0), rect.max - Vec2::new(14.0, 24.0));
-    let (lo, hi) = GRAPH_HZ;
-    let x_of = |hz: f32| plot.left() + (hz / lo).ln() / (hi / lo).ln() * plot.width();
-    let y_of = |db: f32| plot.center().y - (db / GRAPH_DB).clamp(-1.0, 1.0) * plot.height() * 0.5;
-    let small = FontId::proportional(10.0);
-    for db in [-12.0, -6.0, 0.0, 6.0, 12.0] {
-        let color = if db == 0.0 { THEME.grid } else { THEME.faint };
-        painter.line_segment([Pos2::new(plot.left(), y_of(db)), Pos2::new(plot.right(), y_of(db))], Stroke::new(1.0, color));
-        let text = if db == 0.0 { "0".to_owned() } else { format!("{db:+.0}") };
-        painter.text(Pos2::new(plot.left() - 6.0, y_of(db)), Align2::RIGHT_CENTER, text, small.clone(), THEME.dim);
-    }
-    for (hz, text) in
-        [(50.0, "50"), (100.0, "100"), (200.0, "200"), (500.0, "500"), (1_000.0, "1k"), (2_000.0, "2k"), (5_000.0, "5k"), (10_000.0, "10k")]
-    {
-        painter.line_segment([Pos2::new(x_of(hz), plot.top()), Pos2::new(x_of(hz), plot.bottom())], Stroke::new(1.0, THEME.faint));
-        painter.text(Pos2::new(x_of(hz), plot.bottom() + 6.0), Align2::CENTER_TOP, text, small.clone(), THEME.dim);
-    }
+    let graph = Plot::new(plot, Axis::log(GRAPH_HZ.0, GRAPH_HZ.1), Axis::linear(-GRAPH_DB, GRAPH_DB));
+    let name = |db: f32| if db == 0.0 { "0".to_owned() } else { format!("{db:+.0}") };
+    graph.y_lines(&painter, &THEME, [-12.0, -6.0, 0.0, 6.0, 12.0], Some(0.0), name);
+    graph.hz_lines(&painter, &THEME, HzLabels::Every);
 
-    let line = |gain: &dyn Fn(f32) -> f32| -> Vec<Pos2> {
-        (0..=240)
-            .map(|i| {
-                let hz = lo * (hi / lo).powf(i as f32 / 240.0);
-                Pos2::new(x_of(hz), y_of(gain(hz)))
-            })
-            .collect()
-    };
     if s.low_cut_hz > 0.0 {
         let cut = di_preamp::low_cut(sample_rate, s.low_cut_hz);
-        let mut points = line(&|hz| cut.magnitude_db(sample_rate, hz));
+        let mut points = graph.curve(240, |hz| cut.magnitude_db(sample_rate, hz));
         // Nothing along the bottom, where the curve has left the graph.
         points.retain(|p| p.y < plot.bottom());
         painter.add(Shape::dashed_line(&points, Stroke::new(1.5, THEME.label), 5.0, 4.0));
         let note = "dashed: the low cut, before the clipper";
-        painter.text(plot.right_bottom() + Vec2::new(-4.0, -4.0), Align2::RIGHT_BOTTOM, note, small, THEME.dim);
+        painter.text(plot.right_bottom() + Vec2::new(-4.0, -4.0), Align2::RIGHT_BOTTOM, note, FontId::proportional(10.0), THEME.dim);
     }
-    painter.add(Shape::line(line(&|hz| tone_db(s, sample_rate, hz)), Stroke::new(2.0, curve_color(s))));
+    painter.add(Shape::line(graph.curve(240, |hz| tone_db(s, sample_rate, hz)), Stroke::new(2.0, curve_color(s))));
     // Where the mid sits, even while it's flat.
-    painter.circle_filled(Pos2::new(x_of(s.mid_hz), y_of(tone_db(s, sample_rate, s.mid_hz))), 4.5, curve_color(s));
+    painter.circle_filled(graph.at(s.mid_hz, tone_db(s, sample_rate, s.mid_hz)), 4.5, curve_color(s));
 
     panel_title(&painter, &THEME, rect, "TONE");
     let text = format!("Mid {}  {}", params.mid_freq, params.mid);
