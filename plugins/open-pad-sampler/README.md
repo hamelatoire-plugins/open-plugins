@@ -19,8 +19,10 @@ multi-out.
   opens with its sounds on another machine ([ADR 0004](docs/adr/0004-samples-are-embedded-in-the-project.md)).
 - **Per pad:** tune (±36 semitones) and fine tune (±100 cents), level, pan, a low-pass or
   high-pass filter with cutoff and resonance, an ADSR amp envelope, start and end **trim** on a
-  waveform (drag the markers), **reverse**, **one shot or gate** playback, a **choke group**
+  waveform (drag the markers, or type the times), **reverse**, **one shot or gate** playback, a **choke group**
   (1 to 16), an **output**, the MIDI note and how much **velocity** matters.
+- **Zoom** into the waveform down to single frames with the mouse wheel or the buttons, and scroll
+  with Shift and the wheel or the bar under it. Double-click a slider to reset it.
 - **Presets** for a pad's sound: ten factory ones (Tight Hat, Open Hat, Soft Pad, Bass Note,
   Lo-fi Chop and more) and your own, saved as JSON files in
   `Documents\Hamelatoire\Open Pad Sampler\Presets` with the Save, Delete and Folder buttons
@@ -29,7 +31,8 @@ multi-out.
 - **Full level** plays every note at full velocity.
 - **16 levels:** spread one pad over the 16 pads of a bank, by velocity or by tune
   ([ADR 0008](docs/adr/0008-slicing-and-16-levels.md)).
-- **Chop to pads:** slice a loop across the pads on an even grid or at its transients.
+- **Chop to pads:** slice a loop, or the part of it between the markers, across the pads on an
+  even grid or at its transients. Preview shows the slices on the waveform first.
 - **Polyphony** from 1 to 64 voices. The oldest voice is stolen when they run out, and stolen
   and choked voices fade out over 4 ms so they don't click.
 - **Multi-out:** the main stereo output plus eight stereo aux outputs, chosen per pad. Hosts that
@@ -175,8 +178,8 @@ without a click, the amp envelope's stages, trimmed and reversed playback landin
 frames, tuning by octaves, gate and one-shot behaviour with MIDI and clicks, the velocity law
 and full level, the 16 levels layers by velocity and tune, aux outputs and the fallback to the
 main output, that a project's state round-trips with the audio embedded (and an old or partial
-state keeps its defaults), kit folders, missing samples, WAV decoding, slicing by grid and by
-transients, that the factory presets are valid, distinct and keep a pad's note, trim and output,
+state keeps its defaults), kit folders, missing samples, WAV decoding, slicing the whole sample or its trimmed part by
+grid and by transients, zooming the waveform, that the factory presets are valid, distinct and keep a pad's note, trim and output,
 that user presets round-trip, skip bad files and survive renamed settings, and that rendering
 never allocates.
 

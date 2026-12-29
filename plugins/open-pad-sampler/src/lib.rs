@@ -12,6 +12,7 @@ pub mod pad;
 pub mod presets;
 pub mod user_presets;
 pub mod voice;
+pub mod wave;
 
 use engine::{Engine, CHUNK, MAX_POLYPHONY};
 use kit::Kit;
