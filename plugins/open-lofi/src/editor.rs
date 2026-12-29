@@ -184,7 +184,9 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Sh
 fn module_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, title: &str, hover: &str, on: &BoolParam, fade: f32) -> bool {
     let enabled = on.value();
     ui.painter().rect_filled(rect, 6.0, if enabled { THEME.panel } else { mix(THEME.background, THEME.panel, 0.4) });
-    let switch = Rect::from_min_size(rect.left_top() + Vec2::new(10.0, 8.0), Vec2::new(140.0, 20.0));
+    // As wide as its name, so it leaves the rest of the header to a choice beside it.
+    let name = ui.painter().layout_no_wrap(title.to_owned(), FontId::proportional(13.0), THEME.text).size().x;
+    let switch = Rect::from_min_size(rect.left_top() + Vec2::new(10.0, 8.0), Vec2::new(21.0 + name + 5.0, 20.0));
     let id = ui.scope_id().with(title);
     let response = ui.interact(switch, id, Sense::click()).on_hover_text(hover);
     if response.clicked() {
@@ -486,31 +488,38 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
         setter,
         rect,
         "NOISE",
-        "Crackle, hiss, rumble, scratches and mains hum, as from a worn record",
+        "Crackle, hiss, rumble, scratches and mains hum, as from a worn record or a cheap radio",
         &params.noise_on,
         fade(shared, 4),
     );
     // What the noise comes from, beside the switch.
-    let area = Rect::from_min_max(rect.right_top() + Vec2::new(-158.0, 6.0), rect.right_top() + Vec2::new(-10.0, 30.0));
+    let area = Rect::from_min_max(rect.right_top() + Vec2::new(-213.0, 6.0), rect.right_top() + Vec2::new(-10.0, 30.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
     child.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
     let kind = params.noise_kind.value();
-    for (value, text, hover) in [
-        (NoiseKindParam::Original, "ORIGINAL", "Even crackle and pops, and tape hiss"),
+    for (value, text, width, hover) in [
+        (NoiseKindParam::Original, "ORIGINAL", 74.0, "Even crackle and pops, and tape hiss"),
         (
             NoiseKindParam::Record,
             "RECORD",
+            67.0,
             "A worn record: the crackle is dust, thicker on some parts of each turn, and the hiss is the groove's own noise",
         ),
+        (
+            NoiseKindParam::Radio,
+            "RADIO",
+            54.0,
+            "A cheap AM radio: the crackle is lightning's static crashes, the hiss is narrow and swells as the reception fades, and the hum is an octave up",
+        ),
     ] {
-        if choice(&mut child, kind == value, text, hover, 72.0).clicked() && kind != value {
+        if choice(&mut child, kind == value, text, hover, width).clicked() && kind != value {
             set(setter, &params.noise_kind, value);
         }
     }
 
     let knobs = [
         (&params.noise_amount, "AMOUNT", None, "The level of all the noise. Scaled by the Lo-fi macro"),
-        (&params.density, "DENSITY", None, "How many crackles there are"),
+        (&params.density, "DENSITY", None, "How many crackles there are, or flashes of lightning on the radio"),
         (&params.crackle, "CRACKLE", None, "How loud the crackles are"),
         (&params.scratches, "SCRATCH", Some("Scratches"), "Scratches that come round once per turn of the record, every 1.8 seconds: how many and how loud"),
         (
@@ -519,7 +528,7 @@ fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Lof
             Some("Noise drift"),
             "How far the density, the hiss and the hum wander by themselves, slowly and at random: from a quarter to four times the crackles, and 6 dB of hiss and hum either way",
         ),
-        (&params.hiss, "HISS", None, "Tape hiss, or the groove's noise on a record"),
+        (&params.hiss, "HISS", None, "Tape hiss, the groove's noise on a record, or a radio's hiss between stations"),
         (&params.rumble, "RUMBLE", None, "The turntable's low rumble. Small speakers can't play most of it"),
         (&params.hum, "HUM", None, "Mains hum, with its buzzing harmonics"),
         (
@@ -730,6 +739,7 @@ mod tests {
                 "RUMBLE: ",
                 "Scratches: ",
                 "RECORD",
+                "RADIO",
                 "Tone drift: ",
                 "Space drift: ",
             ] {
