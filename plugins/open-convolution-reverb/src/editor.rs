@@ -1,3 +1,4 @@
+use crate::decay;
 use crate::filters::Coefficients;
 use crate::loader::{Loader, Status};
 use crate::{ConvolutionReverb, ConvolutionReverbParams, Task};
@@ -185,7 +186,7 @@ fn duration(seconds: f32) -> String {
     }
 }
 
-/// The response's envelope in dB, with the part Start and Length leave out dimmed.
+/// The response's envelope in dB as Decay leaves it, with the part Start and Length leave out dimmed.
 fn waveform(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, status: &Status) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
@@ -199,11 +200,13 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
     let file = status.file_seconds;
     let start = (params.start.value() / 1000.0).min(file);
     let end = (start + params.length.value() / 1000.0).min(file);
-    let peak = status.peaks.iter().fold(1e-9f32, |m, &v| m.max(v));
+    let n = status.peaks.len();
+    let shorten = |i: usize| decay::gain(i as f32 / n as f32 * file - start, status.reverb_seconds, params.decay.value());
+    let peaks: Vec<f32> = status.peaks.iter().enumerate().map(|(i, p)| p * shorten(i)).collect();
+    let peak = peaks.iter().fold(1e-9f32, |m, &v| m.max(v));
     // Show up to where the response fades below the display's floor, or the end marker if
     // that's later, rather than a long silent tail.
-    let n = status.peaks.len();
-    let audible = status.peaks.iter().rposition(|&p| p > peak * 1e-3).map_or(n, |i| i + 1);
+    let audible = peaks.iter().rposition(|&p| p > peak * 1e-3).map_or(n, |i| i + 1);
     let total = (file * audible as f32 / n as f32 * 1.15).max(end * 1.05).min(file);
     let x_of = |t: f32| plot.left() + plot.width() * t / total;
     // One bar per pixel column, the loudest peak within it.
@@ -212,7 +215,7 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
         let (t0, t1) = (col as f32 / columns as f32 * total, (col + 1) as f32 / columns as f32 * total);
         let i0 = ((t0 / file * n as f32) as usize).min(n - 1);
         let i1 = ((t1 / file * n as f32).ceil() as usize).clamp(i0 + 1, n);
-        let p = status.peaks[i0..i1].iter().fold(0.0f32, |m, &v| m.max(v));
+        let p = peaks[i0..i1].iter().fold(0.0f32, |m, &v| m.max(v));
         let t = (t0 + t1) / 2.0;
         (p / peak, if t >= start && t <= end { THEME.accent } else { THEME.dim.gamma_multiply(0.7) })
     });
@@ -277,12 +280,17 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &ConvolutionReverbParams) {
     panel(ui.painter(), rect, THEME.panel);
-    // Output fills from 0 dB, the others from their minimum.
+    // Width fills from 100% and Output from 0 dB, the others from their minimum.
     let knobs = [
+        Knob::new(&params.predelay, "PRE-DELAY").hover("How long after the dry sound the reverb begins"),
+        Knob::new(&params.decay, "DECAY").hover("How long the reverb lasts, as a share of the response's own reverb time"),
         Knob::new(&params.start, "START").hover("Skips the start of the response, such as silence before it"),
         Knob::new(&params.length, "LENGTH").hover("How much of the response to keep. Shorter is tighter and lighter on the CPU"),
         Knob::new(&params.low_cut, "LOW CUT").hover("Takes the lows out of the convolved sound, 12 dB per octave"),
         Knob::new(&params.high_cut, "HIGH CUT").hover("Takes the highs out of the convolved sound, 12 dB per octave"),
+        Knob::new(&params.width, "WIDTH")
+            .hover("How far apart the reverb's left and right are: 0% is mono, 100% leaves them alone. Does nothing on a mono track")
+            .origin(1.0),
         Knob::new(&params.mix, "MIX").hover("The convolved sound against the original"),
         Knob::new(&params.output, "OUTPUT").hover("The level after everything else").origin(1.0),
     ];
@@ -318,9 +326,47 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["START: ", "LENGTH: ", "LOW CUT: ", "HIGH CUT: ", "MIX: ", "OUTPUT: "] {
+            for control in ["PRE-DELAY: ", "DECAY: ", "WIDTH: ", "START: ", "LENGTH: ", "LOW CUT: ", "HIGH CUT: ", "MIX: ", "OUTPUT: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
+        }
+    }
+
+    /// Also draws the README's picture.
+    #[test]
+    fn nothing_overlaps_with_a_hall_loaded() {
+        let folder = std::env::temp_dir().join(format!("convolution-reverb-window-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("Large hall.wav");
+        // Duller towards the end, as a room is, and different in each channel.
+        let mut hall = crate::tests::hall(1.9);
+        let mut dull = 0.0;
+        for (i, x) in hall.iter_mut().enumerate() {
+            dull += (0.6 * (-(i as f32) / 40_000.0).exp() + 0.05) * (*x - dull);
+            *x = dull;
+        }
+        let other = hall.iter().enumerate().map(|(i, x)| x * if i / 7 % 2 == 0 { 1.0 } else { -1.0 }).collect();
+        crate::tests::write_wav(&path, &[hall, other]);
+
+        let plugin = crate::ConvolutionReverb::default();
+        let params = plugin.params.clone();
+        *params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+        for (param, value) in [(&params.predelay, 20.0), (&params.decay, 0.7), (&params.low_cut, 120.0), (&params.mix, 0.3)] {
+            // SAFETY: the parameter outlives the call, and nothing else uses it.
+            unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+        }
+        plugin.loader.build();
+        std::fs::remove_dir_all(&folder).unwrap();
+        for (size, picture) in [(MIN_SIZE, "convolution-reverb-hall-smallest"), (WINDOW_SIZE, "convolution-reverb-hall")] {
+            let executor = AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ()));
+            let mut editor = ConvolutionReverbEditor::new(params.clone(), plugin.loader.clone(), executor);
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            assert_eq!(window.crowded(), Vec::<String>::new(), "at {size:?}");
         }
     }
 

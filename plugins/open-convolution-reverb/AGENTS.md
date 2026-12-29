@@ -1,6 +1,6 @@
 # Open Convolution Reverb
 
-A convolution reverb that loads any WAV impulse response (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. It's an unreleased skeleton, started from Open IR Loader: the convolution, the loading, the filters and the editor were copied from it, and there is no control made for a reverb yet, such as a pre-delay. `README.md` covers what it does today and how to build it. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. ADR numbers 0006 and 0007 are unused.
+A convolution reverb that loads any WAV impulse response (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. It's unreleased, and started from Open IR Loader: the convolution, the loading, the filters and the editor were copied from it. Pre-delay, Decay and Width are its own (ADR 0012). `README.md` covers what it does today and how to build it. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. ADR numbers 0006 and 0007 are unused.
 
 ## Commands
 
@@ -16,10 +16,11 @@ Check changes to the editor in a host or the standalone, since the tests only co
 ## Where things are
 
 - `crates/convolution`, at the root and shared with the other plugins that play impulse responses: `convolver.rs`, the zero-latency partitioned convolution (ADR 0003); `engine.rs`, an `Engine` per loaded response, the partition size, and the `Mailbox` that hands engines to the audio thread and back (ADR 0004); `ir.rs`, WAV reading, resampling, shaping, peaks and frequency response.
-- `src/loader.rs`: reads the file, caches it, applies Start, Length and Normalize, posts the engine and fills the editor's `Status` (ADR 0004).
+- `src/loader.rs`: reads the file, caches it, applies Decay, Start, Length and Normalize, posts the engine and fills the editor's `Status` (ADR 0004).
+- `src/decay.rs`: the response's reverb time and Decay. `src/predelay.rs`: the delay line before the convolution (ADR 0012).
 - `src/filters.rs`: Low cut and High cut. `src/lib.rs`: parameters, the saved file path (ADR 0005), the engine swap and crossfade, and `process`. `src/editor.rs`: the window; its file dialog is `crates/file-picker`, at the root.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `site/`: the website, with no download, since there is no release yet. Its screenshot is the README's, `docs/screenshots/plugin.png`.
+- `site/`: the website, with no download, since there is no release yet. Its screenshot is the README's, `docs/screenshots/plugin.png`, which `nothing_overlaps_with_a_hall_loaded` draws as `convolution-reverb-hall`.
 - `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0009), the Windows wizard (ADR 0008), the macOS package (ADR 0010) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0011) from (root ADR 0015).
 
 ## Rules the code depends on
