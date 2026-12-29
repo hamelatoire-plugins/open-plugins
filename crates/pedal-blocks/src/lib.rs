@@ -1,16 +1,18 @@
 //! The small building blocks the pedals share: filters, a delay line, anti-aliased clipping, a note
 //! tracker, a photocell, a phaser's JFET stage, a bucket-brigade delay, a bypass fade and the tail
-//! that rings on after it. Used by Open Bass Pedalboard, the plugins that began as its pedals (Open
+//! that rings on after it, and a whole plugin's bypass with such a tail. Used by Open Bass Pedalboard, the plugins that began as its pedals (Open
 //! Amp Drive, Open Octaver and Open Cabinet Simulator), Open Low-End Tools, Open Tremolo, Open Phaser,
-//! Open Vibrato and `crates/di-preamp`. ADR numbers in this crate are Open Bass Pedalboard's.
+//! Open Vibrato, Open Delay, Open Reverb (the bypass) and `crates/di-preamp`. ADR numbers in this crate are Open Bass Pedalboard's.
 //!
 //! Nothing here allocates after construction.
 
 mod brigade;
+mod bypass;
 mod jfet;
 mod photocell;
 
 pub use brigade::BucketBrigade;
+pub use bypass::{Bypass, Pass, BYPASS_FADE_MS, TAIL_FADE_MS};
 pub use jfet::Jfet;
 pub use photocell::{Photocell, PHOTOCELL_ATTACK_S, PHOTOCELL_RELEASE_S};
 

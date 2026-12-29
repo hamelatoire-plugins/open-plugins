@@ -5,7 +5,7 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 publish = false
-description = "The pedals' building blocks: biquads, state-variable filters, a delay line, a note tracker, a photocell, a phaser's JFET stage, a bucket-brigade delay, the footswitch fade and the tail that rings on after it (ADR 0005)."
+description = "The pedals' building blocks: biquads, state-variable filters, a delay line, a note tracker, a photocell, a phaser's JFET stage, a bucket-brigade delay, the footswitch fade, the tail that rings on after it and a plugin's bypass with such a tail (ADR 0005)."
 
 [dev-dependencies]
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.

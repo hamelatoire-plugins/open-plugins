@@ -3,7 +3,7 @@ use crate::reverb::{balance_gains, high_decay_s, mix_gains, MAX_DECAY_S};
 use crate::space::{early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, GROUPS};
 use crate::{ms_to_string, seconds_to_string, OpenReverb, ReverbParams, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{choice, duck_meter, header, in_out_meters, mix_bar, panel, panel_title, set, title, together, Knob, Theme};
+use look::{choice, duck_meter, header, in_out_meters, mix_bar, panel, panel_title, set, title, together, toggle, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -538,6 +538,11 @@ fn main_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &R
     let hover = "The reverb's stereo width. 0% is mono, 200% twice as wide";
     Knob::new(&params.width, "WIDTH").hover(hover).origin(1.0).active(stereo).show(ui, setter, &THEME, knob_area(out_rect, 1));
     Knob::new(&params.output, "OUTPUT").hover("The level after the mix").origin(0.0).show(ui, setter, &THEME, knob_area(out_rect, 2));
+    // Beside the section's title, since it's set once and left (ADR 0020).
+    let area = Rect::from_min_size(Pos2::new(out_rect.right() - 68.0, out_rect.top() + 5.0), Vec2::new(60.0, 20.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    let hover = "When the host bypasses the plugin, the tail rings out instead of stopping";
+    toggle(&mut child, setter, &THEME, &params.trails, "TRAILS", hover, THEME.accent);
 }
 
 /// The slim row: what refines a mode's own character, and the ducking.
@@ -615,6 +620,7 @@ mod tests {
                 "MS",
                 "SYNC",
                 "FREEZE",
+                "TRAILS",
                 "SIZE: ",
                 "PRE-DELAY: ",
                 "DECAY: ",
