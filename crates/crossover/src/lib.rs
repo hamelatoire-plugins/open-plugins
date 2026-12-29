@@ -272,6 +272,55 @@ impl<const N: usize> TwoWay<N> {
     }
 }
 
+/// A [`TwoWay`] split that switches on and off without a click, for an effect that leaves the lows
+/// alone: the lows go round it and the rest goes through it. Off, the rest is the input, bit for bit.
+#[derive(Clone, Debug)]
+pub struct CleanLows<const N: usize> {
+    split: TwoWay<N>,
+    /// How far the split is faded in, from 0 to 1.
+    mix: f32,
+    step: f32,
+}
+
+impl<const N: usize> CleanLows<N> {
+    /// A silent split for a sample rate and a crossover frequency in Hz, which takes `fade`
+    /// seconds to switch on or off.
+    pub fn new(sample_rate: f32, freq: f32, fade: f32, on: bool) -> Self {
+        Self { split: TwoWay::new(sample_rate, freq), mix: if on { 1.0 } else { 0.0 }, step: 1.0 / (fade * sample_rate).max(1.0) }
+    }
+
+    /// Moves the crossover frequency, in Hz, and the switch's fade. Call once a sample, before
+    /// [`Self::split`].
+    #[inline]
+    pub fn advance(&mut self, freq: f32, on: bool) {
+        self.mix = if on { (self.mix + self.step).min(1.0) } else { (self.mix - self.step).max(0.0) };
+        self.split.set_freq(freq);
+    }
+
+    /// Splits one sample of channel `c` into the lows and the rest. Their sum is the dry signal to
+    /// mix with, in phase with both.
+    #[inline]
+    pub fn split(&mut self, c: usize, x: f32) -> [f32; 2] {
+        // The filters always run, so they're ready when the split fades in.
+        let [low, high] = self.split.split(c, x);
+        if self.mix == 0.0 {
+            return [0.0, x];
+        }
+        [low * self.mix, x + (high - x) * self.mix]
+    }
+
+    /// Clears every filter, and jumps to the switch's end.
+    pub fn reset(&mut self, on: bool) {
+        self.split.reset();
+        self.mix = if on { 1.0 } else { 0.0 };
+    }
+
+    /// Flushes denormals from every filter. Call once per block.
+    pub fn flush(&mut self) {
+        self.split.flush();
+    }
+}
+
 /// The magnitude in dB of band `band`'s filters at `freq`, from the analog prototype (the
 /// digital response is the same with the frequency prewarped, so this is what the editor
 /// draws).
@@ -385,6 +434,37 @@ mod tests {
     }
 
     #[test]
+    fn clean_lows_leave_the_input_alone_when_off_and_split_it_two_ways_when_on() {
+        let (mut off, mut on) = (CleanLows::<1>::new(48_000.0, 150.0, 0.03, false), CleanLows::<1>::new(48_000.0, 150.0, 0.03, true));
+        let mut two = TwoWay::<1>::new(48_000.0, 150.0);
+        for x in sine(100.0, 48_000.0, 4_800) {
+            off.advance(150.0, false);
+            on.advance(150.0, true);
+            assert_eq!(off.split(0, x), [0.0, x]);
+            let ([low, rest], [l, h]) = (on.split(0, x), two.split(0, x));
+            assert!(low == l && (rest - h).abs() < 1e-6, "{rest} against {h}");
+        }
+    }
+
+    #[test]
+    fn switching_clean_lows_fades_and_ends_exactly_off() {
+        let rate = 48_000.0;
+        let mut x = CleanLows::<1>::new(rate, 150.0, 0.03, false);
+        let mut last = [0.0; 2];
+        for (i, v) in sine(150.0, rate, 9_600).enumerate() {
+            x.advance(150.0, (2_400..4_800).contains(&i));
+            let bands = x.split(0, v);
+            for (now, before) in bands.iter().zip(last) {
+                assert!((now - before).abs() < 0.03, "sample {i} went from {before} to {now}");
+            }
+            last = bands;
+            if i > 4_800 + 1_442 {
+                assert_eq!(bands, [0.0, v]);
+            }
+        }
+    }
+
+    #[test]
     fn each_band_passes_its_own_range() {
         let rate = 48_000.0;
         let level = |band: usize, freq: f32| {
@@ -467,6 +547,13 @@ mod tests {
             }
             two.flush();
             two.reset();
+            let mut lows = CleanLows::<2>::new(48_000.0, 120.0, 0.03, false);
+            for i in 0..10_000 {
+                lows.advance(80.0 + i as f32 * 0.01, i % 4_000 < 2_000);
+                assert!(lows.split(i % 2, 0.5).iter().all(|v| v.is_finite()));
+            }
+            lows.flush();
+            lows.reset(true);
         });
     }
 

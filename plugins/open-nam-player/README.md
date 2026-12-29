@@ -4,7 +4,10 @@ A player for [Neural Amp Modeler](https://www.neuralampmodeler.com/) captures of
 and whole rigs, with a cabinet IR loader, in VST3 and CLAP formats (plus Audio Unit on macOS),
 written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="Open NAM Player with a bass amp capture and a cabinet IR loaded: the model's name, gear and author, the IR's details with the Cab switch, the tone curve drawn over the cabinet's response, input and output level meters, and the Input, Gate, Bass, Middle, Treble and Output knobs beside the Normalize switch" width="720">
+<img src="docs/screenshots/plugin.png" alt="Open NAM Player with a bass amp capture and a cabinet IR loaded: the model's name and type, the IR's details with the Cab switch, the tone curve drawn over the cabinet's response, input and output level meters over the level the capture was made at, and the Input, Gate, Bass, Middle, Treble and Output knobs beside the Clean Lows switch, its crossover and the Normalize switch" width="720">
+
+The picture shows the next release, with Clean Lows and the capture's level. The last one has
+neither.
 
 - Load any **.nam** file with **Load model…**, and step through the other captures in its folder
   with **◀** and **▶**. WaveNet (including the 0.7 format with its bottleneck, per-layer kernel
@@ -19,10 +22,14 @@ written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and e
 - **Input** drives the model harder or softer, **Gate** silences the guitar's hiss and hum
   before the model amplifies it, and **Bass**, **Middle** and **Treble** (±12 dB) shape the sound
   after it.
+- **Clean Lows** keeps the sound below a crossover (50 to 500 Hz) out of the model and adds it
+  back clean and in step, so a bass keeps its low end under a capture that thins or distorts it.
+  It's off by default ([ADR 0016](docs/adr/0016-clean-lows-beside-the-model.md)).
 - **Load IR…** adds a speaker cabinet: any mono or stereo WAV, resampled to your session's rate,
   normalized and convolved with zero latency. **Cab** turns it off for captures that already
   include one. A stereo IR turns a mono guitar into stereo.
-- Level meters for the model's input and the output, and the tone curve drawn over the
+- Level meters for the model's input and the output, the level in dBu the capture was made at
+  when its file gives one, and the tone curve drawn over the
   cabinet's response.
 - A **tuner** strip under the file bars shows the nearest note to what the guitar plays, how many
   cents sharp or flat it is, and a needle that turns green within 5 cents. It listens to the
@@ -171,7 +178,7 @@ cargo test --lib
 The tests check the layers against hand-computed outputs, reading weights in NAM's order and
 refusing a file whose weight count doesn't match, activations, versions, metadata and slimmable
 files, the rate bridge's delay and anti-aliasing at several rate pairs, the tone controls and
-the gate, the cabinet's convolution, the tuner's pitch detection and note reading, the hand-over
+the gate, the clean lows, the cabinet's convolution, the tuner's pitch detection and note reading, the hand-over
 of engines between threads, and that processing never allocates.
 
 To check a real capture (not in the repository), point `NAM_TEST_MODEL` at it:
