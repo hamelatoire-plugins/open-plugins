@@ -711,7 +711,7 @@ impl PadSamplerEditor {
             ui.vertical(|ui| {
                 ui.set_width(column_width);
                 section(ui, &THEME, "SOUND");
-                egui::Grid::new("sound").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
+                egui::Grid::new("sound").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                     row(ui, "Tune", &mut values.tune, defaults.tune, |v| egui::Slider::new(v, -36.0..=36.0).step_by(1.0).suffix(" st"));
                     row(ui, "Fine", &mut values.cents, defaults.cents, |v| egui::Slider::new(v, -100.0..=100.0).step_by(1.0).suffix(" ct"));
                     row(ui, "Level", &mut values.level_db, defaults.level_db, |v| {
@@ -727,7 +727,7 @@ impl PadSamplerEditor {
                 });
                 ui.add_space(6.0);
                 section(ui, &THEME, "FILTER");
-                egui::Grid::new("filter").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
+                egui::Grid::new("filter").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                     ui.label(RichText::new("Type").color(THEME.label));
                     ui.horizontal(|ui| {
                         for mode in FilterMode::ALL {
@@ -750,13 +750,36 @@ impl PadSamplerEditor {
                         })
                     });
                     ui.end_row();
+                    ui.label(RichText::new("Velocity").color(THEME.label))
+                        .on_hover_text("How far the softest notes lower the cutoff: softer is darker with a low-pass");
+                    ui.add_enabled_ui(on, |ui| {
+                        slider(ui, &mut values.filter_velocity, defaults.filter_velocity, |v| {
+                            egui::Slider::new(v, -8.0..=8.0).step_by(0.1).custom_formatter(|v, _| octaves_text(v as f32))
+                        })
+                    });
+                    ui.end_row();
+                    ui.label(RichText::new("Envelope").color(THEME.label))
+                        .on_hover_text("How far above the cutoff each note starts, before it settles on it, or below it");
+                    ui.add_enabled_ui(on, |ui| {
+                        slider(ui, &mut values.filter_env, defaults.filter_env, |v| {
+                            egui::Slider::new(v, -8.0..=8.0).step_by(0.1).custom_formatter(|v, _| octaves_text(v as f32))
+                        })
+                    });
+                    ui.end_row();
+                    ui.label(RichText::new("Env decay").color(THEME.label)).on_hover_text("How long the cutoff takes to settle");
+                    ui.add_enabled_ui(on && values.filter_env != 0.0, |ui| {
+                        slider(ui, &mut values.filter_env_ms, defaults.filter_env_ms, |v| {
+                            egui::Slider::new(v, 1.0..=5_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
+                        })
+                    });
+                    ui.end_row();
                 });
             });
             ui.add_space(16.0);
             ui.vertical(|ui| {
                 ui.set_width(column_width);
                 section(ui, &THEME, "AMP ENVELOPE");
-                egui::Grid::new("envelope").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
+                egui::Grid::new("envelope").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                     row(ui, "Attack", &mut values.attack_ms, defaults.attack_ms, |v| {
                         egui::Slider::new(v, 0.0..=2000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
                     });
@@ -772,8 +795,23 @@ impl PadSamplerEditor {
                     .on_hover_text("Gate mode only: how long the sound fades after the note ends");
                 });
                 ui.add_space(6.0);
+                section(ui, &THEME, "PITCH ENVELOPE");
+                egui::Grid::new("pitch-envelope").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
+                    row(ui, "Amount", &mut values.pitch_env, defaults.pitch_env, |v| {
+                        egui::Slider::new(v, -48.0..=48.0).step_by(1.0).suffix(" st")
+                    })
+                    .on_hover_text("How far above its pitch each note starts, before it settles on it: a drop adds punch to a kick");
+                    ui.label(RichText::new("Decay").color(THEME.label)).on_hover_text("How long the pitch takes to settle");
+                    ui.add_enabled_ui(values.pitch_env != 0.0, |ui| {
+                        slider(ui, &mut values.pitch_env_ms, defaults.pitch_env_ms, |v| {
+                            egui::Slider::new(v, 1.0..=5_000.0).logarithmic(true).custom_formatter(|v, _| ms_text(v as f32))
+                        })
+                    });
+                    ui.end_row();
+                });
+                ui.add_space(6.0);
                 section(ui, &THEME, "PLAYBACK");
-                egui::Grid::new("playback").num_columns(2).spacing([10.0, 5.0]).show(ui, |ui| {
+                egui::Grid::new("playback").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                     ui.label(RichText::new("Mode").color(THEME.label));
                     ui.horizontal(|ui| {
                         ui.selectable_value(&mut values.mode, PlayMode::OneShot, "One shot")
@@ -1150,6 +1188,14 @@ fn hz_text(hz: f32) -> String {
     }
 }
 
+fn octaves_text(octaves: f32) -> String {
+    if octaves == 0.0 {
+        "Off".into()
+    } else {
+        format!("{octaves:+.1} oct")
+    }
+}
+
 fn ms_text(ms: f32) -> String {
     if ms >= 1000.0 {
         format!("{:.2} s", ms / 1000.0)
@@ -1368,7 +1414,7 @@ mod tests {
             kit.set_sample(pad, Some(Arc::new(Sample::from_frames(name, RATE, frames, None))));
             let mut values = PadValues::for_pad(pad);
             match pad {
-                0 => values.level_db = -1.5,
+                0 => (values.level_db, values.pitch_env, values.pitch_env_ms) = (-1.5, 12.0, 80.0),
                 2 | 3 => values.choke = 1,
                 5 => values.output = 2,
                 _ => {}

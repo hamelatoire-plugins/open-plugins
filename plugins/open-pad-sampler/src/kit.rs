@@ -422,8 +422,12 @@ mod tests {
         assert!((slice.right[1] - 0.7f32.sin() * 0.5).abs() < 1e-6);
         assert!((hit.left[1] - 0.5f32.sin() * 0.5).abs() < 1e-6);
 
-        // Every pad, the levels and the files, byte for byte.
-        assert_eq!(serde_json::to_string(&kit.save(true).0).unwrap(), json);
+        // Every pad, the levels and the files, byte for byte, apart from the settings added since,
+        // which are all off (ADR 0018).
+        let added = r#","pitch_env":0.0,"pitch_env_ms":60.0,"filter_env":0.0,"filter_env_ms":200.0,"filter_velocity":0.0"#;
+        let saved = serde_json::to_string(&kit.save(true).0).unwrap();
+        assert_eq!(saved.matches(added).count(), PADS);
+        assert_eq!(saved.replace(added, ""), json);
     }
 
     #[test]

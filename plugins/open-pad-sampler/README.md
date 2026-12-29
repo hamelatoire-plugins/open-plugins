@@ -18,7 +18,9 @@ multi-out.
 - **Embedded in the project:** the original files are saved inside the host's project, so it
   opens with its sounds on another machine ([ADR 0004](docs/adr/0004-samples-are-embedded-in-the-project.md)).
 - **Per pad:** tune (±36 semitones) and fine tune (±100 cents), level, pan, a low-pass or
-  high-pass filter with cutoff and resonance, an ADSR amp envelope, start and end **trim** on a
+  high-pass filter with cutoff and resonance, an ADSR amp envelope, a pitch envelope, a filter
+  envelope, **velocity to filter** so soft hits are darker
+  ([ADR 0018](docs/adr/0018-pitch-and-filter-envelopes.md)), start and end **trim** on a
   waveform (drag the markers, or type the times), **reverse**, **one shot or gate** playback, a **choke group**
   (1 to 16), an **output**, the MIDI note and how much **velocity** matters.
 - **Zoom** into the waveform down to single frames with the mouse wheel or the buttons, and scroll
@@ -174,7 +176,8 @@ cargo test --lib
 
 The tests check the pad defaults (a chromatic map from C1) and ranges, the voice allocation
 (polyphony, stealing the oldest with a fade, a free slot first), choke groups cutting the others
-without a click, the amp envelope's stages, trimmed and reversed playback landing on the exact
+without a click, the amp envelope's stages, the pitch and
+filter envelopes, velocity to filter, trimmed and reversed playback landing on the exact
 frames, tuning by octaves, gate and one-shot behaviour with MIDI and clicks, the velocity law
 and full level, the 16 levels layers by velocity and tune, aux outputs and the fallback to the
 main output, that a project's state round-trips with the audio embedded (and an old or partial

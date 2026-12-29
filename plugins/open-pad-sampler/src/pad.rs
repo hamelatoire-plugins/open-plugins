@@ -181,6 +181,16 @@ pad_fields! {
     output: u8 = 0,
     /// How much the velocity changes the level, from 0 (not at all) to 1 (fully).
     velocity: f32 = 1.0,
+    /// How far above its pitch the sound starts, in semitones, from -48 to 48. 0 is off.
+    pitch_env: f32 = 0.0,
+    /// How long the pitch takes to settle, in milliseconds.
+    pitch_env_ms: f32 = 60.0,
+    /// How far above its cutoff the filter starts, in octaves, from -8 to 8. 0 is off.
+    filter_env: f32 = 0.0,
+    /// How long the cutoff takes to settle, in milliseconds.
+    filter_env_ms: f32 = 200.0,
+    /// How far the softest note lowers the cutoff, in octaves, from -8 to 8. Negative raises it.
+    filter_velocity: f32 = 0.0,
 }
 
 impl PadValues {
@@ -221,6 +231,11 @@ impl PadValues {
             choke: self.choke.min(CHOKE_GROUPS),
             output: self.output.min(AUX_OUTPUTS as u8),
             velocity: c(self.velocity, 0.0, 1.0, 1.0),
+            pitch_env: c(self.pitch_env, -48.0, 48.0, 0.0),
+            pitch_env_ms: c(self.pitch_env_ms, 1.0, 5_000.0, d.pitch_env_ms),
+            filter_env: c(self.filter_env, -8.0, 8.0, 0.0),
+            filter_env_ms: c(self.filter_env_ms, 1.0, 5_000.0, d.filter_env_ms),
+            filter_velocity: c(self.filter_velocity, -8.0, 8.0, 0.0),
         }
     }
 
@@ -238,6 +253,12 @@ impl PadValues {
         // sensitivity.
         let scaled = 1.0 - self.velocity * (1.0 - velocity * velocity);
         db_to_gain(self.level_db) * scaled
+    }
+
+    /// The filter's cutoff in Hz for a note of `velocity` (0 to 1), before the filter envelope:
+    /// as set at full velocity, and up to `filter_velocity` octaves lower for softer notes.
+    pub fn cutoff_for(&self, velocity: f32) -> f32 {
+        self.cutoff * (-self.filter_velocity * (1.0 - velocity.clamp(0.0, 1.0))).exp2()
     }
 }
 
@@ -304,6 +325,16 @@ mod tests {
         assert!(v.start <= v.end);
         assert_eq!(v.choke, CHOKE_GROUPS);
         assert_eq!(v.output, AUX_OUTPUTS as u8);
+    }
+
+    #[test]
+    fn softer_notes_lower_the_cutoff() {
+        let off = PadValues::default();
+        assert_eq!(off.cutoff_for(0.1), off.cutoff);
+        let on = PadValues { cutoff: 4_000.0, filter_velocity: 2.0, ..off };
+        assert_eq!(on.cutoff_for(1.0), 4_000.0);
+        assert!((on.cutoff_for(0.5) - 2_000.0).abs() < 0.01);
+        assert!((on.cutoff_for(0.0) - 1_000.0).abs() < 0.01);
     }
 
     #[test]

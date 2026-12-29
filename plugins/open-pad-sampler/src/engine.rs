@@ -228,6 +228,28 @@ mod tests {
     }
 
     #[test]
+    fn a_soft_note_is_darker_and_the_pitch_drops_onto_the_pad_s() {
+        let tone: Vec<f32> = (0..48_000).map(|n| (n as f32 * std::f32::consts::TAU * 4_000.0 / RATE).sin()).collect();
+        let tone = Arc::new(Sample::from_frames("tone", RATE, tone, None));
+        let values = PadValues { filter: crate::pad::FilterMode::LowPass, cutoff: 8_000.0, filter_velocity: 5.0, ..flat() };
+        let (kit, mut engine) = setup(&[(0, tone, values)]);
+        let mut peak = |velocity: f32, full_level: bool| {
+            engine.reset();
+            engine.note_on(&kit, 0, Trigger::Note(36), velocity, full_level, 8);
+            run(&mut engine, &kit, 4_800)[2_400..].iter().fold(0.0_f32, |m, x| m.max(x.abs()))
+        };
+        let (loud, soft) = (peak(1.0, false), peak(0.1, false));
+        assert!(soft < loud * 0.1, "{soft} soft, {loud} loud");
+        assert_eq!(peak(0.1, true), loud, "full level plays the filter at full velocity too");
+
+        let (kit, mut engine) = setup(&[(0, ramp(48_000), PadValues { pitch_env: 12.0, pitch_env_ms: 20.0, ..flat() })]);
+        engine.note_on(&kit, 0, Trigger::Note(36), 1.0, false, 8);
+        let out = run(&mut engine, &kit, 4_800);
+        assert!((out[4] - out[3] - 2.0).abs() < 1e-3, "an octave up reads two frames a sample");
+        assert!((out[4_700] - out[4_699] - 1.0).abs() < 1e-2);
+    }
+
+    #[test]
     fn plays_the_trimmed_part_forwards_and_in_reverse() {
         let sample = ramp(100);
         let values = PadValues { start: 0.2, end: 0.3, ..flat() };
