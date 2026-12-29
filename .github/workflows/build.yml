@@ -575,7 +575,8 @@ jobs:
   # One job per released plugin. Each publishes the plugin's release in its own repository, tagged
   # vX.Y.Z, with the same asset names as before, so installed plugins' update check, each site's
   # download button and the bundle keep working (ADR 0007), then tags this repository <repo>/vX.Y.Z
-  # (ADR 0008). The GitHub App's key is only in the release environment, which only main and
+  # (ADR 0008). A plugin that RELEASED in scripts/update_files.py lists as "both" is then published
+  # here too, on that tag (ADR 0020). The GitHub App's key is only in the release environment, which only main and
   # release tags can use. Every step can be run again (scripts/publish_release.py). A label and a
   # pushed tag run in different workflow groups, so one plugin's release jobs share a group here.
   release:
@@ -617,6 +618,17 @@ jobs:
           name: release-assets
           path: release
 
+      # Before anything is uploaded, so a release doesn't go up in its release home and then stop here.
+      - name: Check that this repository can take the release
+        env: &here
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ matrix.repo }}
+          TITLE: ${{ matrix.title }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          scripts/publish_release.py here --check --repo "$REPO" --version "$VERSION" --title "$TITLE" \
+            --assets "release/$REPO" --source "$GITHUB_REPOSITORY"
+
       - id: token
         uses: actions/create-github-app-token@v3
         with:
@@ -643,6 +655,12 @@ jobs:
           REPO: ${{ matrix.repo }}
           VERSION: ${{ matrix.version }}
         run: scripts/publish_release.py tag --repo "$REPO" --version "$VERSION"
+
+      - name: Publish the release here
+        env: *here
+        run: |
+          scripts/publish_release.py here --repo "$REPO" --version "$VERSION" --title "$TITLE" \
+            --assets "release/$REPO" --source "$GITHUB_REPOSITORY"
 
   # The files that say which release is the newest (ADR 0020). updates.yml makes them from the
   # releases that are up, so it runs even if one plugin's release failed. A release made with a
