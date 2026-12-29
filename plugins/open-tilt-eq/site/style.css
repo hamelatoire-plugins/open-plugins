@@ -208,8 +208,18 @@ footer a {
     grid-template-columns: 1fr;
   }
 
-  /* Keep the way back to the hub, and GitHub; hide the in-page links. */
-  .top nav a:not(:last-child):not(.hub) {
+  /* Keep the way back to the hub, the patch notes and GitHub; hide the in-page links. */
+  .top nav a:not(:last-child):not(.hub):not(.notes) {
     display: none;
+  }
+
+  /* On a phone the links go under the name. */
+  .top {
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+
+  .top nav a:first-child {
+    margin-left: 0;
   }
 }
