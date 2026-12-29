@@ -1893,6 +1893,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]
