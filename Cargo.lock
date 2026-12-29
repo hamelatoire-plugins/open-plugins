@@ -4337,6 +4337,7 @@ dependencies = [
  "base64 0.22.1",
  "conformance",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",

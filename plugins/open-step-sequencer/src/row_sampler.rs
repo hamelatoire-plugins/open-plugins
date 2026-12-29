@@ -17,12 +17,16 @@ const VOICES: usize = 2 * ROWS;
 const CHUNK: usize = 128;
 /// How long a change of a row's level takes, in ms.
 const LEVEL_MS: f32 = 20.0;
+/// How hard the window plays a sample: a new step's velocity.
+const AUDITION_VELOCITY: u8 = 100;
 
 #[derive(Default)]
 struct RowVoice {
     sound: Voice,
     row: usize,
     settings: Settings,
+    /// Played from the window, not by a step, so it sounds while the song is stopped or the row muted.
+    audition: bool,
 }
 
 /// A row's level as a linear gain.
@@ -79,7 +83,7 @@ impl RowSampler {
     pub fn begin_block(&mut self, rows: &Rows) {
         rows.sync_samples(&mut self.samples, &mut self.seen);
         let heard = rows.heard();
-        for (row, level) in self.levels.iter_mut().enumerate().filter(|(row, _)| heard[*row]) {
+        for (row, level) in self.levels.iter_mut().enumerate().filter(|(row, _)| rows.exists(*row)) {
             let settings = rows.settings(row);
             self.chokes[row] = settings.choke;
             // The lowest level is silence, as in Open Pad Sampler.
@@ -89,7 +93,7 @@ impl RowSampler {
                 level.smoother.set_target(self.sample_rate, gain);
             }
         }
-        self.fade_out(|row| !heard[row]);
+        self.fade_out(|voice| !heard[voice.row] && !(voice.audition && rows.exists(voice.row)));
     }
 
     /// Whether anything is still sounding.
@@ -97,13 +101,18 @@ impl RowSampler {
         self.voices.iter().any(|voice| voice.sound.active())
     }
 
-    /// Fades out every sample: on stop, on bypass and when the plugin is reset.
+    /// Fades out every sample: on bypass and when the plugin is reset.
     pub fn fade_out_all(&mut self) {
         self.fade_out(|_| true);
     }
 
-    fn fade_out(&mut self, rows: impl Fn(usize) -> bool) {
-        for voice in self.voices.iter_mut().filter(|voice| rows(voice.row)) {
+    /// Fades out what the steps started, on every block while the song is stopped.
+    pub fn fade_out_steps(&mut self) {
+        self.fade_out(|voice| !voice.audition);
+    }
+
+    fn fade_out(&mut self, which: impl Fn(&RowVoice) -> bool) {
+        for voice in self.voices.iter_mut().filter(|voice| which(voice)) {
             voice.sound.kill();
         }
     }
@@ -111,9 +120,18 @@ impl RowSampler {
     /// Starts a hit at the point rendered so far, over the fade of the row's last one and of its
     /// choke group. A row without a sample still chokes.
     pub fn hit(&mut self, hit: &RowHit) {
+        self.start(hit, false);
+    }
+
+    /// Plays a row's sample once, from the window.
+    pub fn audition(&mut self, row: usize) {
+        self.start(&RowHit { timing: 0, row, velocity: AUDITION_VELOCITY, semitones: 0 }, true);
+    }
+
+    fn start(&mut self, hit: &RowHit, audition: bool) {
         let chokes = self.chokes;
         let choke = chokes[hit.row];
-        self.fade_out(|row| row == hit.row || (choke != 0 && chokes[row] == choke));
+        self.fade_out(|voice| voice.row == hit.row || (choke != 0 && chokes[voice.row] == choke));
 
         let Some(sample) = self.samples[hit.row].clone() else { return };
         if !self.voices.iter().any(|voice| voice.row == hit.row && voice.sound.active()) {
@@ -131,6 +149,7 @@ impl RowSampler {
         // Open Pad Sampler's velocity curve: half the velocity is about -12 dB.
         let velocity = hit.velocity as f32 / 127.0;
         voice.row = hit.row;
+        voice.audition = audition;
         voice.settings = Settings { semitones: hit.semitones as f32, gain: velocity * velocity, ..Settings::default() };
         voice.sound.start(sample, &voice.settings, self.sample_rate);
     }
