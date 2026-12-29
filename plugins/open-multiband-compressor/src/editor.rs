@@ -5,7 +5,7 @@ use crate::presets::{KEPT, PRESETS};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, choice, header, level_meter, panel, set, title, together, turn_with_keys, Knob, Theme, BLUE};
+use look::{at_right, choice, header, level_meter, panel, set, title, together, toggle, turn_with_keys, Knob, Theme, BLUE, KNOB_SIZE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -29,6 +29,8 @@ const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1060.0, 680.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(980.0, 640.0);
 /// The band strips' height, with two rows of knobs. The spectrum gets the rest.
 const STRIPS_HEIGHT: f32 = 248.0;
+/// The room for the AUTO switch beside a band's Release knob.
+const AUTO_WIDTH: f32 = 38.0;
 
 /// The level meters' range, in dB.
 const METER_MIN: f32 = -60.0;
@@ -571,12 +573,31 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
     let release = (&band.release, "RELEASE", "How fast the gain reduction lets go");
     let knee = (&band.knee, "KNEE", "How gradually compression starts around the threshold. 0 dB is a hard knee");
     let knobs: [(&FloatParam, &str, &str); 6] = [threshold, ratio, makeup, attack, release, knee];
+    let auto = band.auto_release.value();
     let area = Rect::from_min_max(Pos2::new(meter.right() + 8.0, rect.top() + 54.0), rect.max - Vec2::new(4.0, 6.0));
     let rows = knobs.len().div_ceil(3);
     let cell = Vec2::new(area.width() / 3.0, area.height() / rows as f32);
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let cell_rect = Rect::from_min_size(Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32), cell);
-        Knob::new(param, label).hover(hover).from_zero().active(enabled).color(color).show(ui, setter, &THEME, cell_rect);
+        let mut cell_rect =
+            Rect::from_min_size(Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32), cell);
+        if i >= 3 {
+            // The second row makes room for the AUTO switch between Release and Knee.
+            let width = (area.width() - AUTO_WIDTH) / 3.0;
+            let left = area.left() + width * (i - 3) as f32 + if label == "KNEE" { AUTO_WIDTH } else { 0.0 };
+            cell_rect = Rect::from_min_size(Pos2::new(left, cell_rect.top()), Vec2::new(width, cell.y));
+        }
+        let active = enabled && !(label == "RELEASE" && auto);
+        Knob::new(param, label).hover(hover).from_zero().active(active).color(color).show(ui, setter, &THEME, cell_rect);
+        if label == "RELEASE" {
+            let knob = cell_rect.center_top() + Vec2::splat(KNOB_SIZE / 2.0);
+            let place = Rect::from_min_size(knob + Vec2::new(4.0, -11.0), Vec2::new(AUTO_WIDTH + 4.0, 22.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().id_salt(band.auto_release.name()).max_rect(place));
+            child.spacing_mut().button_padding.x = 3.0;
+            let hover = "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob";
+            let response = toggle(&mut child, setter, &THEME, &band.auto_release, "AUTO", hover, THEME.accent);
+            // "AUTO" alone doesn't say of which band.
+            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, auto, band.auto_release.name()));
+        }
     }
 }
 
@@ -655,6 +676,11 @@ mod tests {
             play(&mut plugin);
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { plugin.params.bands[0].auto_release.as_ptr()._internal_set_normalized_value(1.0) };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-auto"));
+            assert!(window.crowded().is_empty(), "{picture}: {}", window.crowded().join(", "));
             let names = window.tab_through(|ui| editor.draw(ui));
             for control in [
                 "Low/Mid Crossover",
@@ -662,6 +688,8 @@ mod tests {
                 "Low Solo",
                 "Mid Mute",
                 "High Bypass",
+                "Low Auto release",
+                "High Auto release",
                 "THRESHOLD: ",
                 "RATIO: ",
                 "MAKEUP: ",
