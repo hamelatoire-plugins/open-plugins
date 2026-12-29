@@ -482,7 +482,7 @@ impl PedalboardEditor {
             scene_bar(ui, setter, bar, params, shared, scenes);
             reset_button(ui, bar, params);
             // The MIDI window's button sits after the preset menu (ADR 0059).
-            let midi_button = Rect::from_min_size(menu.right_top() + Vec2::new(8.0, 0.0), Vec2::new(64.0, header.height()));
+            let midi_button = Rect::from_center_size(menu.right_center() + Vec2::new(40.0, 0.0), Vec2::new(64.0, 20.0));
             if ui.put(midi_button, egui::Button::new("MIDI")).clicked() {
                 midi.open = !midi.open;
             }
@@ -503,7 +503,7 @@ impl PedalboardEditor {
 }
 
 /// The title and version, then, at the right, a light per pedal and how many are on. The lights
-/// are left out when they would reach `free_from`, where the header's menus end.
+/// start after `free_from`, where the header's menus end, and leave the count out when it doesn't fit.
 fn header_bar(ui: &mut egui::Ui, rect: Rect, free_from: f32, p: &BassPedalboardParams) {
     let painter = ui.painter();
     painter.text(rect.left_center(), Align2::LEFT_CENTER, "OPEN BASS PEDALBOARD", FontId::proportional(19.0), TEXT);
@@ -521,20 +521,24 @@ fn header_bar(ui: &mut egui::Ui, rect: Rect, free_from: f32, p: &BassPedalboardP
     let lit = |kind: Kind| kind != Kind::Tuner && on_of(kind).value();
     let count = order.iter().filter(|&&k| lit(k)).count();
     // A row of lights, one per pedal in chain order, and how many are on.
+    let text = if count == 0 { "all pedals off".to_owned() } else { format!("{count} of {SLOTS} on") };
+    let galley = painter.layout_no_wrap(text.clone(), FontId::proportional(12.0), LABEL);
+    let count_w = galley.size().x + 14.0;
+    let room = rect.right() - free_from;
+    let with_count = room >= count_w + 14.0 * SLOTS as f32;
+    // Without room for the count, the lights stand closer and say it on hover.
+    let step = if with_count { 14.0 } else { 12.0 };
     let mut x = rect.right();
-    let text = if count == 0 { "all pedals off".to_owned() } else { format!("{count} of 7 on") };
-    let galley = painter.layout_no_wrap(text, FontId::proportional(12.0), LABEL);
-    x -= galley.size().x;
-    painter.galley(Pos2::new(x, rect.center().y - galley.size().y / 2.0), galley, LABEL);
-    // Seven lights need 7 x 14 pixels beside the count.
-    if x - 14.0 - 14.0 * SLOTS as f32 >= free_from {
-        x -= 14.0;
-        for &kind in order.iter().rev() {
-            let centre = Pos2::new(x - 5.0, rect.center().y);
-            painter.circle_filled(centre, 4.5, if lit(kind) { pedal_color(kind) } else { OFF_LIGHT });
-            x -= 14.0;
-        }
+    if with_count {
+        painter.galley(Pos2::new(x - galley.size().x, rect.center().y - galley.size().y / 2.0), galley, LABEL);
+        x -= count_w;
     }
+    let lights = Rect::from_min_max(Pos2::new(x - step * SLOTS as f32, rect.top()), Pos2::new(x, rect.bottom()));
+    for (i, &kind) in order.iter().enumerate() {
+        let centre = Pos2::new(lights.left() + step * (i as f32 + 0.5), rect.center().y);
+        painter.circle_filled(centre, 4.5, if lit(kind) { pedal_color(kind) } else { OFF_LIGHT });
+    }
+    ui.interact(lights, ui.scope_id().with("pedal-lights"), Sense::hover()).on_hover_text(text);
 }
 
 /// RESET, at the right end of the scene bar: shown when the order or the widths aren't the usual
@@ -607,6 +611,8 @@ fn scene_bar(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &BassP
     let mut compare = shared.compare.lock().unwrap_or_else(|e| e.into_inner());
     let level = shared.level_db.load(Ordering::Relaxed);
     compare.note_level(level);
+    // The two states touch, as the two sides of one switch.
+    let spacing = std::mem::replace(&mut row.spacing_mut().item_spacing.x, 1.0);
     for slot in [Slot::A, Slot::B] {
         let name = if slot == Slot::A { "A" } else { "B" };
         let hover = if compare.is_filled(slot) {
@@ -614,14 +620,23 @@ fn scene_bar(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &BassP
         } else {
             format!("State {name} is empty: pressing it copies the board into it and keeps playing")
         };
-        let button =
-            egui::Button::new(egui::RichText::new(name).size(11.0)).selected(compare.active() == slot).min_size(Vec2::new(26.0, 20.0));
+        let corners = if slot == Slot::A {
+            egui::CornerRadius { nw: 5, sw: 5, ne: 0, se: 0 }
+        } else {
+            egui::CornerRadius { nw: 0, sw: 0, ne: 5, se: 5 }
+        };
+        let button = egui::Button::new(egui::RichText::new(name).size(11.0))
+            .selected(compare.active() == slot)
+            .corner_radius(corners)
+            .min_size(Vec2::new(30.0, 20.0));
         if row.add(button).on_hover_text(hover).clicked() {
             if let Some(state) = compare.switch(slot, current.clone(), level) {
                 state.recall(params, setter);
             }
         }
     }
+    row.spacing_mut().item_spacing.x = spacing;
+    row.add_space(spacing - 1.0);
     let other = compare.active().other();
     let other_name = if other == Slot::A { "A" } else { "B" };
     if row
@@ -648,16 +663,17 @@ fn scene_bar(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &BassP
 /// What a pedal looks like and what it says on hover.
 struct Pedal<'a> {
     number: usize,
+    /// How many rows of footer switches it has room for (`footer_rows`).
+    footer_rows: usize,
     name: &'a str,
     color: Color32,
     on: &'a BoolParam,
     hover: &'a str,
 }
 
-/// The height of the overview strip above the pages, and of the tabs under it (ADR 0024).
-const OVERVIEW_H: f32 = 30.0;
-const TABS_H: f32 = 20.0;
-const STRIP_GAP: f32 = 4.0;
+/// The height of the overview strip above the pages (ADR 0024, ADR 0074), and the gap under it.
+const OVERVIEW_H: f32 = 36.0;
+const STRIP_GAP: f32 = 6.0;
 
 /// Whether a slot has a rect on the page now. A slot off the page has none.
 fn on_page(r: &Rect) -> bool {
@@ -695,15 +711,14 @@ fn pedalboard(
     let weights = p.widths.get();
     let split_merge = paths_of(&order);
 
-    // With a Split, an overview of the whole chain and a tab for each page sit above the page
+    // With a Split, an overview of the whole chain, grouped by page, sits above the page
     // (ADR 0024). Without one, the board is one page, as before.
     let page_area = if split_merge.is_some() {
-        let tabs = Rect::from_min_size(Pos2::new(board.left(), board.top() + OVERVIEW_H + STRIP_GAP), Vec2::new(board.width(), TABS_H));
+        let strip = Rect::from_min_size(board.min, Vec2::new(board.width(), OVERVIEW_H));
         if !tuning {
-            overview(ui, setter, p, &layout, Rect::from_min_size(board.min, Vec2::new(board.width(), OVERVIEW_H)));
-            page_tabs(ui, p, &layout, tabs);
+            overview(ui, setter, p, &layout, strip);
         }
-        Rect::from_min_max(Pos2::new(board.left(), tabs.bottom() + STRIP_GAP), board.max)
+        Rect::from_min_max(Pos2::new(board.left(), strip.bottom() + STRIP_GAP), board.max)
     } else {
         board
     };
@@ -908,81 +923,88 @@ fn page_cables(
     }
 }
 
-/// The overview strip: every effect in signal order, with its page under its name and its light.
-/// Click a tile to show the page it's on; click its light to turn the effect on or off (ADR 0024).
+/// The overview strip: every effect in signal order, in a group for each page, named and lit when
+/// its page is on show. Click a group to show its page; click an effect's number to turn it on or
+/// off (ADR 0024, ADR 0074).
 fn overview(ui: &mut egui::Ui, setter: &ParamSetter, p: &BassPedalboardParams, layout: &Layout, rect: Rect) {
-    let gap = 8.0;
-    let tile_w = (rect.width() - gap * (SLOTS - 1) as f32) / SLOTS as f32;
+    const GAP: f32 = 6.0;
+    const PAD: f32 = 3.0;
+    let groups = pages::groups_of(layout);
     let current = pages::shown(layout, p.page.get());
-    for slot in 0..SLOTS {
-        let kind = layout.order[slot];
-        let tile = Rect::from_min_size(Pos2::new(rect.left() + slot as f32 * (tile_w + gap), rect.top()), Vec2::new(tile_w, rect.height()));
-        let page = pages::page_of(layout, slot);
-        let here = page == current;
-        let on = p.on(kind).value();
-        let color = pedal_color(kind);
-        let painter = ui.painter();
-        painter.rect_filled(tile, 8.0, if here { mix(BODY, color, 0.28) } else { Color32::from_gray(30) });
-        painter.rect_stroke(tile, 8.0, Stroke::new(if here { 1.5 } else { 1.0 }, if here { color } else { GRID }), StrokeKind::Inside);
-        let name = format!("{} {}", slot + 1, pedal_name(kind));
-        painter.text(
-            tile.left_top() + Vec2::new(9.0, 9.0),
-            Align2::LEFT_CENTER,
-            name,
-            FontId::proportional(9.5),
-            if on { TEXT } else { LABEL },
-        );
-        let place = match page {
-            pages::Page::Main => "MAIN",
-            pages::Page::A => "PATH A",
-            pages::Page::B => "PATH B",
+    // Every effect gets the same width, and an empty path a little less, for its name.
+    let units = |slots: &[usize]| if slots.is_empty() { 0.7 } else { slots.len() as f32 };
+    let total: f32 = groups.iter().map(|(_, slots)| units(slots)).sum();
+    let unit = (rect.width() - GAP * (groups.len() - 1) as f32) / total;
+    let mut left = rect.left();
+    for (g, (page, slots)) in groups.iter().enumerate() {
+        let group = Rect::from_min_size(Pos2::new(left, rect.top()), Vec2::new(unit * units(slots), rect.height()));
+        left = group.right() + GAP;
+        let here = *page == current;
+        let (name, hover) = match page {
+            pages::Page::Main => ("MAIN", "Show the pedals before the Split and after the Merge"),
+            pages::Page::A => ("PATH A", "Show the pedals on path A, between the Split and the Merge"),
+            pages::Page::B => ("PATH B", "Show the pedals on path B, between the Split and the Merge"),
         };
-        painter.text(tile.left_top() + Vec2::new(9.0, 21.0), Align2::LEFT_CENTER, place, FontId::proportional(9.0), DIM);
-        let led = tile.right_top() + Vec2::new(-12.0, 21.0);
-        if on {
-            painter.circle_filled(led, 6.0, color.gamma_multiply(0.35));
-        }
-        painter.circle_filled(led, 4.0, if on { mix(color, Color32::WHITE, 0.35) } else { Color32::from_gray(45) });
-
-        let body = ui
-            .interact(tile, ui.scope_id().with(("tile", slot)), Sense::click())
-            .on_hover_text(format!("Show the page {} is on", pedal_name(kind)))
+        let response = ui
+            .interact(group, ui.scope_id().with(("page", g)), Sense::click())
+            .on_hover_text(hover)
             .on_hover_cursor(egui::CursorIcon::PointingHand);
-        if body.clicked() {
-            p.page.set(page);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, here, format!("Page: {name}")));
+        if response.clicked() {
+            p.page.set(*page);
         }
-        let light = ui
-            .interact(Rect::from_center_size(led, Vec2::splat(20.0)), ui.scope_id().with(("light", slot)), Sense::click())
-            .on_hover_text(format!("Click to turn {} {}", pedal_name(kind), if on { "off" } else { "on" }))
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        if light.clicked() {
-            set(setter, p.on(kind), !on);
+        let painter = ui.painter();
+        painter.rect_filled(group, 8.0, Color32::from_gray(if here { 52 } else { 30 }));
+        let outline = if here || response.has_focus() { LABEL } else { GRID };
+        painter.rect_stroke(group, 8.0, Stroke::new(if response.has_focus() { 2.0 } else { 1.0 }, outline), StrokeKind::Inside);
+        let heading = Pos2::new(group.left() + 8.0, group.top() + 8.0);
+        painter.text(heading, Align2::LEFT_CENTER, name, FontId::proportional(9.5), if here { TEXT } else { LABEL });
+        if slots.is_empty() {
+            let place = Pos2::new(group.left() + 8.0, group.bottom() - 12.0);
+            painter.text(place, Align2::LEFT_CENTER, "empty", FontId::proportional(9.5), if here { LABEL } else { DIM });
+        }
+        for (i, &slot) in slots.iter().enumerate() {
+            let tile_w = (group.width() - PAD) / slots.len() as f32;
+            let tile = Rect::from_min_size(
+                Pos2::new(group.left() + PAD + i as f32 * tile_w, group.top() + 15.0),
+                Vec2::new(tile_w - PAD, group.height() - 15.0 - PAD),
+            );
+            overview_tile(ui, setter, p, layout.order[slot], slot, tile);
         }
     }
 }
 
-/// The tabs under the overview: the main page, then path A and path B, each with how many
-/// pedals it holds (ADR 0024).
-fn page_tabs(ui: &mut egui::Ui, p: &BassPedalboardParams, layout: &Layout, rect: Rect) {
-    use pages::Page;
-    let current = pages::shown(layout, p.page.get());
-    let gap = 8.0;
-    let tab_w = (rect.width() - gap * 2.0) / 3.0;
-    for (i, (page, name, hover)) in [
-        (Page::Main, "MAIN", "The pedals before the Split, the Split and the Merge, and the pedals after the Merge"),
-        (Page::A, "PATH A", "The pedals between the Split and the Merge on path A"),
-        (Page::B, "PATH B", "The pedals between the Split and the Merge on path B"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let tab = Rect::from_min_size(Pos2::new(rect.left() + i as f32 * (tab_w + gap), rect.top()), Vec2::new(tab_w, rect.height()));
-        let count = pages::slots_of(layout, page).len();
-        let text = format!("{name}  ·  {count} pedal{}", if count == 1 { "" } else { "s" });
-        let response = ui.put(tab, egui::Button::selectable(current == page, egui::RichText::new(text).size(11.0))).on_hover_text(hover);
-        if response.clicked() {
-            p.page.set(page);
-        }
+/// One effect in the overview: its number, lit in its colour while it's on, and its name.
+fn overview_tile(ui: &mut egui::Ui, setter: &ParamSetter, p: &BassPedalboardParams, kind: Kind, slot: usize, tile: Rect) {
+    // An empty slot has nothing to turn on.
+    let empty = kind == Kind::Tuner;
+    let on = !empty && p.on(kind).value();
+    let color = pedal_color(kind);
+    let painter = ui.painter();
+    painter.rect_filled(tile, 5.0, mix(BODY, color, if on { 0.35 } else { 0.10 }));
+    let badge = Pos2::new(tile.left() + 10.0, tile.center().y);
+    painter.circle_filled(badge, 7.0, if on { color } else { OFF_BADGE });
+    let number = if on { Color32::BLACK } else { TEXT };
+    painter.text(badge, Align2::CENTER_CENTER, (slot + 1).to_string(), FontId::proportional(9.0), number);
+    // The longest names are drawn smaller, to stay inside the tile.
+    let name = pedal_name(kind);
+    let room = tile.right() - 3.0 - (badge.x + 10.0);
+    let width = painter.layout_no_wrap(name.to_owned(), FontId::proportional(9.5), TEXT).size().x;
+    let size = 9.5 * (room / width).clamp(0.75, 1.0);
+    painter.text(Pos2::new(badge.x + 10.0, badge.y), Align2::LEFT_CENTER, name, FontId::proportional(size), if on { TEXT } else { LABEL });
+    if empty {
+        return;
+    }
+    let light = ui
+        .interact(Rect::from_center_size(badge, Vec2::splat(18.0)), ui.scope_id().with(("light", slot)), Sense::click())
+        .on_hover_text(format!("Click to turn {name} {}", if on { "off" } else { "on" }))
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    light.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, format!("{name} light")));
+    if light.has_focus() {
+        focus_ring(ui.painter(), badge, 7.0);
+    }
+    if light.clicked() {
+        set(setter, p.on(kind), !on);
     }
 }
 
@@ -1346,13 +1368,14 @@ fn draw_pedal(
     shared: &Shared,
     files: &Files,
 ) {
+    let footer_rows = footer_rows(kind, r.width() - 20.0);
     match kind {
         Kind::Comp => {
             let display = pedal(
                 ui,
                 setter,
                 r,
-                &Pedal { number, name: "COMPRESSOR", color: COMP, on: &p.comp.on, hover: "Evens out loud and soft notes" },
+                &Pedal { number, footer_rows, name: "COMPRESSOR", color: COMP, on: &p.comp.on, hover: "Evens out loud and soft notes" },
             );
             knobs(
                 ui,
@@ -1411,6 +1434,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "OCTAVER",
                     color: OCT,
                     on: &p.oct.on,
@@ -1438,6 +1462,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "AMP DRIVE",
                     color: DRIVE,
                     on: &p.drive.on,
@@ -1474,6 +1499,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "ENV FILTER",
                     color: FILTER,
                     on: &p.filter.on,
@@ -1507,6 +1533,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "CHORUS",
                     color: CHORUS,
                     on: &p.chorus.on,
@@ -1540,6 +1567,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "DELAY",
                     color: DELAY,
                     on: &p.delay.on,
@@ -1589,7 +1617,7 @@ fn draw_pedal(
                 let next_release = releases.iter().copied().find(|&v| v > release + 0.001).unwrap_or(releases[0]);
                 let labels = [
                     (
-                        format!("SYNC {}", DelayDivisionParam::variants()[division as usize]),
+                        format!("SYNC {}", division_label(division)),
                         p.delay.sync.value(),
                         "Click for the next note length. It applies when Sync is on",
                     ),
@@ -1637,6 +1665,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "GRAPHIC EQ",
                     color: EQ,
                     on: &p.eq.on,
@@ -1653,6 +1682,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "SYNTH",
                     color: SYNTH,
                     on: &p.synth.on,
@@ -1678,7 +1708,14 @@ fn draw_pedal(
                 ui,
                 setter,
                 r,
-                &Pedal { number, name: "FUZZ", color: FUZZ, on: &p.fuzz.on, hover: "A bass fuzz, with clean low end kept under it" },
+                &Pedal {
+                    number,
+                    footer_rows,
+                    name: "FUZZ",
+                    color: FUZZ,
+                    on: &p.fuzz.on,
+                    hover: "A bass fuzz, with clean low end kept under it",
+                },
             );
             knobs(
                 ui,
@@ -1707,6 +1744,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "BASS OVERDRIVE",
                     color: BASS_OD,
                     on: &p.overdrive.on,
@@ -1730,7 +1768,14 @@ fn draw_pedal(
                 ui,
                 setter,
                 r,
-                &Pedal { number, name: "NOISE GATE", color: GATE, on: &p.gate.on, hover: "Silences hum and noise between notes" },
+                &Pedal {
+                    number,
+                    footer_rows,
+                    name: "NOISE GATE",
+                    color: GATE,
+                    on: &p.gate.on,
+                    hover: "Silences hum and noise between notes",
+                },
             );
             knobs(
                 ui,
@@ -1760,7 +1805,7 @@ fn draw_pedal(
             if footer_switch(
                 ui,
                 display,
-                &format!("HUM {}", p.gate.mains),
+                &format!("HUM {}", p.gate.mains).to_uppercase(),
                 p.gate.on.value(),
                 "Filters the mains hum out of the detector only, so hum doesn't hold the gate open. Click for the next setting",
             ) {
@@ -1775,6 +1820,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "PHASER",
                     color: PHASER,
                     on: &p.phaser.on,
@@ -1809,7 +1855,14 @@ fn draw_pedal(
                 ui,
                 setter,
                 r,
-                &Pedal { number, name: "FLANGER", color: FLANGER, on: &p.flanger.on, hover: "A jet-like flanger. The lows stay out of it" },
+                &Pedal {
+                    number,
+                    footer_rows,
+                    name: "FLANGER",
+                    color: FLANGER,
+                    on: &p.flanger.on,
+                    hover: "A jet-like flanger. The lows stay out of it",
+                },
             );
             knobs(
                 ui,
@@ -1864,7 +1917,7 @@ fn draw_pedal(
                 ui,
                 setter,
                 r,
-                &Pedal { number, name: "TREMOLO", color: TREMOLO, on: &p.tremolo.on, hover: "The volume pulses up and down" },
+                &Pedal { number, footer_rows, name: "TREMOLO", color: TREMOLO, on: &p.tremolo.on, hover: "The volume pulses up and down" },
             );
             knobs(
                 ui,
@@ -1956,6 +2009,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "REVERB",
                     color: REVERB,
                     on: &p.reverb.on,
@@ -1991,6 +2045,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "WAH",
                     color: WAH,
                     on: &p.wah.on,
@@ -2037,6 +2092,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "FREEZE",
                     color: FREEZE,
                     on: &p.freeze.on,
@@ -2074,6 +2130,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "SPLIT",
                     color: SPLIT,
                     on: &p.split.on,
@@ -2100,6 +2157,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "NAM AMP",
                     color: NAM,
                     on: &p.nam.on,
@@ -2147,6 +2205,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "BITCRUSHER",
                     color: CRUSH,
                     on: &p.bitcrusher.on,
@@ -2184,6 +2243,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "PITCH SHIFTER",
                     color: PITCH,
                     on: &p.pitch.on,
@@ -2210,7 +2270,7 @@ fn draw_pedal(
             pitch_display(ui, display, p);
         }
         Kind::Multiband => {
-            let display = pedal(ui, setter, r, &Pedal { number, name: "MULTIBAND", color: MULTIBAND, on: &p.multiband.on, hover: "Splits the bass at 150 Hz and compresses the lows and the top on their own detectors, so a slap doesn't pump the lows" });
+            let display = pedal(ui, setter, r, &Pedal { number, footer_rows, name: "MULTIBAND", color: MULTIBAND, on: &p.multiband.on, hover: "Splits the bass at 150 Hz and compresses the lows and the top on their own detectors, so a slap doesn't pump the lows" });
             knobs(
                 ui,
                 setter,
@@ -2255,6 +2315,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "DI PREAMP",
                     color: DI,
                     on: &p.di.on,
@@ -2283,6 +2344,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "CAB IR",
                     color: CAB,
                     on: &p.cab.on,
@@ -2311,6 +2373,7 @@ fn draw_pedal(
                 r,
                 &Pedal {
                     number,
+                    footer_rows,
                     name: "MERGE",
                     color: MERGE,
                     on: &p.merge.on,
@@ -2517,6 +2580,10 @@ fn pedal(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, pedal: &Pedal) -> 
         if on { Color32::BLACK } else { LABEL },
     );
     let name_size = (rect.width() / 12.5).clamp(11.5, 14.0);
+    // The longest names are drawn smaller, so the arrow after them stays clear of the light.
+    let name_room = rect.right() - 16.0 - 10.0 - 14.0 - (badge.x + 16.0);
+    let name_width = painter.layout_no_wrap(pedal.name.to_owned(), FontId::proportional(name_size), TEXT).size().x;
+    let name_size = name_size * (name_room / name_width).min(1.0);
     let name_rect = painter.text(
         badge + Vec2::new(16.0, 0.0),
         Align2::LEFT_CENTER,
@@ -2573,10 +2640,10 @@ fn pedal(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, pedal: &Pedal) -> 
         label_color,
     );
 
-    // The display ends above the footswitch's top edge, leaving room for two rows of footer switches.
+    // The display ends above the footswitch's top edge and the rows of footer switches the pedal has.
     Rect::from_min_max(
         Pos2::new(rect.left() + 10.0, rect.top() + chrome.display_top),
-        Pos2::new(rect.right() - 10.0, rect.bottom() - chrome.footer_bottom),
+        Pos2::new(rect.right() - 10.0, rect.bottom() - chrome.footer_bottom(pedal.footer_rows)),
     )
 }
 
@@ -2592,9 +2659,9 @@ struct Chrome {
     knob_max: f32,
     /// Where the display starts, from the top.
     display_top: f32,
-    /// Where the display ends, from the bottom, leaving room for the footer (two rows at most)
-    /// above the footswitch.
-    footer_bottom: f32,
+    /// Where the display ends, from the bottom, above two rows of footer switches and the
+    /// footswitch. `footer_bottom` gives back the rows a pedal doesn't have.
+    two_rows_bottom: f32,
     /// The footswitch's centre, from the bottom, and its size against the full one.
     switch_up: f32,
     switch_scale: f32,
@@ -2608,7 +2675,7 @@ impl Chrome {
                 knob_h: 62.0,
                 knob_max: 28.0,
                 display_top: 98.0,
-                footer_bottom: 86.0,
+                two_rows_bottom: 86.0,
                 switch_up: 24.0,
                 switch_scale: 0.85,
             }
@@ -2618,19 +2685,31 @@ impl Chrome {
                 knob_h: 80.0,
                 knob_max: 40.0,
                 display_top: 120.0,
-                footer_bottom: 100.0,
+                two_rows_bottom: 100.0,
                 switch_up: 30.0,
                 switch_scale: 1.0,
             }
         }
     }
 
+    /// Where the display of a pedal with this many rows of footer switches ends, from the bottom.
+    fn footer_bottom(&self, rows: usize) -> f32 {
+        let unused = match rows {
+            // The last row's gap stays, so the display keeps clear of the footswitch.
+            0 => 2.0 * FOOTER_ROW_H,
+            1 => FOOTER_ROW_H,
+            _ => 0.0,
+        };
+        self.two_rows_bottom - unused
+    }
+
     fn switch_centre(&self, pedal: Rect) -> Pos2 {
         Pos2::new(pedal.center().x, pedal.bottom() - self.switch_up)
     }
 }
-/// The footer's first row sits this far under the display, and each switch is 18 pixels high.
+/// The footer's first row sits this far under the display.
 const FOOTER_TOP: f32 = 4.0;
+const FOOTER_ROW_H: f32 = 18.0;
 const FOOTER_ROW_GAP: f32 = 2.0;
 
 struct Knob<'a> {
@@ -2694,7 +2773,8 @@ fn comp_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &Sh
     let (painter, color) = screen(ui, rect, COMP, on);
     let reduction = if on { -shared.comp_reduction_db.load(Ordering::Relaxed) } else { 0.0 };
     caption(&painter, rect, "REDUCTION");
-    value_text(&painter, rect, format!("{:.1} dB", -reduction), color);
+    // Rounded first, and + 0.0, so no reduction reads 0.0 and not -0.0.
+    value_text(&painter, rect, format!("{:.1} dB", (-reduction * 10.0).round() / 10.0 + 0.0), color);
 
     // Ten lights, lit from 1 dB up to 20 dB of reduction: green, then amber, then red. A short
     // display (a split board's page at the minimum size) drops their numbers.
@@ -2788,8 +2868,21 @@ fn octave_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
     painter.add(Path::line(wave(&mixed), Stroke::new(2.0, color)));
 }
 
-/// The amp drive's tone stack: Bass, Mid and Treble knobs over a screen showing the curve
-/// they make, with switches that move the Bass and Mid bands (ADR 0016).
+/// The columns of a tone stack's knobs under the switches at the top of `screen`, and their size:
+/// as big as the room allows, up to `largest`, and in the middle of a tall screen.
+fn tone_knobs(screen: Rect, columns: usize, largest: f32) -> (f32, Vec<Rect>) {
+    let row = Rect::from_min_max(Pos2::new(screen.left(), screen.top() + 22.0), screen.max);
+    // Without room for the smallest knob over its name and its value, the value gives way.
+    let text = if row.height() >= 20.0 + KNOB_TEXT_H { KNOB_TEXT_H } else { KNOB_NAME_H };
+    let size = (row.height() - text).clamp(18.0, largest);
+    let top = row.top() + ((row.height() - size - text) / 2.0).max(0.0);
+    let width = row.width() / columns as f32;
+    let column = |i: usize| {
+        Rect::from_min_max(Pos2::new(row.left() + i as f32 * width, top), Pos2::new(row.left() + (i + 1) as f32 * width, row.bottom()))
+    };
+    (size, (0..columns).map(column).collect())
+}
+
 /// The DI preamp's panel: the tone curve faint behind the knobs, with the Valve/Tight and 500/800 Hz
 /// switches along the top.
 fn di_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalboardParams) {
@@ -2855,22 +2948,21 @@ fn di_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalbo
     ui.spacing_mut().button_padding = padding;
 
     // Grunt, Mid, Attack and Presence, as big as the room allows, with short names when narrow.
-    let row = Rect::from_min_max(Pos2::new(rect.left(), rect.top() + 24.0), rect.max);
-    let width = row.width() / 4.0;
-    let size = (row.height() - 34.0).clamp(20.0, 34.0);
-    let narrow = width < 56.0;
+    let (size, columns) = tone_knobs(rect, 4, 34.0);
+    let narrow = columns[0].width() < 56.0;
     let bands = [
         (&p.di.grunt, if narrow { "GRNT" } else { "GRUNT" }, "Low shelf at 100 Hz: the body under the note"),
         (&p.di.mid, "MID", "Mid peak, at 500 Hz or 800 Hz with the switch above, for a bass to cut through a mix"),
         (&p.di.attack, if narrow { "ATK" } else { "ATTACK" }, "Peak at 1.8 kHz: pick attack and definition"),
         (&p.di.presence, if narrow { "PRES" } else { "PRESENCE" }, "High shelf at 3 kHz: air and top end"),
     ];
-    for (i, (param, label, hover)) in bands.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(row.left() + i as f32 * width, row.top()), Vec2::new(width, row.height()));
+    for ((param, label, hover), area) in bands.into_iter().zip(columns) {
         knob(ui, setter, param, label, hover, DI, param.preview_normalized(0.0), size, area);
     }
 }
 
+/// The amp drive's tone stack: Bass, Mid and Treble knobs over a screen showing the curve
+/// they make, with switches that move the Bass and Mid bands (ADR 0016).
 fn drive_tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassPedalboardParams) {
     let on = p.drive.on.value();
     let (painter, color) = screen(ui, rect, DRIVE, on);
@@ -2913,16 +3005,13 @@ fn drive_tone_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &Bas
     }
 
     // Bass, Mid and Treble, as big as the room allows.
-    let row = Rect::from_min_max(Pos2::new(rect.left(), rect.top() + 24.0), rect.max);
-    let width = row.width() / 3.0;
-    let size = (row.height() - 34.0).clamp(20.0, 36.0);
+    let (size, columns) = tone_knobs(rect, 3, 36.0);
     let knobs = [
         (&p.drive.bass, "BASS", "Low end, as a shelf at the Bass switch's frequency"),
         (&p.drive.mid, "MID", "The mids, at the Mid switch's frequency"),
         (&p.drive.treble, "TREBLE", "The highs, as a shelf from about 2.5 kHz"),
     ];
-    for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(row.left() + i as f32 * width, row.top()), Vec2::new(width, row.height()));
+    for ((param, label, hover), area) in knobs.into_iter().zip(columns) {
         knob(ui, setter, param, label, hover, DRIVE, param.preview_normalized(0.0), size, area);
     }
 }
@@ -2988,56 +3077,102 @@ fn filter_display(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, p: &BassP
     }
 }
 
-/// A small two-way switch in a pedal's footer/// A small two-way switch in a pedal's footer, opposite its ON/OFF label, under `display`.
-/// Returns true when clicked.
-/// Several footer switches in a row under the display, right-aligned. Returns the one clicked, if any.
-fn footer_row(ui: &mut egui::Ui, display: Rect, items: &[(&str, bool, &str)], on: bool) -> Option<usize> {
-    // Fill the rows left to right; a switch that wouldn't fit the display's width starts the second row.
-    let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
-    let mut used = 0.0f32;
-    for (i, (text, _, _)) in items.iter().enumerate() {
-        let width = footer_width(text);
-        let empty = rows.last().is_none_or(|row| row.is_empty());
-        if empty || used + 4.0 + width <= display.width() {
-            used += if empty { width } else { 4.0 + width };
-            if let Some(row) = rows.last_mut() {
-                row.push(i);
+/// How many rows of footer switches an effect needs under a display `width` wide. It's counted
+/// with each switch at its longest, so the display keeps its height when one is clicked.
+fn footer_rows(kind: Kind, width: f32) -> usize {
+    let longest: &[&str] = match kind {
+        Kind::Oct
+        | Kind::Drive
+        | Kind::Eq
+        | Kind::Tuner
+        | Kind::Synth
+        | Kind::Fuzz
+        | Kind::Chorus
+        | Kind::Phaser
+        | Kind::Reverb
+        | Kind::Pitch
+        | Kind::Multiband
+        | Kind::Di => return 0,
+        Kind::Comp
+        | Kind::Filter
+        | Kind::Overdrive
+        | Kind::Gate
+        | Kind::Wah
+        | Kind::Freeze
+        | Kind::Split
+        | Kind::Nam
+        | Kind::Crush
+        | Kind::Merge => return 1,
+        Kind::Delay => &["SYNC 1/16", "REL 0.1 s", "TRAILS"],
+        Kind::Flanger => &["LOG", "NO THRU", "REGEN -"],
+        Kind::Tremolo => &["OPTICAL", "OPPOSITE", "OPPOSITE", "1/4."],
+        Kind::Cab => &["4x10", "PORTED", "OFF NEAR"],
+    };
+    footer_layout(longest, width).len()
+}
+
+/// A delay's note length as its footer switch says it, dotted as on the tremolo's.
+fn division_label(division: DelayDivisionParam) -> String {
+    DelayDivisionParam::variants()[division as usize].replace(" dotted", ".")
+}
+
+/// The rows of a footer `width` wide, each switch with its width. A switch that doesn't fit starts
+/// the next row, and they're drawn tighter where that saves a row.
+fn footer_layout(texts: &[&str], width: f32) -> Vec<Vec<(usize, f32)>> {
+    let rows = |width_of: fn(&str) -> f32| {
+        let mut rows: Vec<Vec<(usize, f32)>> = Vec::new();
+        let mut used = 0.0;
+        for (i, text) in texts.iter().enumerate() {
+            let w = width_of(text);
+            match rows.last_mut() {
+                Some(row) if used + 4.0 + w <= width => {
+                    row.push((i, w));
+                    used += 4.0 + w;
+                }
+                _ => {
+                    rows.push(vec![(i, w)]);
+                    used = w;
+                }
             }
-        } else {
-            rows.push(vec![i]);
-            used = width;
         }
+        rows
+    };
+    let usual = rows(footer_width);
+    let tight = rows(|text| text.chars().count() as f32 * 6.2 + 8.0);
+    if tight.len() < usual.len() {
+        tight
+    } else {
+        usual
     }
+}
+
+/// Footer switches in rows under the display, right-aligned. Returns the one clicked, if any.
+fn footer_row(ui: &mut egui::Ui, display: Rect, items: &[(&str, bool, &str)], on: bool) -> Option<usize> {
+    let texts: Vec<&str> = items.iter().map(|(text, _, _)| *text).collect();
     let mut clicked = None;
-    for (r, row) in rows.iter().enumerate() {
-        let y = display.bottom() + FOOTER_TOP + r as f32 * (18.0 + FOOTER_ROW_GAP);
+    // The width allows for the words, so they never go on two lines.
+    let padding = std::mem::replace(&mut ui.spacing_mut().button_padding, Vec2::new(2.0, 1.0));
+    for (r, row) in footer_layout(&texts, display.width()).iter().enumerate() {
+        let y = display.bottom() + FOOTER_TOP + r as f32 * (FOOTER_ROW_H + FOOTER_ROW_GAP);
         let mut right = display.right();
-        for &i in row.iter().rev() {
+        for &(i, width) in row.iter().rev() {
             let (text, value, hover) = items[i];
-            let width = footer_width(text);
-            let button = Rect::from_min_size(Pos2::new(right - width, y), Vec2::new(width, 18.0));
-            let color = if on && value { TEXT } else { LABEL };
-            let label = egui::RichText::new(text).size(10.0).color(color);
-            if ui.put(button, egui::Button::new(label).fill(Color32::from_gray(40))).on_hover_text(hover).clicked() {
+            let button = Rect::from_min_size(Pos2::new(right - width, y), Vec2::new(width, FOOTER_ROW_H));
+            let label = egui::RichText::new(text).size(10.0).color(if on && value { TEXT } else { LABEL });
+            let switch = egui::Button::new(label).fill(Color32::from_gray(40)).wrap_mode(egui::TextWrapMode::Extend);
+            if ui.put(button, switch).on_hover_text(hover).clicked() {
                 clicked = Some(i);
             }
             right = button.left() - 4.0;
         }
     }
+    ui.spacing_mut().button_padding = padding;
     clicked
 }
 
+/// A small switch in a pedal's footer, opposite its ON/OFF label. Returns true when clicked.
 fn footer_switch(ui: &mut egui::Ui, display: Rect, text: &str, on: bool, hover: &str) -> bool {
-    footer_switch_at(ui, display, true, text, on, hover)
-}
-
-fn footer_switch_at(ui: &mut egui::Ui, display: Rect, right: bool, text: &str, on: bool, hover: &str) -> bool {
-    // 42 pixels is enough for the usual words; a longer one (X-OVER) gets the room it needs.
-    let width = footer_width(text);
-    let x = if right { display.right() - width } else { display.left() };
-    let button = Rect::from_min_size(Pos2::new(x, display.bottom() + FOOTER_TOP), Vec2::new(width, 18.0));
-    let text = egui::RichText::new(text).size(10.0).color(if on { TEXT } else { LABEL });
-    ui.put(button, egui::Button::new(text).fill(Color32::from_gray(40))).on_hover_text(hover).clicked()
+    footer_row(ui, display, &[(text, true, hover)], on).is_some()
 }
 
 /// The width of a footer switch for its words: 42 pixels is enough for the usual ones.
@@ -3495,7 +3630,8 @@ fn pitch_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams) {
         n => format!("{n:+} ST"),
     };
     caption(&painter, rect, "INTERVAL");
-    value_text(&painter, rect, name, color);
+    let size = (rect.height() * 0.3).clamp(13.0, 26.0);
+    painter.text(rect.center() + Vec2::new(0.0, 6.0), Align2::CENTER_CENTER, name, FontId::proportional(size), color);
 }
 
 /// The bitcrusher's held staircase for its bit depth and rate, drawn with the quantizer the
@@ -3512,7 +3648,8 @@ fn multiband_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared
         return;
     }
     for (i, (name, db)) in [("LOW", low), ("HIGH", high)].into_iter().enumerate() {
-        let y = rect.top() + 26.0 + i as f32 * 16.0;
+        let step = ((rect.height() - 24.0) / 2.0).clamp(11.0, 26.0);
+        let y = rect.top() + 20.0 + step * (i as f32 + 0.5);
         painter.text(Pos2::new(rect.left() + 6.0, y), Align2::LEFT_CENTER, name, FontId::proportional(9.0), LABEL);
         let bar = Rect::from_min_max(Pos2::new(rect.left() + 36.0, y - 3.0), Pos2::new(rect.right() - 46.0, y + 3.0));
         painter.rect_filled(bar, 2.0, Color32::from_gray(26));
@@ -3764,7 +3901,17 @@ fn freeze_display(ui: &egui::Ui, rect: Rect, p: &BassPedalboardParams, shared: &
     let on = p.freeze.on.value();
     let (painter, color) = screen(ui, rect, FREEZE, on);
     let holding = on && shared.freeze_holding.load(Ordering::Relaxed);
-    caption(&painter, rect, if holding { "HOLDING" } else { "READY: SWITCH ON TO HOLD" });
+    caption(
+        &painter,
+        rect,
+        if holding {
+            "HOLDING"
+        } else if rect.width() < 160.0 {
+            "READY"
+        } else {
+            "READY: SWITCH ON TO HOLD"
+        },
+    );
     let centre = rect.center() + Vec2::new(0.0, 8.0);
     let radius = ((rect.height() - 30.0) / 2.0).clamp(6.0, 26.0);
     painter.circle_stroke(centre, radius, Stroke::new(2.0, if holding { color } else { GRID }));
@@ -3857,7 +4004,13 @@ fn nam_display(ui: &mut egui::Ui, rect: Rect, p: &BassPedalboardParams, files: &
     let status = files.loader.model_status.lock().map(|s| s.clone()).unwrap_or_default();
     let rest = file_row(ui, &painter, rect, color, files, FileKind::Model, &status.name, status.error.as_deref());
     if status.name.is_empty() {
-        painter.text(rest.center(), Align2::CENTER_CENTER, "Load a .nam capture of a bass amp", FontId::proportional(10.0), DIM);
+        painter.text(
+            rest.center(),
+            Align2::CENTER_CENTER,
+            if rest.width() < 190.0 { "Load a .nam capture" } else { "Load a .nam capture of a bass amp" },
+            FontId::proportional(10.0),
+            DIM,
+        );
         return;
     }
     let m = &status.metadata;
@@ -3965,7 +4118,12 @@ fn focus_ring(painter: &egui::Painter, centre: Pos2, radius: f32) {
     painter.circle_stroke(centre, radius + 2.0, Stroke::new(2.0, LABEL));
 }
 
-/// A knob with its name and value under it. Drag up and down to turn it (hold Shift for fine
+/// The room a knob's name takes under it, and its name with its value.
+const KNOB_NAME_H: f32 = 20.0;
+const KNOB_TEXT_H: f32 = 32.0;
+
+/// A knob with its name and value under it. Where `area` is too short for both, the value takes the
+/// name's place while the knob is pointed at, turned or focused. Drag up and down to turn it (hold Shift for fine
 /// steps), double-click to reset it. The arc fills from `origin`, a normalized value.
 #[allow(clippy::too_many_arguments)]
 fn knob<P: Param>(
@@ -4015,14 +4173,19 @@ fn knob<P: Param>(
     );
     // Smaller text where four knobs share a narrow pedal.
     let (label_size, value_size) = if area.width() < 46.0 { (9.5, 9.0) } else { (11.0, 10.0) };
-    painter.text(Pos2::new(area.center().x, knob_rect.bottom() + 5.0), Align2::CENTER_TOP, label, FontId::proportional(label_size), TEXT);
-    painter.text(
-        Pos2::new(area.center().x, knob_rect.bottom() + 18.0),
-        Align2::CENTER_TOP,
-        param.to_string(),
-        FontId::proportional(value_size),
-        LABEL,
-    );
+    let short = area.height() < size + KNOB_TEXT_H - 0.5;
+    let value_text = param.to_string();
+    let name = if short && (hovered || response.has_focus()) { value_text.as_str() } else { label };
+    painter.text(Pos2::new(area.center().x, knob_rect.bottom() + 5.0), Align2::CENTER_TOP, name, FontId::proportional(label_size), TEXT);
+    if !short {
+        painter.text(
+            Pos2::new(area.center().x, knob_rect.bottom() + 18.0),
+            Align2::CENTER_TOP,
+            &value_text,
+            FontId::proportional(value_size),
+            LABEL,
+        );
+    }
 }
 
 #[cfg(test)]
@@ -4119,31 +4282,141 @@ mod tests {
         }
     }
 
-    /// The README's and the website's picture: a low E through the compressor, the octaver and the
-    /// amp drive, with the tuner reading it.
+    /// The rows are reserved for each switch at its longest, and there's room for two.
+    #[test]
+    fn footer_switches_fit_the_two_rows_there_are_at_any_width() {
+        let narrowest = MIN_PEDAL_WIDTH - 20.0;
+        for &kind in Kind::ALL {
+            assert!(footer_rows(kind, narrowest) <= 2, "{}", pedal_name(kind));
+        }
+        for division in DelayDivisionParam::ALL {
+            assert!(division_label(division).len() <= "1/16".len(), "{} is longer than its footer allows", division_label(division));
+        }
+        for row in footer_layout(&["OPTICAL", "OPPOSITE", "OPPOSITE", "1/4."], narrowest) {
+            assert!(row.iter().map(|(_, w)| w).sum::<f32>() + 4.0 * (row.len() - 1) as f32 <= narrowest);
+        }
+    }
+
+    #[test]
+    fn the_overview_shows_a_page_and_turns_an_effect_on_from_the_keyboard() {
+        let plugin = OpenBassPedalboard::default();
+        plugin.params.order.set_layout(&[Kind::Comp, Kind::Split, Kind::Drive, Kind::Merge, Kind::Oct, Kind::Delay, Kind::Eq].into());
+        let files = Files::new(plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+        let mut editor = PedalboardEditor::new(plugin.params.clone(), plugin.shared.clone(), files);
+        let mut window = Headless::new(MIN_SIZE.width, MIN_SIZE.height);
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        for control in ["Page: PATH A", "AMP DRIVE light"] {
+            for _ in 0..200 {
+                window.press(egui::Key::Tab, egui::Modifiers::NONE, |ui| editor.draw(ui));
+                if window.focused() == Some(control) {
+                    break;
+                }
+            }
+            assert_eq!(window.focused(), Some(control));
+            window.press(egui::Key::Enter, egui::Modifiers::NONE, |ui| editor.draw(ui));
+        }
+        assert_eq!(plugin.params.page.get(), pages::Page::A);
+        assert!(plugin.params.drive.on.value());
+    }
+
+    /// Every effect, and each page of a split board, at the smallest and the usual size.
+    #[test]
+    fn no_text_is_crowded_on_any_board() {
+        use Kind::*;
+        let split = |order: Order| Layout { order, path_b: [false, false, false, true, false, false, false] };
+        let boards: [(&str, Layout, pages::Page); 7] = [
+            ("board-1", [Di, Synth, Fuzz, Gate, Phaser, Flanger, Tremolo].into(), pages::Page::Main),
+            ("board-2", [Reverb, Wah, Freeze, Nam, Cab, Crush, Pitch].into(), pages::Page::Main),
+            ("board-3", [Overdrive, Multiband, Drive, Oct, Comp, Filter, Delay].into(), pages::Page::Main),
+            ("split-main", split([Comp, Split, Drive, Chorus, Merge, Delay, Eq]), pages::Page::Main),
+            ("split-a", split([Comp, Split, Drive, Chorus, Merge, Delay, Eq]), pages::Page::A),
+            ("split-main-tight", split([Di, Drive, Split, Overdrive, Merge, Cab, Tremolo]), pages::Page::Main),
+            ("split-empty", [Comp, Oct, Split, Merge, Drive, Eq, Pitch].into(), pages::Page::B),
+        ];
+        let draw = |name: &str, layout: &Layout, page: pages::Page| {
+            for (size, suffix) in [(MIN_SIZE, "-smallest"), (WINDOW_SIZE, "")] {
+                let plugin = OpenBassPedalboard::default();
+                plugin.params.order.set_layout(layout);
+                plugin.params.page.set(page);
+                let files = Files::new(plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+                let mut editor = PedalboardEditor::new(plugin.params.clone(), plugin.shared.clone(), files);
+                let mut window = Headless::new(size.width, size.height);
+                window.ctx().set_visuals(egui::Visuals { panel_fill: BACKGROUND, ..egui::Visuals::dark() });
+                let gui = window.gui();
+                // Every other pedal on, to show both.
+                for kind in layout.order.into_iter().step_by(2) {
+                    set(&gui.param_setter(), plugin.params.on(kind), true);
+                }
+                editor.gui = Some(gui);
+                window.frame(vec![], |ui| editor.draw(ui));
+                window.frame(vec![], |ui| editor.draw(ui));
+                window.picture(&format!("{name}{suffix}"));
+            }
+        };
+        // Drawing a picture takes a while, so each board has a thread.
+        std::thread::scope(|threads| {
+            for (name, layout, page) in &boards {
+                threads.spawn(move || draw(name, layout, *page));
+            }
+        });
+    }
+
+    /// The pictures in the README and on the website: a low E through the compressor, the octaver and
+    /// the amp drive with the tuner reading it, then with auto gain on, then through a NAM capture and
+    /// the built-in cabinet.
     #[test]
     fn the_window_shows_a_bass_through_the_board() {
         if std::env::var_os("LOOK_PICTURES").is_none() {
             return;
         }
-        let mut host = Host::<OpenBassPedalboard>::new(OpenBassPedalboard::AUDIO_IO_LAYOUTS[0], 48_000.0);
-        let params = host.plugin.params.clone();
-        for on in [&params.comp.on, &params.oct.on, &params.drive.on, &params.tuner.on] {
-            host.set_plain(on, true);
-        }
-        host.set_plain(&params.tuner.mute, false);
-        assert!(host.activate());
-        let pluck = |t| [0.7 * sound::note(41.23, t, t, 0.3); 2];
-        host.perform(1.5, pluck);
-        let files = Files::new(host.plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
-        let mut editor = PedalboardEditor::new(params, host.plugin.shared.clone(), files);
-        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
-        window.ctx().set_visuals(egui::Visuals { panel_fill: BACKGROUND, ..egui::Visuals::dark() });
-        editor.gui = Some(window.gui());
-        for _ in 0..30 {
-            host.perform(1.0 / 60.0, pluck);
-            window.frame(vec![], |ui| editor.draw(ui));
-        }
-        window.picture("bass-pedalboard-playing");
+        let play = |name: &str, seconds: f64, set_up: &dyn Fn(&Host<OpenBassPedalboard>)| {
+            let mut host = Host::<OpenBassPedalboard>::new(OpenBassPedalboard::AUDIO_IO_LAYOUTS[0], 48_000.0);
+            let params = host.plugin.params.clone();
+            host.set_plain(&params.comp.on, true);
+            host.set_plain(&params.tuner.on, true);
+            host.set_plain(&params.tuner.mute, false);
+            set_up(&host);
+            assert!(host.activate());
+            let pluck = |t| [0.7 * sound::note(41.23, t, t, 0.3); 2];
+            host.perform(seconds, pluck);
+            let files = Files::new(host.plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+            let mut editor = PedalboardEditor::new(params, host.plugin.shared.clone(), files);
+            let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+            window.ctx().set_visuals(egui::Visuals { panel_fill: BACKGROUND, ..egui::Visuals::dark() });
+            editor.gui = Some(window.gui());
+            for _ in 0..30 {
+                host.perform(1.0 / 60.0, pluck);
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(name);
+        };
+        play("bass-pedalboard-playing", 1.5, &|host| {
+            host.set_plain(&host.plugin.params.oct.on, true);
+            host.set_plain(&host.plugin.params.drive.on, true);
+        });
+        play("bass-pedalboard-auto-gain", 3.0, &|host| {
+            host.set_plain(&host.plugin.params.drive.on, true);
+            host.set_plain(&host.plugin.params.drive.drive, 0.7);
+            host.set_plain(&host.plugin.params.auto_gain, true);
+        });
+        let folder = std::env::temp_dir().join(format!("bass-pedalboard-pictures-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let capture = folder.join("Tube Bass Head.nam");
+        let model = r#"{"version": "0.5.4", "architecture": "Linear", "sample_rate": 48000,
+            "config": {"receptive_field": 1, "bias": false}, "weights": [0.7],
+            "metadata": {"gear_make": "Demo", "gear_model": "Tube Bass Head", "modeled_by": "the demo"}}"#;
+        std::fs::write(&capture, model).unwrap();
+        play("bass-pedalboard-nam-cab", 1.5, &|host| {
+            use Kind::*;
+            let params = &host.plugin.params;
+            params.order.set_layout(&[Comp, Nam, Cab, Eq, Chorus, Delay, Reverb].into());
+            for on in [&params.nam.on, &params.cab.on] {
+                host.set_plain(on, true);
+            }
+            host.plugin.loader.set_model_path(capture.to_string_lossy().into_owned());
+            host.plugin.loader.build_model();
+        });
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

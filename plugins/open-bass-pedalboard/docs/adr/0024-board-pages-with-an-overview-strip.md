@@ -29,8 +29,7 @@ The current board (no Split) is the reference: at 900 x 600 every pedal is on sc
 
 **Option B.** A board with no Split is one page, exactly as before. With a Split, the board has three pages and an overview strip above them:
 
-- **The overview strip** shows the seven slots in signal order, each with its number, its name, the page it's on (MAIN, PATH A or PATH B) and its light. Click a tile to show the page it's on. Click its light to turn the effect on or off.
-- **The page tabs** under the strip are MAIN, PATH A and PATH B, each with its pedal count. The tab for the page on show is highlighted.
+- **The overview strip** shows the seven slots in signal order, in a group for each page the chain goes through: MAIN up to the Split, PATH A, PATH B, and MAIN again from the Merge. Each effect has its number, lit while it's on, and its name. Click a group to show its page. Click a number to turn its effect on or off. The groups of the page on show are lit, and an empty path keeps its group. Until ADR 0074 the strip was a row of tiles with a row of page tabs under it.
 - **MAIN** holds the pedals before the Split, the Split and the Merge, and the pedals after the Merge, in the usual two rows (four, then the rest). The Split-to-Merge cable runs below the row under a "PATH A + B" label, since the signal goes round the paths on the other pages.
 - **PATH A** and **PATH B** each hold the effects between the Split and the Merge on that path, in rows of up to four. An empty path says so, and how to fill it.
 

@@ -48,6 +48,19 @@ pub fn slots_of(layout: &Layout, page: Page) -> Vec<usize> {
     (0..SLOTS).filter(|&slot| page_of(layout, slot) == page).collect()
 }
 
+/// The whole chain in signal order, in a group for each page it goes through: the main page up to
+/// the Split, path A, path B (each kept when it's empty), then the main page from the Merge on.
+pub fn groups_of(layout: &Layout) -> Vec<(Page, Vec<usize>)> {
+    let Some((split, merge)) = paths_of(&layout.order) else {
+        return vec![(Page::Main, (0..SLOTS).collect())];
+    };
+    let mut groups = vec![(Page::Main, (0..=split).collect()), (Page::A, slots_of(layout, Page::A)), (Page::B, slots_of(layout, Page::B))];
+    if let Some(merge) = merge {
+        groups.push((Page::Main, (merge..SLOTS).collect()));
+    }
+    groups
+}
+
 /// A page's slots in rows of at most `PER_ROW`, in signal order.
 pub fn rows_of(slots: &[usize]) -> Vec<Vec<usize>> {
     slots.chunks(PER_ROW).map(|row| row.to_vec()).collect()
@@ -138,6 +151,16 @@ mod tests {
         assert_eq!(slots_of(&layout, Page::A), vec![2, 3]);
         assert!(slots_of(&layout, Page::B).is_empty());
         assert_eq!(rows_of(&slots_of(&layout, Page::Main)), vec![vec![0, 1, 4, 5], vec![6]]);
+    }
+
+    #[test]
+    fn the_overview_groups_the_whole_chain_by_page_in_signal_order() {
+        use Page::*;
+        assert_eq!(groups_of(&split_board()), vec![(Main, vec![0, 1]), (A, vec![2, 3]), (B, vec![]), (Main, vec![4, 5, 6])]);
+        // With no Merge, the paths run to the end of the board.
+        let order = [Pedal::Comp, Pedal::Split, Pedal::Drive, Pedal::Chorus, Pedal::Delay, Pedal::Eq, Pedal::Tuner];
+        assert_eq!(groups_of(&order.into()), vec![(Main, vec![0, 1]), (A, vec![2, 3, 4, 5, 6]), (B, vec![])]);
+        assert_eq!(groups_of(&Layout::default()), vec![(Main, (0..SLOTS).collect())]);
     }
 
     #[test]
