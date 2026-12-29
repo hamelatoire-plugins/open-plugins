@@ -94,12 +94,18 @@
         <div class="grid">
           <div class="card">
             <h3>VST3 and CLAP</h3>
-            <p>In DAWs that route a plugin's MIDI output, such as Reaper and Bitwig: send it to a
-              synth track.</p>
+            <p>In DAWs that take MIDI from an audio effect, such as Reaper and Bitwig: send the
+              plugin's MIDI output to a synth track.</p>
+          </div>
+          <div class="card">
+            <h3>Ableton Live</h3>
+            <p>Put the VST3 on your guitar's audio track. On a MIDI track with a synth, choose the
+              guitar's track under MIDI From, then Pitch to MIDI in the menu below it. Set Monitor to
+              In on both tracks.</p>
           </div>
           <div class="card">
             <h3>Standalone app</h3>
-            <p>For DAWs that don't, such as Ableton Live: run the standalone app into a virtual MIDI
+            <p>For DAWs that don't: run the standalone app into a virtual MIDI
               port and turn that port on as a MIDI input. The app is built from the
               <a href="https://github.com/hamelatoire-plugins/open-pitch-to-midi#building">source</a>.</p>
           </div>

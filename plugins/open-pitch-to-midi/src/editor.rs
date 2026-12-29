@@ -16,6 +16,16 @@ const PRODUCT: Product = Product { repo: "open-pitch-to-midi", name: "OpenPitchT
 /// The lowest level the meter shows.
 const METER_FLOOR_DB: f32 = -80.0;
 
+/// How to play a synth from here in Ableton Live, where the notes don't reach one by themselves (ADR 0014).
+const LIVE_STEPS: [&str; 4] = [
+    "Put this plugin on your guitar's audio track, and set the track's Monitor to In.",
+    "Add a MIDI track with a synth on it, and set its Monitor to In.",
+    "On the MIDI track, under MIDI From, choose the guitar's track. In the menu below it, choose Pitch to MIDI.",
+    "Play. To record the notes, arm the MIDI track.",
+];
+const OTHER_HOSTS: &str = "Other hosts: send this plugin's MIDI output to a synth's track. The host has to take MIDI from an audio effect.";
+const NO_SOUND: &str = "If Sending lights up above but the synth is silent, check the MIDI track's MIDI From and Monitor. To hear only the synth, turn on Mute guitar.";
+
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(480.0, 448.0);
 
 pub type Editor = EguiEditor<PitchToMidiEditor>;
@@ -40,6 +50,8 @@ pub struct PitchToMidiEditor {
     gui: Option<GuiContext>,
     /// The opt-in update notice (ADR 0017 at the repository's root).
     updates: Updates,
+    /// Whether the setup steps are shown in place of the controls.
+    setup: bool,
 }
 
 impl NiceEguiApp for PitchToMidiEditor {
@@ -67,7 +79,7 @@ impl NiceEguiApp for PitchToMidiEditor {
 
 impl PitchToMidiEditor {
     fn new(params: Arc<PitchToMidiParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, updates: Updates::new(PRODUCT) }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), setup: false }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -90,6 +102,10 @@ impl PitchToMidiEditor {
                 title(ui, &THEME, "OPEN PITCH TO MIDI");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.updates.menu(ui);
+                    let hover = "How to play a synth from this plugin, in Ableton Live and other hosts";
+                    if ui.selectable_label(self.setup, "Setup").on_hover_text(hover).clicked() {
+                        self.setup = !self.setup;
+                    }
                 });
             });
             ui.add_space(4.0);
@@ -97,7 +113,11 @@ impl PitchToMidiEditor {
             ui.add_space(8.0);
             level_meter(ui, level_db, params.gate.value());
             ui.add_space(8.0);
-            controls(ui, setter, params, frame_ms);
+            if self.setup {
+                self.setup = !setup_steps(ui);
+            } else {
+                controls(ui, setter, params, frame_ms);
+            }
         });
     }
 }
@@ -177,6 +197,28 @@ fn level_meter(ui: &mut egui::Ui, level_db: f32, gate_db: f32) {
     painter.rect_filled(Rect::from_min_max(rect.min, Pos2::new(x_for(level_db), rect.bottom())), 3.0, color);
     let gate_x = x_for(gate_db);
     painter.line_segment([Pos2::new(gate_x, rect.top() - 2.0), Pos2::new(gate_x, rect.bottom() + 2.0)], Stroke::new(2.0_f32, THEME.level));
+}
+
+/// The steps to reach a synth, under the readouts so they show whether notes are heard and sent.
+/// Returns whether "Back to the controls" was clicked.
+fn setup_steps(ui: &mut egui::Ui) -> bool {
+    let rect = ui.available_rect_before_wrap();
+    panel(ui.painter(), rect, THEME.panel);
+    panel_title(ui.painter(), &THEME, rect, "SETUP IN ABLETON LIVE");
+    let inside = Rect::from_min_max(rect.min + Vec2::new(12.0, 32.0), rect.max - Vec2::new(12.0, 10.0));
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(inside));
+    for (i, step) in LIVE_STEPS.iter().enumerate() {
+        ui.horizontal_top(|ui| {
+            ui.label(egui::RichText::new(format!("{}.", i + 1)).color(THEME.accent));
+            ui.add(egui::Label::new(egui::RichText::new(*step).color(THEME.text)).wrap());
+        });
+    }
+    ui.add_space(4.0);
+    for note in [NO_SOUND, OTHER_HOSTS] {
+        ui.add(egui::Label::new(egui::RichText::new(note).color(THEME.label).size(12.0)).wrap());
+    }
+    ui.add_space(4.0);
+    ui.button("Back to the controls").clicked()
 }
 
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &PitchToMidiParams, frame_ms: f32) {
@@ -265,6 +307,35 @@ mod tests {
         for control in ["GATE: ", "VELOCITY: ", "TRANSPOSE: ", "CHANNEL: ", "BEND RANGE: ", "Retrigger", "Octave guard", "Fine tuning"] {
             assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
         }
+    }
+
+    #[test]
+    fn the_setup_steps_fit_and_lead_back_to_the_controls() {
+        let plugin = crate::PitchToMidi::default();
+        let mut editor = PitchToMidiEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        let mut names = window.tab_through(|ui| editor.draw(ui));
+        assert!(names.iter().any(|name| name == "Setup"), "Setup isn't among {names:?}");
+
+        editor.setup = true;
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        assert_eq!(window.crowded(), Vec::<String>::new());
+        window.picture("pitch-to-midi-setup");
+        names = window.tab_through(|ui| editor.draw(ui));
+        assert!(!names.iter().any(|name| name.starts_with("GATE")), "the controls are still there: {names:?}");
+
+        // Tab on to the button, and press it.
+        for _ in 0..names.len() {
+            window.press(egui::Key::Tab, egui::Modifiers::NONE, |ui| editor.draw(ui));
+            if window.focused() == Some("Back to the controls") {
+                break;
+            }
+        }
+        window.press(egui::Key::Enter, egui::Modifiers::NONE, |ui| editor.draw(ui));
+        assert!(!editor.setup);
     }
 
     /// The README's and the website's picture: a note being played.
