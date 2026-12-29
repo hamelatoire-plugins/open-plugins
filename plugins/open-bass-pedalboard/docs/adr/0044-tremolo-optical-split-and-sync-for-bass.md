@@ -37,7 +37,7 @@ What this shows:
 The sources are my own knowledge of how these circuits work, not verified against a paper or datasheet in this session (no web research was used). Treat the qualitative points as design hypotheses to check by ear.
 
 - **Optical (LDR) tremolo.** An LED is driven by an oscillator and a photoresistor (LDR) sits in the signal path as a divider. Light raises the LDR's conductance, which dips the gain. The LDR's response is slow on the way back: it recovers more slowly than it responds, so the swell is slower than the dip. The shape is asymmetric, not a sine.
-- **Harmonic tremolo** (the Fender-style split). The signal is split at a crossover and the two bands are modulated out of phase, so the bass and the top move against each other.
+- **Harmonic tremolo** (the split some 1960s amps used). The signal is split at a crossover and the two bands are modulated out of phase, so the bass and the top move against each other.
 - **Stereo (auto-pan) tremolo.** The left and right channels are modulated in opposite phase. The two gains add to a constant, so the mono sum doesn't move.
 - **Tempo sync** runs the LFO at a division of the host's tempo.
 

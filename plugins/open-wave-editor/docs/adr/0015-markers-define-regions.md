@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Markers are the only thing that defines regions
 
-Edison has both markers and regions with their own properties (purpose, trigger note, names). Here a region is simply the stretch between one marker and the next, with the start of the sample and its end as the outer edges. A marker has a position and a number; markers are kept sorted and renumbered whenever one is added or removed.
+The editor this is modelled on has both markers and regions with their own properties (purpose, trigger note, names). Here a region is simply the stretch between one marker and the next, with the start of the sample and its end as the outer edges. A marker has a position and a number; markers are kept sorted and renumbered whenever one is added or removed.
 
 Double-clicking selects the region under the pointer, *Select region at the play head* does the same from the keyboard, *Auto slice* places markers at detected hits (snapped to a zero crossing), and *Export regions* writes each region as `region_NN.wav` (24-bit) into a folder.
 

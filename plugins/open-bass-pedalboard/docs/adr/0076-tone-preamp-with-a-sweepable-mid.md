@@ -6,7 +6,7 @@ status: proposed
 
 Research and a test-only prototype. Nothing in the plugin changes: no parameter, no `Pedal` number, no sound. The prototype is in `src/tone_preamp_research.rs`, registered under `#[cfg(test)]` in `src/lib.rs` above its `mod` line. Run it with `cargo test --lib tone_preamp_research -- --nocapture --test-threads=1` for the tables below.
 
-The user asked for a bass preamp in the style of the Aguilar Tone Hammer, a preamp/DI reference that is named here only as that reference. The description is generic: it covers the behaviour the user asked about (gain and drive, a three-band EQ with a sweepable mid, low end cleaned up as gain rises, a clean-to-warm overdrive, and a DI role). Nothing here copies a product's circuit, name or branding.
+The user asked for a bass preamp in the style of a well-known preamp and DI pedal. The description is generic: it covers the behaviour the user asked about (gain and drive, a three-band EQ with a sweepable mid, low end cleaned up as gain rises, a clean-to-warm overdrive, and a DI role). Nothing here copies a product's circuit, name or branding.
 
 ## The reference behaviour, in general terms
 

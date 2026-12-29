@@ -66,7 +66,7 @@ The plugin's own ranges come from `Settings` and the parameter definitions. For 
 | Reverb | Mix | 0 to 1 | Good. Keep the duck interaction in mind. |
 | Delay | Feedback | 0 to a safe cap (for example 0.8) | Good, but cap it: a pedal at the toe must not run away. |
 | Delay | Time | Its range | **Avoid.** A changing delay time shifts the repeats' pitch and smears them; that reads as tape wow, not expression. |
-| Pitch shifter (future, research-pitch-shifter) | Whammy | 0 to +1 octave | Later. Needs a longer smoother and a pitch-glide check before it ships. |
+| Pitch shifter (future, research-pitch-shifter) | Pitch bend | 0 to +1 octave | Later. Needs a longer smoother and a pitch-glide check before it ships. |
 
 The shipped wah's position `SmoothingStyle::None` (in `src/lib.rs`) is deliberate: the internal one-pole does the smoothing, so a second parameter smoother would only add lag.
 

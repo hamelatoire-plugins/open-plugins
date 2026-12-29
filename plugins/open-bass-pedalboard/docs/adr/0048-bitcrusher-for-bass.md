@@ -25,8 +25,8 @@ Measured with the prototype's `fit` (a best-fit sine at each tone's frequency: t
 
 Summarised from the two sources below, and from what I could confirm; where a figure is not confirmed it is marked.
 
-- **E-mu SP-1200** (1987): 12-bit linear, 26.04 kHz. Its character is usually put down to the low rate, the 12 bits, and its analogue filter stages. A CCRMA student project notes that the rate is well below the roughly 40 kHz normally needed to avoid aliasing, and that the input has an anti-aliasing circuit. Users describe the aliasing and imaging as audible, part of the sound ([Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200); [CCRMA](https://ccrma.stanford.edu/~nolting/220c)). The grit is the aliasing that the rate lets through, and that is the opposite of what the shipped pedal does.
-- **Akai S950** (1988): variable rate from about 7.5 kHz to 48 kHz, with the filter cutoff set by the record and playback bandwidth to reduce aliasing ([MusicRadar review](https://musicradar.com/news/akai-s950-review)). Sources disagree on the filter: one manual calls it a non-resonant 6th-order Butterworth, another a 2-pole switched-capacitor filter. The 9.5 kHz and 39 kHz rates I was given could not be confirmed, so they are not used here.
+- **A drum sampler from 1987:** 12-bit linear, 26.04 kHz. Its character is usually put down to the low rate, the 12 bits, and its analogue filter stages. A CCRMA student project notes that the rate is well below the roughly 40 kHz normally needed to avoid aliasing, and that the input has an anti-aliasing circuit. Users describe the aliasing and imaging as audible, part of the sound ([Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200); [CCRMA](https://ccrma.stanford.edu/~nolting/220c)). The grit is the aliasing that the rate lets through, and that is the opposite of what the shipped pedal does.
+- **A rack sampler from 1988:** variable rate from about 7.5 kHz to 48 kHz, with the filter cutoff set by the record and playback bandwidth to reduce aliasing ([magazine review](https://musicradar.com/news/akai-s950-review)). Sources disagree on the filter: one manual calls it a non-resonant 6th-order Butterworth, another a 2-pole switched-capacitor filter. The 9.5 kHz and 39 kHz rates I was given could not be confirmed, so they are not used here.
 
 Two points carry over. The retro sound is in the **aliasing** the low rate lets through, and in the **filter** that sits after the converter. The shipped pedal does the opposite of both: it filters the alias away. A "retro" setting would have to switch the anti-alias off or move it, and that is a sound choice to judge by ear, which these tests cannot do (see Next steps).
 
@@ -115,7 +115,7 @@ On this host the shipped chain costs about 0.5 % of one core per channel, and al
 1. **Adopt the 4th-order split at 200 Hz, with the dry taken from the split's allpass.** It takes the bass's leak from -31 dB to -95 dB at Lows 1, and a 50 % Mix no longer combs the fundamental. This is the one change that makes "keep the low end solid" true at every Lows setting. It changes the sound of any saved session with Lows below 1, so it needs a listening test on a real bass, and it should either become the new default with the change noted in the release, or go behind a new parameter that keeps the shipped split as the default for saved sessions (AGENTS.md: new controls get new ids).
 2. **Adopt the extra 8th-order anti-alias as an option, not a default.** It takes 40 dB off the alias, but at the cost of top end above about 2.7 kHz, which is the crusher's character. Let a listener decide.
 3. **Keep the mid-tread quantizer and the tail as it is.** The hard cut at -6 dB per bit is the pedal's real crush character. Dither and mid-rise move the cut into a -36 dBFS hiss, which is a different sound and not an improvement for decays. If a tail control is wanted later, a gate after dither is the least-damaging version.
-4. **Retro converters: treat them as a sound to listen for, not to measure.** The SP-1200's grit is the aliasing it lets through, which a bitcrusher with the anti-alias off reproduces. That is a choice of taste and would be a "retro" switch on the anti-alias, not a fix. Not built.
+4. **Retro converters: treat them as a sound to listen for, not to measure.** The 1987 sampler's grit is the aliasing it lets through, which a bitcrusher with the anti-alias off reproduces. That is a choice of taste and would be a "retro" switch on the anti-alias, not a fix. Not built.
 
 ## Next steps
 
@@ -141,7 +141,7 @@ Not done: listening on a real bass, through the standalone, at a few Bits and Ra
 
 ## Sources
 
-- [E-mu SP-1200, Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200): 12-bit, 26.04 kHz, and the production history.
-- [CCRMA student project on the SP-1200 (nolting/220c)](https://ccrma.stanford.edu/~nolting/220c): the rate against the 40 kHz aliasing requirement, and the input's anti-aliasing circuit.
-- [Akai S950 review, MusicRadar](https://musicradar.com/news/akai-s950-review): the variable rate range, and the filter's aliasing behaviour.
+- [The 1987 drum sampler, Wikipedia](https://en.wikipedia.org/wiki/E-mu_SP-1200): 12-bit, 26.04 kHz, and the production history.
+- [CCRMA student project on the same sampler (nolting/220c)](https://ccrma.stanford.edu/~nolting/220c): the rate against the 40 kHz aliasing requirement, and the input's anti-aliasing circuit.
+- [Magazine review of the 1988 rack sampler](https://musicradar.com/news/akai-s950-review): the variable rate range, and the filter's aliasing behaviour.
 - The Linkwitz-Riley and Butterworth section Qs are standard filter design (the Butterworth Qs for 4th and 8th order, and two Q 0.707 sections for the LR4 pair), and the tables above are the prototype's own measurements.

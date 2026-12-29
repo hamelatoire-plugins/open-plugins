@@ -10,17 +10,17 @@ The filter today is a peak envelope follower (4 ms attack, Decay 20 ms to 1 s) d
 
 ## What the classic bass envelope filters do
 
-These are my summaries of the sources listed at the end. Sources on the classic circuits are thin: the Mu-Tron III's envelope circuit is not described in any source I could reach, so the claims below are marked where they rest on product listings or reviews rather than schematics.
+These are my summaries of the sources listed at the end. Sources on the classic circuits are thin: the envelope circuit of the classic 1970s pedal is not described in any source I could reach, so the claims below are marked where they rest on product listings or reviews rather than schematics.
 
-**Filter topology.** The Mu-Tron III uses a state-variable filter that offers low-pass, band-pass and high-pass responses, with the sweep able to go up or down ([Wikipedia](https://en.wikipedia.org/wiki/Mu-Tron_III); [Musitronics reprint of Premier Guitar, 2008](https://mu-tron.com/articles/stompbox-classics-mu-tron-iii/)). Q-Tron-family pedals switch between LP, BP and HP ([product listings](https://www.thomannmusic.com/electro_harmonix_nano_q_tron_envelope_filter.htm)). The SVF is the common choice because it gives all three responses from one core.
+**Filter topology.** The classic 1970s envelope filter uses a state-variable filter that offers low-pass, band-pass and high-pass responses, with the sweep able to go up or down ([Wikipedia](https://en.wikipedia.org/wiki/Mu-Tron_III); [magazine article, 2008, reprinted by the maker](https://mu-tron.com/articles/stompbox-classics-mu-tron-iii/)). A later family of pedals switches between LP, BP and HP ([product listings](https://www.thomannmusic.com/electro_harmonix_nano_q_tron_envelope_filter.htm)). The SVF is the common choice because it gives all three responses from one core.
 
-**Envelope.** The Mu-Tron III drives its filter through proprietary opto-isolators, which are a non-linear, slow control path rather than a clean voltage (same sources). The Tru-Tron 3X, the modern successor, has an internal pot for the envelope's response time (Wikipedia). That pot is the closest published match to the Decay control. Neither source gives an attack time.
+**Envelope.** The classic pedal drives its filter through proprietary opto-isolators, which are a non-linear, slow control path rather than a clean voltage (same sources). Its modern successor has an internal pot for the envelope's response time (Wikipedia). That pot is the closest published match to the Decay control. Neither source gives an attack time.
 
 **Mode on bass.** Reviewers and players say the low-pass is the mode that works on bass, and the band-pass and high-pass are "practically unusable" on bass (product listings and forum reviews, not measured). The reason is visible in the measurements below: a band-pass removes the fundamental of a low E.
 
 **Sensitivity.** Players describe the filter as tracking attack: sharp, percussive playing gives a wilder sweep (reviews). The envelope follows peak level, so the Sens scaling sets which input level opens the filter. Whether the classics use a log or linear sensitivity curve I could not confirm.
 
-**Resonance and saturation.** Reviews say Q-Tron and Mu-Tron filters are more resonant than other bass filters, and the Mu-FX Tru-Tron 3X can over-saturate with Peak and Gain high ([review listings](https://www.zzounds.com/item--HAZMUTRONIIIPLUS)). The non-linear ladder literature treats saturation inside the feedback path as what makes a resonant filter sound "analogue": Huovilainen's non-linear Moog ladder (DAFx 2004) models the transistor differential pairs as tanh stages, and Zavalishin's *The Art of VA Filter Design* gives the non-linear SVF with zero-delay feedback ([Huovilainen, DAFx 2004](https://dafx.de/paper-archive/2004/P_061.PDF); [Zavalishin, VAFilterDesign 2.1.0](https://www.native-instruments.com/fileadmin/ni_media/downloads/pdf/VAFilterDesign_2.1.0.pdf)). I have not read the equations and have not tested a non-linear loop (see "Not yet measured").
+**Resonance and saturation.** Reviews say the filters of the classic pedal and the later family are more resonant than other bass filters, and the modern successor can over-saturate with Peak and Gain high ([review listings](https://www.zzounds.com/item--HAZMUTRONIIIPLUS)). The non-linear ladder literature treats saturation inside the feedback path as what makes a resonant filter sound "analogue": Huovilainen's non-linear transistor ladder (DAFx 2004) models the transistor differential pairs as tanh stages, and Zavalishin's *The Art of VA Filter Design* gives the non-linear SVF with zero-delay feedback ([Huovilainen, DAFx 2004](https://dafx.de/paper-archive/2004/P_061.PDF); [Zavalishin, VAFilterDesign 2.1.0](https://www.native-instruments.com/fileadmin/ni_media/downloads/pdf/VAFilterDesign_2.1.0.pdf)). I have not read the equations and have not tested a non-linear loop (see "Not yet measured").
 
 **Dry blend.** None of the sources I read say whether the classic dry blend is before or after the filter. The plugin's Dry and FX are two levels summed after the filter, which is the usual layout for a bass envelope filter.
 
@@ -30,10 +30,10 @@ Read from `EnvelopeFilter` in `src/pedals.rs`:
 
 | | Plugin today | Classic (as far as the sources say) |
 |---|---|---|
-| Modes | Low-pass only | Low-pass, band-pass, high-pass (Mu-Tron III, Q-Tron) |
+| Modes | Low-pass only | Low-pass, band-pass, high-pass (the classic pedal and the later family) |
 | Sens | `2 + s * 40`, linear in s | Not documented |
 | Attack | Fixed 4 ms | Not documented; fast enough for slap (the 1 ms variant is measured below) |
-| Decay | 20 ms to 1 s | Envelope response time pot (Tru-Tron 3X) |
+| Decay | 20 ms to 1 s | Envelope response time pot (the classic pedal's modern successor) |
 | Filter core | Linear SVF | Non-linear (opto-driven SVF; saturating ladders) |
 | Low end | Low-pass keeps the fundamental | Band-pass loses it on bass |
 
@@ -141,11 +141,11 @@ The "Recommended design" is built, with these choices where the ADR left the que
 
 ## Sources
 
-- [Wikipedia, Mu-Tron III](https://en.wikipedia.org/wiki/Mu-Tron_III)
-- [Musitronics reprint, Stompbox Classics: Mu-Tron III (Premier Guitar, 2008)](https://mu-tron.com/articles/stompbox-classics-mu-tron-iii/)
-- [Electro-Harmonix Nano Q-Tron, product listing](https://www.thomannmusic.com/electro_harmonix_nano_q_tron_envelope_filter.htm)
-- [Huovilainen, Non-Linear Digital Implementation of the Moog Ladder Filter, DAFx 2004](https://dafx.de/paper-archive/2004/P_061.PDF)
+- [Wikipedia, on the classic pedal](https://en.wikipedia.org/wiki/Mu-Tron_III)
+- [Magazine article on the classic pedal, 2008, reprinted by the maker](https://mu-tron.com/articles/stompbox-classics-mu-tron-iii/)
+- [Product listing of a pedal in the later family](https://www.thomannmusic.com/electro_harmonix_nano_q_tron_envelope_filter.htm)
+- [Huovilainen, a non-linear digital ladder filter, DAFx 2004](https://dafx.de/paper-archive/2004/P_061.PDF)
 - [Zavalishin, The Art of VA Filter Design (2.1.0)](https://www.native-instruments.com/fileadmin/ni_media/downloads/pdf/VAFilterDesign_2.1.0.pdf)
-- Reviews and listings for the Mu-FX Tru-Tron 3X and HAZ Mu-Tron III+ ([zzounds](https://www.zzounds.com/pagearea--61/item--HAZMUTRONIIIPLUS)). These are secondary and used only for the characterisation of the modes and response, not for any number above.
+- Reviews and listings for two modern successors ([shop listing](https://www.zzounds.com/pagearea--61/item--HAZMUTRONIIIPLUS)). These are secondary and used only for the characterisation of the modes and response, not for any number above.
 
-Not read in full: the Huovilainen and Zavalishin equations, and the Mu-Tron III and Q-Tron schematics. Where the claims above depend on them, they are marked as not verified.
+Not read in full: the Huovilainen and Zavalishin equations, and the schematics of the classic pedal and the later family. Where the claims above depend on them, they are marked as not verified.

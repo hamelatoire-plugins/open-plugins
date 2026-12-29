@@ -132,7 +132,7 @@ ADR 0021 for the one exception). PSOLA's latency is one period, a third of the p
 - **Harmonizer (two voices):** not built. A second voice with PSOLA means two trackers and a
   mix; a phase-vocoder second voice at 4096 costs 85 ms of latency. Its quality on chords is the
   open question (see above).
-- **Whammy / expression:** not measured. The prototype takes one fixed ratio per run, so a
+- **Pitch bends by expression pedal:** not measured. The prototype takes one fixed ratio per run, so a
   moving ratio has not been tried. In principle PSOLA changes the ratio per output mark, so a
   glide changes the spacing rather than restarting the method; that needs a test with a ramp and a
   listen.

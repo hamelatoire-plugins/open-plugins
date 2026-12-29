@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Shimmer reverb: a reverb whose repeats climb an octave, with the lows kept out of the loop
 
-Shimmer is a reverb where each repeat of the tail is pitched up, so the tail rises into air and sparkles. The usual form (Eventide's, and the one most people mean) is a **shimmer send**: the reverb's wet output is pitch-shifted up and fed back into the reverb's input, so every pass through the loop goes up another interval. This ADR sets the design. [ADR 0002](0002-a-send-that-keeps-its-energy.md) says how the loop, its level and the shifter are built.
+Shimmer is a reverb where each repeat of the tail is pitched up, so the tail rises into air and sparkles. The usual form, the one most people mean, is a **shimmer send**: the reverb's wet output is pitch-shifted up and fed back into the reverb's input, so every pass through the loop goes up another interval. This ADR sets the design. [ADR 0002](0002-a-send-that-keeps-its-energy.md) says how the loop, its level and the shifter are built.
 
 ## Context
 
