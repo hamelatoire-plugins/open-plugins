@@ -53,17 +53,19 @@ Done: `identities_are_unique`, with the identity registry, now `packaging/identi
 - [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
 - [ ] Update Open Plugins Bundle ADR 0006 (the family rules) for plugins that live here.
 - [ ] Switch the bundle over: check that `bundle/` still matches `open-plugins-bundle`, as it did on 28 December 2026, turn that repository's workflows off, then run its daily release and release bot here and publish to it (ADR 0011).
-- [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. None is retired yet. It refuses open-de-esser and open-gate, the two released from here, because the commit that removed `dependabot.yml` from their `main` on 28 December 2026 isn't in what moved here. First, make it accept a difference that only removes that file. The owner then runs it with `--apply`. Before open-pad-sampler's turn, the hub's page needs its own copy of the screenshot it shows from that `main`. Then the `update-nice-plug` workflow goes too.
+- [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. None is retired yet. It refuses open-de-esser and open-gate, the two released from here, because the commit that removed `dependabot.yml` from their `main` on 28 December 2026 isn't in what moved here. First, make it accept a difference that only removes that file. The owner then runs it with `--apply`. Then the `update-nice-plug` workflow goes too.
 
 ## 6. Archiving the release homes
 
 The goal: this repository is the only one with code, and the release homes are archived, read-only, never deleted (ADR 0013). Each step starts with one plugin.
 
-Done: every live website served from the hub at the same addresses (ADR 0016); the 32 repositories of plugins that were never released, archived (ADR 0013).
+Done: every live website served from the hub at the same addresses (ADR 0016); the hub's own page, now `hub/` here (ADR 0016); the 32 repositories of plugins that were never released, archived (ADR 0013).
 
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Its step 2, the new update check, is built. Next: Open De-Esser is released with it first, and checked before any other plugin is released.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
 - [ ] Archive the release home of each released plugin, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
+- [ ] Empty the hub repository down to its Pages workflow and a README. It's never archived, because it deploys every website (ADR 0016). Then `scripts/hub_site.py build` drops the old argument it ignores.
+- [ ] The hub's release bot, run from here: it switches a card in `hub/index.html` from "Coming soon" to Download at a plugin's first release, and finds releases published here (ADR 0020). Until then, cards are switched by hand.
 
 ## Plugin features
 
