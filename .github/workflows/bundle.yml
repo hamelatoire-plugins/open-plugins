@@ -247,9 +247,11 @@ jobs:
               *) expected=$((expected + 1)) ;;
             esac
           done
-          ! grep -q -e '\.au$' -e "\.$first\." "$RUNNER_TEMP/partial.txt" &&
-            [[ $(wc -l < "$RUNNER_TEMP/partial.txt" | tr -d ' ') -eq $expected ]] ||
-            { echo "::error::Unticking a format and a plugin installed the wrong packages"; exit 1; }
+          if grep -q -e '\.au$' -e "\.$first\." "$RUNNER_TEMP/partial.txt" ||
+            [[ $(wc -l < "$RUNNER_TEMP/partial.txt" | tr -d ' ') -ne $expected ]]; then
+            echo "::error::Unticking a format and a plugin installed the wrong packages"
+            exit 1
+          fi
           while read -r id; do sudo pkgutil --forget "$id" < /dev/null >/dev/null; done < "$RUNNER_TEMP/partial.txt"
 
           sudo installer -pkg "$pkg" -target /
