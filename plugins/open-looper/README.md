@@ -3,20 +3,41 @@
 A looper, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** It's an early skeleton. There's nothing to download yet, and the controls
+**Status: unreleased.** There's nothing to download yet, and the controls
 can still change. It has no window yet, so the host shows its generic controls.
 
 ## What it does
 
-It doesn't loop yet. **The sound passes through, with a gain.** Recording, overdubbing, playing,
-undo and the sync to the host's tempo are designed but not built.
+It records what you play, in whole bars, and plays it round in time with the host. You can stop it,
+start it again, and add to it on each pass.
 
-Stereo only. No latency.
+1. Turn **Record** on. While the host plays, recording starts on the next bar line. While it's
+   stopped, recording starts at once.
+2. The loop plays as soon as it's as long as **Length**. Turn Record off earlier for a shorter one: it
+   ends on the next bar line, or on the last one if you're up to half a beat late.
+3. Turn Record on while the loop plays, or leave it on, to add to it.
+
+The loop follows the song when the host starts or jumps, and goes on when the host stops. If the host's
+tempo changes, the loop keeps the length it was recorded at. The longest loop is 60 seconds, so at a slow
+tempo it can have fewer bars than Length.
+
+**The loop isn't saved with the session,** only the controls are. It's also lost if the sample rate
+changes. There's no undo yet.
+
+Stereo only. No latency: without a playing loop, and with Gain at 0 dB, the sound passes through
+untouched.
 
 ## Controls
 
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
+| **Record** | on, off | off | Records a loop if there is none, else adds to the one playing |
+| **Play** | on, off | on | Off stops the loop and keeps it |
+| **Clear** | on, off | off | Throws the loop away when it's turned on. Turn it off and on again to clear the next one |
+| **Length** | 1, 2, 4 or 8 bars | 4 bars | The most bars the next loop records |
+| **Tempo without a host** | 40 to 240 BPM | 120 BPM | The tempo when the host gives none, in 4/4 |
+| **Feedback** | 0 to 100% | 100% | How much of the loop stays on each pass while you add to it |
+| **Mix** | 0 to 100% | 50% | The loop against the input while the loop plays. At 50% both are at full level |
 | **Gain** | −24 to +6 dB | 0 dB | The output level |
 
 ## Building
@@ -41,7 +62,7 @@ An empty `--input-device` lists the available inputs. Pass one of the names to p
 cargo test -p looper --lib
 ```
 
-The design, and what's still planned, is in
+The design is in
 [`docs/adr/0001-looper-design.md`](docs/adr/0001-looper-design.md).
 
 ## Releases
