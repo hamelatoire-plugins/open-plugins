@@ -12,6 +12,9 @@ into the side, so it works on mono sources too, and it never changes the mono fo
 - **Delay** from 0.5 to 30 ms, and **delay depth**: a slow sweep that keeps the result from
   sounding static.
 - **Width** from 0% (mono) to 200% for the input's own side, so it can also narrow.
+- **Mono lows** for a sound that is already stereo: below a frequency of 40 to 400 Hz, the side
+  fades out, so the lows are the same in both channels. Off by default. Lows that are out of phase
+  between left and right disappear. See ADR 0015.
 - **Mono-compatible:** the added side cancels in mono, so `(L+R)/2` is exactly the input's.
 - **Listen** to the result in stereo, as mono to check the fold-down, or to the side alone, with
   an **output** gain of ±24 dB.
@@ -36,7 +39,7 @@ into the side, so it works on mono sources too, and it never changes the mono fo
 `src/expander.rs` runs on the audio thread. `Expander` splits the input into mid and side, runs
 the mid through a high-pass and a low-pass state-variable filter and a delay line, and adds the
 result to the side, scaled by the depth: the left channel gets it added and the right gets it
-taken away. The two channels get complementary comb filters and sound wider, while their sum is
+taken away. With the mono lows on, the side then goes through a high-pass of its own. The two channels get complementary comb filters and sound wider, while their sum is
 untouched. `StereoMeter` keeps the peaks and the width. `Listen` picks what the plugin plays.
 `src/editor.rs` draws the knobs, the band graph and the meters. Measuring only happens while the
 plugin window is open, and every buffer is allocated before playback starts, so the audio thread
@@ -165,7 +168,8 @@ cargo test --lib
 
 The tests feed synthetic signals to the expander and check that the mono sum is untouched at any
 setting, that no depth and full width pass the input through, that a mono tone in the band comes
-out wide and one outside it stays mono, and that the depth scales the added side. They also check
+out wide and one outside it stays mono, and that the depth scales the added side. For the mono lows, they check how much side is left at each
+frequency, that a panned sound stays on its side above them, and that the switch doesn't click. They also check
 the filters, the delay line, the listen modes and the width meter, and that every preset names
 real parameters in range, is recognised once applied, and leaves the mono sum untouched. The user preset
 tests check that a preset round-trips through its file, that unknown and missing parameters are
