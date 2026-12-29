@@ -2,7 +2,7 @@ use nice_plug::midi::{Channel, Key, VoiceID};
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::iter::Peekable;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, Ordering};
 use std::sync::Arc;
 
 mod editor;
@@ -16,7 +16,7 @@ pub mod sequencer;
 use pattern::{PatternBank, PatternData, LANES, PATTERNS};
 use row_player::RowPlayer;
 use row_sampler::RowSampler;
-use rows::Rows;
+use rows::{Rows, ROWS};
 use scale::Scale;
 use sequencer::{Direction, Event, Rate, Sequencer, Settings, Timeline};
 
@@ -25,18 +25,34 @@ const HELD_NOTES: usize = 16;
 /// The most incoming events passed through in one block.
 const MAX_THRU: usize = 1024;
 
-/// What the audio thread hands to the editor.
+/// [`Shared::step`] while stopped.
+pub const STOPPED: i64 = i64::MIN;
+
+/// What the audio thread and the editor hand to each other.
 pub struct Shared {
     pub playing: AtomicBool,
     /// The step each lane is on, or -1 while stopped.
     pub playheads: [AtomicI32; LANES],
+    /// The song's step, which the rows' playheads come from, or [`STOPPED`].
+    pub step: AtomicI64,
+    /// Whether the host gave the plugin an audio output. Without one the rows only send MIDI.
+    pub audible: AtomicBool,
+    /// The rows whose samples the editor asks to hear once, one bit each.
+    pub audition: AtomicU32,
     /// The semitones the MIDI keyboard transposes by.
     pub transpose: AtomicI32,
 }
 
 impl Default for Shared {
     fn default() -> Self {
-        Self { playing: AtomicBool::new(false), playheads: std::array::from_fn(|_| AtomicI32::new(-1)), transpose: AtomicI32::new(0) }
+        Self {
+            playing: AtomicBool::new(false),
+            playheads: std::array::from_fn(|_| AtomicI32::new(-1)),
+            step: AtomicI64::new(STOPPED),
+            audible: AtomicBool::new(true),
+            audition: AtomicU32::new(0),
+            transpose: AtomicI32::new(0),
+        }
     }
 }
 
@@ -241,7 +257,7 @@ impl StepSequencer {
             }),
             None => {
                 self.row_player.all_notes_off(offset);
-                sampler.fade_out_all();
+                sampler.fade_out_steps();
             }
         }
         sampler.render(output, rendered..(offset + len) as usize);
@@ -332,8 +348,11 @@ impl Plugin for StepSequencer {
         state.fields.entry(rows::PERSIST_KEY.to_owned()).or_insert_with(|| "{}".to_owned());
     }
 
-    fn activate(&mut self, _layout: &AudioIOLayout, buffer_config: &BufferConfig, _context: &mut impl ActivateContext<Self>) -> bool {
+    fn activate(&mut self, layout: &AudioIOLayout, buffer_config: &BufferConfig, _context: &mut impl ActivateContext<Self>) -> bool {
         self.params.rows.prepare();
+        self.shared.audible.store(layout.main_output_channels.is_some(), Ordering::Relaxed);
+        // One asked for while nothing processed would sound long after the click.
+        self.shared.audition.store(0, Ordering::Relaxed);
         self.row_sampler.prepare(buffer_config.sample_rate);
         true
     }
@@ -376,6 +395,12 @@ impl Plugin for StepSequencer {
         }
         if !thru {
             self.release_thru(0);
+        }
+        let auditions = self.shared.audition.swap(0, Ordering::Relaxed);
+        if bypass {
+            self.row_sampler.fade_out_all();
+        } else if output.len() >= 2 {
+            (0..ROWS).filter(|row| auditions >> row & 1 != 0).for_each(|row| self.row_sampler.audition(row));
         }
 
         let transport = context.transport();
@@ -431,6 +456,7 @@ impl Plugin for StepSequencer {
         shared.playing.store(start.playing, Ordering::Relaxed);
         shared.transpose.store(settings.transpose, Ordering::Relaxed);
         let playheads = self.sequencer.playheads();
+        shared.step.store(playheads.map_or(STOPPED, |(n, _)| n), Ordering::Relaxed);
         for (lane, head) in shared.playheads.iter().enumerate() {
             head.store(playheads.map_or(-1, |(_, heads)| heads[lane] as i32), Ordering::Relaxed);
         }

@@ -4,7 +4,7 @@
 //! What the audio thread reads is in atomics, as the patterns are (ADR 0004), and the samples
 //! in a [`Table`]. Only the names and the samples take a lock, off the audio thread.
 
-use crate::pattern::{pitch_to_raw, raw_to_pitch, Lane, MAX_STEPS, PATTERNS};
+use crate::pattern::{pitch_to_raw, raw_to_pitch, Lane, PatternData, MAX_STEPS, PATTERNS};
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use nice_plug::params::persist::PersistentField;
@@ -125,8 +125,8 @@ pub struct Rows {
     /// Held while rows are added, removed, loaded or restored, so that two samples loading at once
     /// can't pass the limit together, and a save never sees half a change.
     changing: Mutex<()>,
-    /// Problems with the last restore, for the window.
-    warnings: Mutex<Vec<String>>,
+    /// Why each row's last file couldn't be loaded, for the window. Not saved.
+    problems: Mutex<[Option<String>; ROWS]>,
 }
 
 impl Default for Rows {
@@ -142,7 +142,7 @@ impl Default for Rows {
             lengths: (0..PATTERNS * ROWS).map(|_| AtomicU8::new(DEFAULT_LENGTH)).collect(),
             midi: AtomicBool::new(true),
             changing: Mutex::new(()),
-            warnings: Mutex::default(),
+            problems: Mutex::default(),
         }
     }
 }
@@ -251,6 +251,7 @@ impl Rows {
         let _changing = lock(&self.changing);
         self.clear(row);
         self.samples.set(&[(row, None)]);
+        lock(&self.problems)[row] = None;
     }
 
     /// Puts everything but the sample back to what a new row has.
@@ -280,16 +281,33 @@ impl Rows {
         self.samples.get(row)
     }
 
-    /// Loads a file into a row, in place of the sample it had. The error is for the window to show,
-    /// and leaves the row as it was.
+    /// Loads a file into a row, in place of the sample it had. An error leaves the row as it was,
+    /// and stays as its [`problem`](Self::problem) for the window to show.
     pub fn load_sample(&self, row: usize, path: &Path) -> Result<(), String> {
+        let loaded = self.load_file(row, path);
+        if let (Err(problem), true) = (&loaded, self.exists(row)) {
+            lock(&self.problems)[row] = Some(problem.clone());
+        }
+        loaded
+    }
+
+    fn load_file(&self, row: usize, path: &Path) -> Result<(), String> {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
         // Before reading it, since a wrongly chosen file can be larger than the memory.
-        let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
+        let size = match std::fs::metadata(path) {
+            Ok(file) => file.len(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(format!("{name}: the file isn't there any more")),
+            Err(e) => return Err(format!("{name}: {e}")),
+        };
         if size > MAX_FILE_BYTES as u64 {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
             return Err(over_the_limit(&name, size, self.room(row)));
         }
-        self.set_sample(row, Sample::load(path)?)
+        self.set_sample(row, Sample::load(path).map_err(|e| format!("{name}: {e}"))?)
+    }
+
+    /// Why the last file for this row couldn't be loaded, whether chosen or saved with the session.
+    pub fn problem(&self, row: usize) -> Option<String> {
+        lock(&self.problems)[row].clone()
     }
 
     /// Puts a sample in a row if its file fits in [`MAX_FILE_BYTES`] with those of the other rows.
@@ -309,6 +327,7 @@ impl Rows {
             }
         };
         self.samples.set(&[(row, Some(sample))]);
+        lock(&self.problems)[row] = None;
         Ok(())
     }
 
@@ -330,11 +349,20 @@ impl Rows {
     pub fn clear_sample(&self, row: usize) {
         let _changing = lock(&self.changing);
         self.samples.set(&[(row, None)]);
+        lock(&self.problems)[row] = None;
     }
 
-    /// Takes the warnings left by the last restore.
-    pub fn take_warnings(&self) -> Vec<String> {
-        std::mem::take(&mut *lock(&self.warnings))
+    /// Runs one of the note line's [`tools`](crate::pattern::tools) on a lane of a row.
+    pub fn edit_lane(&self, pattern: usize, row: usize, lane: RowLane, edit: impl FnOnce(&mut PatternData, Lane)) {
+        let mut data = PatternData::default();
+        data.set_length(lane.lane(), self.length(pattern, row));
+        for step in 0..MAX_STEPS {
+            data.set(lane.lane(), step, self.step(pattern, row, lane, step));
+        }
+        edit(&mut data, lane.lane());
+        for step in 0..MAX_STEPS {
+            self.set_step(pattern, row, lane, step, data.get(lane.lane(), step));
+        }
     }
 
     pub fn save(&self) -> SavedRows {
@@ -385,18 +413,9 @@ impl Rows {
     /// session always opens with all its samples.
     pub fn restore(&self, saved: &SavedRows) {
         // Decoding is slow, so it comes before the lock.
-        let mut warnings = Vec::new();
-        let samples: Vec<Option<Arc<Sample>>> = saved
-            .samples
-            .iter()
-            .map(|file| match file.decode() {
-                Ok(sample) => Some(Arc::new(sample)),
-                Err(e) => {
-                    warnings.push(format!("{}: {e}", file.name));
-                    None
-                }
-            })
-            .collect();
+        let samples: Vec<Result<Arc<Sample>, String>> =
+            saved.samples.iter().map(|file| file.decode().map(Arc::new).map_err(|e| format!("{}: {e}", file.name))).collect();
+        let mut problems: [Option<String>; ROWS] = Default::default();
 
         let _changing = lock(&self.changing);
         self.set_midi(saved.midi);
@@ -422,14 +441,19 @@ impl Rows {
                 },
             );
             self.set_name(row, &saved.name);
-            changes[row].1 = saved.sample.and_then(|i| samples.get(i)?.clone());
+            (changes[row].1, problems[row]) = match saved.sample.map(|i| samples.get(i)) {
+                None => (None, None),
+                Some(Some(Ok(sample))) => (Some(sample.clone()), None),
+                Some(Some(Err(problem))) => (None, Some(problem.clone())),
+                Some(None) => (None, Some("The session doesn't hold this row's sample".to_owned())),
+            };
             for (pattern, steps) in saved.patterns.iter().take(PATTERNS).enumerate() {
                 self.restore_steps(pattern, row, steps);
             }
             self.rows[row].exists.store(true, Ordering::Relaxed);
         }
         self.samples.set(&changes);
-        *lock(&self.warnings) = warnings;
+        *lock(&self.problems) = problems;
     }
 
     /// Restores a row's steps in one pattern, which hold their defaults. Steps it doesn't have keep them.

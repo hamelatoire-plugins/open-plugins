@@ -4,7 +4,11 @@
 /// How many recent intervals the tempo is averaged over.
 pub const WINDOW: usize = 4;
 /// A gap longer than this starts a new count: taps further apart than this aren't one tempo.
-pub const RESET_SECONDS: f64 = 2.0;
+/// Longer than the slowest tempo's interval, so taps at 30 BPM still count.
+pub const RESET_SECONDS: f64 = 2.5;
+/// A tap sooner than this after the last is part of it: a bouncing pad, or two keys at once. The
+/// fastest tempo's taps are 0.2 s apart.
+pub const BOUNCE_SECONDS: f64 = 0.1;
 /// The tempo range a tap can give, in BPM. Outside it the taps are ignored.
 pub const MIN_BPM: f64 = 30.0;
 pub const MAX_BPM: f64 = 300.0;
@@ -27,6 +31,9 @@ impl TapTempo {
     /// Records a tap at `time` seconds (on a clock that only moves forward) and returns the
     /// tempo if it now has one.
     pub fn tap(&mut self, time: f64) -> Option<f64> {
+        if self.count > 0 && time - self.times[self.count - 1] < BOUNCE_SECONDS {
+            return self.bpm;
+        }
         if self.count > 0 && time - self.times[self.count - 1] > RESET_SECONDS {
             self.count = 0;
             self.bpm = None;
@@ -88,13 +95,22 @@ mod tests {
     }
 
     #[test]
-    fn tempo_outside_the_range_is_ignored() {
+    fn taps_at_the_ends_of_the_range_count_and_past_them_do_not() {
+        for (seconds, bpm) in [(2.0, Some(30.0)), (2.2, None), (0.2, Some(300.0)), (0.15, None)] {
+            let mut t = TapTempo::default();
+            t.tap(0.0);
+            assert_eq!(t.tap(seconds).map(f64::round), bpm, "{seconds} s apart");
+        }
+    }
+
+    #[test]
+    fn a_bouncing_pad_is_one_tap() {
         let mut t = TapTempo::default();
-        t.tap(0.0);
-        // 1 s between taps is 60 BPM: in range. 0.1 s is 600 BPM: out of range.
-        assert!(t.tap(1.0).is_some());
-        assert_eq!(t.tap(1.1), t.bpm());
-        assert!(t.bpm().unwrap() < MAX_BPM);
+        for i in 0..4 {
+            t.tap(i as f64 * 0.5);
+            t.tap(i as f64 * 0.5 + 0.01);
+        }
+        assert!((t.bpm().unwrap() - 120.0).abs() < 1e-9);
     }
 
     #[test]

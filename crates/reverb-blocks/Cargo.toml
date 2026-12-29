@@ -1,0 +1,12 @@
+[package]
+name = "reverb-blocks"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "The reverbs' building blocks: a delay line with Hermite interpolation, the allpass diffuser, second-order low and high cuts, and the gains that make a loop decay in a given time (ADR 0005)."
+
+[dev-dependencies]
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }

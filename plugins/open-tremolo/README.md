@@ -8,13 +8,16 @@ harmonic mode that moves the lows and the highs in opposite directions.
 <img src="docs/screenshots/plugin.png" alt="Open Tremolo with the harmonic mode on: one cycle of a smoothed square LFO drawn as the gain of the low band in orange and the high band in blue, with dots for the left channel and rings for the right, live gain bars for each channel and band, input and output meters, and the LFO, modulation and output controls" width="760">
 
 The picture shows the next release, with every control in one window. The last one has a simple and
-an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)). It was taken before
+the Optical and Steady lows switches, and the website shows it too, so it waits for the release.
 
 - **Two modes**: **Tremolo** (the level goes up and down) and **Auto-pan** (the sound moves
   between the left and the right; on a mono track it works as a tremolo).
 - **Six shapes**: sine, triangle, square, saw up, saw down and random (a new level every cycle).
 - **Smooth** rounds off the jumps of the square, the saws and the random steps: at 100% the
   square becomes a sine and the random shape glides all cycle.
+- **Direct or Optical**: the level follows the LFO exactly, or through a lamp and a photocell as in
+  an old amp's tremolo, with quick dips and slow swells that get shallower at fast rates.
 - **Rate** from 0.05 to 30 Hz, or **synced** to the host's tempo from 8 bars to 1/32
   (straight, dotted or triplet). Synced, the LFO follows the song position, so it pulses the
   same way, random levels included, on every playback.
@@ -23,10 +26,12 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
   the tremolo bounces from side to side.
 - **Harmonic** mode: splits the sound at the **Crossover** (150 Hz to 5 kHz) and moves the lows
   and the highs in opposite directions, for a tremolo that sweeps the tone as much as the level.
+- **Steady lows**: holds everything below the **Crossover** still and moves only the rest, so a
+  bass line or a low chord stays solid. For a bass, try the crossover at 250 Hz.
 - **Output** gain.
 - **Factory presets**: Gentle Sway, Valve Throb, Harmonic Shimmer, Stereo Bounce, Eighth Chop,
-  Sixteenth Stutter, Dotted Gate, Quarter Pump, Triplet Swing, Random Flicker, Slow Drift Pan
-  and Ping-Pong Pan, free-running and tempo-synced. They set everything but the output, and the
+  Sixteenth Stutter, Dotted Gate, Quarter Pump, Triplet Swing, Random Flicker, Slow Drift Pan,
+  Ping-Pong Pan, Opto Pulse and Steady Bass, free-running and tempo-synced. They set everything but the output, and the
   menu shows a preset's name until a knob moves.
 - **User presets**: save the current settings under a name, load them from the same menu, and delete
   them. Each one is a JSON file in `Documents\Hamelatoire\Open Tremolo\Presets` (on macOS,
@@ -47,8 +52,9 @@ number picks the random shape's value, so the random levels repeat with the song
 draws exactly what plays. [`src/tremolo.rs`](src/tremolo.rs) turns the LFO's value into a gain
 for each channel (the tremolo never goes above unity, and the auto-pan keeps the side the sound
 moves towards at unity), slews every gain over 1.5 ms so even a hard square doesn't click, and
-in the harmonic mode splits each channel with a fourth-order Linkwitz-Riley crossover whose
-bands add back up flat. Nothing is delayed and nothing is allocated on the audio thread.
+in the harmonic mode or with steady lows splits each channel with a fourth-order Linkwitz-Riley crossover whose
+bands add back up flat. The optical response's photocell is shared with Open Bass Pedalboard, in
+[`crates/pedal-blocks`](../../crates/pedal-blocks). Nothing is delayed and nothing is allocated on the audio thread.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in
 [`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
@@ -178,7 +184,9 @@ auto-pan's hard left, centre and hard right, that the auto-pan works as a tremol
 the crossover's bands add back up flat from 50 Hz to 12 kHz, that the harmonic mode moves the
 lows and the highs in opposite directions, that switching the harmonic mode, a hard square edge
 and a change of mode don't click, the shapes' landmarks and range, that a fully smoothed square
-is a sine and smoothing removes every jump, the random values, the synced rates (dotted and
+is a sine and smoothing removes every jump, the random values, that the optical response dips quickly, swells slowly, starts at its full swing
+and is drawn as it plays, that steady lows hold the bass while the top moves, that with both off the
+sound is bit for bit what it was before them, the synced rates (dotted and
 triplet) and the position locked to the song, that nothing produces NaNs or denormals from NaN
 and infinite input, that there's no latency, that every preset names real parameters in range,
 sets them and is recognised once applied, that user presets save, load and delete as JSON files and skip bad ones, that sessions saved with the old simple and advanced views still open, and that processing never allocates.

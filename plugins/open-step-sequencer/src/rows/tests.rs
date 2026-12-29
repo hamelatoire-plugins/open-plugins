@@ -147,7 +147,7 @@ fn the_rows_round_trip_with_their_samples() {
     let rows = example();
     let saved = json(&rows);
     let restored = restored(&saved);
-    assert!(restored.take_warnings().is_empty());
+    assert!((0..ROWS).all(|row| restored.problem(row).is_none()));
     assert_eq!(json(&restored), saved);
 
     assert!(!restored.midi());
@@ -212,7 +212,6 @@ fn the_saved_format_is_pinned() {
 #[test]
 fn every_saved_field_has_a_default() {
     let rows = restored(r#"{"rows":[{},{"patterns":[{}]}],"samples":[{}],"added_later":1}"#);
-    assert_eq!(rows.take_warnings().len(), 1, "the sample without data");
     let fresh = Rows::default();
     fresh.add();
     fresh.add();
@@ -243,15 +242,20 @@ fn a_level_that_is_not_a_number_still_saves_rows_that_load() {
 }
 
 #[test]
-fn a_damaged_sample_is_a_warning_and_the_row_stays() {
+fn a_damaged_sample_is_a_problem_of_its_rows_and_they_stay() {
     let mut saved = example().save();
     saved.samples[0].data = "not base64".into();
     let rows = Rows::default();
     rows.restore(&saved);
     assert!(rows.exists(0) && rows.sample(0).is_none() && rows.sample(2).is_some());
-    let warnings = rows.take_warnings();
-    assert!(warnings.len() == 1 && warnings[0].starts_with("kick.wav: "), "{warnings:?}");
-    assert!(rows.take_warnings().is_empty());
+    // Rows 0 and 3 use the damaged file, and row 2 another.
+    for (row, damaged) in [(0, true), (2, false), (3, true)] {
+        let problem = rows.problem(row);
+        assert_eq!(problem.as_ref().is_some_and(|p| p.starts_with("kick.wav: ")), damaged, "row {row}: {problem:?}");
+    }
+    rows.set_sample(0, tone("new.wav", 10)).unwrap();
+    rows.clear_sample(3);
+    assert!((0..ROWS).all(|row| rows.problem(row).is_none()), "a problem outlived its file");
 }
 
 #[test]
@@ -307,8 +311,26 @@ fn loading_a_file_embeds_it_and_a_huge_one_is_refused_unread() {
     let huge = folder.0.join("huge.wav");
     std::fs::File::create(&huge).unwrap().set_len(MAX_FILE_BYTES as u64 + 1).unwrap();
     assert_eq!(rows.load_sample(0, &huge).unwrap_err(), "huge.wav is 32.1 MB, and 32.0 MB is left of the 32 MB for samples");
-    assert!(rows.load_sample(0, &folder.0.join("gone.wav")).is_err());
+    let gone = rows.load_sample(0, &folder.0.join("gone.wav")).unwrap_err();
+    assert_eq!(gone, "gone.wav: the file isn't there any more");
+    let text = folder.0.join("notes.wav");
+    std::fs::write(&text, "not audio").unwrap();
+    assert!(rows.load_sample(0, &text).unwrap_err().starts_with("notes.wav: "));
+    // Each stays as the row's problem, over the sample it had.
+    assert!(rows.problem(0).unwrap().starts_with("notes.wav: "));
     assert_eq!(rows.sample(0).unwrap().name, "kick.wav");
+}
+
+#[test]
+fn a_tool_changes_one_lane_of_one_row_in_one_pattern() {
+    let rows = example();
+    let before = rows.save();
+    rows.edit_lane(2, 3, RowLane::Pitch, |data, lane| crate::pattern::tools::shift(data, lane, 1));
+    let mut expected = before.clone();
+    let steps = &mut expected.rows[2].patterns[2];
+    steps.pitch[..steps.length as usize].rotate_right(1);
+    assert_ne!(expected, before);
+    assert_eq!(rows.save(), expected);
 }
 
 #[test]
@@ -323,7 +345,7 @@ fn a_session_over_the_limit_opens_with_all_its_samples() {
     let row = |sample| SavedRow { sample, ..Default::default() };
     let rows = Rows::default();
     rows.restore(&SavedRows { rows: vec![row(Some(0)), row(Some(1)), row(None)], samples, ..Default::default() });
-    assert!(rows.take_warnings().is_empty());
+    assert!((0..ROWS).all(|row| rows.problem(row).is_none()));
     assert_eq!(rows.sample(0).unwrap().frames(), frames);
     assert_eq!(rows.sample(1).unwrap().frames(), frames);
     // Loading another file into it is still refused.

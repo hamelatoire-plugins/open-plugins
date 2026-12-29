@@ -21,8 +21,10 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
   at 50 or 60 Hz. **Follow** makes the noise rise and fall with the input and stop in the
   gaps; off, it plays all the time. **Duck** does the opposite: the noise drops by up to 24 dB
   while the input plays, and comes back in the gaps. Set to **Record**, the crackle is dust,
-  thicker on some parts of each turn, and the hiss is the groove's own noise. **Scratches** come
-  round once per turn, and **Rumble** is the turntable's.
+  thicker on some parts of each turn, and the hiss is the groove's own noise. Set to
+  **Radio**, the crackle is the static crashes of lightning, the hiss is narrow and swells slowly as
+  the reception fades, and the hum is strongest at 100 or 120 Hz. **Scratches** come
+  round once per turn, and **Rumble** is the turntable's, whichever is set.
 - **Degrade**: a lower **sample rate** (1 to 48 kHz, aliasing on purpose) and **bit depth**
   (2 to 16 bits).
 - **Saturate**: three kinds of distortion with **drive** up to 24 dB. **Tape** is soft, **Speaker**
@@ -201,7 +203,8 @@ reset, with the channels together when linked and apart when not, and changes no
 it's off; that a drift at zero changes no setting, and turned up moves each by a bounded amount,
 smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input,
 and sounds as it did before the newer settings came while they're off; that scratches come round
-once per turn, and the record never passes its ceiling;
+once per turn, that the radio's hiss has a receiver's narrow band and its flashes come in strokes, and that neither
+the record nor the radio passes its ceiling;
 that every kind of distortion is about as loud as the tape, leaves a quiet signal's tone alone, and
 fades in when chosen; that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
 rate; the Butterworth cuts' slopes, the telephone band and the tilt; that the room's tail

@@ -10,7 +10,8 @@ use user_presets::Preset;
 
 // Stages: index 0 is 2 stages up to 5 for 12 (see `StagesParam`). Shape: 0 Sine, 1 Triangle.
 // Division: 2 is 2 bars, 5 is 1/2, 11 is 1/8 (see `DivisionParam`).
-pub const PRESETS: [Preset; 10] = [
+// Character: 0 Clean, 1 JFET.
+pub const PRESETS: [Preset; 11] = [
     Preset {
         name: "Gentle Sweep",
         description: "Four stages drifting slowly with no feedback: a soft, airy movement for anything",
@@ -159,6 +160,22 @@ pub const PRESETS: [Preset; 10] = [
             ("feedback", 0.0),
             ("stereo", 0.0),
             ("mix", 1.0),
+        ],
+    },
+    Preset {
+        name: "Warm Pedal",
+        description: "Four JFET stages with some feedback, as in an old stompbox: the louder you play, the grittier it gets",
+        values: &[
+            ("stages", 1.0),
+            ("character", 1.0),
+            ("sync", 0.0),
+            ("rate", 0.6),
+            ("shape", 1.0),
+            ("depth", 0.55),
+            ("center", 700.0),
+            ("feedback", 0.4),
+            ("stereo", 0.0),
+            ("mix", 0.5),
         ],
     },
 ];

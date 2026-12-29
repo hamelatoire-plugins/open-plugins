@@ -1,9 +1,15 @@
 //! The small building blocks the pedals share: filters, a delay line, anti-aliased clipping, a note
-//! tracker, a bypass fade and the tail that rings on after it. Used by Open Bass Pedalboard, the
-//! plugins that began as its pedals (Open Amp Drive, Open Octaver and Open Cabinet Simulator), Open
-//! Low-End Tools and `crates/di-preamp`. ADR numbers in this crate are Open Bass Pedalboard's.
+//! tracker, a photocell, a phaser's JFET stage, a bypass fade and the tail that rings on after it. Used by Open Bass
+//! Pedalboard, the plugins that began as its pedals (Open Amp Drive, Open Octaver and Open Cabinet
+//! Simulator), Open Low-End Tools, Open Tremolo, Open Phaser and `crates/di-preamp`. ADR numbers in this crate are Open Bass Pedalboard's.
 //!
 //! Nothing here allocates after construction.
+
+mod jfet;
+mod photocell;
+
+pub use jfet::Jfet;
+pub use photocell::{Photocell, PHOTOCELL_ATTACK_S, PHOTOCELL_RELEASE_S};
 
 use std::f32::consts::LN_2;
 use std::f64::consts::PI;
@@ -553,6 +559,8 @@ mod tests {
         let mut fade = Fade::new(false, 48_000.0);
         let mut trail = Trail::default();
         let mut tracker = NoteTracker::new(48_000.0);
+        let mut cell = Photocell::new(48_000.0);
+        let (jfet, mut stage) = (Jfet::default(), 0.0);
         nice_assert_no_alloc::assert_no_alloc(|| {
             trail.start();
             for i in 0..10_000 {
@@ -564,7 +572,7 @@ mod tests {
                 fade.set(i % 2_000 < 1_000);
                 let y = fade.next() * (line.read(100.5) + line.read_hermite(300.25));
                 trail.step(y.abs(), 48_000.0);
-                std::hint::black_box((y, tracker.process(y)));
+                std::hint::black_box((y, tracker.process(y), cell.dip(y.abs(), i % 500 == 0), jfet.all_pass(y, &mut stage, 0.2)));
             }
             biquad.reset();
             svf.reset();
