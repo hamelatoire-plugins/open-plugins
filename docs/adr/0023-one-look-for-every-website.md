@@ -11,6 +11,10 @@ Every plugin's website and the hub share one stylesheet, `website/look.css`, whi
 - **A page asks for the look by linking to `look.css`,** as it does for its patch notes ([ADR 0021](0021-a-patch-notes-page-for-every-plugin.md)). `scripts/publish_site.py` then adds the files in `website/` to the site, and `scripts/hub_site.py` does the same for the hub's own page. The hub's `style.css` holds only what its cards need.
 - **The font** is egui's Ubuntu Light, cut down to Latin letters and arrows, and served from here. Its licence asks for a changed copy to be renamed, so it's "Ubuntu Light derivative Hamelatoire", and for the licence to go with it: `website/ubuntu-font-licence.txt`.
 
+## Screenshots stay up to date
+
+**A pull request that visibly changes a plugin's window retakes its screenshots** in `docs/screenshots/`, which the README and the website both show. The screenshot is the largest thing on the page, so an old one misleads. Keep the file's name, and correct its `alt` text and caption in `README.md` and `site/index.html` if they no longer match. A plugin's first window gets its first screenshot the same way.
+
 ## Considered Options
 
 - **A copy of the stylesheet in each site,** as before: the 69 copies had drifted into 8 versions, and most kept a green no window has.
@@ -21,4 +25,5 @@ Every plugin's website and the hub share one stylesheet, `website/look.css`, whi
 
 - `plugins/<repo>/site/index.html` opened from the repository has no style. `scripts/publish_site.py preview <repo> <new folder>` writes the site as it's published.
 - A change to `website/` publishes every site the hub serves.
+- Until the plugin's next release, its website can show a window slightly newer than the one people download.
 - A change to a window's accent has to change its website's too, or the test fails.
