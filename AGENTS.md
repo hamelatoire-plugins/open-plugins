@@ -31,7 +31,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 
 - `plugins/<repo>/`: one plugin, named after its repository, with its own `docs/adr/`, `site/`, and a `packaging.toml` if it has packages (ADR 0004, ADR 0015).
 - `crates/<name>/`: code shared by two or more plugins (ADR 0005).
-- `bundle/`: the bundle's source, with its own `AGENTS.md` and `docs/adr/`. It's still built and released from `open-plugins-bundle`, so its workflows in `bundle/.github/` don't run here and a change has to be made in both places (ADR 0011).
+- `bundle/`: the bundle's source, with its own `AGENTS.md` and `docs/adr/`, built by `bundle.yml` with `scripts/bundle_release.py`. Until the repository variable `BUNDLE_RELEASES_HERE` is `true`, it's still released from `open-plugins-bundle`, so a change has to be made in both places (ADR 0011).
 - **The test every plugin passes:** `crates/conformance`, with `scripts/test_conformance.py` for who runs it (ADR 0014).
 - `bundler.toml`: every plugin's bundle name, keyed by crate name.
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).

@@ -4,6 +4,8 @@ status: accepted (built)
 
 # A daily run releases the bundle when a plugin has a new release
 
+**In open-plugins,** where the bundle now lives, `bundle.yml` does this with `scripts/bundle_release.py`, and the latest bundle is the newest `open-plugins-bundle/vX.Y.Z` release there (open-plugins ADR 0011).
+
 A bundle that lags behind the plugins sends people to old versions. Once a day (and on a manual run), CI reads the newest version of every plugin into a manifest such as `{"open-guitar-tuner": "v0.3.0", ...}` and compares it with the `manifest.json` attached to the latest bundle release. If they differ, it builds and publishes the next patch version. The builds download exactly the releases in the manifest and check each file's SHA-256, and the release notes list them, so the notes always match the installer. If they match, the daily run stops there and builds nothing. If a lookup fails, the run fails instead, so a network fault can't drop a plugin.
 
 The versions, download addresses and checksums come from `https://hamelatoire-plugins.github.io/open-plugins/<repo>/latest.json` (`installer/find_releases.py`), and `releases.json` beside them says which plugins are released. They name the right release whether it's in the plugin's own repository or in open-plugins (open-plugins ADR 0020). The manifest keeps versions as `vX.Y.Z` in both cases: any other form would make every plugin look changed.

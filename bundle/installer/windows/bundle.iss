@@ -15,8 +15,8 @@ AppId={{D8C729D1-8721-4CC0-9869-6D0FD86DD088}
 AppName=Open Plugins Bundle
 AppVersion={#AppVersion}
 AppPublisher=hamelatoire
-AppPublisherURL=https://github.com/hamelatoire-plugins/open-plugins-bundle
-AppSupportURL=https://github.com/hamelatoire-plugins/open-plugins-bundle/issues
+AppPublisherURL=https://github.com/hamelatoire-plugins/open-plugins/tree/main/bundle
+AppSupportURL=https://github.com/hamelatoire-plugins/open-plugins/issues
 VersionInfoVersion={#AppVersion}
 ; The plugins go to the shared VST3 and CLAP folders. This folder only holds the uninstaller,
 ; the licence and the list of bundled versions.
