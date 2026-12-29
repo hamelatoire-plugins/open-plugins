@@ -422,6 +422,7 @@ fn meters(ui: &mut egui::Ui, rect: Rect, recent: &[Column], shared: &Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -441,6 +442,32 @@ mod tests {
             {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
+        }
+    }
+
+    /// The README's and the website's pictures: a drum loop with its hits sharpened, then softened.
+    #[test]
+    fn the_window_shows_a_drum_loop() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        for (attack, sustain, picture) in [(70.0, -45.0, "transient-shaper-punch"), (-70.0, 60.0, "transient-shaper-soften")] {
+            let mut host = Host::<crate::TransientShaperPlugin>::new(crate::TransientShaperPlugin::AUDIO_IO_LAYOUTS[0], 48_000.0);
+            let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+            host.set_plain(&params.attack, attack);
+            host.set_plain(&params.sustain, sustain);
+            assert!(host.activate());
+            let drums = |t| [0.6 * sound::drums(t); 2];
+            host.perform(8.0, drums);
+            let mut editor = ShaperEditor::new(params.clone(), shared.clone());
+            let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            for _ in 0..20 {
+                host.perform(1.0 / 60.0, drums);
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(picture);
         }
     }
 }

@@ -248,6 +248,7 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &PitchToMidiParams,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -264,5 +265,28 @@ mod tests {
         for control in ["GATE: ", "VELOCITY: ", "TRANSPOSE: ", "CHANNEL: ", "BEND RANGE: ", "Retrigger", "Octave guard", "Fine tuning"] {
             assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
         }
+    }
+
+    /// The README's and the website's picture: a note being played.
+    #[test]
+    fn the_window_shows_a_note() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::PitchToMidi>::new(crate::PitchToMidi::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.pitch_bend, true);
+        assert!(host.activate());
+        let pluck = |t| [0.5 * sound::note(110.3, t, t, 0.6); 2];
+        host.perform(1.0, pluck);
+        let mut editor = PitchToMidiEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..2 {
+            host.perform(1.0 / 60.0, pluck);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("pitch-to-midi-playing");
     }
 }

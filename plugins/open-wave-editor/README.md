@@ -5,9 +5,9 @@ with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui, in the spir
 Studio's Edison: record what comes into the plugin, edit it, look at its waveform or
 spectrogram, slice it and play it back. Free software under the GPL-3.0-or-later.
 
-<img src="docs/screenshots/dual.png" alt="Open Wave Editor in the dual view: a stereo waveform with two markers and a selection above a spectrogram of the same audio, with the input meters on the right">
+<img src="docs/screenshots/dual.png" alt="Open Wave Editor in the dual view: a stereo waveform with seven markers and a selection above a spectrogram of the same audio, with the input meters on the right">
 
-<img src="docs/screenshots/wave.png" alt="Open Wave Editor's waveform view with a selection between two markers">
+<img src="docs/screenshots/wave.png" alt="Open Wave Editor's waveform view with a marker on each note and three of the notes selected">
 
 ## Features
 

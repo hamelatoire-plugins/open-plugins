@@ -486,6 +486,7 @@ fn shape_hover(shape: ShapeParam) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -523,5 +524,33 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: the two bands of the harmonic mode, on both channels.
+    #[test]
+    fn the_window_shows_the_harmonic_mode() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenTremolo>::new(crate::OpenTremolo::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.shape, ShapeParam::Square);
+        host.set_plain(&params.harmonic, true);
+        host.set_plain(&params.rate, 3.0);
+        host.set_plain(&params.depth, 0.7);
+        host.set_plain(&params.smooth, 0.45);
+        host.set_plain(&params.stereo_phase, 90.0);
+        assert!(host.activate());
+        let song = |t| [0.6, 0.65].map(|level| level * (sound::drums(t) + sound::bass(t)));
+        host.perform(2.0, song);
+        let mut editor = TremoloEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..27 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("tremolo-playing");
     }
 }

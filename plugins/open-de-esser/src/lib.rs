@@ -404,7 +404,8 @@ impl Plugin for DeEsserPlugin {
         };
         de_esser.set(self.params.settings());
         // Measuring the spectra only matters while someone can see them.
-        let analyze = self.editor_state.is_open();
+        // The window's tests draw it without opening one.
+        let analyze = cfg!(test) || self.editor_state.is_open();
 
         let mut reduction = 0.0f32;
         let mut level = FLOOR_DB;

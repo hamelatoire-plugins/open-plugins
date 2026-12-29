@@ -439,6 +439,7 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LimiterPa
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -455,5 +456,29 @@ mod tests {
         for control in ["GAIN: ", "CEILING: ", "LOOKAHEAD: ", "RELEASE: ", "STEREO LINK: ", "True peak", "Auto release", "Reset"] {
             assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
         }
+    }
+
+    /// The README's and the website's picture: drums and bass held under the ceiling. Only drawn when
+    /// it's asked for, like every picture of a window at work.
+    #[test]
+    fn the_window_shows_a_loop_under_the_ceiling() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenLimiter>::new(crate::OpenLimiter::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.gain, 4.0);
+        assert!(host.activate());
+        let song = |t| [1.0, 0.9].map(|level| level * (sound::drums(t) + 0.6 * sound::bass(t)));
+        host.perform(8.0, song);
+        let mut editor = LimiterEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..20 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("limiter-playing");
     }
 }

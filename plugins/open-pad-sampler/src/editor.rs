@@ -925,6 +925,7 @@ fn ms_text(ms: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::sound;
     use look::headless::Headless;
 
     #[test]
@@ -943,5 +944,48 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a drum kit on the first bank, with the kick selected.
+    #[test]
+    fn the_window_shows_a_drum_kit() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        const RATE: f32 = 44_100.0;
+        let plugin = crate::PadSampler::default();
+        let kit = &plugin.params.kit;
+        let noise = |t: f64| f64::from(sound::noise(t));
+        let tone = |hz: f64, t: f64| (std::f64::consts::TAU * hz * t).sin();
+        let kick = move |t: f64| tone(1.0, 50.0 * t + 4.0 * (1.0 - (-30.0 * t).exp())) * (-9.0 * t).exp();
+        type Sound = Box<dyn Fn(f64) -> f64>;
+        let sounds: [(&str, Sound); 6] = [
+            ("Kick.wav", Box::new(kick)),
+            ("Snare.wav", Box::new(move |t| (0.5 * noise(t) + 0.4 * tone(185.0, t)) * (-14.0 * t).exp())),
+            ("Hat Closed.wav", Box::new(move |t| 0.5 * noise(t) * (-60.0 * t).exp())),
+            ("Hat Open.wav", Box::new(move |t| 0.5 * noise(t) * (-9.0 * t).exp())),
+            ("Clap.wav", Box::new(move |t| 0.7 * noise(t) * (-20.0 * t).exp())),
+            ("Tom.wav", Box::new(move |t| 0.8 * tone(110.0, t) * (-8.0 * t).exp())),
+        ];
+        for (pad, (name, play)) in sounds.into_iter().enumerate() {
+            let frames = (0..RATE as usize / 2).map(|i| play(i as f64 / f64::from(RATE)) as f32).collect();
+            kit.set_sample(pad, Some(Arc::new(Sample::from_frames(name, RATE, frames, None))));
+            let mut values = PadValues::for_pad(pad);
+            match pad {
+                0 => values.level_db = -1.5,
+                2 | 3 => values.choke = 1,
+                5 => values.output = 2,
+                _ => {}
+            }
+            kit.pads[pad].set(&values);
+        }
+        plugin.shared.aux_outputs.store(AUX_OUTPUTS as u32, Ordering::Relaxed);
+        let mut editor = PadSamplerEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        apply_style(window.ctx());
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.picture("pad-sampler-kit");
     }
 }

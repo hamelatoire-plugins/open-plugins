@@ -353,6 +353,7 @@ fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &st
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -392,5 +393,31 @@ mod tests {
         assert_eq!(interval_name(-12.0), "octave down");
         assert_eq!(interval_name(19.0), "octave + fifth up");
         assert_eq!(interval_name(-24.0), "two octaves down");
+    }
+
+    /// The README's and the website's picture: a plucked note, its shift stepping between intervals.
+    #[test]
+    fn the_window_shows_a_plucked_note() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::PitchShifter>::new(crate::PitchShifter::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.pitch, 7.0);
+        assert!(host.activate());
+        let plucks = |t: f64| [0.9 * sound::note(110.0, t, t % 0.4, 3.0); 2];
+        for (pitch, seconds) in [(7.0, 1.6), (12.0, 1.4), (-5.0, 1.4), (7.0, 1.0)] {
+            host.set_plain(&params.pitch, pitch);
+            host.perform(seconds, plucks);
+        }
+        let mut editor = PitchShifterEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..2 {
+            host.perform(1.0 / 60.0, plucks);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("pitch-shifter-playing");
     }
 }

@@ -403,6 +403,8 @@ fn cabinet_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::filters::Biquad;
+    use conformance::sound;
     use look::headless::Headless;
 
     #[test]
@@ -448,5 +450,60 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a cabinet's response, cut to 96 ms. The file is the
+    /// built-in cabinet's response with the speakers' and the room's reflections added, not a
+    /// recorded one.
+    #[test]
+    fn the_window_shows_a_cabinet() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        const RATE: u32 = 44_100;
+        // An impulse, the same from the next speaker a little later, and a short tail.
+        let (stages, count) = crate::cabinet::stages(Speaker::FourTwelve, Mic::Edge, RATE as f32);
+        let mut filters = [Biquad::default(); crate::cabinet::MAX_STAGES];
+        let response = (0..RATE / 2).map(|i| {
+            let t = f64::from(i) / f64::from(RATE);
+            let hit = match i {
+                30 => 1.0,
+                58 => 0.5,
+                131 => -0.3,
+                _ => 0.0,
+            };
+            let tail = if i > 30 { 0.12 * sound::noise(t) * (-110.0 * t as f32).exp() } else { 0.0 };
+            stages[..count].iter().zip(&mut filters).fold(hit + tail, |x, (stage, filter)| filter.process(stage, x))
+        });
+        let samples: Vec<u8> = response.flat_map(|x| x.to_le_bytes()).collect();
+        // The header of a mono WAV file of 32-bit floats.
+        let mut file = b"RIFF".to_vec();
+        file.extend((36 + samples.len() as u32).to_le_bytes());
+        file.extend(b"WAVEfmt ");
+        file.extend([16u32, 1 << 16 | 3, RATE, RATE * 4, 32 << 16 | 4].iter().flat_map(|x| x.to_le_bytes()));
+        file.extend(b"data");
+        file.extend((samples.len() as u32).to_le_bytes());
+        file.extend(samples);
+        let folder = std::env::temp_dir().join(format!("ir-loader-picture-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("Closed back 4x12.wav");
+        std::fs::write(&path, file).unwrap();
+
+        let plugin = crate::IrLoader::default();
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        let gui = window.gui();
+        set(&gui.param_setter(), &plugin.params.length, 96.0);
+        set(&gui.param_setter(), &plugin.params.low_cut, 47.0);
+        set(&gui.param_setter(), &plugin.params.high_cut, 14_000.0);
+        *plugin.params.ir_path.lock().unwrap() = path.to_str().unwrap().to_owned();
+        plugin.loader.build();
+        let mut editor =
+            IrLoaderEditor::new(plugin.params.clone(), plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+        editor.gui = Some(gui);
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        std::fs::remove_dir_all(&folder).unwrap();
+        window.picture("ir-loader-cabinet");
     }
 }

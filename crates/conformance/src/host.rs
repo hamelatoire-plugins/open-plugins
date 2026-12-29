@@ -164,6 +164,16 @@ impl<P: Plugin> Host<P> {
         }
     }
 
+    /// Sets one parameter, as automation does.
+    pub fn set_plain<T: Param>(&self, param: &T, value: T::Plain) {
+        // SAFETY: the borrow keeps the parameter alive, and nothing else uses it here.
+        unsafe {
+            if param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) {
+                param.as_ptr()._internal_update_smoother(self.config.sample_rate, false);
+            }
+        }
+    }
+
     /// Activates and starts the plugin in the order nice-plug's CLAP wrapper does. False if the
     /// plugin refuses.
     pub fn activate(&mut self) -> bool {
@@ -218,6 +228,30 @@ impl<P: Plugin> Host<P> {
             }
         }
         output
+    }
+
+    /// Plays `seconds` of `sound`, which gives the left and right samples at a time in seconds, with
+    /// no notes and silent sidechains. For the pictures of a plugin's window at work.
+    pub fn perform(&mut self, seconds: f64, mut sound: impl FnMut(f64) -> [f32; 2]) {
+        let mut left = (seconds * self.config.sample_rate as f64).round() as usize;
+        self.context.events.clear();
+        while left > 0 {
+            let n = self.blocks[self.block % self.blocks.len()].min(left);
+            self.block += 1;
+            self.fill(Signal::Silence, n);
+            for i in 0..n {
+                let frame = sound((self.position + i) as f64 / self.config.sample_rate as f64);
+                for (channel, x) in self.main.iter_mut().zip(frame) {
+                    channel[i] = x;
+                }
+            }
+            self.process(n);
+            self.position += n;
+            left -= n;
+            if self.context.restart.take() {
+                self.restart();
+            }
+        }
     }
 
     /// Plays as [`Host::play`] does, from the first of its block sizes, and returns every output sample, frame by frame.

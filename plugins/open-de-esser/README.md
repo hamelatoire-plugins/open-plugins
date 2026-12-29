@@ -25,7 +25,7 @@ A de-esser plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written 
   `~/Library/Audio/Presets/Hamelatoire/Open De-Esser/Presets` on macOS; **Folder** opens it. The
   menu remembers the preset with the project. See [ADR 0014](docs/adr/0014-user-presets.md).
 
-  <img src="docs/screenshots/preset-menu.png" alt="The header with the PRESET menu after the Mode, Filter and Relative switches" width="760">
+  <img src="docs/screenshots/preset-menu.png" alt="The header with the PRESET menu and its buttons under the Mode, Filter and Relative switches" width="760">
 - **Split-band** mode turns down only the sibilant band and leaves the rest alone.
   **Wideband** mode turns down the whole signal, which can sound more natural on some voices.
 - **Band** detection listens to a band around the **Frequency** (2 to 16 kHz) as wide as the

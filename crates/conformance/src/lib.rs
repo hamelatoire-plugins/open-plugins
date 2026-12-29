@@ -15,8 +15,9 @@
 mod alloc;
 mod host;
 mod signal;
+pub mod sound;
 
-use host::Host;
+pub use host::Host;
 use nice_plug::prelude::*;
 use signal::{Random, Signal};
 use std::collections::BTreeMap;

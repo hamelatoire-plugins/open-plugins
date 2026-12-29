@@ -4030,6 +4030,7 @@ mod tests {
     //! The palette's contrast (ADR 0068), checked on the real constants.
     use super::*;
     use crate::accessibility::{contrast, delta_e, linear, simulate, smallest_grey_for};
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
@@ -4116,5 +4117,33 @@ mod tests {
                 assert!(names.iter().any(|name| name.contains(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a low E through the compressor, the octaver and the
+    /// amp drive, with the tuner reading it.
+    #[test]
+    fn the_window_shows_a_bass_through_the_board() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<OpenBassPedalboard>::new(OpenBassPedalboard::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let params = host.plugin.params.clone();
+        for on in [&params.comp.on, &params.oct.on, &params.drive.on, &params.tuner.on] {
+            host.set_plain(on, true);
+        }
+        host.set_plain(&params.tuner.mute, false);
+        assert!(host.activate());
+        let pluck = |t| [0.7 * sound::note(41.23, t, t, 0.3); 2];
+        host.perform(1.5, pluck);
+        let files = Files::new(host.plugin.loader.clone(), AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())));
+        let mut editor = PedalboardEditor::new(params, host.plugin.shared.clone(), files);
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        window.ctx().set_visuals(egui::Visuals { panel_fill: BACKGROUND, ..egui::Visuals::dark() });
+        editor.gui = Some(window.gui());
+        for _ in 0..30 {
+            host.perform(1.0 / 60.0, pluck);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("bass-pedalboard-playing");
     }
 }

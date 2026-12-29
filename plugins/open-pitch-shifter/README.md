@@ -3,7 +3,7 @@
 A pitch shifter for any sound, in VST3 and CLAP formats (plus Audio Unit on macOS), written in
 Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="Open Pitch Shifter shifting a plucked tone a fifth up: a large +6.64 readout, a five-second graph of the waveform with the shift stepping between a fifth, an octave and a fourth down, and the Pitch, Fine, Grain size, Jitter and Mix knobs" width="720">
+<img src="docs/screenshots/plugin.png" alt="Open Pitch Shifter shifting a plucked tone a fifth up: a large +7.00 readout, a five-second graph of the waveform with the shift stepping between a fifth, an octave and a fourth down, and the Pitch, Fine, Grain size, Jitter and Mix knobs" width="720">
 
 - Shifts voices, instruments, chords, drums or a whole mix by up to **two octaves** either way:
   **Pitch** in semitones and **Fine** in cents.

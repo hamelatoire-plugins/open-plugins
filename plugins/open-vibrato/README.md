@@ -6,7 +6,7 @@ that an LFO sweeps up and down, so the pitch wobbles. The depth is in cents, so 
 size at any speed, and the LFO can lock to your song's tempo. Free software under the
 GPL-3.0-or-later.
 
-<img src="docs/screenshots/plugin.png" alt="Open Vibrato with the Wide Shimmer preset: the pitch change over time on both channels as waves in cents, the LFO's sine with a dot for the left channel and a ring for the right, input and output meters, and the Rate, Depth, Spread and Output knobs with the Hz/Sync and shape switches">
+<img src="docs/screenshots/plugin.png" alt="Open Vibrato with the Wide Shimmer preset: the pitch change over time on both channels as waves in cents, the LFO's sine with a dot for the left channel and a ring for the right, input and output meters, and the Rate, Depth, Spread and Output knobs with the Hz/Sync, shape and Clean/BBD switches">
 
 The picture shows the next release, with every control in one window. The last one has a simple and
 an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)). It was taken before

@@ -5,7 +5,7 @@ with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: tape wobble
 crackle and hiss, a cheap sampler's grit, tape saturation, a narrow radio band and a small dark room,
 each with its own switch and amount, and one Lo-fi knob that turns them all up together.
 
-<img src="docs/screenshots/plugin.png" alt="Open Lo-fi: six module panels (Wobble, Saturate, Degrade, Noise, Tone and Space), each with an on/off light, an amount knob, its own knobs and a small display, and a Global column with the Lo-fi macro, mix, output and input and output meters" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Lo-fi: seven module panels (Wobble, Saturate, Wear, Degrade, Noise, Tone and Space), each with an on/off light, an amount knob, its own knobs and a small display, and a Global column with the Lo-fi macro, mix, output and input and output meters" width="760">
 
 - **Wobble**: tape **wow** (a slow pitch sway), **flutter** (a fast warble) and **drift** (a
   random wander that also makes the wow unsteady), with a **stereo** knob that lets the left

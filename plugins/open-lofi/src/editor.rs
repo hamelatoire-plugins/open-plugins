@@ -703,6 +703,7 @@ fn level_meters(ui: &mut egui::Ui, bars: Rect, meters: &Meters, shared: &Shared)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -746,5 +747,28 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a loop through a chewed-up tape.
+    #[test]
+    fn the_window_shows_a_loop() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenLofi>::new(crate::OpenLofi::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        PRESETS.iter().find(|p| p.name == "Broken Tape").unwrap().apply(&*params, &window.gui(), &KEPT);
+        assert!(host.activate());
+        let song = |t| [0.4 * (sound::drums(t) + sound::bass(t)); 2];
+        host.perform(3.0, song);
+        let mut editor = LofiEditor::new(params, shared);
+        editor.gui = Some(window.gui());
+        for _ in 0..20 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("lofi-playing");
     }
 }
