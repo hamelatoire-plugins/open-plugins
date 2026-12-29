@@ -98,7 +98,7 @@ Not recommended for now: the compander (B). It adds 31 % CPU to the brigade and 
 Accepted and built on `next`, replacing the old chorus sound with no switch back (the old delay line and 2nd-order low cut are gone):
 
 - **D, 4th-order low cut:** the Low Filter is now a 4th-order high-pass on the wet (two stages at the same corner, 500 Hz at Cut down to 20 Hz at flat). No new control: the slope is part of the Low Filter.
-- **A, bucket-brigade delay:** `analogue::BucketBrigade` (512 buckets, anti-alias at 9 kHz, reconstruction at 7 kHz) replaces the chorus's delay line. Its clock sets the delay, and the ring is allocated once, so `process` still allocates nothing. The brigade's reconstruction filter replaces the old 6.5 kHz tone filter on the wet.
+- **A, bucket-brigade delay:** `BucketBrigade`, in `crates/pedal-blocks` and shared with Open Vibrato (512 buckets, anti-alias at 9 kHz, reconstruction at 7 kHz) replaces the chorus's delay line. Its clock sets the delay, and the ring is allocated once, so `process` still allocates nothing. The brigade's reconstruction filter replaces the old 6.5 kHz tone filter on the wet.
 - **F, centre offsets:** the centres are 12 ms left and 16 ms right (`CHORUS_CENTRE_MS`), the LFO phase stays 90 degrees apart.
 - **Not built:** the compander (B), hiss (C), the mono low band (E) and the antiphase LFO (G), as the ADR recommends.
 
