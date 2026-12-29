@@ -1,6 +1,6 @@
 use crate::phaser::{notch_frequencies, response, MAX_DEPTH_OCTAVES};
 use crate::presets::{KEPT, PRESETS};
-use crate::{OpenPhaser, PhaserParams, ShapeParam, Shared, FLOOR_DB};
+use crate::{CharacterParam, OpenPhaser, PhaserParams, ShapeParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
 use look::{choice, in_out_meters, mix_bar, panel, panel_title, set, title, Knob, Theme};
@@ -275,7 +275,11 @@ fn spectrum_view(ui: &mut egui::Ui, rect: Rect, params: &PhaserParams, shared: &
     painter.text(
         rect.right_top() + Vec2::new(-12.0, 8.0),
         Align2::RIGHT_TOP,
-        format!("{stages} stages  {notches} notch{}", if notches == 1 { "" } else { "es" }),
+        format!(
+            "{stages} {}stages  {notches} notch{}",
+            if params.character.value() == CharacterParam::Jfet { "JFET " } else { "" },
+            if notches == 1 { "" } else { "es" }
+        ),
         FontId::proportional(12.0),
         THEME.text,
     );
@@ -320,7 +324,7 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &PhaserParams, shared: &Share
 /// The three sections of knobs along the bottom.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PhaserParams, shared: &Shared) {
     let gap = 10.0;
-    let cell = (rect.width() - 2.0 * gap) / 10.0;
+    let cell = (rect.width() - 2.0 * gap) / 11.0;
     let mut left = rect.left();
     let mut section = |cells: f32| {
         let r = Rect::from_min_max(Pos2::new(left, rect.top()), Pos2::new(left + cells * cell, rect.bottom()));
@@ -328,7 +332,7 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Phaser
         r
     };
     let mod_rect = section(5.0);
-    let phaser_rect = section(3.0);
+    let phaser_rect = section(4.0);
     let out_rect = section(2.0);
     let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
 
@@ -400,6 +404,24 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Phaser
         &THEME,
         knob_area(phaser_rect, 1),
     );
+    {
+        let area = Rect::from_min_size(Pos2::new(phaser_rect.left() + 3.0 * cell, phaser_rect.top() + 34.0), Vec2::new(cell - 10.0, 66.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        child.spacing_mut().item_spacing = Vec2::new(6.0, 8.0);
+        let character = params.character.value();
+        for (c, text, hover) in [
+            (CharacterParam::Clean, "CLEAN", "Ideal stages, which only turn the phase"),
+            (
+                CharacterParam::Jfet,
+                "JFET",
+                "Stages like an old pedal's: the louder the sound, the more grit they add, and strong feedback is rounded off",
+            ),
+        ] {
+            if choice(&mut child, character == c, text, hover, area.width()).clicked() && character != c {
+                set(setter, &params.character, c);
+            }
+        }
+    }
     Knob::new(&params.feedback, "FEEDBACK")
         .hover("Feeds the stages' output back into them: sharper notches and resonant peaks between them. Negative moves the peaks")
         .origin(0.0)
@@ -439,8 +461,14 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
+            // SAFETY: the plugin outlives the call, and nothing else reads its parameters meanwhile.
+            unsafe { plugin.params.character.as_ptr()._internal_set_normalized_value(1.0) };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-jfet"));
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["RATE: ", "SYNC", "TRI", "DEPTH: ", "STEREO: ", "STAGES: ", "CENTER: ", "FEEDBACK: ", "MIX: ", "OUTPUT: "] {
+            for control in
+                ["RATE: ", "SYNC", "TRI", "DEPTH: ", "STEREO: ", "STAGES: ", "CENTER: ", "FEEDBACK: ", "JFET", "MIX: ", "OUTPUT: "]
+            {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
