@@ -933,6 +933,8 @@ name = "correlation"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -3257,7 +3259,6 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
- "pedal-blocks",
 ]
 
 [[package]]
