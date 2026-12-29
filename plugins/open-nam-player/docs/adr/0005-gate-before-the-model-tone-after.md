@@ -17,4 +17,5 @@ The signal goes: the channels' average (the model is mono), Input gain, the nois
 
 ## Consequences
 
-- Input calibration (`input_level_dbu` in newer files) isn't used yet; Input gain does the same job by ear.
+- Input calibration (`input_level_dbu` in newer files) is shown but not used ([ADR 0016](0016-clean-lows-beside-the-model.md)); Input gain does the same job by ear.
+- With Clean Lows on, the lows leave the path before the model and join it again right after ([ADR 0016](0016-clean-lows-beside-the-model.md)).

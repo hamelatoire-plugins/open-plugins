@@ -8,6 +8,7 @@ pub mod loader;
 pub mod tone;
 pub mod tuner;
 
+use crossover::CleanLows;
 use loader::Loader;
 use nam::engine::{CabEngine, Mailbox, ModelEngine, MAX_CHANNELS};
 use tone::{Biquad, Coefficients, Gate, GATE_MAX_DB, GATE_OFF_DB, TONE_RANGE_DB};
@@ -21,6 +22,10 @@ const TONE_UPDATE: usize = 16;
 const CHUNK: usize = nam::layers::BLOCK;
 /// The high-pass after the model that takes out any DC its biases leave.
 const DC_BLOCK_HZ: f32 = 10.0;
+/// The range of the clean lows' crossover, and where it starts (ADR 0016).
+const MIN_LOWS_HZ: f32 = 50.0;
+const MAX_LOWS_HZ: f32 = 500.0;
+const DEFAULT_LOWS_HZ: f32 = 150.0;
 
 /// The plugin's background tasks: rebuild the model or the cabinet from their files.
 #[derive(Clone, Copy, Debug)]
@@ -59,6 +64,12 @@ pub struct NamPlayerParams {
     /// Play through the cabinet IR, when one is loaded.
     #[id = "cab"]
     pub cab: BoolParam,
+    /// Let the sound below the crossover skip the model (ADR 0016).
+    #[id = "clean_lows"]
+    pub clean_lows: BoolParam,
+    /// The clean lows' crossover, in Hz.
+    #[id = "clean_lows_hz"]
+    pub clean_lows_hz: FloatParam,
 }
 
 fn decibels(name: &str, min: f32, max: f32) -> FloatParam {
@@ -109,6 +120,15 @@ impl Default for NamPlayerParams {
             output: decibels("Output", -24.0, 24.0),
             normalize: BoolParam::new("Normalize", true),
             cab: BoolParam::new("Cab", true),
+            clean_lows: BoolParam::new("Clean Lows", false),
+            clean_lows_hz: FloatParam::new(
+                "Clean Lows Crossover",
+                DEFAULT_LOWS_HZ,
+                FloatRange::Skewed { min: MIN_LOWS_HZ, max: MAX_LOWS_HZ, factor: FloatRange::skew_factor(-1.0) },
+            )
+            .with_smoother(SmoothingStyle::Logarithmic(30.0))
+            .with_unit(" Hz")
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
         }
     }
 }
@@ -210,6 +230,8 @@ pub struct NamPlayer {
     /// How much of the cabinet is heard, following the Cab switch.
     cab_mix: f32,
     gate: Gate,
+    /// The sound below a crossover, which skips the model (ADR 0016).
+    lows: CleanLows<1>,
     dc: Biquad,
     dc_coefficients: Coefficients,
     tone: [Biquad; 3],
@@ -238,6 +260,7 @@ impl Default for NamPlayer {
             cab: Slot::default(),
             cab_mix: 1.0,
             gate: Gate::new(48_000.0),
+            lows: CleanLows::new(48_000.0, DEFAULT_LOWS_HZ, CROSSFADE_SECONDS, false),
             dc: Biquad::default(),
             dc_coefficients: Coefficients::IDENTITY,
             tone: [Biquad::default(); 3],
@@ -374,6 +397,8 @@ impl Plugin for NamPlayer {
         self.latency = self.model_latency();
         context.set_latency_samples(self.latency);
         self.gate = Gate::new(self.sample_rate);
+        self.params.clean_lows_hz.smoothed.reset(self.params.clean_lows_hz.value());
+        self.lows = CleanLows::new(self.sample_rate, self.params.clean_lows_hz.value(), CROSSFADE_SECONDS, self.params.clean_lows.value());
         self.dc_coefficients = Coefficients::high_pass(DC_BLOCK_HZ, self.sample_rate);
         self.cab_mix = if self.params.cab.value() { 1.0 } else { 0.0 };
         for p in [&self.params.bass, &self.params.middle, &self.params.treble] {
@@ -393,6 +418,7 @@ impl Plugin for NamPlayer {
         self.model.clear_fade(&self.loader.models);
         self.cab.clear_fade(&self.loader.cabs);
         self.gate.reset();
+        self.lows.reset(self.params.clean_lows.value());
         self.dc.reset();
         for f in &mut self.tone {
             f.reset();
@@ -420,6 +446,7 @@ impl Plugin for NamPlayer {
             return ProcessStatus::Normal;
         };
         let normalize = self.params.normalize.value();
+        let clean_lows = self.params.clean_lows.value();
         let cab_target = if self.params.cab.value() && !cab.is_empty() { 1.0 } else { 0.0 };
         let cab_step = 1.0 / self.fade_len as f32;
         let (mut input_peak, mut output_peak) = (0.0f32, 0.0f32);
@@ -430,10 +457,12 @@ impl Plugin for NamPlayer {
         // The model runs a chunk at a time, which is much faster than one sample at a time: the
         // input of a chunk first, then the model, then everything after it, sample by sample.
         let (mut xs, mut ys, mut olds) = ([0.0f32; CHUNK], [0.0f32; CHUNK], [0.0f32; CHUNK]);
+        // What skips the model, delayed as each of the two models delays the rest.
+        let (mut lows, mut old_lows) = ([0.0f32; CHUNK], [0.0f32; CHUNK]);
         let mut start = 0;
         while channels > 0 && start < samples {
             let n = (samples - start).min(CHUNK);
-            for (t, x) in xs[..n].iter_mut().enumerate() {
+            for (t, (x, low)) in xs[..n].iter_mut().zip(&mut lows).enumerate() {
                 let input_gain = self.params.input.smoothed.next();
                 // The model is mono: it plays the channels' average.
                 let mut v = 0.0;
@@ -442,15 +471,21 @@ impl Plugin for NamPlayer {
                 }
                 v = v / channels as f32 * input_gain;
                 input_peak = input_peak.max(v.abs());
-                *x = v * self.gate.gain(v, self.params.gate.value());
+                let gated = v * self.gate.gain(v, self.params.gate.value());
+                self.lows.advance(self.params.clean_lows_hz.smoothed.next(), clean_lows);
+                [*low, *x] = self.lows.split(0, gated);
             }
+            self.lows.flush();
 
             // The model, crossfading from the one it replaced.
             model.process_block(&xs[..n], &mut ys[..n]);
             let fading = self.model.fading.is_some();
             if let Some(old) = self.model.fading.as_mut() {
                 old.process_block(&xs[..n], &mut olds[..n]);
+                old_lows = lows;
+                old.delay_block(&mut old_lows[..n]);
             }
+            model.delay_block(&mut lows[..n]);
 
             for t in 0..n {
                 let i = start + t;
@@ -461,11 +496,12 @@ impl Plugin for NamPlayer {
                 self.until_tone_update -= 1;
                 let output_gain = self.params.output.smoothed.next();
                 let level = |m: &ModelEngine| if normalize && !m.is_empty() { m.normalize_gain } else { 1.0 };
-                let mut y = ys[t] * level(&model);
+                // The clean lows take the model's level, so Normalize keeps their balance.
+                let mut y = (ys[t] + lows[t]) * level(&model);
                 if fading && self.model.fading.is_some() {
                     let share = self.model.fade(&self.loader.models, self.fade_len);
                     if let Some(old) = self.model.fading.as_ref() {
-                        let o = olds[t] * level(old);
+                        let o = (olds[t] + old_lows[t]) * level(old);
                         y = o + (y - o) * share;
                     }
                 }
@@ -696,5 +732,186 @@ mod tests {
             }
         }
         let _ = std::fs::remove_file(&path);
+    }
+
+    fn set<P: Param>(param: &P, value: P::Plain) {
+        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+    }
+
+    fn linear(weights: &[f32], rate: u32, loudness: Option<f32>) -> Box<ModelEngine> {
+        let file = NamFile::from_json(&json!({
+            "version": "0.5.0", "architecture": "Linear", "sample_rate": rate,
+            "config": {"receptive_field": weights.len(), "bias": false}, "weights": weights
+        }))
+        .expect("a Linear model");
+        Box::new(ModelEngine::new(file.model, file.sample_rate, 48_000.0, loudness))
+    }
+
+    /// The plugin at 48 kHz playing `model`, with the clean lows on or off, and its host.
+    fn playing(model: Box<ModelEngine>, clean_lows: bool) -> (NamPlayer, Host) {
+        let mut host =
+            Host { api: PluginApi::Vst3, transport: Transport::new(48_000.0), latency: Cell::default(), restarts: Cell::default() };
+        let mut plugin = NamPlayer::default();
+        set(&plugin.params.clean_lows, clean_lows);
+        let config =
+            BufferConfig { sample_rate: 48_000.0, min_buffer_size: None, max_buffer_size: 64, process_mode: ProcessMode::Realtime };
+        // The host's wrapper starts the smoothers at the parameters' values.
+        for (_, param, _) in plugin.params.param_map() {
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { param._internal_update_smoother(48_000.0, true) };
+        }
+        assert!(plugin.activate(&NamPlayer::AUDIO_IO_LAYOUTS[1], &config, &mut host));
+        plugin.model.current = Some(model);
+        (plugin, host)
+    }
+
+    fn render(plugin: &mut NamPlayer, host: &mut Host, input: &[f32], block: usize) -> Vec<f32> {
+        let mut out = input.to_vec();
+        for chunk in out.chunks_mut(block) {
+            let samples = chunk.len();
+            let mut buffer = Buffer::default();
+            // SAFETY: the slice has `samples` samples and outlives the buffer.
+            unsafe { buffer.set_slices(samples, |slices| slices.extend([chunk])) };
+            let mut aux = AuxiliaryBuffers { inputs: &mut [], outputs: &mut [] };
+            nice_assert_no_alloc::assert_no_alloc(|| plugin.process(&mut buffer, &mut aux, host));
+        }
+        out
+    }
+
+    fn sine(hz: f32, samples: usize) -> Vec<f32> {
+        (0..samples).map(|i| 0.3 * (std::f32::consts::TAU * hz * i as f32 / 48_000.0).sin()).collect()
+    }
+
+    /// The level of the second half of `output` against `input`'s, in dB.
+    fn gain_db(output: &[f32], input: &[f32]) -> f32 {
+        let power = |x: &[f32]| x[x.len() / 2..].iter().map(|v| v * v).sum::<f32>();
+        10.0 * (power(output).max(1e-20) / power(input)).log10()
+    }
+
+    /// A session from before the clean lows sounds the same: the samples of the signal path as it
+    /// was, written out here, bit for bit.
+    #[test]
+    fn with_the_clean_lows_off_the_sound_is_bit_for_bit_the_old_one() {
+        let input: Vec<f32> = sine(70.0, 9_600).iter().zip(sine(1_900.0, 9_600)).map(|(a, b)| a + b).collect();
+        for rate in [48_000, 44_100] {
+            let (mut plugin, mut host) = playing(linear(&[0.7, -0.2], rate, Some(-12.0)), false);
+            let out = render(&mut plugin, &mut host, &input, 64);
+
+            let mut model = linear(&[0.7, -0.2], rate, Some(-12.0));
+            let mut dc = Biquad::default();
+            let dc_coefficients = Coefficients::high_pass(super::DC_BLOCK_HZ, 48_000.0);
+            let mut tone = [Biquad::default(); 3];
+            let flat = [Coefficients::bass(0.0, 48_000.0), Coefficients::middle(0.0, 48_000.0), Coefficients::treble(0.0, 48_000.0)];
+            let mut gate = Gate::new(48_000.0);
+            for (block, (x, y)) in input.chunks(64).zip(out.chunks(64)).enumerate() {
+                let gated: Vec<f32> = x.iter().map(|&v| v * gate.gain(v, super::GATE_OFF_DB)).collect();
+                let mut old = vec![0.0; x.len()];
+                model.process_block(&gated, &mut old);
+                for (t, (old, &new)) in old.iter().zip(y).enumerate() {
+                    let mut v = dc.process(&dc_coefficients, old * model.normalize_gain);
+                    for (f, c) in tone.iter_mut().zip(&flat) {
+                        v = f.process(c, v);
+                    }
+                    assert_eq!(v.to_bits(), new.to_bits(), "{rate} Hz, block {block}, sample {t}: {v} became {new}");
+                }
+            }
+        }
+    }
+
+    /// With a capture that changes nothing, the clean lows and the rest add back up to the input's
+    /// level at every frequency. A delay or a phase between them would leave a dip near the
+    /// crossover.
+    #[test]
+    fn the_clean_lows_line_up_with_the_model_with_and_without_resampling() {
+        for rate in [48_000, 44_100, 96_000] {
+            for hz in [50.0, 100.0, 150.0, 200.0, 300.0, 1_000.0, 5_000.0] {
+                let (mut plugin, mut host) = playing(linear(&[1.0], rate, None), true);
+                let input = sine(hz, 9_600);
+                let db = gain_db(&render(&mut plugin, &mut host, &input, 64), &input);
+                // 0.15 dB leaves room for the 10 Hz high-pass at 50 Hz.
+                assert!(db.abs() < 0.15, "a {rate} Hz capture at {hz} Hz: {db} dB");
+            }
+        }
+    }
+
+    #[test]
+    fn a_thin_capture_keeps_its_fundamental_and_its_own_top() {
+        // A two-tap difference loses the lows, as a thin capture does.
+        let play = |hz: f32, clean_lows: bool| {
+            let (mut plugin, mut host) = playing(linear(&[1.0, -1.0], 48_000, None), clean_lows);
+            let input = sine(hz, 48_000);
+            gain_db(&render(&mut plugin, &mut host, &input, 64), &input)
+        };
+        assert!(play(41.2, false) < -40.0, "the capture alone loses a low E");
+        assert!(play(41.2, true).abs() < 0.3, "a low E: {} dB", play(41.2, true));
+        let (off, on) = (play(1_000.0, false), play(1_000.0, true));
+        assert!((off - on).abs() < 0.2, "1 kHz went from {off} to {on} dB");
+    }
+
+    #[test]
+    fn the_clean_lows_take_the_level_normalize_gives_the_model() {
+        let input = sine(60.0, 48_000);
+        for (normalize, expected) in [(true, -6.0), (false, 0.0)] {
+            let (mut plugin, mut host) = playing(linear(&[0.0], 48_000, Some(-12.0)), true);
+            set(&plugin.params.normalize, normalize);
+            let db = gain_db(&render(&mut plugin, &mut host, &input, 64), &input);
+            assert!((db - expected).abs() < 0.4, "Normalize {normalize}: {db} dB");
+        }
+    }
+
+    /// The largest jump between two samples.
+    fn step(x: &[f32]) -> f32 {
+        x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max)
+    }
+
+    #[test]
+    fn switching_the_clean_lows_does_not_click() {
+        let input = sine(60.0, 24_000);
+        let (mut plugin, mut host) = playing(linear(&[1.0], 48_000, None), false);
+        let mut out = Vec::new();
+        for (i, part) in input.chunks(4_800).enumerate() {
+            set(&plugin.params.clean_lows, i % 2 == 1);
+            out.extend(render(&mut plugin, &mut host, part, 64));
+        }
+        assert!(step(&out) < 2.0 * step(&input), "a step of {} against {}", step(&out), step(&input));
+    }
+
+    /// The clean lows of a resampled model come later than those of the model it replaces.
+    #[test]
+    fn a_new_model_under_the_clean_lows_fades_in_as_smoothly_as_without_them() {
+        let input = sine(60.0, 9_600);
+        // The swap at eight points of the wave, since how far it jumps depends on where it lands.
+        let swap = |clean_lows: bool, at: usize| {
+            let (mut plugin, mut host) = playing(linear(&[1.0], 48_000, None), clean_lows);
+            let mut out = render(&mut plugin, &mut host, &input[..at], 64);
+            plugin.loader.models.post(linear(&[1.0], 44_100, None));
+            out.extend(render(&mut plugin, &mut host, &input[at..], 64));
+            step(&out)
+        };
+        let worst = |clean_lows: bool| (0..8).map(|i| swap(clean_lows, 4_800 + 100 * i)).fold(0.0f32, f32::max);
+        let (off, on) = (worst(false), worst(true));
+        assert!(on < 1.3 * off, "a step of {on} with them against {off} without");
+    }
+
+    #[test]
+    fn the_clean_lows_do_not_depend_on_the_block_size() {
+        let input: Vec<f32> = sine(90.0, 9_600).iter().zip(sine(700.0, 9_600)).map(|(a, b)| a + b).collect();
+        let run = |block: usize| {
+            let (mut plugin, mut host) = playing(linear(&[0.8, 0.1], 44_100, None), true);
+            render(&mut plugin, &mut host, &input, block)
+        };
+        let (a, b) = (run(64), run(37));
+        let worst = a.iter().zip(&b).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+        assert!(worst < 1e-6, "{worst}");
+    }
+
+    #[test]
+    fn a_session_from_before_the_clean_lows_opens_with_them_off() {
+        let params = super::NamPlayerParams::default();
+        assert!(!params.clean_lows.value());
+        assert_eq!(params.clean_lows_hz.value(), super::DEFAULT_LOWS_HZ);
+        let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(ids, ["input", "gate", "bass", "middle", "treble", "output", "normalize", "cab", "clean_lows", "clean_lows_hz"]);
     }
 }

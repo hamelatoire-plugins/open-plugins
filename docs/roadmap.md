@@ -101,7 +101,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 
 - [ ] Sound improvements from Open Bass Pedalboard that these plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.
   - open-pitch-shifter: pitch shifting that follows the note (the pedalboard's ADR 0057).
-  - open-nam-player: clean lows beside the model, and the dBu readout (0047).
   - open-pitch-to-midi: the guard against octave errors on weak low notes, and the finer tuning fit (0034, 0049).
   - open-reverb: a tail that rings out when bypassed (0062).
   - open-saturator: clean lows below a crossover.
