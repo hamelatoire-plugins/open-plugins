@@ -19,7 +19,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `pedal-blocks` (built) | `dsp.rs`, the octaver's note tracker, the tremolo's photocell, the phaser's JFET stage and the chorus's bucket brigade | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator, Open Low-End Tools, Open Tremolo (the photocell), Open Phaser (the JFET stage), Open Vibrato (the bucket brigade), Open Drum Synth |
 | `di-preamp` (built) | the DI preamp of `effects.rs` | Open Bass Pedalboard, Open Bass DI Preamp |
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
-| `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter and Open Low-End Tools (the two-way split) |
+| `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter, Open Low-End Tools (the two-way split), Open NAM Player (`CleanLows`) |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer, Open Formant Shifter |
