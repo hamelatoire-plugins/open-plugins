@@ -1,5 +1,5 @@
 //! What the plugin does to the sound (ADR 0015): splits off the low end, runs the rest through
-//! the shifter (`psola.rs`), and mixes the lead, the harmony voices and the dry low band.
+//! the shifter (`crates/psola`), and mixes the lead, the harmony voices and the dry low band.
 //!
 //! ```text
 //! input ─┬─ low ──(kept dry)── delay ───────────────────────────────────┐
@@ -12,9 +12,9 @@
 //! everything lines up. Every buffer is allocated in [`Engine::new`], so [`Engine::process`] is
 //! safe to call on the audio thread.
 
-use crate::psola::{Psola, Shift, VOICES};
 use crate::scale::Scale;
 use crossover::TwoWay;
+use psola::{Psola, Shift, VOICES};
 
 pub const HARMONIES: usize = VOICES - 1;
 /// The widest lead shift, and the widest interval of a harmony voice, in semitones.

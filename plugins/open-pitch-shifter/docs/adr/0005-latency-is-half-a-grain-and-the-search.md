@@ -6,6 +6,8 @@ status: accepted (built)
 
 A grain that reads faster than real time needs input from ahead of where it plays. The shifter keeps the middle of each grain one latency behind the input: half a grain, plus the search radius that Correlate and Jitter may move a grain by, plus three samples for the interpolation. At the default 60 ms grain that's about 40 ms, and from 8 ms (10 ms grains) to 110 ms (200 ms grains). The plugin reports it to the host whenever Grain size changes, so the host keeps the shifted sound in time with the other tracks, and the dry signal Mix blends in is delayed by the same amount.
 
+This is the latency of the grains. Follow note has its own, 80 ms at every setting ([ADR 0015](0015-following-the-note.md)).
+
 Half a grain is enough for shifts up to an octave up. Higher than that, the end of a grain would read past the newest sample, so the grain starts earlier instead and its middle lands a little early. Downward shifts never read ahead.
 
 ## Considered Options

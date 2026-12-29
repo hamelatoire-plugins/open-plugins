@@ -21,8 +21,8 @@ nice-plug-egui = { workspace = true }
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # The low end's crossover, shared with Open Band Splitter and Open Multiband Compressor.
 crossover = { workspace = true }
-# The pitch tracker, shared with the tuner and the pedalboard.
-pitch-detect = { workspace = true }
+# The shifter, shared with Open Pitch Shifter.
+psola = { workspace = true }
 # Note names, shared with the other pitch and MIDI plugins.
 notes = { workspace = true }
 # User presets: JSON files in a per-user folder.
@@ -32,6 +32,8 @@ look = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }
+# Reads the pitch of the output.
+pitch-detect = { workspace = true }
 # Draws the window without a host.
 look = { workspace = true, features = ["headless"] }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.

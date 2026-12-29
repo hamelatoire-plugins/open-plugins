@@ -7,7 +7,6 @@ use std::sync::{Arc, RwLock};
 mod editor;
 pub mod engine;
 pub mod presets;
-pub mod psola;
 pub mod scale;
 
 use engine::{Engine, Harmony, Settings, HARMONIES, MAX_CROSSOVER_HZ, MAX_FORMANT, MAX_SEMITONES, MIN_CROSSOVER_HZ};

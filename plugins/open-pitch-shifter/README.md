@@ -11,6 +11,9 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
   held notes and pads smooth.
 - **Correlate** lines each grain up with the one before, so held notes don't flutter. Turn it
   off and use **Jitter** for a looser, chorus-like shift.
+- **Follow note** tracks one note at a time instead of cutting grains, for a bass, a voice or a
+  lead. Low notes stay in tune: a low B an octave down is under a cent off, against 148 cents
+  with the default grains. It needs a single note, so leave it off for chords, drums and mixes.
 - **MIDI** control: hold a note and the sound shifts by its distance from the **Root** note, on
   top of the knobs, so a keyboard or a MIDI clip can play it as a melody.
 - **Mix** of the shifted sound with the original, for harmonies and doubling.
@@ -25,7 +28,7 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 - A large readout of the shift with its ratio and interval, and a graph of the last five
   seconds of the waveform with the shift drawn over it. Drag the readout up or down to change
   the pitch (hold Shift for cents) and double-click it to reset.
-- The latency (about 8 to 110 ms, 40 ms at the default grain size) is reported to the host,
+- The latency (about 8 to 110 ms, 40 ms at the default grain size, 80 ms with Follow note) is reported to the host,
   which keeps the shifted sound in time with the other tracks.
 - Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to turn it, hold
   Shift for fine steps, and double-click to reset it.
@@ -38,7 +41,8 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 plays each one back at the new speed with a raised-cosine fade, so the crossfaded grains form
 a steady, transposed sound. With Correlate on, each grain may start a little earlier or later,
 wherever it best matches the grain before, which avoids the cancellation that makes plain
-granular shifters flutter. Everything is allocated before playback starts, so the audio thread
+granular shifters flutter. With Follow note on, `src/engine.rs` runs `crates/psola` instead, which
+cuts the grains at the note's own periods. Everything is allocated before playback starts, so the audio thread
 never allocates.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in

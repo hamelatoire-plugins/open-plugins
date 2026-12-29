@@ -100,7 +100,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
 - [ ] Sound improvements from Open Bass Pedalboard that these plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.
-  - open-pitch-shifter: pitch shifting that follows the note (the pedalboard's ADR 0057).
   - open-reverb: a tail that rings out when bypassed (0062).
   - open-multiband-compressor: the two-stage release, whose code is there but unused (0056).
   - open-stereo-expander: mono lows for a sound that is already stereo (0064).

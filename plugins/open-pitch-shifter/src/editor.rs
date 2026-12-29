@@ -99,7 +99,7 @@ impl PitchShifterEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let bottom_height = 108.0;
+                let bottom_height = 142.0;
                 let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
                 let shift_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 280.0, top.bottom()));
@@ -132,8 +132,9 @@ fn top_bar(
         updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
-            ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
-                .on_hover_text("Your host delays the other tracks to match. Smaller grains have less latency.");
+            ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label)).on_hover_text(
+                "Your host delays the other tracks to match. Smaller grains have less latency. Following the note always has 80 ms",
+            );
         });
     });
 }
@@ -302,33 +303,37 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
     panel(ui.painter(), rect, THEME.panel);
     let knob = |param, name, hover| Knob::new(param, name).hover(hover).from_zero();
+    let follow = params.follow.value();
     let grain = "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency";
     let jitter = "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it";
     let knobs = [
         knob(&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way"),
         knob(&params.fine, "FINE", "Adds up to a semitone either way, in cents"),
-        knob(&params.grain, "GRAIN SIZE", grain),
-        knob(&params.jitter, "JITTER", jitter).active(!params.correlate.value()),
+        knob(&params.grain, "GRAIN SIZE", grain).active(!follow),
+        knob(&params.jitter, "JITTER", jitter).active(!follow && !params.correlate.value()),
         knob(&params.mix, "MIX", "The shifted sound against the original"),
     ];
-    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 10.0), knobs);
+    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 27.0), knobs);
 }
 
-/// Correlate and MIDI control as on/off switches, and the MIDI root note.
+/// Follow note, Correlate and MIDI control as on/off switches, and the MIDI root note.
 fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
     panel(ui.painter(), rect, THEME.panel);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
     let ui = &mut child;
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
 
+    let hover = "Follows one note at a time instead of cutting grains, for a bass, a voice or a lead. Low notes stay in tune. Chords and drums need it off";
+    switch(ui, setter, &params.follow, "Follow note", hover, true);
     switch(
         ui,
         setter,
         &params.correlate,
         "Correlate",
         "Lines each grain up with the one before it, so held notes stay smooth. Turn it off for Jitter's chorus",
+        !params.follow.value(),
     );
-    switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs");
+    switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs", true);
     ui.horizontal(|ui| {
         let enabled = params.midi.value();
         ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new("Root").color(if enabled { THEME.text } else { THEME.dim })));
@@ -337,9 +342,10 @@ fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchSh
     });
 }
 
-fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str) {
+fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str, active: bool) {
     ui.horizontal(|ui| {
-        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(THEME.text))).on_hover_text(hover);
+        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(if active { THEME.text } else { THEME.dim })))
+            .on_hover_text(hover);
         on_off(ui, setter, param, hover);
     });
 }
@@ -351,8 +357,20 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "pitch-shifter-smallest"), (WINDOW_SIZE, "pitch-shifter")] {
+        let windows = [
+            (MIN_SIZE, false, "pitch-shifter-smallest"),
+            (WINDOW_SIZE, false, "pitch-shifter"),
+            (WINDOW_SIZE, true, "pitch-shifter-follow-note"),
+        ];
+        for (size, follow, picture) in windows {
             let plugin = crate::PitchShifter::default();
+            if follow {
+                let param = &plugin.params.follow;
+                // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+                unsafe { param.as_ptr()._internal_set_normalized_value(1.0) };
+                plugin.shared.shift.store(-12.0, Ordering::Relaxed);
+                plugin.shared.latency_seconds.store(0.08, Ordering::Relaxed);
+            }
             let mut editor = PitchShifterEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -361,7 +379,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["PITCH: ", "FINE: ", "GRAIN SIZE: ", "JITTER: ", "MIX: "] {
+            for control in ["PITCH: ", "FINE: ", "GRAIN SIZE: ", "JITTER: ", "MIX: ", "Follow note: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
