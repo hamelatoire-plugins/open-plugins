@@ -20,7 +20,7 @@ The amount scales all three in dB, and the Lo-fi macro scales the amount ([ADR 0
 
 **The random sources start from fixed seeds** whenever the host resets the plugin, so the same settings give the same wear from there.
 
-**It's switched off by default**, so a project or a preset saved before it, which has no value for it, sounds the same. Its six parameters are `wear_on`, `wear_amt`, `wear_drift`, `wear_flutter`, `dropouts` and `wear_link`, permanent like every other (root ADR 0010). Its knobs have audible defaults, so switching it on does something. The factory presets don't use it yet.
+**It's switched off by default**, so a project or a preset saved before it, which has no value for it, sounds the same. Its six parameters are `wear_on`, `wear_amt`, `wear_drift`, `wear_flutter`, `dropouts` and `wear_link`, permanent like every other (root ADR 0010). Its knobs have audible defaults, so switching it on does something. The first five factory presets don't use it; later ones do ([ADR 0010](0010-factory-presets-in-the-editor.md)).
 
 The window has seven modules and the Global panel in two rows of four, in the order the signal meets them. Its size is unchanged, so the window of a saved project still fits.
 
