@@ -6,7 +6,7 @@ A player for Neural Amp Modeler (.nam) captures with a cabinet IR loader (VST3 a
 
 ```sh
 cargo test -p nam                                     # networks, resampling and engine tests
-cargo test --lib                                      # tone, gate, loading and allocation tests
+cargo test --lib                                      # tone, gate, clean lows, loading and allocation tests
 NAM_TEST_MODEL=model.nam cargo test -p nam --release --test real_model -- --ignored --nocapture   # a real capture: CPU, sizes, NAM Core match
 cargo xtask bundle nam_player --release               # target/bundled/NAMPlayer.vst3 and .clap
 cargo run --release --bin nam-player-standalone -- --input-device ""
@@ -18,6 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `crates/nam`, at the root and shared with Open Bass Pedalboard: reading .nam files (`lib.rs`), the layers and weight order (`layers.rs`), WaveNet (`wavenet.rs`), LSTM and Linear (`lstm.rs`), activations (ADR 0003); `resample.rs`, the rate bridge to the model's own rate, and its latency (ADR 0004); `engine.rs`, `ModelEngine` and `CabEngine`, handed to the audio thread and back through `crates/convolution`'s `Mailbox` (ADR 0006).
 - `src/tone.rs`: the tone stack, the DC high-pass and the noise gate (ADR 0005).
+- `CleanLows` in `crates/crossover`, at the root: the split that lets the lows skip the model. `ModelEngine::delay_block` keeps them in step with a resampled model (ADR 0016).
 - `src/loader.rs`: reads, caches and builds the engines and fills the editor's statuses.
 - `crates/convolution`, at the root and shared with Open IR Loader: the cabinet's zero-latency convolution and WAV reading (ADR 0008).
 - `src/lib.rs`: parameters, the saved file paths (ADR 0007), the engine swaps and crossfades, latency reporting and `process`. `src/editor.rs`: the window and the tuner strip; its file dialogs are `crates/file-picker`, at the root.
@@ -31,6 +32,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Real-time safe `process`:** never allocate, free or lock on the audio thread. Engines are built and prewarmed by the loader and handed over through the mailboxes; the audio thread retires old ones instead of dropping them. Every network buffer is sized when it's built. `assert_process_allocs` fails debug builds that allocate in `process`, and `processing_never_allocates` makes the same check in the tests; keep it passing.
 - **Same weights, same order, same output as NAM Core:** `crates/nam` reads weights in NeuralAmpModelerCore's order and must use every one (`Weights::finish`). When adding a NAM feature, follow NAM Core's code for it and check a real file with `crates/nam/tests/real_model.rs`, against a NAM Core render when possible.
 - **Latency is reported:** the rate bridge's delay goes to the host with `set_latency_samples` in `activate()`. When a new model changes it while playing, `latency_changed` asks a CLAP host for a restart instead, so `process` never reports a latency there; `a_model_that_changes_the_latency_while_playing_restarts_a_clap_host` holds this (ADR 0004). Anything else that adds delay must be added to it.
+- **Clean lows off is the old sound, bit for bit** (`with_the_clean_lows_off_the_sound_is_bit_for_bit_the_old_one`, ADR 0016). On, both paths stay in step (`the_clean_lows_line_up_with_the_model_with_and_without_resampling`).
 - **Only the loader and the editor lock the statuses and the caches.** The audio thread reads parameters, the mailboxes and writes the meters' atomics, nothing else that's shared. The tuner's `Analyzer` is owned by the audio thread and shares only the `tuner` and `tuner_shown` atomics (ADR 0014); it reads the input and never changes the output.
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `model-path` and `ir-path` persisted fields, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0012), the installer's `AppId` (ADR 0011), the macOS package identifier (ADR 0013) and the Linux package name (ADR 0015). Renaming one breaks every saved session or install, so add new ones beside the old ones. The family's registry of them is ADR 0008 in hamelatoire-plugins/open-plugins-bundle.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence. Keep NAM Core's MIT notice in the README while `crates/nam` follows its code.

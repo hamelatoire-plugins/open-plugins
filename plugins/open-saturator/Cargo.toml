@@ -26,6 +26,9 @@ update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
 
+# The split that keeps the lows out of the curve (ADR 0016).
+crossover = { workspace = true }
+
 [dev-dependencies]
 conformance = { workspace = true }
 # Draws the window without a host.

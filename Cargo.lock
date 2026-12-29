@@ -2584,6 +2584,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "convolution",
+ "crossover",
  "egui",
  "file_picker",
  "look",
@@ -4060,6 +4061,7 @@ name = "saturator"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "crossover",
  "egui",
  "look",
  "nice-plug",

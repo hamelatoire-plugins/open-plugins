@@ -5,6 +5,10 @@
 //!     └─ delay (the oversampling latency) ─────────────────────────────────── dry/wet mix ─ ×output
 //! ```
 //!
+//! With the clean lows on (ADR 0016), a crossover splits the input first. The lows skip the whole
+//! wet path, delayed to match, and are added to its end. The dry signal is then the two bands' sum,
+//! so it's in phase with both.
+//!
 //! The plugin smooths the continuous parameters and hands them over every sample in a
 //! [`Settings`]. What can't be smoothed as a number is crossfaded here: a new curve fades in
 //! over [`CURVE_FADE_MS`], and switching the DC blocker or the auto gain glides.
@@ -12,12 +16,15 @@
 use super::curves::Curve;
 use super::filters::{DcBlocker, Tilt};
 use super::oversampling::{Factor, Oversampler};
+use crossover::CleanLows;
 
 pub const MAX_CHANNELS: usize = 2;
 /// How long a change of curve crossfades.
 pub const CURVE_FADE_MS: f32 = 20.0;
 /// How long the auto gain and the DC blocker switch glide.
 pub const GLIDE_MS: f32 = 30.0;
+/// Where the clean lows' crossover starts, in Hz.
+pub const DEFAULT_LOWS_HZ: f32 = 150.0;
 /// The level the auto gain matches loudness at: a sine at -12 dBFS.
 pub const AUTO_GAIN_REFERENCE: f32 = 0.25;
 /// The auto gain never boosts or cuts by more than this, in dB.
@@ -39,11 +46,26 @@ pub struct Settings {
     pub output: f32,
     /// 0 is dry, 1 is wet.
     pub mix: f32,
+    /// Whether the lows skip the curve.
+    pub clean_lows: bool,
+    /// Where the clean lows end, in Hz.
+    pub clean_lows_hz: f32,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { drive: 1.0, bias: 0.0, tilt_db: 0.0, tilt_hz: 800.0, dc_block: true, auto_gain: false, output: 1.0, mix: 1.0 }
+        Self {
+            drive: 1.0,
+            bias: 0.0,
+            tilt_db: 0.0,
+            tilt_hz: 800.0,
+            dc_block: true,
+            auto_gain: false,
+            output: 1.0,
+            mix: 1.0,
+            clean_lows: false,
+            clean_lows_hz: DEFAULT_LOWS_HZ,
+        }
     }
 }
 
@@ -103,6 +125,8 @@ struct Channel {
     dc: DcBlocker,
     /// The dry signal, delayed by the oversampling latency.
     dry: Vec<f32>,
+    /// The clean lows, delayed as much, at the same position.
+    lows: Vec<f32>,
     dry_pos: usize,
 }
 
@@ -110,6 +134,7 @@ struct Channel {
 pub struct Saturator {
     sample_rate: f32,
     channels: [Channel; MAX_CHANNELS],
+    split: CleanLows<MAX_CHANNELS>,
     curve: Curve,
     previous_curve: Curve,
     /// 1 once the current curve has fully faded in.
@@ -119,6 +144,8 @@ pub struct Saturator {
     auto_gain: f32,
     auto_gain_target: f32,
     dc_amount: f32,
+    /// Whether the clean lows were last on, so a reset starts there.
+    clean_lows: bool,
     /// What the auto gain was last worked out for.
     auto_gain_key: (Curve, f32, f32, bool),
 }
@@ -132,11 +159,13 @@ impl Saturator {
             oversampler: Oversampler::new(factor),
             dc: DcBlocker::new(sample_rate),
             dry: vec![0.0; max_latency + 1],
+            lows: vec![0.0; max_latency + 1],
             dry_pos: 0,
         };
         let mut this = Self {
             sample_rate,
             channels: [channel.clone(), channel],
+            split: CleanLows::new(sample_rate, DEFAULT_LOWS_HZ, GLIDE_MS * 0.001, false),
             curve,
             previous_curve: curve,
             fade: 1.0,
@@ -145,6 +174,7 @@ impl Saturator {
             auto_gain: 1.0,
             auto_gain_target: 1.0,
             dc_amount: 1.0,
+            clean_lows: false,
             auto_gain_key: (curve, f32::NAN, f32::NAN, false),
         };
         this.update(&Settings::default());
@@ -169,6 +199,7 @@ impl Saturator {
         for channel in &mut self.channels {
             channel.oversampler.set_factor(factor);
             channel.dry.fill(0.0);
+            channel.lows.fill(0.0);
         }
         true
     }
@@ -193,6 +224,8 @@ impl Saturator {
 
     /// Works out what changes at control rate: the emphasis filters and the auto gain.
     pub fn update(&mut self, settings: &Settings) {
+        self.clean_lows = settings.clean_lows;
+        self.split.flush();
         for channel in &mut self.channels {
             channel.emphasis.set(settings.tilt_db, settings.tilt_hz, self.sample_rate);
             channel.de_emphasis.set(-settings.tilt_db, settings.tilt_hz, self.sample_rate);
@@ -211,7 +244,9 @@ impl Saturator {
             channel.oversampler.reset();
             channel.dc.reset();
             channel.dry.fill(0.0);
+            channel.lows.fill(0.0);
         }
+        self.split.reset(self.clean_lows);
         self.settle();
     }
 
@@ -232,8 +267,9 @@ impl Saturator {
         let dc_amount = self.dc_amount;
         let drive = settings.drive;
         let bias = settings.bias;
-        for (channel, sample) in self.channels.iter_mut().zip(frame.iter_mut()) {
-            let x = *sample;
+        self.split.advance(settings.clean_lows_hz, settings.clean_lows);
+        for (c, (channel, sample)) in self.channels.iter_mut().zip(frame.iter_mut()).enumerate() {
+            let [low, x] = self.split.split(c, *sample);
             let driven = channel.emphasis.process(x) * drive;
             let shaped = channel.oversampler.process(driven, |v| {
                 let v = v + bias;
@@ -248,11 +284,13 @@ impl Saturator {
             let wet = (toned + dc_amount * (blocked - toned)) * wet_gain;
 
             let len = channel.dry.len();
-            channel.dry[channel.dry_pos] = x;
-            let dry = channel.dry[(channel.dry_pos + len - latency) % len];
+            channel.dry[channel.dry_pos] = low + x;
+            channel.lows[channel.dry_pos] = low;
+            let delayed = (channel.dry_pos + len - latency) % len;
+            let (dry, low) = (channel.dry[delayed], channel.lows[delayed]);
             channel.dry_pos = (channel.dry_pos + 1) % len;
 
-            *sample = (dry + settings.mix * (wet - dry)) * settings.output;
+            *sample = (dry + settings.mix * (wet + low - dry)) * settings.output;
         }
     }
 }
@@ -441,5 +479,105 @@ mod tests {
         let own = run(&mut alone, &settings, &input);
         let own_step = own.windows(2).skip(10).map(|w| (w[1] - w[0]).abs()).fold(0.0_f32, f32::max);
         assert!(biggest_step <= own_step * 1.01, "{biggest_step} vs {own_step}");
+    }
+
+    /// A session from before the clean lows sounds the same: the signal path as it was, written out
+    /// here, bit for bit.
+    #[test]
+    fn with_the_clean_lows_off_the_sound_is_bit_for_bit_the_old_one() {
+        let input: Vec<f32> = sine(55.0, 0.5, 4_800).iter().zip(sine(2_300.0, 0.3, 4_800)).map(|(a, b)| a + b).collect();
+        let settings = Settings { drive: 6.0, bias: 0.2, tilt_db: 5.0, mix: 0.7, output: 0.8, auto_gain: true, ..Settings::default() };
+        for curve in Curve::ALL {
+            for factor in Factor::ALL {
+                let mut sat = Saturator::new(SR, factor, curve);
+                sat.update(&settings);
+                sat.settle();
+                let out = run(&mut sat, &settings, &input);
+
+                let (mut pre, mut post, mut dc) = (Tilt::new(), Tilt::new(), DcBlocker::new(SR));
+                pre.set(settings.tilt_db, settings.tilt_hz, SR);
+                post.set(-settings.tilt_db, settings.tilt_hz, SR);
+                let mut oversampler = Oversampler::new(factor);
+                let gain = auto_gain(curve, settings.drive, settings.bias);
+                let latency = oversampler.latency();
+                for (n, (&x, &new)) in input.iter().zip(&out).enumerate() {
+                    let shaped = oversampler.process(pre.process(x) * settings.drive, |v| curve.shape(v + settings.bias));
+                    let toned = post.process(shaped);
+                    let wet = (toned + (dc.process(toned) - toned)) * gain;
+                    let dry = if n >= latency { input[n - latency] } else { 0.0 };
+                    let old = (dry + settings.mix * (wet - dry)) * settings.output;
+                    assert_eq!(old, new, "{curve:?} {factor:?} sample {n}");
+                }
+            }
+        }
+    }
+
+    /// At a level the curve leaves alone, the clean lows, the rest and the dry signal add back up to
+    /// the input's level at every frequency. A delay or a phase between them would leave a dip near
+    /// the crossover, or at any frequency with Mix halfway.
+    #[test]
+    fn the_clean_lows_line_up_with_the_rest_and_the_dry_signal() {
+        for factor in Factor::ALL {
+            for mix in [0.0, 0.5, 1.0] {
+                // Without the DC filter, which turns the phase a little at the bottom.
+                let settings = Settings { clean_lows: true, dc_block: false, mix, ..Settings::default() };
+                for freq in [40.0, 100.0, 150.0, 200.0, 300.0, 1_000.0, 8_000.0] {
+                    let mut sat = Saturator::new(SR, factor, Curve::Soft);
+                    sat.update(&settings);
+                    sat.reset();
+                    let output = run(&mut sat, &settings, &sine(freq, 0.001, 9_600));
+                    // Whole cycles, so the RMS is exact at any phase.
+                    let power = output[4_800..].iter().map(|v| v * v).sum::<f32>() / 4_800.0;
+                    let db = 10.0 * (2.0 * power / 1e-6).log10();
+                    assert!(db.abs() < 0.05, "{factor:?}, mix {mix}, {freq} Hz: {db} dB");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_clean_lows_keep_a_low_note_clean_and_leave_the_top_saturated() {
+        // The power that isn't the note itself, relative to it. 4,800 samples hold whole cycles.
+        let dirt = |freq: f32, clean_lows: bool| {
+            let settings = Settings { drive: 8.0, clean_lows, clean_lows_hz: 250.0, ..Settings::default() };
+            let mut sat = Saturator::new(SR, Factor::X4, Curve::Soft);
+            sat.update(&settings);
+            sat.reset();
+            let output = run(&mut sat, &settings, &sine(freq, 0.5, 24_000));
+            aliasing_db(&output[19_200..], (freq / 10.0) as usize)
+        };
+        assert!(dirt(40.0, false) > -15.0, "{}", dirt(40.0, false));
+        assert!(dirt(40.0, true) < -60.0, "{}", dirt(40.0, true));
+        let (off, on) = (dirt(1_000.0, false), dirt(1_000.0, true));
+        assert!((off - on).abs() < 0.5, "1 kHz went from {off} to {on} dB");
+    }
+
+    #[test]
+    fn drive_and_auto_gain_leave_the_level_of_the_clean_lows_alone() {
+        for auto_gain in [false, true] {
+            let settings = Settings { drive: 16.0, clean_lows: true, clean_lows_hz: 300.0, auto_gain, ..Settings::default() };
+            let mut sat = Saturator::new(SR, Factor::X1, Curve::Tape);
+            sat.update(&settings);
+            sat.reset();
+            let output = run(&mut sat, &settings, &sine(40.0, 0.25, 24_000));
+            let peak = output[19_200..].iter().fold(0.0_f32, |m, v| m.max(v.abs()));
+            assert!((peak / 0.25 - 1.0).abs() < 0.03, "auto gain {auto_gain}: {peak}");
+        }
+    }
+
+    #[test]
+    fn switching_the_clean_lows_does_not_click() {
+        let input = sine(100.0, 0.5, 24_000);
+        let mut settings = Settings { drive: 4.0, auto_gain: true, ..Settings::default() };
+        let mut sat = Saturator::new(SR, Factor::X2, Curve::Soft);
+        let mut out = Vec::new();
+        for (i, part) in input.chunks(4_800).enumerate() {
+            settings.clean_lows = i % 2 == 1;
+            sat.update(&settings);
+            out.extend(run(&mut sat, &settings, part));
+        }
+        let step = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0_f32, f32::max);
+        // The clean lows alone are as steep as the input, and the drive makes the rest steeper.
+        assert!(step(&out) < settings.drive * step(&input), "{} against {}", step(&out), step(&input));
     }
 }

@@ -4,10 +4,10 @@ A saturation and distortion plugin in the style of a stock DAW saturator, in VST
 formats (plus Audio Unit on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin-saturator.png" alt="Open Saturator on the Tube Vocal preset: the lopsided Tube transfer curve, its even and odd harmonics, input and output meters, and under them the curve buttons, drive, bias, emphasis, mix, auto gain, DC filter and output, with the oversampling menu in the header" width="780">
+<img src="docs/screenshots/plugin-saturator.png" alt="Open Saturator with a bass setting and Clean Lows on: the Soft curve with bias, its even and odd harmonics, input and output meters, and under them the curve buttons, drive, bias, emphasis, clean lows, mix, auto gain, DC filter, the clean lows' crossover and output, with the oversampling menu in the header" width="780">
 
-The picture shows the next release, with every control in one window. The last one has a simple and
-an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+The picture shows the next release, with Clean Lows and every control in one window. The last one
+has a simple and an advanced view, and no Clean Lows ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Six curves:** Soft (`tanh`), Hard clip, Tube (lopsided, with even harmonics), Tape (the
   gentlest knee), Foldback and Sine Fold. Every curve has unity gain for quiet signals, so the
@@ -16,6 +16,9 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
 - **Emphasis:** tilt the signal by up to ±18 dB around a pivot from 50 Hz to 10 kHz before
   the curve, and back after it, to saturate mostly the lows or mostly the highs without
   changing the tone of clean material.
+- **Clean Lows** keeps the sound below a crossover (50 to 500 Hz) out of the curve and adds it
+  back clean and in phase, so a bass stays solid under any amount of drive. It's off by default
+  ([ADR 0016](docs/adr/0016-clean-lows-below-a-crossover.md)).
 - **DC filter** (10 Hz) to take out the offset lopsided curves leave.
 - **Auto gain** that keeps the level steady as you turn up the drive, an **output gain** of
   ±24 dB and a **dry/wet mix**, with the dry signal delayed to match so the mix never
@@ -46,6 +49,10 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
 in ─┬─ emphasis ─ ×drive ─ ↑N ─ curve(x + bias) ─ ↓N ─ de-emphasis ─ DC filter ─ ×auto gain ─┐
     └─ delay (the oversampling latency) ──────────────────────────────────────── dry/wet mix ─ ×output
 ```
+
+With Clean Lows on, a crossover splits the input first. The lows skip the top line, delayed to
+match, and are added at its end, and the dry signal is the two bands' sum
+([ADR 0016](docs/adr/0016-clean-lows-below-a-crossover.md)).
 
 `src/dsp/curves.rs` has the curves ([ADR 0003](docs/adr/0003-curve-set.md)).
 `src/dsp/oversampling.rs` runs the curve at up to 8x through cascaded half-band FIR filters
@@ -179,7 +186,8 @@ cargo test --lib
 
 The tests check each curve against its formula, that each has unity slope at zero, and that
 every curve but Tube is point-symmetric (odd harmonics only) while Tube and any bias add even
-harmonics. For the oversampler, they check the half-band filter's shape and stopband, that a
+harmonics. They check that Clean Lows changes nothing when it's off, and that the lows, the rest
+and the dry signal add up flat when it's on. For the oversampler, they check the half-band filter's shape and stopband, that a
 linear round trip at every factor is the input delayed by exactly the reported latency, that a
 50 % mix doesn't comb-filter, and that the aliasing of a hard-driven 15 kHz sine at 48 kHz
 falls with each factor (at +18 dB into Soft: -10.8 dB at 1x, -18.1 at 2x, -45.9 at 4x and

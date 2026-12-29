@@ -9,7 +9,7 @@ pub mod presets;
 
 use dsp::curves::Curve;
 use dsp::oversampling::Factor;
-use dsp::saturator::{Saturator, Settings, MAX_CHANNELS};
+use dsp::saturator::{Saturator, Settings, DEFAULT_LOWS_HZ, MAX_CHANNELS};
 
 /// How often the emphasis filters and the auto gain are recalculated, in samples.
 const CONTROL_BLOCK: usize = 16;
@@ -88,6 +88,9 @@ pub const MAX_DRIVE_DB: f32 = 36.0;
 pub const MAX_TILT_DB: f32 = 18.0;
 pub const MIN_TILT_HZ: f32 = 50.0;
 pub const MAX_TILT_HZ: f32 = 10_000.0;
+/// The range of the clean lows' crossover (ADR 0016).
+pub const MIN_LOWS_HZ: f32 = 50.0;
+pub const MAX_LOWS_HZ: f32 = 500.0;
 
 fn format_hz(hz: f32) -> String {
     if hz >= 1000.0 {
@@ -132,6 +135,12 @@ pub struct SaturatorParams {
     /// Changes the latency, so it isn't automatable.
     #[id = "oversampling"]
     pub oversampling: EnumParam<OversamplingFactor>,
+    /// Let the sound below the crossover skip the curve (ADR 0016).
+    #[id = "clean_lows"]
+    pub clean_lows: BoolParam,
+    /// The clean lows' crossover, in Hz.
+    #[id = "clean_lows_hz"]
+    pub clean_lows_hz: FloatParam,
 
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0014).
@@ -177,6 +186,15 @@ impl Default for SaturatorParams {
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
             oversampling: EnumParam::new("Oversampling", OversamplingFactor::X4).non_automatable(),
+            clean_lows: BoolParam::new("Clean Lows", false),
+            clean_lows_hz: FloatParam::new(
+                "Clean Lows Crossover",
+                DEFAULT_LOWS_HZ,
+                FloatRange::Skewed { min: MIN_LOWS_HZ, max: MAX_LOWS_HZ, factor: FloatRange::skew_factor(-1.0) },
+            )
+            .with_smoother(SmoothingStyle::Logarithmic(30.0))
+            .with_value_to_string(Arc::new(format_hz))
+            .with_string_to_value(Arc::new(parse_hz)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -194,6 +212,8 @@ impl SaturatorParams {
             auto_gain: self.auto_gain.value(),
             output: util::db_to_gain(self.output.value()),
             mix: self.mix.value(),
+            clean_lows: self.clean_lows.value(),
+            clean_lows_hz: self.clean_lows_hz.value(),
         }
     }
 
@@ -208,6 +228,8 @@ impl SaturatorParams {
             auto_gain: self.auto_gain.value(),
             output: util::db_to_gain_fast(self.output.smoothed.next()),
             mix: self.mix.smoothed.next(),
+            clean_lows: self.clean_lows.value(),
+            clean_lows_hz: self.clean_lows_hz.smoothed.next(),
         }
     }
 }
@@ -310,7 +332,7 @@ impl Plugin for SaturatorPlugin {
         let mut saturator = Saturator::new(sample_rate, self.params.oversampling.value().factor(), self.params.curve.value().curve());
         // Start at the saved settings rather than gliding there.
         saturator.update(&self.params.settings());
-        saturator.settle();
+        saturator.reset();
         context.set_latency_samples(saturator.latency() as u32);
         self.saturator = Some(saturator);
         true
@@ -499,6 +521,19 @@ mod tests {
     }
 
     #[test]
+    fn old_sessions_and_the_factory_presets_leave_the_clean_lows_off() {
+        let params = SaturatorParams::default();
+        let settings = params.settings();
+        assert!(!settings.clean_lows);
+        assert_eq!(settings.clean_lows_hz, Settings::default().clean_lows_hz);
+        for preset in &PRESETS {
+            set_plain(&params.clean_lows, true);
+            load(&params, preset);
+            assert!(!params.clean_lows.value(), "{}", preset.name);
+        }
+    }
+
+    #[test]
     fn every_curve_type_maps_to_its_own_curve() {
         let curves: Vec<Curve> = (0..CurveType::variants().len()).map(|i| CurveType::from_index(i).curve()).collect();
         assert_eq!(curves, Curve::ALL);
@@ -510,7 +545,20 @@ mod tests {
     fn parameter_ids_are_stable() {
         let params = SaturatorParams::default();
         let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
-        for id in ["drive", "curve", "bias", "tilt", "tilt_freq", "dc", "auto_gain", "output", "mix", "oversampling"] {
+        for id in [
+            "drive",
+            "curve",
+            "bias",
+            "tilt",
+            "tilt_freq",
+            "dc",
+            "auto_gain",
+            "output",
+            "mix",
+            "oversampling",
+            "clean_lows",
+            "clean_lows_hz",
+        ] {
             assert!(ids.iter().any(|i| i == id), "{id} missing from {ids:?}");
         }
     }
