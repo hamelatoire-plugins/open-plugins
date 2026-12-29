@@ -14,7 +14,7 @@ use egui::{
 };
 use egui::{ScrollArea, TextEdit, Ui, UiBuilder, Vec2, WidgetInfo};
 use file_picker::{neighbour, Dialog, FilePicker};
-use look::{choice, keep_arrows, lit_choice, mix, panel};
+use look::{choice, focus_outline, keep_arrows, lit_choice, mix, panel};
 use samples::{Sample, EXTENSIONS};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -304,9 +304,7 @@ impl RowsView {
         if response.gained_focus() {
             ui.scroll_to_rect(rect, None);
         }
-        if response.has_focus() {
-            ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.5, Color32::WHITE), StrokeKind::Inside);
-        }
+        focus_outline(ui, &response, rect, 6.0);
 
         let problem = rows.problem(row);
         let (file, file_color) = match (self.is_loading(row), &problem, sample) {
