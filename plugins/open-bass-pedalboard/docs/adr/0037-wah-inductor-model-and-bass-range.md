@@ -29,17 +29,17 @@ status: accepted
 
 I could only read what the sources below let me read. Items marked **unread** are from search snippets or memory and need checking before anyone relies on them.
 
-- **Smith, "Digitizing the CryBaby" and "Choice of Wah Filter Structure"** (CCRMA, *Making Virtual Electric Guitars*, Faust strings): read. He measured a Dunlop CryBaby at pedal positions 0, 1/2 and 1 (heel, middle, toe) and wrote that "resonance-frequency, Q, and gain all vary significantly with pedal angle". He rejected the state-variable filter, which has separate frequency and Q controls, for a second-order biquad fitted to those three measurements and interpolated over the wah variable. He reports that the fitted model sounded very accurate, and that loudness varied with frequency, so he planned a gain-scaling function. The page gives the measurement method (exponential sine sweep, 40 Hz to 10 kHz, impulse responses at three settings) but not the measured Q or gain values, which are in figures. Sources: https://ccrma.stanford.edu/realsimple/faust_strings/Choice_Wah_Filter_Structure.html and https://ccrma.stanford.edu/realsimple/faust_strings/Digitizing_CryBaby.html
-- **ElectroSmash, Vox V847 and Cry Baby analyses**: the V847 page returned HTTP 404 on fetch, so **unread**. Its outline (search snippet) covers the resonant LC with a fixed inductor and a moving resistor, Q modification, and the inductor. https://electrosmash.com/vox-v847-analysis
+- **Smith, two pages on digitising a wah pedal and choosing its filter structure** (CCRMA, *Making Virtual Electric Guitars*, Faust strings): read. He measured a classic wah at pedal positions 0, 1/2 and 1 (heel, middle, toe) and wrote that "resonance-frequency, Q, and gain all vary significantly with pedal angle". He rejected the state-variable filter, which has separate frequency and Q controls, for a second-order biquad fitted to those three measurements and interpolated over the wah variable. He reports that the fitted model sounded very accurate, and that loudness varied with frequency, so he planned a gain-scaling function. The page gives the measurement method (exponential sine sweep, 40 Hz to 10 kHz, impulse responses at three settings) but not the measured Q or gain values, which are in figures. Sources: [the choice of filter structure](https://ccrma.stanford.edu/realsimple/faust_strings/Choice_Wah_Filter_Structure.html) and [the measured pedal](https://ccrma.stanford.edu/realsimple/faust_strings/Digitizing_CryBaby.html)
+- **ElectroSmash, analyses of two classic wahs**: the page on the first returned HTTP 404 on fetch, so **unread**. Its outline (search snippet) covers the resonant LC with a fixed inductor and a moving resistor, Q modification, and the inductor. [The page](https://electrosmash.com/vox-v847-analysis).
 - **R.G. Keen, "The Technology of Wah Pedals"** (geofex.com): the fetch failed (connection reset), so **unread**. It is the usual reference for inductor-wah topology, Q, and inductor asymmetry.
-- **Smith and Yeh (DAFx)**: no paper was found on search, so **unread**. Holters and Zölzer (DAFx 2011) model a CryBaby as a time-varying circuit and note that the continuous pot position matters; this is from a search snippet and is **unread** in full.
-- **Bass wahs (retailer and review pages, search snippets only, **unread** in full)**: the Dunlop 105Q Cry Baby Bass Wah has a Q control, and the wah covers mids and highs while the fundamental stays strong. The Dunlop JTC95 has a Wah Q and a clean blend that keeps the deep bass. The MXR M-188 has a Range control for the frequency floor and a Blend control. These are product descriptions, not measurements.
+- **Smith and Yeh (DAFx)**: no paper was found on search, so **unread**. Holters and Zölzer (DAFx 2011) model a classic wah as a time-varying circuit and note that the continuous pot position matters; this is from a search snippet and is **unread** in full.
+- **Bass wahs (retailer and review pages, search snippets only, **unread** in full)**: one has a Q control, and the wah covers mids and highs while the fundamental stays strong. A second has a Wah Q and a clean blend that keeps the deep bass. A third has a Range control for the frequency floor and a Blend control. These are product descriptions, not measurements.
 
-**Not established** by any source I could read: the Q and gain of a real pedal at each angle, the pot taper a Cry Baby uses, the inductor's saturation level, and whether bass wahs use a different inductor or a different network. Those need a real pedal measured (see Open questions).
+**Not established** by any source I could read: the Q and gain of a real pedal at each angle, the pot taper a classic wah uses, the inductor's saturation level, and whether bass wahs use a different inductor or a different network. Those need a real pedal measured (see Open questions).
 
 ## What a real inductor wah does, as far as it is known
 
-- **Topology:** the inductor (about 500 mH in a Cry Baby, per the ElectroSmash bill-of-materials snippet) and a fixed capacitor form a resonant tank. A resistor in the tank, set by the pot, moves the resonance and changes its Q. The output is taken across that tank, so the shape is a resonant band-pass. Smith's biquad fit is a second-order section, which is the same family.
+- **Topology:** the inductor (about 500 mH in a classic wah, per the ElectroSmash bill-of-materials snippet) and a fixed capacitor form a resonant tank. A resistor in the tank, set by the pot, moves the resonance and changes its Q. The output is taken across that tank, so the shape is a resonant band-pass. Smith's biquad fit is a second-order section, which is the same family.
 - **Q and gain change with the sweep:** Smith measured both, and so did others (Keen), but the direction and size are not in the pages I could read. The model below sets Q to fall as the sweep rises. That direction is a **hypothesis** to check on a real pedal, not a sourced fact.
 - **Low end:** a band-pass alone takes the fundamental of a low E away, because it sits far below the centre. The shipped wah keeps 0.25 dry for this. A real wah's low end comes from the tank's own response below resonance, which behaves like a low-pass, so the fundamental is not removed. That is the gap the inductor model tries to close.
 - **Inductor saturation:** claimed in the usual forum and magazine accounts, with the core saturating at high drive and changing the peak. Not measured here. The prototype's soft-clip stands in for it, and its harmonics could not be measured reliably (see below).
@@ -102,7 +102,7 @@ Option 3. Keep every current parameter id and value, add new ones beside them, a
 - **No latency, no allocation:** the trapezoidal filter gives both outputs in one pass, and the model adds about 6 ns per sample.
 - **Tests:** keep `wah_peaks_where_its_position_says`. Add one that proves the defaults match today's `Wah` bit for bit, and one that a low E keeps more level with `wah_lows` on.
 
-Before building: measure a real Cry Baby or Vox at the three positions, with a low E fundamental and a swept sine, to set the direction and size of Q and gain. The Q-falls-with-sweep direction in this model is the piece of the design that is least certain.
+Before building: measure a real classic wah at the three positions, with a low E fundamental and a swept sine, to set the direction and size of Q and gain. The Q-falls-with-sweep direction in this model is the piece of the design that is least certain.
 
 ## Consequences
 
@@ -112,10 +112,10 @@ Before building: measure a real Cry Baby or Vox at the three positions, with a l
 
 ## Open questions
 
-- Real pedal data: Q, gain and frequency at heel, middle and toe for a Cry Baby, a Vox V847 and a bass wah (Dunlop 105Q, or a Mutron if one can be found), with a low E as the input. This decides `wah_q_follow`'s direction and size.
-- The pot taper: a Cry Baby, a V847 and a bass wah may differ. Not decided here.
+- Real pedal data: Q, gain and frequency at heel, middle and toe for two classic wahs and a bass wah, with a low E as the input. This decides `wah_q_follow`'s direction and size.
+- The pot taper: two classic wahs and a bass wah may differ. Not decided here.
 - The inductor's saturation: whether the soft-clip should be on by default, and how hard. Needs harmonics measured properly.
-- The sources marked **unread** (ElectroSmash V847, Keen, Smith and Yeh's DAFx paper) should be read before this is built.
+- The sources marked **unread** (the ElectroSmash page, Keen, Smith and Yeh's DAFx paper) should be read before this is built.
 
 ## Renders
 

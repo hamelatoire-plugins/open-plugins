@@ -11,7 +11,7 @@ Resonance from 0 to 100 % maps evenly in log Q from 0.707 (Butterworth, no peak)
 ## Considered Options
 
 - **RBJ biquads:** cheap with fixed coefficients, but moving their coefficients every sample makes them zipper and ring, and at high resonance and fast sweeps they can blow up.
-- **A ladder (Moog-style) filter with saturation in the loop:** characterful and self-oscillating, but it only does low-pass well, and its response no longer matches a curve that can be drawn.
+- **A transistor-ladder filter with saturation in the loop:** characterful and self-oscillating, but it only does low-pass well, and its response no longer matches a curve that can be drawn.
 
 ## Consequences
 

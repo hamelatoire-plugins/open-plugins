@@ -6,7 +6,7 @@ status: accepted (built)
 
 The audio thread can't append to a `Vec` without allocating, so it writes recorded frames into a fixed ring of stereo frames (30 seconds). The editor drains the ring into the sample every frame. Stopping drains what's left.
 
-Like Edison, a recording can start three ways, set by the *Start* menu:
+As in the editor it's modelled on, a recording can start three ways, set by the *Start* menu:
 
 - **Now:** as soon as REC is armed.
 - **On input:** when the input crosses the *Threshold*, which you drag on the meter. The 0.25 s before it is kept, so the attack isn't cut off.

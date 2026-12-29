@@ -117,7 +117,7 @@ Q). Levels are in dB relative to the first harmonic:
 The ladder rolls off faster above about 300 Hz and gets darker, not brighter, as the drive rises: its
 harmonics above the fifth fall well below the SVF's. It self-oscillates stably at k = 3.9 (impulse
 peak 0.12, bounded over 1 s). Its level at the same cutoff is about 10 dB lower, so a fair comparison
-needs a gain match. Whether it sounds more like a Moog is a listening question this measurement does not
+needs a gain match. Whether it sounds more like a classic ladder-filter synth is a listening question this measurement does not
 answer.
 
 ## CPU (release, this machine, naive code, not SIMD)
@@ -156,11 +156,11 @@ I looked these up in this session. Where I only read a summary or a secondary pa
 - Zavalishin, "The Art of VA Filter Design", rev. 2.1.0: the zero-delay (TPT) method and a ladder
   chapter. [PDF](https://www.native-instruments.com/fileadmin/ni_media/downloads/pdf/VAFilterDesign_2.1.0.pdf).
   I read only the table of contents and forum discussion of it; the ladder derivation is not checked here.
-- Boss SYB-5 and Electro-Harmonix Bass Micro Synth tracking: reviews and forum posts only, no measurements.
-  They say the SYB-5 is weak on the low E and lower strings and the Micro Synth is the benchmark. I found
+- The tracking of two bass synth pedals: reviews and forum posts only, no measurements.
+  They say one is weak on the low E and lower strings and the other is the benchmark. I found
   no manufacturer specification or measured latency.
 
-**Not sourced here:** the sound of the classic voices (303-style squelch, a Minimoog bass, sub-octave
+**Not sourced here:** the sound of the classic voices (an acid squelch, a ladder-filter bass, sub-octave
 stacks) and oscillator drift as used in those synths are from my own knowledge, not from a source
 checked in this session. Treat them as hypotheses to listen to.
 

@@ -27,7 +27,7 @@ These are the mechanisms the amp drive (`Overdrive`, ADR 0016) leaves out. Summa
 - **Blend and DI.** A blend mixes the clean signal back, so the bass keeps its fundamental. A DI output takes the preamp's signal before the cabinet. Both are already in `Overdrive` (Blend, and the 6 kHz low-pass that stands in for the cab).
 - **Input level and pickups.** The pickup's output and the input gain set how hard a stage is driven, and the pickup's own top-end roll-off reaches the preamp, so the same amp responds differently to different basses. A real preamp's touch response is the harmonic content changing with the player's attack, not only with the gain knob.
 
-Solid-state "tube" emulations (the Tech 21 SansAmp Bass Driver DI is the well-known example) mostly stop at a biased diode or transistor clipper with a tone stack, which is the Overdrive's structure.
+Solid-state "tube" emulations (a well-known bass DI pedal is the usual example) mostly stop at a biased diode or transistor clipper with a tone stack, which is the Overdrive's structure.
 
 ## The gaps in `Overdrive` that matter on a bass
 
@@ -149,7 +149,7 @@ Parameter ids and saved identities: the new controls get new ids beside the old 
 - S. Bilbao, F. Esqueda, J. D. Parker and V. Välimäki, "Antiderivative antialiasing for memoryless nonlinearities", *IEEE Signal Processing Letters* 24(7), 2017, pp. 1049–1053, DOI 10.1109/LSP.2017.2675541: the method behind `Adaa` (first order, as ADR 0025 uses it).
 - J. D. Parker, V. Zavalishin and E. Le Bivic, "Reducing the aliasing of nonlinear waveshaping using continuous-time convolution", DAFx 2016, [paper page](https://dafx.de/paper-archive/details/vem_XXF5qBbfiWOH2RVVAA): the first antiderivative approach.
 - A. Pittman, *The Tube Amp Book* (Aspen Pittman): on sag, the rectifier and bias. A book I have not re-checked for this ADR; the description of sag is general and the constants are my own.
-- Tech 21 SansAmp Bass Driver DI, the solid-state tube emulation: a product, cited as the example of the form, not analysed.
+- A well-known bass DI pedal, the solid-state tube emulation: a product, cited as the example of the form, not analysed.
 - Triode and tube datasheets (for example the 12AX7 / ECC83): the grid-conduction and plate curves. Not consulted directly for this ADR; the asymmetry described above is general.
 
 The DAFx and TASLP papers' numbers are not quoted here: nothing above is a figure taken from them.

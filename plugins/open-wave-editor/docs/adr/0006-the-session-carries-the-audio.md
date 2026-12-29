@@ -4,7 +4,7 @@ status: accepted (built)
 
 # The session carries the audio, up to 64 MB
 
-Edison keeps its sample in the project. The plugin does the same through a `#[persist = "sample"]` field (`Store`, `src/files.rs`): the sample rate, channel count, markers and the audio as base64 of little-endian 32-bit floats, channel after channel. Loading a session restores them and clears undo.
+The editor this is modelled on keeps its sample in the project. The plugin does the same through a `#[persist = "sample"]` field (`Store`, `src/files.rs`): the sample rate, channel count, markers and the audio as base64 of little-endian 32-bit floats, channel after channel. Loading a session restores them and clears undo.
 
 A sample over 64 MB of float data (about 5.8 minutes of stereo at 48 kHz) isn't written to the session, only its markers; hosts struggle with very large plugin states. Save such a sample as a WAV file instead (*File*, *Save as*).
 

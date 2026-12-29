@@ -4,9 +4,9 @@ status: accepted (built)
 
 # The sample lives in RAM, edits are pure functions, undo keeps snapshots
 
-The plugin is modelled on the wave editor in FL Studio, Edison: record or load audio, edit it, play it back. The audio is a `Sample` (`src/sample.rs`): one `Vec<f32>` per channel, at most two, with its sample rate. Every edit (cut, delete, trim, paste, fades, normalize, reverse, gate, resample, slicing) is a plain function on a `Sample`, so the tests cover them without a host. Everything is 32-bit float in RAM, so processing never loses precision.
+The plugin is modelled on the wave editor built into a well-known DAW: record or load audio, edit it, play it back. The audio is a `Sample` (`src/sample.rs`): one `Vec<f32>` per channel, at most two, with its sample rate. Every edit (cut, delete, trim, paste, fades, normalize, reverse, gate, resample, slicing) is a plain function on a `Sample`, so the tests cover them without a host. Everything is 32-bit float in RAM, so processing never loses precision.
 
-Undo keeps up to ten full copies of the sample and its markers (`History`). Above 16 million frames (about 5.5 minutes of stereo at 48 kHz) it keeps none, as Edison does for large samples, because ten copies would exhaust memory.
+Undo keeps up to ten full copies of the sample and its markers (`History`). Above 16 million frames (about 5.5 minutes of stereo at 48 kHz) it keeps none, as that editor does for large samples, because ten copies would exhaust memory.
 
 ## Considered Options
 
