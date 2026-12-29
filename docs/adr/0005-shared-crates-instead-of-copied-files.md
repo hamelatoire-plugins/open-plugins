@@ -27,6 +27,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `file-picker` (built, as the crate `file_picker`) | the file dialog and the stepping through a folder in each `editor.rs` | Open IR Loader, Open Convolution Reverb, Open NAM Player, Open Bass Pedalboard, Open Pad Sampler (the stepping) |
 | `samples` (built) | `sample.rs`, and the sample table of `kit.rs` | Open Pad Sampler, then Open Step Sequencer ([its ADR 0016](../../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md)) |
 | `sample-voice` (built) | `voice.rs` | Open Pad Sampler, then Open Step Sequencer |
+| `psola` (built) | `psola.rs` | Open Formant Shifter, then Open Pitch Shifter ([its ADR 0015](../../plugins/open-pitch-shifter/docs/adr/0015-following-the-note.md)) |
 | `reverb-blocks` (built) | the delay line, allpass and decay gains of Open Reverb's `line.rs` and `reverb.rs` | Open Shimmer Reverb, Open Spring Reverb. Open Reverb still has its own |
 | … | the smaller pairs | two plugins each |
 
@@ -36,6 +37,7 @@ More copies differ only a little. Those are merged one at a time, with a listeni
 - `notes`: one version was the other plus `parse_note`, and neither touches audio. Open Formant Shifter's copy had the same code as the crate. Open Guitar Tuner keeps its own, different `notes.rs`.
 - `convolution`: the copies of `convolver.rs` and `ir.rs` differed only in comments and a test's file name. `filters.rs` stays in Open IR Loader and Open Convolution Reverb, where the two differ.
 - `sample-voice`: it renders what Open Pad Sampler rendered before, bit for bit, over 648 combinations of sample rate, pitch, filter, trim and direction, with chokes, steals and releases.
+- `psola`: Open Formant Shifter's file, moved unchanged. The pedalboard and Open Auto Pitch keep their own, different shifters.
 - `di-preamp`: the pedalboard renders what it rendered before, bit for bit, over 408 renders: 64 settings of the pedal, each switched while a note plays, and four boards with the other drives, at three sample rates, in mono and stereo.
 - the photocell, the JFET stage and the bucket brigade in `pedal-blocks`: the pedalboard renders what it rendered before, bit for bit, over 28 renders of its tremolo, phaser and chorus at two sample rates. Open Vibrato uses the brigade's smoother `process_smooth`. Open Chorus keeps its own brigade, which `process_smooth` could replace with a small change of sound.
 - `crusher`: `crusher.rs` and `filter.rs` differed by Open Bitcrusher's steep filter, a setting that's off by default. With it off, the crate gives the pedalboard's old output bit for bit.
