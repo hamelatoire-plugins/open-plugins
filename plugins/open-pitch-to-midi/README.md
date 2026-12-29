@@ -13,6 +13,11 @@ in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
   pick the same note twice.
 - Velocity follows how hard you play, with adjustable sensitivity.
 - Optional pitch bend that follows your bends and vibrato, with a bend range to match the synth.
+- **Octave guard**, for a bass or a low string whose notes come out an octave high because the
+  fundamental is weak. Mute the strings you aren't playing: a low one still ringing can be read
+  instead of its octave.
+- **Fine tuning**, which takes a stiff string's few cents of sharpness off held notes, in the
+  readout and in the pitch bend.
 - Transpose by up to three octaves, and pick the MIDI channel.
 - Passes your guitar through, or mutes it so only the synth is heard.
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a
@@ -28,10 +33,9 @@ on Windows or the IAC Driver on macOS, and turn that port on as a MIDI input in 
 
 ## How it works
 
-`src/pitch.rs` finds the pitch with the McLeod Pitch Method, copied from
-[Open Guitar Tuner](https://github.com/hamelatoire-plugins/open-guitar-tuner). The frame holds 2.5
-periods of the chosen range's lowest note, so a higher range means less latency.
-`src/analyzer.rs` measures it 400 times a second and finds plucks from the level.
+`crates/pitch-detect`, shared with Open Guitar Tuner, finds the pitch with the McLeod Pitch
+Method. The frame holds 2.5 periods of the chosen range's lowest note, so a higher range means
+less latency. `src/analyzer.rs` measures it 400 times a second and finds plucks from the level.
 `src/tracker.rs` turns those readings into notes, and `src/lib.rs` sends them as MIDI with the
 right timing in the block. `src/converter.rs` joins the analyzer and the tracker, and holds the
 tests that play synthetic plucks through both.

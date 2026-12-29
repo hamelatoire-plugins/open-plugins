@@ -16,7 +16,7 @@ const PRODUCT: Product = Product { repo: "open-pitch-to-midi", name: "OpenPitchT
 /// The lowest level the meter shows.
 const METER_FLOOR_DB: f32 = -80.0;
 
-const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(480.0, 420.0);
+const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(480.0, 448.0);
 
 pub type Editor = EguiEditor<PitchToMidiEditor>;
 
@@ -93,7 +93,7 @@ impl PitchToMidiEditor {
                 });
             });
             ui.add_space(4.0);
-            notes_display(ui, (heard >= 0.0).then_some(heard), sending);
+            notes_display(ui, (heard >= 0.0).then_some(heard), sending, params.fine_tuning.value());
             ui.add_space(8.0);
             level_meter(ui, level_db, params.gate.value());
             ui.add_space(8.0);
@@ -102,8 +102,8 @@ impl PitchToMidiEditor {
     }
 }
 
-/// The note heard on the left and the note sent on the right.
-fn notes_display(ui: &mut egui::Ui, heard: Option<f32>, sending: i32) {
+/// The note heard on the left, to a tenth of a cent with the fine tuning, and the note sent on the right.
+fn notes_display(ui: &mut egui::Ui, heard: Option<f32>, sending: i32, fine: bool) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 104.0), Sense::hover());
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.panel);
@@ -123,7 +123,7 @@ fn notes_display(ui: &mut egui::Ui, heard: Option<f32>, sending: i32) {
             painter.text(
                 left.center_bottom() - Vec2::new(0.0, 8.0),
                 Align2::CENTER_BOTTOM,
-                format!("{:+.0} cents", (midi - note as f32) * 100.0),
+                format!("{:+.*} cents", usize::from(fine), (midi - note as f32) * 100.0),
                 FontId::monospace(13.0),
                 THEME.label,
             );
@@ -209,7 +209,7 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &PitchToMidiParams,
         });
     }
 
-    let knobs_rect = Rect::from_min_size(range_rect.left_bottom() + Vec2::new(0.0, 8.0), Vec2::new(full.width(), 132.0));
+    let knobs_rect = Rect::from_min_size(range_rect.left_bottom() + Vec2::new(0.0, 8.0), Vec2::new(full.width(), 160.0));
     panel(ui.painter(), knobs_rect, THEME.panel);
     let cell = knobs_rect.width() / 5.0;
     let area = |i: usize| Rect::from_min_size(knobs_rect.min + Vec2::new(cell * i as f32, 10.0), Vec2::new(cell, 84.0));
@@ -224,13 +224,21 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &PitchToMidiParams,
         .active(params.pitch_bend.value())
         .show(ui, setter, &THEME, area(4));
 
-    let row = Rect::from_min_max(Pos2::new(knobs_rect.left() + 12.0, knobs_rect.bottom() - 30.0), knobs_rect.max);
-    ui.new_child(egui::UiBuilder::new().max_rect(row)).horizontal(|ui| {
+    let rows = Rect::from_min_max(Pos2::new(knobs_rect.left() + 12.0, knobs_rect.bottom() - 58.0), knobs_rect.max);
+    let mut rows = ui.new_child(egui::UiBuilder::new().max_rect(rows));
+    rows.horizontal(|ui| {
         for (param, text, hover) in [
             (&params.retrigger, "Retrigger on re-pluck", "Sends a new note when the sounding one is plucked again"),
             (&params.mute, "Mute guitar", "Silences the guitar, so only the synth is heard"),
             (&params.pitch_bend, "Send pitch bend", "Sends pitch bend that follows bends and vibrato"),
         ] {
+            toggle(ui, setter, &THEME, param, text, hover, THEME.accent);
+        }
+    });
+    rows.horizontal(|ui| {
+        let guard = "Stops a low note with a weak fundamental from playing an octave high. Mute the low strings: one still ringing under its octave can be read instead";
+        let fine = "Takes a stiff string's sharpness off a note held for half a second, in the readout and in the pitch bend";
+        for (param, text, hover) in [(&params.octave_guard, "Octave guard", guard), (&params.fine_tuning, "Fine tuning", fine)] {
             toggle(ui, setter, &THEME, param, text, hover, THEME.accent);
         }
     });
@@ -253,7 +261,7 @@ mod tests {
         window.frame(vec![], |ui| editor.draw(ui));
         window.picture("pitch-to-midi");
         let names = window.tab_through(|ui| editor.draw(ui));
-        for control in ["GATE: ", "VELOCITY: ", "TRANSPOSE: ", "CHANNEL: ", "BEND RANGE: ", "Retrigger"] {
+        for control in ["GATE: ", "VELOCITY: ", "TRANSPOSE: ", "CHANNEL: ", "BEND RANGE: ", "Retrigger", "Octave guard", "Fine tuning"] {
             assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
         }
     }

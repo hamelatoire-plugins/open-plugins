@@ -5,11 +5,10 @@
 
 use crate::oversampling::{Aligned, Oversampler};
 use crate::pedals::{Frame, MAX_CHANNELS};
-use crate::stretch_fit::StretchFit;
 use crusher::{period_for_hz, Crusher, Settings as CrusherSettings};
 use nice_plug::prelude::Enum;
 use pedal_blocks::{db_to_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, Jfet, Photocell, Svf, Svf2, Trail};
-use pitch_detect::Analyzer;
+use pitch_detect::{Analyzer, StretchFit};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 fn mono(frame: &Frame, n: usize) -> f32 {

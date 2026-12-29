@@ -27,8 +27,6 @@ convolution = { workspace = true }
 nam = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
-# The tuner pedal's stretch fit (src/stretch_fit.rs). MIT or Apache-2.0.
-realfft = "3"
 # The NAM and cabinet pedals (ADR 0021), as in Open NAM Player: WAV reading and file dialogs.
 # MIT or Apache-2.0.
 hound = "3"
@@ -45,6 +43,8 @@ update_notice = { workspace = true }
 look = { workspace = true }
 
 [dev-dependencies]
+# The spectra the tests measure. MIT or Apache-2.0.
+realfft = "3"
 conformance = { workspace = true }
 # Draws the window without a host.
 look = { workspace = true, features = ["headless"] }
