@@ -1,5 +1,5 @@
 use crate::presets::{KEPT, PRESETS};
-use crate::{OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};
+use crate::{CharacterParam, OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
 use look::{at_right, choice, header, in_out_meters, panel, panel_title, set, title, together, Knob, Theme};
@@ -308,9 +308,11 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &VibratoParams, shared: &Shared) {
     let out_rect = Rect::from_min_max(Pos2::new(rect.right() - OUTPUT_WIDTH, rect.top()), rect.max);
     let mod_rect = Rect::from_min_max(rect.min, Pos2::new(out_rect.left() - 10.0, rect.bottom()));
-    // The switches sit between Rate and the other two knobs, which share the rest of the width.
+    // The switches sit between Rate and the other two knobs, and the character on the right. The
+    // knobs share the rest of the width.
     let switches = 190.0;
-    let cell = (mod_rect.width() - switches) / 3.0;
+    let character_width = 110.0;
+    let cell = (mod_rect.width() - switches - character_width) / 3.0;
     let knob_area = |left: f32, width: f32| Rect::from_min_size(Pos2::new(left, rect.top() + 30.0), Vec2::new(width, 84.0));
 
     for (r, title) in [(mod_rect, "MODULATION"), (out_rect, "OUTPUT")] {
@@ -358,7 +360,27 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Vibrat
     let hover = "How far the pitch goes up, in cents (100 is a semitone). It holds at any rate, down to the longest sweep the delay allows";
     Knob::new(&params.depth, "DEPTH").hover(hover).show(ui, setter, &THEME, knob_area(mod_rect.left() + cell + switches, cell));
     let hover = "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions";
-    Knob::new(&params.spread, "SPREAD").hover(hover).active(stereo).show(ui, setter, &THEME, knob_area(mod_rect.right() - cell, cell));
+    Knob::new(&params.spread, "SPREAD").hover(hover).active(stereo).show(
+        ui,
+        setter,
+        &THEME,
+        knob_area(mod_rect.right() - character_width - cell, cell),
+    );
+    {
+        let min = Pos2::new(mod_rect.right() - character_width, mod_rect.top() + 34.0);
+        let area = Rect::from_min_size(min, Vec2::new(character_width - 12.0, 66.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        child.spacing_mut().item_spacing = Vec2::new(6.0, 8.0);
+        let character = params.character.value();
+        for (c, text, hover) in [
+            (CharacterParam::Clean, "CLEAN", "A clean delay, with the whole top end"),
+            (CharacterParam::BucketBrigade, "BBD", "A bucket-brigade chip's delay, as in an old pedal: darker and softer at the top"),
+        ] {
+            if choice(&mut child, character == c, text, hover, area.width()).clicked() && character != c {
+                set(setter, &params.character, c);
+            }
+        }
+    }
 
     let area = knob_area(out_rect.left(), OUTPUT_WIDTH);
     Knob::new(&params.output, "OUTPUT").hover("The level of the vibrato's output").origin(0.0).show(ui, setter, &THEME, area);
@@ -399,8 +421,12 @@ mod tests {
                 window.frame(vec![], |ui| editor.draw(ui));
             }
             window.picture(picture);
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { params.character.as_ptr()._internal_set_normalized_value(1.0) };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-bbd"));
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["RATE: ", "SYNC", "SINE", "TRIANGLE", "DEPTH: ", "SPREAD: ", "OUTPUT: "] {
+            for control in ["RATE: ", "SYNC", "SINE", "TRIANGLE", "DEPTH: ", "SPREAD: ", "BBD", "OUTPUT: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

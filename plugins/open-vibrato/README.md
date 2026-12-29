@@ -9,7 +9,8 @@ GPL-3.0-or-later.
 <img src="docs/screenshots/plugin.png" alt="Open Vibrato with the Wide Shimmer preset: the pitch change over time on both channels as waves in cents, the LFO's sine with a dot for the left channel and a ring for the right, input and output meters, and the Rate, Depth, Spread and Output knobs with the Hz/Sync and shape switches">
 
 The picture shows the next release, with every control in one window. The last one has a simple and
-an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)). It was taken before
+the Clean and BBD switch, and the website shows it too, so it waits for the release.
 
 ## Features
 
@@ -21,10 +22,13 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
   same way on every playback ([ADR 0005](docs/adr/0005-synced-lfo-follows-the-song-position.md)).
 - **Two shapes**: **Sine** for a smooth glide, **Triangle** for a pitch that flips between
   sharp and flat ([ADR 0006](docs/adr/0006-sine-and-triangle-shapes.md)).
+- **Clean or BBD** delay: the clean one keeps the whole top end, while BBD is a bucket-brigade
+  chip, as in an old pedal, with a darker, softer top
+  ([ADR 0016](docs/adr/0016-a-bucket-brigade-beside-the-clean-delay.md)).
 - **Spread**: how far ahead the right channel's LFO runs of the left's, up to 180°.
 - **Output** gain.
-- **Eight factory presets** in the header's Preset menu: Gentle Vocal, Rotary Wobble, Surf
-  Warble, Tape Wow, Wide Shimmer, Eighth Pulse, Slow Drunk and Seasick. A preset sets every
+- **Nine factory presets** in the header's Preset menu: Gentle Vocal, Rotary Wobble, Surf
+  Warble, Tape Wow, Wide Shimmer, Eighth Pulse, Slow Drunk, Seasick and Old Pedal. A preset sets every
   knob except Output, goes through the host so it can be undone, and the menu reads "Custom"
   once a knob moves ([ADR 0011](docs/adr/0011-factory-presets.md)).
 - **User presets** in the same menu: save the current settings under a name, load them later and
@@ -50,7 +54,8 @@ delay glides without zipper noise. A shrinking delay plays the signal faster and
 slower, which is the pitch change. The sweep is `(2^(cents/1200) - 1) / (k * rate)` (with `k`
 of π for the sine and 2 for the triangle), capped at 40 ms. [`src/delay.rs`](src/delay.rs) and
 [`crates/lfo`](../../crates/lfo/src/lib.rs) are the building blocks, each with its own tests;
-[`src/vibrato.rs`](src/vibrato.rs) wires them together. Nothing is allocated on the audio thread.
+[`src/vibrato.rs`](src/vibrato.rs) wires them together. The bucket brigade is shared with Open Bass
+Pedalboard, in [`crates/pedal-blocks`](../../crates/pedal-blocks). Nothing is allocated on the audio thread.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in
 [`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked
@@ -173,18 +178,16 @@ repository's root, with `rpm` or `arch` for the other formats. Each needs its di
 cargo test --lib
 ```
 
-The tests check that mix 0 passes the input through bit for bit (negative zero, denormals and
-loud peaks included) in every mode, that depth 0 is a pure delayed copy (exact at a whole
-number of samples, and a correctly shifted sine at a fractional delay), that Hermite
-interpolation is exact on whole delays and straight lines, that the LFO sweeps the delay from
-the Delay knob up by the Depth, that voices are spread through the cycle and Spread offsets the
-right channel, Lush's staggered delays, that nothing produces NaNs or denormals at extreme
-settings or from NaN and infinite input and the tail decays to silence, that it stays stable
-and bounded at maximum positive and negative feedback, the synced rates and the phase locked to
-the song position, that width 0 makes the wet signal mono, mono input, that changing the voice
-count doesn't click, the low cut, that processing never allocates, and that every factory
-preset names real parameters within their ranges, stays free of NaNs and is recognised by the
-menu until a knob moves. The user preset tests check that a saved preset loads back to the same
+The tests check that depth 0 is an exact delayed copy, that Hermite interpolation is exact on
+whole delays and straight lines, that the peak pitch change is the Depth at any rate and in both
+shapes, that a sine comes out at the shifted pitch, that the sweep is capped, that Spread offsets
+the right channel, the synced rates and the phase locked to the song position, that changing the
+depth or rate doesn't click, and mono input. They check that Clean is bit for bit the sound from
+before the bucket brigade, and that the brigade takes only the top off, bends the pitch as far as
+the clean delay and crossfades in without a click or a gap. They check that nothing produces NaNs
+or denormals at extreme settings or from NaN and infinite input, that processing never allocates,
+and that every factory preset names real parameters within their ranges, stays free of NaNs and is
+recognised by the menu until a knob moves. The user preset tests check that a saved preset loads back to the same
 values, that unknown and missing parameters are handled, that bad files are skipped, and that
 names are made safe for file names.
 
