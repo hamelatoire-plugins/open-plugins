@@ -3,55 +3,15 @@
 //! Everything here is zero-latency and allocation-free, so it runs inside `process` and the board
 //! keeps reporting no latency.
 //!
-//! - **Anti-aliased clipping** (`Adaa`): first-order antiderivative anti-aliasing. A clipper's
-//!   output is averaged over each sample step, which removes most of the harmonics that would
-//!   otherwise fold back below the Nyquist frequency as harsh, inharmonic grit. It costs one
-//!   `ln` and one `exp` per sample, and no oversampling, so there's no delay.
+//! - **Anti-aliased clipping** is `pedal_blocks::Adaa`, and its tests on the pedals' own clippers
+//!   are here.
 //! - **Tape wow and flutter** (`TapeWobble`): a slow and a fast wobble of the delay time, so a
 //!   repeat's pitch drifts a few cents the way a tape transport's does.
 //! - **Bucket-brigade tone** (`BBD_TONE_HZ`): a BBD chorus's wet signal is band-limited by its
 //!   sample-and-hold clocking. The chorus rolls its top end off with this low-pass.
 //! - **Tape loop saturation** (`tape_saturate`): the repeats in a tape loop round off their peaks.
 
-use pedal_blocks::{Biquad, Coeffs};
-use std::f32::consts::LN_2;
 use std::f64::consts::TAU;
-
-/// Below this change in input between two samples, the antiderivative's slope is undefined, so
-/// the clipper is evaluated at the midpoint instead.
-const ADAA_EPS: f32 = 1e-3;
-
-/// `ln(cosh(v))`, computed without overflow: `|v| + ln(1 + e^(-2|v|)) - ln 2`.
-#[inline]
-pub fn ln_cosh(v: f32) -> f32 {
-    let a = v.abs();
-    a + (-2.0 * a).exp().ln_1p() - LN_2
-}
-
-/// First-order antiderivative anti-aliasing for a memoryless clipper `y = curve(x)`, where
-/// `anti` is an antiderivative of `curve` with `anti(0) = 0`. The output is the clipper's average
-/// over the step from the previous input to this one.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Adaa {
-    x1: f32,
-    f1: f32,
-}
-
-impl Adaa {
-    #[inline]
-    pub fn process(&mut self, x: f32, curve: impl Fn(f32) -> f32, anti: impl Fn(f32) -> f32) -> f32 {
-        let dx = x - self.x1;
-        let f0 = anti(x);
-        let y = if dx.abs() < ADAA_EPS { curve(0.5 * (x + self.x1)) } else { (f0 - self.f1) / dx };
-        self.x1 = x;
-        self.f1 = f0;
-        y
-    }
-
-    pub fn reset(&mut self) {
-        *self = Self::default();
-    }
-}
 
 /// The wow and flutter of a tape transport, shared by both channels, as a relative change of the
 /// delay time: -1 to 1 for each of the two wobbles.
@@ -87,65 +47,12 @@ impl TapeWobble {
 }
 
 /// The bucket-brigade's tone: a low-pass on the chorus's wet signal, in Hz. The brigade's own
-/// filters (`BucketBrigade`) now do this job, so this is kept for the delay's notes.
+/// filters (`pedal_blocks::BucketBrigade`) now do this job, so this is kept for the delay's notes.
 pub const BBD_TONE_HZ: f32 = 6_500.0;
 
-/// Buckets in the brigade: a 1024-stage chip clocked on two phases, so the delay is 512 samples
-/// of the brigade's own clock (ADR 0041).
-const BBD_BUCKETS: usize = 512;
-/// The anti-alias filter before the brigade, and the reconstruction filter after it, in Hz.
-const BBD_AA_HZ: f32 = 9_000.0;
-const BBD_RECON_HZ: f32 = 7_000.0;
-
-/// A bucket-brigade delay line (ADR 0041): the input is anti-aliased, sampled and held into a
-/// bucket at the brigade's clock, and the output is the oldest bucket, reconstructed. The clock
-/// sets the delay (`BBD_BUCKETS` clock periods), so the sample rate moves with the modulation.
-/// The ring is allocated once in `new`, so `process` never allocates.
-#[derive(Clone, Debug)]
-pub struct BucketBrigade {
-    sr: f32,
-    ring: Vec<f32>,
-    write: usize,
-    acc: f32,
-    aa: Biquad,
-    recon: Biquad,
-}
-
-impl BucketBrigade {
-    pub fn new(sr: f32) -> Self {
-        Self {
-            sr,
-            ring: vec![0.0; BBD_BUCKETS],
-            write: 0,
-            acc: 0.0,
-            aa: Biquad::new(Coeffs::lowpass(sr, BBD_AA_HZ, 0.707)),
-            recon: Biquad::new(Coeffs::lowpass(sr, BBD_RECON_HZ, 0.707)),
-        }
-    }
-
-    /// One sample in, the delayed sample out, with the delay in ms.
-    #[inline]
-    pub fn process(&mut self, x: f32, delay_ms: f32) -> f32 {
-        let sampled = self.aa.process(x);
-        // The clock that puts BBD_BUCKETS buckets across the delay.
-        let clock = BBD_BUCKETS as f32 / (delay_ms.max(0.1) * 0.001);
-        self.acc += clock / self.sr;
-        while self.acc >= 1.0 {
-            self.acc -= 1.0;
-            self.ring[self.write] = sampled;
-            self.write = (self.write + 1) % BBD_BUCKETS;
-        }
-        self.recon.process(self.ring[self.write])
-    }
-
-    pub fn reset(&mut self) {
-        self.ring.fill(0.0);
-        self.write = 0;
-        self.acc = 0.0;
-        self.aa.reset();
-        self.recon.reset();
-    }
-}
+/// Buckets in the chorus's brigade: a 1024-stage chip clocked on two phases, so the delay is 512
+/// samples of the brigade's own clock (ADR 0041).
+pub const BBD_BUCKETS: usize = 512;
 
 /// How hard a tape loop's repeats are pushed into their saturation.
 const LOOP_DRIVE: f32 = 2.5;
@@ -160,30 +67,7 @@ pub fn tape_saturate(x: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn ln_cosh_matches_the_direct_formula_and_stays_finite() {
-        for v in [-3.0f32, -0.4, 0.0, 0.7, 2.5] {
-            assert!((ln_cosh(v) - v.cosh().ln()).abs() < 1e-5, "{v}");
-        }
-        assert!(ln_cosh(500.0).is_finite());
-        assert!((ln_cosh(500.0) - (500.0 - LN_2)).abs() < 1e-3);
-    }
-
-    #[test]
-    fn adaa_of_a_straight_line_is_the_curve_itself() {
-        // For a clipper that is linear over the step, ADAA returns the clipper's value.
-        let curve = |x: f32| 0.5 * x;
-        let anti = |x: f32| 0.25 * x * x;
-        let mut a = Adaa::default();
-        for i in 0..50 {
-            let x = 0.1 * i as f32;
-            let y = a.process(x, curve, anti);
-            if i > 0 {
-                assert!((y - curve(x - 0.05)).abs() < 1e-4, "{i} {y}");
-            }
-        }
-    }
+    use pedal_blocks::Adaa;
 
     #[test]
     fn tape_saturation_is_transparent_when_quiet_and_never_adds_gain() {

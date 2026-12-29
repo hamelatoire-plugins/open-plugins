@@ -12,7 +12,7 @@ Samples are read with 4-point Hermite interpolation, which costs little and keep
 
 ## Considered Options
 
-- **PSOLA, like Open Auto Pitch:** keeps a voice's formants, but needs one clear pitch. Chords, drums and mixes come out broken.
+- **PSOLA, like Open Auto Pitch:** keeps a voice's formants, but needs one clear pitch. Chords, drums and mixes come out broken. It has since been added beside the grains, off by default ([ADR 0015](0015-following-the-note.md)).
 - **A phase vocoder (FFT):** handles chords well and smooths the grain flutter, but smears attacks, costs far more and adds a large fixed latency. A possible later "Quality" mode.
 - **Resampling with time-stretching (what offline tools do):** the cleanest result, but it needs the whole clip, so it can't run live in an insert.
 

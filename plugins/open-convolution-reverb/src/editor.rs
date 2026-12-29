@@ -1,10 +1,11 @@
+use crate::decay;
 use crate::filters::Coefficients;
 use crate::loader::{Loader, Status};
 use crate::{ConvolutionReverb, ConvolutionReverbParams, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use file_picker::{neighbour, Dialog, FilePicker};
-use look::{choice, panel, panel_title, set, title, FileAction, FileRow, Knob, Theme, BLUE};
+use look::{fill_to, knob_row, on_off, panel, panel_title, title, Axis, FileAction, FileRow, HzLabels, Knob, Plot, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -185,7 +186,7 @@ fn duration(seconds: f32) -> String {
     }
 }
 
-/// The response's envelope in dB, with the part Start and Length leave out dimmed.
+/// The response's envelope in dB as Decay leaves it, with the part Start and Length leave out dimmed.
 fn waveform(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, status: &Status) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
@@ -199,31 +200,27 @@ fn waveform(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
     let file = status.file_seconds;
     let start = (params.start.value() / 1000.0).min(file);
     let end = (start + params.length.value() / 1000.0).min(file);
-    let peak = status.peaks.iter().fold(1e-9f32, |m, &v| m.max(v));
+    let n = status.peaks.len();
+    let shorten = |i: usize| decay::gain(i as f32 / n as f32 * file - start, status.reverb_seconds, params.decay.value());
+    let peaks: Vec<f32> = status.peaks.iter().enumerate().map(|(i, p)| p * shorten(i)).collect();
+    let peak = peaks.iter().fold(1e-9f32, |m, &v| m.max(v));
     // Show up to where the response fades below the display's floor, or the end marker if
     // that's later, rather than a long silent tail.
-    let n = status.peaks.len();
-    let audible = status.peaks.iter().rposition(|&p| p > peak * 1e-3).map_or(n, |i| i + 1);
+    let audible = peaks.iter().rposition(|&p| p > peak * 1e-3).map_or(n, |i| i + 1);
     let total = (file * audible as f32 / n as f32 * 1.15).max(end * 1.05).min(file);
     let x_of = |t: f32| plot.left() + plot.width() * t / total;
-    let half = plot.height() / 2.0;
     // One bar per pixel column, the loudest peak within it.
     let columns = plot.width().max(1.0) as usize;
-    for col in 0..columns {
+    let bars = (0..columns).map(|col| {
         let (t0, t1) = (col as f32 / columns as f32 * total, (col + 1) as f32 / columns as f32 * total);
         let i0 = ((t0 / file * n as f32) as usize).min(n - 1);
         let i1 = ((t1 / file * n as f32).ceil() as usize).clamp(i0 + 1, n);
-        let p = status.peaks[i0..i1].iter().fold(0.0f32, |m, &v| m.max(v));
-        let db = 20.0 * (p / peak).max(1e-6).log10();
-        let height = ((db + 60.0) / 60.0).clamp(0.0, 1.0) * half;
-        if height <= 0.0 {
-            continue;
-        }
+        let p = peaks[i0..i1].iter().fold(0.0f32, |m, &v| m.max(v));
         let t = (t0 + t1) / 2.0;
-        let color = if t >= start && t <= end { THEME.accent } else { THEME.dim.gamma_multiply(0.7) };
-        let x = plot.left() + col as f32;
-        painter.rect_filled(Rect::from_x_y_ranges(x..=x + 1.0, plot.center().y - height..=plot.center().y + height), 0.0, color);
-    }
+        (p / peak, if t >= start && t <= end { THEME.accent } else { THEME.dim.gamma_multiply(0.7) })
+    });
+    let area = Rect::from_min_size(plot.min, Vec2::new(columns as f32, plot.height()));
+    look::waveform(&painter, area, -60.0, bars);
     for (t, label) in [(start, "start"), (end, "end")] {
         let x = x_of(t);
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, WARM.gamma_multiply(0.8)));
@@ -247,28 +244,9 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
     panel(&painter, rect, THEME.graph);
     panel_title(&painter, &THEME, rect, "FREQUENCY RESPONSE");
     let plot = Rect::from_min_max(rect.min + Vec2::new(36.0, 30.0), rect.max - Vec2::new(12.0, 26.0));
-    let (top_db, bottom_db) = (6.0, -42.0);
-    let y_of = |db: f32| plot.top() + (top_db - db.clamp(bottom_db, top_db)) / (top_db - bottom_db) * plot.height();
-    let x_of = |hz: f32| plot.left() + plot.width() * (hz / 20.0).ln() / (1000.0f32).ln();
-    for db in [0.0f32, -12.0, -24.0, -36.0] {
-        let y = y_of(db);
-        painter.line_segment(
-            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }),
-        );
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(10.0), THEME.dim);
-    }
-    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")]
-    {
-        let x = x_of(hz);
-        painter.line_segment(
-            [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
-            Stroke::new(1.0, if label.is_empty() { THEME.faint } else { THEME.grid }),
-        );
-        if !label.is_empty() {
-            painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.dim);
-        }
-    }
+    let graph = Plot::new(plot, Axis::log(20.0, 20_000.0), Axis::linear(-42.0, 6.0));
+    graph.y_lines(&painter, &THEME, [0.0, -12.0, -24.0, -36.0], Some(0.0), |db| format!("{db:.0}"));
+    graph.hz_lines(&painter, &THEME, HzLabels::Decades);
 
     let low = Coefficients::low_cut(params.low_cut.value(), sample_rate);
     let high = Coefficients::high_cut(params.high_cut.value(), sample_rate);
@@ -282,18 +260,10 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
     let points: Vec<Pos2> = (0..n)
         .map(|i| {
             let hz = response_frequency(i, n);
-            Pos2::new(x_of(hz), y_of(status.response[i] - reference + filters(hz)))
+            graph.at(hz, status.response[i] - reference + filters(hz))
         })
         .collect();
-    let mut fill = Vec::with_capacity(n * 2);
-    for p in &points {
-        fill.push(Pos2::new(p.x, plot.bottom()));
-        fill.push(*p);
-    }
-    for pair in fill.chunks(2).collect::<Vec<_>>().windows(2) {
-        let quad = vec![pair[0][0], pair[0][1], pair[1][1], pair[1][0]];
-        painter.add(Shape::convex_polygon(quad, THEME.accent.gamma_multiply(0.12), Stroke::NONE));
-    }
+    fill_to(&painter, &points, plot.bottom(), THEME.accent.gamma_multiply(0.12));
     painter.add(Shape::line(points, Stroke::new(2.0, THEME.accent)));
     // Where the filters are, when they're on.
     for (on, hz) in [
@@ -301,7 +271,7 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
         (params.high_cut.value() < crate::filters::HIGH_CUT_MAX_HZ, params.high_cut.value()),
     ] {
         if on {
-            let x = x_of(hz);
+            let x = graph.x_of(hz);
             painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, WARM.gamma_multiply(0.6)));
         }
     }
@@ -310,21 +280,22 @@ fn response(ui: &mut egui::Ui, rect: Rect, params: &ConvolutionReverbParams, sta
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &ConvolutionReverbParams) {
     panel(ui.painter(), rect, THEME.panel);
-    let knobs: [(&FloatParam, &str, &str); 6] = [
-        (&params.start, "START", "Skips the start of the response, such as silence before it"),
-        (&params.length, "LENGTH", "How much of the response to keep. Shorter is tighter and lighter on the CPU"),
-        (&params.low_cut, "LOW CUT", "Takes the lows out of the convolved sound, 12 dB per octave"),
-        (&params.high_cut, "HIGH CUT", "Takes the highs out of the convolved sound, 12 dB per octave"),
-        (&params.mix, "MIX", "The convolved sound against the original"),
-        (&params.output, "OUTPUT", "The level after everything else"),
+    // Width fills from 100% and Output from 0 dB, the others from their minimum.
+    let knobs = [
+        Knob::new(&params.predelay, "PRE-DELAY").hover("How long after the dry sound the reverb begins"),
+        Knob::new(&params.decay, "DECAY").hover("How long the reverb lasts, as a share of the response's own reverb time"),
+        Knob::new(&params.start, "START").hover("Skips the start of the response, such as silence before it"),
+        Knob::new(&params.length, "LENGTH").hover("How much of the response to keep. Shorter is tighter and lighter on the CPU"),
+        Knob::new(&params.low_cut, "LOW CUT").hover("Takes the lows out of the convolved sound, 12 dB per octave"),
+        Knob::new(&params.high_cut, "HIGH CUT").hover("Takes the highs out of the convolved sound, 12 dB per octave"),
+        Knob::new(&params.width, "WIDTH")
+            .hover("How far apart the reverb's left and right are: 0% is mono, 100% leaves them alone. Does nothing on a mono track")
+            .origin(1.0),
+        Knob::new(&params.mix, "MIX").hover("The convolved sound against the original"),
+        Knob::new(&params.output, "OUTPUT").hover("The level after everything else").origin(1.0),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        // Output fills from 0 dB, the others from their minimum.
-        let origin = if label == "OUTPUT" { 1.0 } else { param.preview_plain(0.0) };
-        Knob::new(param, label).hover(hover).origin(origin).show(ui, setter, &THEME, area);
-    }
+    let top = rect.top() + 10.0;
+    knob_row(ui, setter, &THEME, rect.with_min_y(top), knobs);
 }
 
 fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &ConvolutionReverbParams) {
@@ -334,15 +305,7 @@ fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
     ui.painter().text(rect.center_top() + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, "NORMALIZE", FontId::proportional(13.0), THEME.text);
     let mut child =
         ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
-    child.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        let on = params.normalize.value();
-        for (text, value) in [("ON", true), ("OFF", false)] {
-            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
-                set(setter, &params.normalize, value);
-            }
-        }
-    });
+    on_off(&mut child, setter, &params.normalize, hover);
 }
 
 #[cfg(test)]
@@ -363,9 +326,47 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["START: ", "LENGTH: ", "LOW CUT: ", "HIGH CUT: ", "MIX: ", "OUTPUT: "] {
+            for control in ["PRE-DELAY: ", "DECAY: ", "WIDTH: ", "START: ", "LENGTH: ", "LOW CUT: ", "HIGH CUT: ", "MIX: ", "OUTPUT: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
+        }
+    }
+
+    /// Also draws the README's picture.
+    #[test]
+    fn nothing_overlaps_with_a_hall_loaded() {
+        let folder = std::env::temp_dir().join(format!("convolution-reverb-window-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("Large hall.wav");
+        // Duller towards the end, as a room is, and different in each channel.
+        let mut hall = crate::tests::hall(1.9);
+        let mut dull = 0.0;
+        for (i, x) in hall.iter_mut().enumerate() {
+            dull += (0.6 * (-(i as f32) / 40_000.0).exp() + 0.05) * (*x - dull);
+            *x = dull;
+        }
+        let other = hall.iter().enumerate().map(|(i, x)| x * if i / 7 % 2 == 0 { 1.0 } else { -1.0 }).collect();
+        crate::tests::write_wav(&path, &[hall, other]);
+
+        let plugin = crate::ConvolutionReverb::default();
+        let params = plugin.params.clone();
+        *params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+        for (param, value) in [(&params.predelay, 20.0), (&params.decay, 0.7), (&params.low_cut, 120.0), (&params.mix, 0.3)] {
+            // SAFETY: the parameter outlives the call, and nothing else uses it.
+            unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+        }
+        plugin.loader.build();
+        std::fs::remove_dir_all(&folder).unwrap();
+        for (size, picture) in [(MIN_SIZE, "convolution-reverb-hall-smallest"), (WINDOW_SIZE, "convolution-reverb-hall")] {
+            let executor = AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ()));
+            let mut editor = ConvolutionReverbEditor::new(params.clone(), plugin.loader.clone(), executor);
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(picture);
+            assert_eq!(window.crowded(), Vec::<String>::new(), "at {size:?}");
         }
     }
 

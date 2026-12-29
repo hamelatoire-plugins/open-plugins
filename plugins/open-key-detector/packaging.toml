@@ -8,6 +8,11 @@ description = "Listens to a track or a mix and names its key and scale, with the
 au_type = "aufx"
 au_subtype = "Keyd"
 au_identifier = "com.hamelatoire.key-detector"
+auv3_subtype = "Key3"
+auv3_identifier = "com.hamelatoire.key-detector-auv3"
 windows_app_id = "5B0A7C0B-0DE7-43D2-A2E2-5F8B8603D5CC"
 macos_package = "com.hamelatoire.open-key-detector"
 linux_package = "open-key-detector"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"

@@ -27,6 +27,7 @@ cabinet = { path = "crates/cabinet" }
 convolution = { path = "crates/convolution" }
 crossover = { path = "crates/crossover" }
 crusher = { path = "crates/crusher" }
+di-preamp = { path = "crates/di-preamp" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
 lfo = { path = "crates/lfo" }
@@ -35,6 +36,8 @@ nam = { path = "crates/nam" }
 notes = { path = "crates/notes" }
 pedal-blocks = { path = "crates/pedal-blocks" }
 pitch-detect = { path = "crates/pitch-detect" }
+psola = { path = "crates/psola" }
+reverb-blocks = { path = "crates/reverb-blocks" }
 # User presets: the crate in crates/presets.
 user_presets = { path = "crates/presets" }
 # The update notice (ADR 0017).

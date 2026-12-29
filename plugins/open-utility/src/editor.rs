@@ -2,7 +2,7 @@ use crate::presets::{KEPT, PRESETS};
 use crate::utility::{ChannelMode, PanLaw};
 use crate::{Shared, UtilityParams, UtilityPlugin};
 use egui::{self, Align2, FontId, Pos2, Rect, Sense, Stroke, Vec2};
-use look::{choice, level_bar, panel, section, set, title, toggle, Knob, Theme, BLUE};
+use look::{choices, level_bar, panel, section, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -158,17 +158,6 @@ fn top_bar(
     });
 }
 
-/// A row of choices for an enum parameter.
-fn choices<E: Enum + PartialEq + Copy + 'static>(ui: &mut egui::Ui, setter: &ParamSetter, param: &EnumParam<E>, options: &[(E, &str)]) {
-    let current = param.value();
-    for &(option, hover) in options {
-        let name = E::variants()[option.to_index()];
-        if choice(ui, current == option, name, hover, 0.0).clicked() {
-            set(setter, param, option);
-        }
-    }
-}
-
 fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParams) {
     let rect = ui.max_rect();
     panel(ui.painter(), rect, THEME.panel);
@@ -300,6 +289,7 @@ fn meter(ui: &mut egui::Ui, rect: Rect, state: &mut State) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -325,5 +315,40 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a loop panned a little left and widened.
+    #[test]
+    fn the_window_shows_a_loop() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::UtilityPlugin>::new(crate::UtilityPlugin::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.gain, -3.5);
+        host.set_plain(&params.pan, -0.2);
+        host.set_plain(&params.width, 1.35);
+        host.set_plain(&params.pan_law, PanLaw::ConstantPower);
+        host.set_plain(&params.bass_mono, true);
+        host.set_plain(&params.bass_mono_freq, 120.0);
+        host.set_plain(&params.dc_filter, true);
+        assert!(host.activate());
+        let song = |t| [1.0, 0.9].map(|level| 0.4 * level * (sound::drums(t) + sound::bass(t)));
+        host.perform(2.0, song);
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        let mut editor = UtilityEditor {
+            presets: PresetMenu::new(crate::UtilityPlugin::NAME, crate::UtilityPlugin::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: Some(window.gui()),
+            updates: Updates::new(PRODUCT),
+            state: State::default(),
+        };
+        for _ in 0..20 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("utility-playing");
     }
 }

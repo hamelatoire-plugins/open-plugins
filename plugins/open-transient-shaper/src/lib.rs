@@ -295,6 +295,8 @@ impl Plugin for TransientShaperPlugin {
         self.column_len = (sample_rate / COLUMNS_PER_SECOND).round().max(1.0) as usize;
         self.column = Column::default();
         self.column_filled = 0;
+        // macOS allocates a mutex the first time it's locked, which must not be `process`.
+        drop(self.shared.history.lock());
         true
     }
 
@@ -316,7 +318,8 @@ impl Plugin for TransientShaperPlugin {
             self.shared.latency.store(shaper.latency() as u32, Ordering::Relaxed);
         }
 
-        let drawing = self.editor_state.is_open();
+        // The window's tests draw it without opening one.
+        let drawing = cfg!(test) || self.editor_state.is_open();
         let channels = buffer.channels().min(MAX_CHANNELS);
         let samples = buffer.as_slice();
         for i in 0..samples.first().map_or(0, |c| c.len()) {

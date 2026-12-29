@@ -1,3 +1,7 @@
+---
+status: accepted (built)
+---
+
 # A macOS AUv3, wrapped by clap-wrapper like the AUv2
 
 Some hosts load only AUv3 extensions, which run out of process in a sandbox. clap-wrapper v0.18.0, already pinned for the AUv2 (ADR 0010), can wrap the same universal CLAP a second time. This follows Open Bass Pedalboard's ADR 0073, and no Rust changes.

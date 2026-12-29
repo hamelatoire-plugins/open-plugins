@@ -1,8 +1,8 @@
 use crate::presets::{KEPT, PRESETS};
 use crate::shifter::{ratio_of, MAX_SEMITONES};
 use crate::{PitchShifter, PitchShifterParams, Shared, GRAPH_LENGTH, NO_NOTE};
-use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{choice, panel, set, title, Knob, Theme, BLUE};
+use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use look::{knob_row, on_off, panel, set, stepper, title, trace, waveform, Axis, Knob, Plot, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -99,7 +99,7 @@ impl PitchShifterEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let bottom_height = 108.0;
+                let bottom_height = 142.0;
                 let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
                 let shift_rect = Rect::from_min_max(top.min, Pos2::new(top.left() + 280.0, top.bottom()));
@@ -132,8 +132,9 @@ fn top_bar(
         updates.menu(ui);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let latency_ms = shared.latency_seconds.load(Ordering::Relaxed) * 1000.0;
-            ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label))
-                .on_hover_text("Your host delays the other tracks to match. Smaller grains have less latency.");
+            ui.label(RichText::new(format!("{latency_ms:.0} ms latency")).color(THEME.label)).on_hover_text(
+                "Your host delays the other tracks to match. Smaller grains have less latency. Following the note always has 80 ms",
+            );
         });
     });
 }
@@ -278,51 +279,21 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
     let head = shared.graph_head.load(Ordering::Relaxed);
     let point = |ring: &[AtomicF32], i: usize| ring[(head + i) % GRAPH_LENGTH].load(Ordering::Relaxed);
     let x_of = |i: usize| plot.left() + plot.width() * i as f32 / (GRAPH_LENGTH - 1) as f32;
-    let y_of = |st: f32| plot.center().y - st / MAX_SEMITONES * plot.height() / 2.0;
-
-    for st in [-24.0f32, -12.0, 0.0, 12.0, 24.0] {
-        let y = y_of(st);
-        painter.line_segment(
-            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0, if st == 0.0 { Color32::from_rgb(40, 48, 60) } else { Color32::from_rgb(26, 32, 41) }),
-        );
-        let label = if st == 0.0 { "0".to_owned() } else { format!("{st:+.0}") };
-        painter.text(Pos2::new(plot.left() - 8.0, y), Align2::RIGHT_CENTER, label, FontId::proportional(11.0), THEME.dim);
-    }
+    let graph = Plot::new(plot, Axis::linear(0.0, 1.0), Axis::linear(-MAX_SEMITONES, MAX_SEMITONES));
+    let y_of = |st: f32| graph.y_of(st);
+    let name = |st: f32| if st == 0.0 { "0".to_owned() } else { format!("{st:+.0}") };
+    graph.y_lines(&painter, &THEME, [-24.0, -12.0, 0.0, 12.0, 24.0], Some(0.0), name);
 
     // The waveform as a mirrored peak envelope, on a decibel scale so quiet parts still show.
-    let half = plot.height() * 0.42;
-    for i in 0..GRAPH_LENGTH {
-        let peak = point(&shared.graph_level, i);
-        if peak <= 1e-4 {
-            continue;
-        }
-        let db = 20.0 * peak.log10();
-        let height = ((db + 60.0) / 60.0).clamp(0.0, 1.0) * half;
-        let x = x_of(i);
-        painter.line_segment(
-            [Pos2::new(x, plot.center().y - height), Pos2::new(x, plot.center().y + height)],
-            Stroke::new(1.5, WAVE.gamma_multiply(0.55)),
-        );
-    }
+    let level = (0..GRAPH_LENGTH).map(|i| (point(&shared.graph_level, i), WAVE.gamma_multiply(0.7)));
+    waveform(&painter, plot.shrink2(Vec2::new(0.0, plot.height() * 0.08)), -60.0, level);
 
     // The shift, coloured by direction.
-    let mut line: Vec<Pos2> = Vec::with_capacity(GRAPH_LENGTH);
-    let mut last_color = None;
-    for i in 0..GRAPH_LENGTH {
+    let shift = (0..GRAPH_LENGTH).map(|i| {
         let st = point(&shared.graph_shift, i);
-        let color = shift_color(st);
-        let p = Pos2::new(x_of(i), y_of(st));
-        if last_color.is_some_and(|c| c != color) {
-            line.push(p);
-            painter.add(Shape::line(std::mem::take(&mut line), Stroke::new(2.5, last_color.unwrap_or(color))));
-        }
-        line.push(p);
-        last_color = Some(color);
-    }
-    if line.len() > 1 {
-        painter.add(Shape::line(line, Stroke::new(2.5, last_color.unwrap_or(THEME.accent))));
-    }
+        Some((Pos2::new(x_of(i), y_of(st)), shift_color(st)))
+    });
+    trace(&painter, 2.5, shift);
     let now = shared.shift.load(Ordering::Relaxed);
     painter.circle_filled(Pos2::new(plot.right(), y_of(now)), 4.5, shift_color(now));
 
@@ -331,85 +302,76 @@ fn history_graph(ui: &mut egui::Ui, rect: Rect, shared: &Shared) {
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
     panel(ui.painter(), rect, THEME.panel);
-    let jitter_off = params.correlate.value();
-    let knobs: [(&FloatParam, &str, &str, bool); 5] = [
-        (&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way", true),
-        (&params.fine, "FINE", "Adds up to a semitone either way, in cents", true),
-        (
-            &params.grain,
-            "GRAIN SIZE",
-            "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency",
-            true,
-        ),
-        (
-            &params.jitter,
-            "JITTER",
-            "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it",
-            !jitter_off,
-        ),
-        (&params.mix, "MIX", "The shifted sound against the original", true),
+    let knob = |param, name, hover| Knob::new(param, name).hover(hover).from_zero();
+    let follow = params.follow.value();
+    let grain = "Longer grains are smoother on held notes and pads. Shorter grains keep drums and plucks tight, and lower the latency";
+    let jitter = "Moves grains at random, which softens the flutter into a chorus. Turn Correlate off to use it";
+    let knobs = [
+        knob(&params.pitch, "PITCH", "The shift in semitones, up to two octaves either way"),
+        knob(&params.fine, "FINE", "Adds up to a semitone either way, in cents"),
+        knob(&params.grain, "GRAIN SIZE", grain).active(!follow),
+        knob(&params.jitter, "JITTER", jitter).active(!follow && !params.correlate.value()),
+        knob(&params.mix, "MIX", "The shifted sound against the original"),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area);
-    }
+    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 27.0), knobs);
 }
 
-/// Correlate and MIDI control as on/off switches, and the MIDI root note.
+/// Follow note, Correlate and MIDI control as on/off switches, and the MIDI root note.
 fn toggles(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &PitchShifterParams) {
     panel(ui.painter(), rect, THEME.panel);
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(12.0)));
     let ui = &mut child;
     ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
 
+    let hover = "Follows one note at a time instead of cutting grains, for a bass, a voice or a lead. Low notes stay in tune. Chords and drums need it off";
+    switch(ui, setter, &params.follow, "Follow note", hover, true);
     switch(
         ui,
         setter,
         &params.correlate,
         "Correlate",
         "Lines each grain up with the one before it, so held notes stay smooth. Turn it off for Jitter's chorus",
+        !params.follow.value(),
     );
-    switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs");
+    switch(ui, setter, &params.midi, "MIDI", "Held MIDI notes shift by their distance from the root note, on top of the knobs", true);
     ui.horizontal(|ui| {
         let enabled = params.midi.value();
         ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new("Root").color(if enabled { THEME.text } else { THEME.dim })));
-        let root = params.root.value();
-        if ui.add_sized([28.0, 24.0], egui::Button::new("−")).on_hover_text("A semitone lower").clicked() && root > 0 {
-            set(setter, &params.root, root - 1);
-        }
-        ui.add_sized(
-            [56.0, 24.0],
-            egui::Label::new(RichText::new(notes::note_name(root)).size(15.0).color(if enabled { THEME.accent } else { THEME.dim })),
-        )
-        .on_hover_text("The MIDI note that shifts by nothing");
-        if ui.add_sized([28.0, 24.0], egui::Button::new("+")).on_hover_text("A semitone higher").clicked() && root < 127 {
-            set(setter, &params.root, root + 1);
-        }
+        let steps = ["A semitone lower", "A semitone higher"];
+        stepper(ui, setter, &THEME, &params.root, "The MIDI note that shifts by nothing", steps, enabled);
     });
 }
 
-fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str) {
+fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, hover: &str, active: bool) {
     ui.horizontal(|ui| {
-        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(THEME.text))).on_hover_text(hover);
-        let on = param.value();
-        for (text, value) in [("ON", true), ("OFF", false)] {
-            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
-                set(setter, param, value);
-            }
-        }
+        ui.add_sized([78.0, 24.0], egui::Label::new(RichText::new(label).color(if active { THEME.text } else { THEME.dim })))
+            .on_hover_text(hover);
+        on_off(ui, setter, param, hover);
     });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "pitch-shifter-smallest"), (WINDOW_SIZE, "pitch-shifter")] {
+        let windows = [
+            (MIN_SIZE, false, "pitch-shifter-smallest"),
+            (WINDOW_SIZE, false, "pitch-shifter"),
+            (WINDOW_SIZE, true, "pitch-shifter-follow-note"),
+        ];
+        for (size, follow, picture) in windows {
             let plugin = crate::PitchShifter::default();
+            if follow {
+                let param = &plugin.params.follow;
+                // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+                unsafe { param.as_ptr()._internal_set_normalized_value(1.0) };
+                plugin.shared.shift.store(-12.0, Ordering::Relaxed);
+                plugin.shared.latency_seconds.store(0.08, Ordering::Relaxed);
+            }
             let mut editor = PitchShifterEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -418,7 +380,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["PITCH: ", "FINE: ", "GRAIN SIZE: ", "JITTER: ", "MIX: "] {
+            for control in ["PITCH: ", "FINE: ", "GRAIN SIZE: ", "JITTER: ", "MIX: ", "Follow note: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
@@ -431,5 +393,31 @@ mod tests {
         assert_eq!(interval_name(-12.0), "octave down");
         assert_eq!(interval_name(19.0), "octave + fifth up");
         assert_eq!(interval_name(-24.0), "two octaves down");
+    }
+
+    /// The README's and the website's picture: a plucked note, its shift stepping between intervals.
+    #[test]
+    fn the_window_shows_a_plucked_note() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::PitchShifter>::new(crate::PitchShifter::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.pitch, 7.0);
+        assert!(host.activate());
+        let plucks = |t: f64| [0.9 * sound::note(110.0, t, t % 0.4, 3.0); 2];
+        for (pitch, seconds) in [(7.0, 1.6), (12.0, 1.4), (-5.0, 1.4), (7.0, 1.0)] {
+            host.set_plain(&params.pitch, pitch);
+            host.perform(seconds, plucks);
+        }
+        let mut editor = PitchShifterEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..2 {
+            host.perform(1.0 / 60.0, plucks);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("pitch-shifter-playing");
     }
 }

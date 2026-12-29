@@ -51,6 +51,10 @@
     "clap_id": "com.hamelatoire.band-splitter",
     "vst3_class_id": "HamelatoireBndSp"
   },
+  "open-bass-di-preamp": {
+    "clap_id": "com.hamelatoire.bass-di-preamp",
+    "vst3_class_id": "HamelatoireBDiP_"
+  },
   "open-bass-overdrive": {
     "clap_id": "com.hamelatoire.open-bass-overdrive",
     "vst3_class_id": "HamelatoireBOvd_"
@@ -293,7 +297,9 @@
     "macos_package_clap": "com.hamelatoire.open-guitar-tuner.clap",
     "macos_package_au": "com.hamelatoire.open-guitar-tuner.au",
     "macos_app_identifier": "com.hamelatoire.open-guitar-tuner.app",
-    "checked_release": "0.5.0"
+    "checked_release": "0.5.0",
+    "linux_package": "open-guitar-tuner",
+    "macos_package_auv3": "com.hamelatoire.open-guitar-tuner.auv3"
   },
   "open-ir-loader": {
     "clap_id": "com.hamelatoire.ir-loader",
@@ -321,7 +327,11 @@
     "macos_package_clap": "com.hamelatoire.open-key-detector.clap",
     "macos_package_au": "com.hamelatoire.open-key-detector.au",
     "linux_package": "open-key-detector",
-    "checked_release": "0.3.0"
+    "checked_release": "0.3.0",
+    "auv3_code": "aufx Hmlt Key3",
+    "auv3_identifier": "com.hamelatoire.key-detector-auv3",
+    "auv3_extension_identifier": "com.hamelatoire.key-detector-auv3.extension",
+    "macos_package_auv3": "com.hamelatoire.open-key-detector.auv3"
   },
   "open-limiter": {
     "clap_id": "com.hamelatoire.limiter",
@@ -333,7 +343,11 @@
     "macos_package_clap": "com.hamelatoire.open-limiter.clap",
     "macos_package_au": "com.hamelatoire.open-limiter.au",
     "linux_package": "open-limiter",
-    "checked_release": "0.5.0"
+    "checked_release": "0.5.0",
+    "auv3_code": "aufx Hmlt Lmt3",
+    "auv3_identifier": "com.hamelatoire.limiter-auv3",
+    "auv3_extension_identifier": "com.hamelatoire.limiter-auv3.extension",
+    "macos_package_auv3": "com.hamelatoire.open-limiter.auv3"
   },
   "open-lofi": {
     "clap_id": "com.hamelatoire.lofi",
@@ -366,6 +380,10 @@
   "open-low-end-tools": {
     "clap_id": "com.hamelatoire.low-end-tools",
     "vst3_class_id": "HamelatoireLowEn"
+  },
+  "open-metronome": {
+    "clap_id": "com.hamelatoire.metronome",
+    "vst3_class_id": "HamelatoireMetro"
   },
   "open-midi-humanizer": {
     "clap_id": "com.hamelatoire.open-midi-humanizer",
@@ -497,7 +515,14 @@
   },
   "open-rotary-speaker": {
     "clap_id": "com.hamelatoire.rotary-speaker",
-    "vst3_class_id": "HamelatoireRotry"
+    "vst3_class_id": "HamelatoireRotry",
+    "au_code": "aufx Hmlt Rtry",
+    "au_identifier": "com.hamelatoire.rotary-speaker",
+    "windows_app_id": "324C5FDA-9352-4493-BE31-0039000DCE5F",
+    "macos_package_vst3": "com.hamelatoire.open-rotary-speaker.vst3",
+    "macos_package_clap": "com.hamelatoire.open-rotary-speaker.clap",
+    "macos_package_au": "com.hamelatoire.open-rotary-speaker.au",
+    "linux_package": "open-rotary-speaker"
   },
   "open-saturator": {
     "clap_id": "com.hamelatoire.saturator",
@@ -660,6 +685,7 @@
     "macos_package_vst3": "com.hamelatoire.open-wave-editor.vst3",
     "macos_package_clap": "com.hamelatoire.open-wave-editor.clap",
     "macos_package_au": "com.hamelatoire.open-wave-editor.au",
-    "checked_release": "0.1.0"
+    "checked_release": "0.1.0",
+    "linux_package": "open-wave-editor"
   }
 }

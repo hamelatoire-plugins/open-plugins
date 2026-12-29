@@ -31,7 +31,7 @@ Each value glides from one random point to the next, with no corners and no rhyt
 
 **The random sources start from fixed seeds** whenever the host resets the plugin, as the wear's do, and each starts at the knob's own setting.
 
-**The default is 0%,** which leaves the settings exactly as they were, so projects and presets saved before the drifts, which have no value for them, sound the same. The parameters are `sat_drift`, `deg_drift`, `noise_drift`, `tone_drift` and `space_drift`, permanent like every other (root ADR 0010). The factory presets don't use them yet.
+**The default is 0%,** which leaves the settings exactly as they were, so projects and presets saved before the drifts, which have no value for them, sound the same. The parameters are `sat_drift`, `deg_drift`, `noise_drift`, `tone_drift` and `space_drift`, permanent like every other (root ADR 0010). The first five factory presets don't use them; later ones do ([ADR 0010](0010-factory-presets-in-the-editor.md)).
 
 ## Considered Options
 

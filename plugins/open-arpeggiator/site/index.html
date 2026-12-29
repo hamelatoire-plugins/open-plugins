@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Arpeggiator: a free MIDI arpeggiator plugin, in development</title>
+  <meta name="description" content="A free, open-source MIDI arpeggiator that plays a held chord one note at a time, in time with your DAW. In development, with no release yet.">
+  <meta property="og:title" content="Open Arpeggiator">
+  <meta property="og:description" content="A free, open-source MIDI arpeggiator that plays a held chord one note at a time, in time with your DAW. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Arpeggiator</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-arpeggiator">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Arpeggiator</h1>
+        <p class="lede">A free arpeggiator for your DAW. Hold a chord, and it plays the notes one at a time,
+          in time with the song.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-arpeggiator">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-arpeggiator#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>It needs an instrument</h3>
+            <p>The plugin makes MIDI, not sound. Send its output to a synth or a sampler to hear
+              the notes.
+              <a href="https://hamelatoire-plugins.github.io/open-step-sequencer/">Open Step
+              Sequencer</a> is released, if you'd rather draw the pattern.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>On the song's grid</h3>
+            <p>It plays while your DAW plays, and follows loops, jumps and tempo changes. The
+              pattern starts again with each new chord.</p>
+          </div>
+          <div class="card">
+            <h3>Rate</h3>
+            <p>From 1/4 to 1/32 notes, straight, triplet or dotted.</p>
+          </div>
+          <div class="card">
+            <h3>Five directions</h3>
+            <p>Up, down, up and down, as played, or random.</p>
+          </div>
+          <div class="card">
+            <h3>Octaves</h3>
+            <p>Spread the pattern over one to four octaves.</p>
+          </div>
+          <div class="card">
+            <h3>Gate</h3>
+            <p>How long each note lasts, from 5 to 100% of the rate.</p>
+          </div>
+          <div class="card">
+            <h3>Random you can repeat</h3>
+            <p>Seed picks the random order. The same seed plays the same way each time.</p>
+          </div>
+          <div class="card">
+            <h3>Your touch</h3>
+            <p>Up to 16 keys at once, and each note keeps the velocity and channel of its key.
+              Pitch bend, the pedals and other controllers go through to the synth.</p>
+          </div>
+          <div class="card">
+            <h3>Bypass</h3>
+            <p>Passes what you play straight through.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Arpeggiator is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-arpeggiator/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-arpeggiator">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

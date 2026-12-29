@@ -674,6 +674,7 @@ mod tests {
 
     use super::*;
     use crate::accessibility::contrast;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
@@ -717,6 +718,44 @@ mod tests {
             for control in ["FREQ: ", "THRESH: ", "DEPTH: ", "Relative"].into_iter().chain(hidden) {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
+        }
+    }
+
+    /// The README's and the website's pictures: a voice with an S every second and a half, in both
+    /// modes and in the simple view.
+    #[test]
+    fn the_window_shows_a_voice() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        for (advanced, wide, picture) in
+            [(true, false, "de-esser-split-band"), (true, true, "de-esser-wideband"), (false, false, "de-esser-voice-simple")]
+        {
+            let mut host = Host::<crate::DeEsserPlugin>::new(crate::DeEsserPlugin::AUDIO_IO_LAYOUTS[0], 48_000.0);
+            let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+            params.advanced_view.store(advanced, Ordering::Relaxed);
+            if wide {
+                host.set_plain(&params.mode, Mode::Wide);
+                host.set_plain(&params.filter, Filter::HighPass);
+                host.set_plain(&params.relative, true);
+            }
+            assert!(host.activate());
+            // The S is noise with its lows taken off, and the vowel stops under it.
+            let voice = |t: f64| {
+                let s = if t % 1.5 > 1.2 { 0.3 * (sound::noise(t) - sound::noise(t - 1.0 / 48_000.0)) } else { 0.0 };
+                let vowel = if t % 1.5 > 1.2 { 0.05 } else { 0.3 };
+                [vowel * sound::note(140.0, t, t % 1.5, 0.1) + s; 2]
+            };
+            let mut editor = DeEsserEditor::new(params.clone(), shared.clone());
+            let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            // The editor keeps the history itself, so it draws all ten seconds, up to the middle of an S.
+            for _ in 0..(60 * 104 / 10) {
+                host.perform(1.0 / 60.0, voice);
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(picture);
         }
     }
 }

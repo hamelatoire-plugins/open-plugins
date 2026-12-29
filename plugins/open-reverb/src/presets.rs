@@ -169,8 +169,9 @@ pub const PRESETS: [Preset; 8] = [
 
 /// The parameters a preset doesn't set itself: the global ones, which stay where the user
 /// put them. The mix stays too, since it depends on how the reverb is used (fully wet on a
-/// send, partly wet on an insert), not on the space (ADR 0016).
-pub const KEPT: [&str; 2] = ["mix", "output"];
+/// send, partly wet on an insert), not on the space (ADR 0016). So do the host's bypass and its
+/// trails, which are about the session (ADR 0020).
+pub const KEPT: [&str; 4] = ["mix", "output", "trails", "bypass"];
 
 #[cfg(test)]
 mod tests {

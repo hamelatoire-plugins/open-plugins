@@ -23,7 +23,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/lib.rs`: the parameters, their smoothers, and the scope ring and meters shared with the editor (ADR 0008).
 - `src/presets.rs`: the factory presets, applied by the editor through the host (ADR 0013).
 - `crates/presets`: the user presets as JSON files in the Documents folder (ADR 0015).
-- `src/editor.rs`: the waveform, the meters, the knobs and switches, the preset menu and the Updates menu.
+- `src/editor.rs`: the waveform, the meters, the knobs and switches, the preset menu and the Updates menu, in one view (the root's ADR 0022).
 - `crates/update-notice`, at the root: the opt-in update notice (ADR 0017, and ADR 0017 at the root).
 - `src/accessibility.rs`: contrast and colour-vision checks (ADR 0020).
 - `src/host_tests.rs`: block-size, sample-rate, latency and session checks (ADR 0018). Test-only.
@@ -37,7 +37,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **No mix is dry, bit for bit:** `no_mix_is_bit_exact_dry` must keep passing; don't put a stage on the dry path.
 - **No latency:** the plugin reports none. If one is ever added, report it from `activate()` only, never from a parameter (ADR 0018, CLAP 1.2).
 - **Real-time safe `process`:** nothing allocates after `activate`, and nothing locks. `assert_process_allocs` fails debug builds that allocate in `process`, so test with a debug build after touching that path.
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `QuantizeMode`, `RateMode` and `Dither` variants, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0012, ADR 0019), the installer's `AppId` (ADR 0011), the macOS package identifier (ADR 0014) and the Linux package name (ADR 0016). Renaming one breaks every saved session or install, so add new ones beside the old ones. Parameter ranges are saved too.
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `QuantizeMode`, `RateMode` and `Dither` variants, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0012, ADR 0019), the installer's `AppId` (ADR 0011), the macOS package identifier (ADR 0014) and the Linux package name (ADR 0016). Renaming one breaks every saved session or install, so add new ones beside the old ones. Parameter ranges are saved too. Old sessions hold a persist key `advanced_view`, which is never used again (the root's ADR 0022).
 - **User preset files:** the `user-preset` persist key, and the JSON format of `crates/presets` (`format`, `plugin`, parameter IDs in `values`), are saved identities (ADR 0015).
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
 

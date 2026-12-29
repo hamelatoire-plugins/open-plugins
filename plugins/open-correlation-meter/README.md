@@ -1,18 +1,34 @@
 # Open Correlation Meter
 
-A stereo correlation meter, in VST3 and CLAP formats, written in Rust with
+A stereo correlation and true-peak meter, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** It's an early skeleton. There's nothing to download yet, and the controls
-can still change. It has no window and no controls yet.
+<img src="docs/screenshots/plugin.png" alt="Open Correlation Meter with a bass playing: a correlation of +0.91 as a bar from the centre towards mono, and under it the true peaks of the left and right channels with their highest values" width="640">
 
-## What it does
+**Status: unreleased.** There's nothing to download yet.
 
-It measures how alike the left and right channels are: +1 is mono, 0 is unrelated and −1 cancels out
-in mono. **There's nothing to read yet:** the plugin works out the correlation over 300 ms, but it
-has no window and doesn't send the value to the host. A true-peak reading is planned too.
+## What it shows
 
-Stereo only. The sound passes through unchanged, with no latency.
+- **Correlation**, over 300 ms: how alike the left and right channels are.
+
+  | Reading | What it means |
+  | --- | --- |
+  | +1 | Mono: both channels are the same |
+  | 0 | Unrelated channels, or only one of them playing |
+  | Below 0 | The channels work against each other, and part of the sound cancels out in mono |
+  | −1 | One channel is the other inverted: nothing is left in mono |
+
+- **True peak** of each channel, in dBTP: how high the signal goes between its samples, which a plain
+  peak meter misses. The bars show it now, and the lines and numbers the highest so far.
+
+Peaks over −1 dBTP turn red, because converting to MP3 or AAC can make them clip. **Reset peaks**
+forgets the highest ones. Nothing else does while the plugin is loaded, so you can play a song and
+read them after.
+
+Stereo only. The sound passes through unchanged, with no latency. It measures with the window closed
+too. The window can be resized.
+
+<img src="docs/screenshots/plugin-over.png" alt="The same window with a sound that is opposite on each channel: a negative correlation, marked Cancels in mono, and peaks marked Over −1 dBTP, all in red" width="640">
 
 ## Building
 
@@ -37,7 +53,8 @@ An empty `--input-device` lists the available inputs. Pass one of the names to p
 cargo test -p correlation --lib
 ```
 
-The design, and what's still planned, is in
+They check the correlation against sines a known angle apart, and the true peak against EBU Tech
+3341's test tones. The design is in
 [`docs/adr/0001-correlation-and-true-peak-design.md`](docs/adr/0001-correlation-and-true-peak-design.md).
 
 ## Releases

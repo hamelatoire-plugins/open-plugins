@@ -1,7 +1,7 @@
 use crate::presets::{KEPT, PRESETS};
 use crate::{LimiterParams, OpenLimiter, Shared, HISTORY_LEN};
 use egui::{self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, RichText, Sense, Shape, Stroke, StrokeKind, Vec2};
-use look::{panel, title, toggle, Knob, Theme, BLUE};
+use look::{knob_row, panel, title, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
 use std::sync::atomic::Ordering;
@@ -414,40 +414,32 @@ fn meters(ui: &mut egui::Ui, rect: Rect, view: &View, shared: &Shared, params: &
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LimiterParams) {
     panel(ui.painter(), rect, THEME.panel);
-    let auto = params.auto_release.value();
-    let knobs: [(&FloatParam, &str, &str, bool); 5] = [
-        (&params.gain, "GAIN", "Gain before the limiter. Turn it up to make the track louder.", true),
-        (&params.ceiling, "CEILING", "The level the output never goes past", true),
-        (
+    let knob = |param, name, hover| Knob::new(param, name).hover(hover).from_zero();
+    let release = knob(&params.release, "RELEASE", "How fast the gain recovers after a peak. Ignored while Auto release is on.");
+    let knobs = [
+        knob(&params.gain, "GAIN", "Gain before the limiter. Turn it up to make the track louder."),
+        knob(&params.ceiling, "CEILING", "The level the output never goes past"),
+        knob(
             &params.lookahead,
             "LOOKAHEAD",
             "How early the limiter starts turning down before a peak. Longer is smoother on \
              bass, shorter keeps transients punchier. Sets the latency.",
-            true,
         ),
-        (&params.release, "RELEASE", "How fast the gain recovers after a peak. Ignored while Auto release is on.", !auto),
-        (
+        if params.auto_release.value() { release.active(false).value("auto") } else { release },
+        knob(
             &params.link,
             "STEREO LINK",
             "100% turns both channels down together, which keeps the stereo image. Lower \
              limits each channel more on its own.",
-            true,
         ),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 16.0));
-        let mut knob = Knob::new(param, label).hover(hover).from_zero().active(enabled);
-        if !enabled {
-            knob = knob.value("auto");
-        }
-        knob.show(ui, setter, &THEME, area);
-    }
+    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 10.0), knobs);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -464,5 +456,29 @@ mod tests {
         for control in ["GAIN: ", "CEILING: ", "LOOKAHEAD: ", "RELEASE: ", "STEREO LINK: ", "True peak", "Auto release", "Reset"] {
             assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
         }
+    }
+
+    /// The README's and the website's picture: drums and bass held under the ceiling. Only drawn when
+    /// it's asked for, like every picture of a window at work.
+    #[test]
+    fn the_window_shows_a_loop_under_the_ceiling() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenLimiter>::new(crate::OpenLimiter::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.gain, 4.0);
+        assert!(host.activate());
+        let song = |t| [1.0, 0.9].map(|level| level * (sound::drums(t) + 0.6 * sound::bass(t)));
+        host.perform(8.0, song);
+        let mut editor = LimiterEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..20 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("limiter-playing");
     }
 }

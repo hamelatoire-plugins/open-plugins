@@ -1,6 +1,6 @@
-use crate::lfo::{shape_value, Shape};
+use crate::lfo::{shape_value, Shape, DEFAULT_TEMPO};
 use crate::presets::{KEPT, PRESETS};
-use crate::tremolo::tremolo_gain;
+use crate::tremolo::{tremolo_gain, Optical};
 use crate::{ModeParam, OpenTremolo, ShapeParam, Shared, TremoloParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use look::{at_right, choice, header, in_out_meters, panel, set, title, together, Knob, Theme};
@@ -18,11 +18,13 @@ use user_presets::PresetMenu;
 const THEME: Theme = Theme::new(Color32::from_rgb(235, 170, 80)).with_negative(Color32::from_rgb(120, 175, 245));
 /// What the update notice needs to know about this plugin.
 const PRODUCT: Product = Product { repo: "open-tremolo", name: "OpenTremolo", version: env!("CARGO_PKG_VERSION") };
-/// The simple view's warning about the controls it hides.
-const WARNING: Color32 = Color32::from_rgb(240, 130, 70);
+const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1040.0, 600.0);
+const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 560.0);
 
-const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(980.0, 600.0);
-const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(940.0, 560.0);
+/// The row of controls along the bottom.
+const CONTROLS_HEIGHT: f32 = 124.0;
+/// The meters, and the output's knob under them.
+const OUTPUT_WIDTH: f32 = 120.0;
 
 const METER_MIN: f32 = -60.0;
 const METER_MAX: f32 = 6.0;
@@ -136,9 +138,9 @@ impl TremoloEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - CONTROLS_HEIGHT), full.max);
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - OUTPUT_WIDTH, top.top()), top.max);
                 let gain_rect = Rect::from_min_max(
                     Pos2::new(meters_rect.left() - gap - 130.0, top.top()),
                     Pos2::new(meters_rect.left() - gap, top.bottom()),
@@ -174,55 +176,37 @@ fn top_bar(
 ) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN TREMOLO");
-        ui.add_space(20.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (value, text, hover) in [
-            (false, "SIMPLE", "The main controls only. The hidden ones keep working as set"),
-            (true, "ADVANCED", "Every control: smoothing, stereo phase, the harmonic mode and its crossover"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 84.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(12.0);
+        ui.add_space(10.0);
         let mode = params.mode.value();
         for (m, text, hover) in [
             (ModeParam::Tremolo, "TREMOLO", "The level goes up and down"),
             (ModeParam::Pan, "AUTO-PAN", "The sound moves between the left and the right. On a mono track it works as a tremolo"),
         ] {
-            if choice(ui, mode == m, text, hover, 92.0).clicked() && mode != m {
+            if choice(ui, mode == m, text, hover, 74.0).clicked() && mode != m {
                 set(setter, &params.mode, m);
             }
         }
-        if advanced {
-            ui.add_space(12.0);
-            let harmonic = params.harmonic.value();
-            if choice(
-                ui,
-                harmonic,
-                "HARMONIC",
-                "Split the sound at the crossover: the lows and the highs move in opposite directions",
-                92.0,
-            )
-            .clicked()
-            {
-                set(setter, &params.harmonic, !harmonic);
-            }
-        }
-        ui.add_space(20.0);
+        ui.add_space(10.0);
         together(ui, "preset", |ui| {
-            ui.label(RichText::new("PRESET").color(THEME.label));
             presets.ui(ui, params, gui, &PRESETS);
             updates.menu(ui);
         });
         at_right(ui, |ui| {
             let tempo = shared.tempo.load(Ordering::Relaxed);
             let playing = shared.playing.load(Ordering::Relaxed);
-            let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };
-            ui.label(RichText::new(text).color(if playing { THEME.accent } else { THEME.label }));
+            let color = if playing { THEME.accent } else { THEME.label };
+            if tempo > 0.0 {
+                ui.label(RichText::new(format!("{tempo:.1} BPM")).color(color));
+            } else {
+                // Short enough to stay on the header's one row at the smallest size.
+                ui.label(RichText::new("120 BPM (no host)").color(color)).on_hover_text("The host gives no tempo, so SYNC runs at 120 BPM");
+            }
         });
     });
 }
+
+/// How many steps the LFO's curve is drawn in.
+const CURVE_STEPS: usize = 400;
 
 /// One cycle of the LFO as what it does to the sound (the gain, or the pan position), with a
 /// dot where each channel is in it.
@@ -234,7 +218,8 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
     let stereo = stereo(shared);
     let s = params.sample_settings();
     let shape = params.shape.value().shape();
-    let harmonic = params.harmonic.value();
+    let block = params.block_settings();
+    let steady = block.steady_lows;
 
     // Gain: 0 at the bottom, unity at the top. Pan: left at the top, right at the bottom.
     let y_of = |v: f32| if pan { plot.center().y + v * plot.height() * 0.5 } else { plot.bottom() - v * plot.height() };
@@ -254,7 +239,10 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
 
     // What one band (0 low or whole, 1 high) does at an LFO value.
     let effect = |v: f32, band: usize| {
-        let v = if band == 1 { -v } else { v };
+        if steady && band == 0 {
+            return if pan { 0.0 } else { 1.0 };
+        }
+        let v = if band == 1 && block.harmonic { -v } else { v };
         if pan {
             s.depth * v
         } else {
@@ -262,30 +250,41 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
         }
     };
     let position = shared.position();
-    let curve = |cycle: f64, band: usize| -> Vec<Pos2> {
-        (0..=400)
-            .map(|i| {
-                let x = i as f64 / 400.0;
-                Pos2::new(plot.left() + x as f32 * plot.width(), y_of(effect(shape_value(shape, cycle + x, s.smooth), band)))
-            })
-            .collect()
+    // The LFO's values over the cycle a position is in, as the engine works them out.
+    let cycle_values = |position: f64| -> Vec<f32> {
+        let cycle = position.floor();
+        let at = |i: usize| cycle + i as f64 / CURVE_STEPS as f64;
+        if !block.optical {
+            return (0..=CURVE_STEPS).map(|i| shape_value(shape, at(i), s.smooth)).collect();
+        }
+        let tempo = shared.tempo.load(Ordering::Relaxed) as f64;
+        let hz = block.rate.hz(if tempo > 0.0 { tempo } else { DEFAULT_TEMPO });
+        let mut optical = Optical::settled(shape, cycle, s.smooth, hz, (hz * CURVE_STEPS as f64) as f32);
+        (0..=CURVE_STEPS).map(|i| optical.value(shape, at(i), s.smooth)).collect()
     };
-    let bands: &[(usize, Color32)] = if harmonic { &[(1, THEME.negative), (0, THEME.accent)] } else { &[(0, THEME.accent)] };
+    let curve = |values: &[f32], band: usize| -> Vec<Pos2> {
+        let point = |(i, &v): (usize, &f32)| Pos2::new(plot.left() + i as f32 / CURVE_STEPS as f32 * plot.width(), y_of(effect(v, band)));
+        values.iter().enumerate().map(point).collect()
+    };
+    let bands: &[(usize, Color32)] = if block.splits() { &[(1, THEME.negative), (0, THEME.accent)] } else { &[(0, THEME.accent)] };
     // The right channel runs `offset` ahead, so it can be in the next cycle.
     let offset = if stereo && !pan { s.offset as f64 } else { 0.0 };
+    let left = cycle_values(position);
+    let right = if offset > 0.0 { cycle_values(position + offset) } else { left.clone() };
     let channels: &[(f64, bool)] = if stereo && !pan { &[(offset, true), (0.0, false)] } else { &[(0.0, false)] };
     for &(band, color) in bands {
-        let cycle = position.floor();
         if shape == Shape::Random && offset > 0.0 {
             // Each channel goes through its own cycle's random values.
-            painter.add(Path::line(curve((position + offset).floor(), band), Stroke::new(1.2, color.gamma_multiply(0.35))));
+            painter.add(Path::line(curve(&right, band), Stroke::new(1.2, color.gamma_multiply(0.35))));
         }
-        painter.add(Path::line(curve(cycle, band), Stroke::new(2.2, color)));
-        for &(ahead, right) in channels {
+        painter.add(Path::line(curve(&left, band), Stroke::new(2.2, color)));
+        for &(ahead, is_right) in channels {
             let p = position + ahead;
             let x = plot.left() + p.rem_euclid(1.0) as f32 * plot.width();
-            let pos = Pos2::new(x, y_of(effect(shape_value(shape, p, s.smooth), band)));
-            if right {
+            let values = if is_right { &right } else { &left };
+            let v = values[((p.rem_euclid(1.0) * CURVE_STEPS as f64).round() as usize).min(CURVE_STEPS)];
+            let pos = Pos2::new(x, y_of(effect(v, band)));
+            if is_right {
                 painter.circle_stroke(pos, 5.0, Stroke::new(1.8, color));
             } else {
                 painter.circle_filled(pos, 5.5, color);
@@ -300,7 +299,7 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
     painter.text(
         rect.right_top() + Vec2::new(-14.0, 10.0),
         Align2::RIGHT_TOP,
-        format!("{}   {}", params.shape, rate),
+        format!("{}{}   {}", params.shape, if block.optical { ", optical" } else { "" }, rate),
         FontId::proportional(12.0),
         THEME.text,
     );
@@ -308,7 +307,7 @@ fn lfo_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Shar
     if stereo && !pan {
         legend.push_str("dot: left   ring: right");
     }
-    if harmonic {
+    if block.splits() {
         if !legend.is_empty() {
             legend.push_str("      ");
         }
@@ -323,14 +322,14 @@ fn gain_view(ui: &mut egui::Ui, rect: Rect, params: &TremoloParams, shared: &Sha
     panel(&painter, rect, THEME.panel);
     painter.text(Pos2::new(rect.center().x, rect.top() + 10.0), Align2::CENTER_TOP, "GAIN", FontId::proportional(12.0), THEME.label);
     let channels = shared.channels.load(Ordering::Relaxed).clamp(1, 2);
-    let harmonic = shared.harmonic.load(Ordering::Relaxed) > 0.0 || params.harmonic.value();
+    let split = shared.split.load(Ordering::Relaxed) > 0.0 || params.block_settings().splits();
     let bars = Rect::from_min_max(rect.min + Vec2::new(12.0, 32.0), rect.max - Vec2::new(12.0, 28.0));
     let column = bars.width() / channels as f32;
     // `c` is a channel: it places the column and names it, and indexes the second level of `gain`.
     #[allow(clippy::needless_range_loop)]
     for c in 0..channels {
         let area = Rect::from_min_size(Pos2::new(bars.left() + column * c as f32, bars.top()), Vec2::new(column, bars.height()));
-        let bands: &[(usize, Color32)] = if harmonic { &[(0, THEME.accent), (1, THEME.negative)] } else { &[(0, THEME.accent)] };
+        let bands: &[(usize, Color32)] = if split { &[(0, THEME.accent), (1, THEME.negative)] } else { &[(0, THEME.accent)] };
         let width = (column - 12.0 - 3.0 * (bands.len() - 1) as f32) / bands.len() as f32;
         for (i, &(band, color)) in bands.iter().enumerate() {
             let left = area.left() + 6.0 + i as f32 * (width + 3.0);
@@ -360,18 +359,12 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
 
 /// The three sections of controls along the bottom.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &TremoloParams, shared: &Shared) {
-    let advanced = params.advanced_view.load(Ordering::Relaxed);
     let gap = 10.0;
-    let cell = (rect.width() - 2.0 * gap) / 11.0;
-    let mut left = rect.left();
-    let mut section = |cells: f32| {
-        let r = Rect::from_min_max(Pos2::new(left, rect.top()), Pos2::new(left + cells * cell, rect.bottom()));
-        left = r.right() + gap;
-        r
-    };
-    let lfo_rect = section(6.0);
-    let mod_rect = section(3.0);
-    let out_rect = section(2.0);
+    let out_rect = Rect::from_min_max(Pos2::new(rect.right() - OUTPUT_WIDTH, rect.top()), rect.max);
+    // The LFO's shapes take 2.6 cells, the band switches 1.3, and everything else one.
+    let cell = (out_rect.left() - rect.left() - 2.0 * gap) / 11.1;
+    let lfo_rect = Rect::from_min_max(rect.min, Pos2::new(rect.left() + 6.7 * cell, rect.bottom()));
+    let mod_rect = Rect::from_min_max(Pos2::new(lfo_rect.right() + gap, rect.top()), Pos2::new(out_rect.left() - gap, rect.bottom()));
     let knob_area = |r: Rect, i: f32| Rect::from_min_size(Pos2::new(r.left() + cell * i, r.top() + 30.0), Vec2::new(cell, 84.0));
 
     for (r, title) in [(lfo_rect, "LFO"), (mod_rect, "MODULATION"), (out_rect, "OUTPUT")] {
@@ -406,84 +399,77 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Tremol
         }
     }
 
+    // How the LFO moves the level: itself, or through a lamp and a photocell.
+    {
+        let optical = params.optical.value();
+        let area = Rect::from_min_size(Pos2::new(lfo_rect.left() + cell * 2.6, lfo_rect.top() + 34.0), Vec2::new(cell - 4.0, 66.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
+        let w = area.width();
+        if choice(&mut child, !optical, "DIRECT", "The level follows the LFO's shape exactly", w).clicked() && optical {
+            set(setter, &params.optical, false);
+        }
+        let hover = "The LFO lights a lamp and a photocell turns the level down, as in an old amp's tremolo: quick dips and slow swells, shallower at fast rates";
+        if choice(&mut child, optical, "OPTICAL", hover, w).clicked() && !optical {
+            set(setter, &params.optical, true);
+        }
+    }
+
+    let smooths = params.shape.value().shape().uses_smoothing();
+    Knob::new(&params.smooth, "SMOOTH")
+        .hover("Rounds off the jumps of the square, the saws and the random steps. 100% turns the square into a sine")
+        .active(smooths)
+        .show(ui, setter, &THEME, knob_area(lfo_rect, 3.6));
+
     let sync = params.sync.value();
+    let area = knob_area(lfo_rect, 4.6);
     if sync {
-        Knob::new(&params.division, "RATE").hover("The LFO's cycle as a note length at the host's tempo. A bar is four beats").show(
-            ui,
-            setter,
-            &THEME,
-            knob_area(lfo_rect, 2.6),
-        );
+        let hover = "The LFO's cycle as a note length at the host's tempo. A bar is four beats";
+        Knob::new(&params.division, "RATE").hover(hover).show(ui, setter, &THEME, area);
     } else {
-        Knob::new(&params.rate, "RATE").hover("The LFO's speed in cycles per second").show(ui, setter, &THEME, knob_area(lfo_rect, 2.6));
+        Knob::new(&params.rate, "RATE").hover("The LFO's speed in cycles per second").show(ui, setter, &THEME, area);
     }
     {
-        let area = Rect::from_min_max(
-            Pos2::new(lfo_rect.left() + cell * 3.6 + 4.0, lfo_rect.top() + 34.0),
-            Pos2::new(lfo_rect.left() + cell * 4.6 - 4.0, lfo_rect.top() + 100.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(lfo_rect.left() + cell * 5.6 + 2.0, lfo_rect.top() + 34.0), Vec2::new(cell - 4.0, 66.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
         child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
         let w = area.width();
         if choice(&mut child, !sync, "Hz", "A free rate in Hz", w).clicked() && sync {
             set(setter, &params.sync, false);
         }
-        if choice(&mut child, sync, "SYNC", "Lock the rate to the host's tempo, and the LFO to the song position while it plays", w)
-            .clicked()
-            && !sync
-        {
+        let hover = "Lock the rate to the host's tempo, and the LFO to the song position while it plays";
+        if choice(&mut child, sync, "SYNC", hover, w).clicked() && !sync {
             set(setter, &params.sync, true);
         }
     }
-    if advanced {
-        let smooths = params.shape.value().shape().uses_smoothing();
-        Knob::new(&params.smooth, "SMOOTH")
-            .hover("Rounds off the jumps of the square, the saws and the random steps. 100% turns the square into a sine")
-            .active(smooths)
-            .show(ui, setter, &THEME, knob_area(lfo_rect, 4.8));
-    }
 
-    Knob::new(&params.depth, "DEPTH").hover("How far the level (or the pan) moves. 0% leaves the sound untouched").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(mod_rect, 0.0),
-    );
-    if advanced {
-        Knob::new(&params.stereo_phase, "STEREO")
-            .hover("How far ahead the right channel's LFO runs of the left's. 180° makes the tremolo bounce between the sides")
-            .active(stereo && !pan)
-            .show(ui, setter, &THEME, knob_area(mod_rect, 1.0));
-        Knob::new(&params.crossover, "CROSSOVER")
-            .hover("Where the harmonic mode splits the lows from the highs")
-            .active(params.harmonic.value())
-            .show(ui, setter, &THEME, knob_area(mod_rect, 2.0));
-    } else {
-        simple_hidden_note(
-            ui,
-            params,
-            Rect::from_min_max(
-                Pos2::new(mod_rect.left() + cell, mod_rect.top() + 30.0),
-                Pos2::new(mod_rect.right() - 12.0, mod_rect.bottom() - 10.0),
-            ),
-        );
+    let hover = "How far the level (or the pan) moves. 0% leaves the sound untouched";
+    Knob::new(&params.depth, "DEPTH").hover(hover).show(ui, setter, &THEME, knob_area(mod_rect, 0.0));
+    Knob::new(&params.stereo_phase, "STEREO")
+        .hover("How far ahead the right channel's LFO runs of the left's. 180° makes the tremolo bounce between the sides")
+        .active(stereo && !pan)
+        .show(ui, setter, &THEME, knob_area(mod_rect, 1.0));
+    // The harmonic and steady lows switches, beside the crossover they turn on.
+    let harmonic = params.harmonic.value();
+    let area = Rect::from_min_size(Pos2::new(mod_rect.left() + cell * 2.0 + 2.0, mod_rect.top() + 34.0), Vec2::new(1.3 * cell - 4.0, 66.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+    child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
+    let hover = "Split the sound at the crossover: the lows and the highs move in opposite directions";
+    if choice(&mut child, harmonic, "HARMONIC", hover, area.width()).clicked() {
+        set(setter, &params.harmonic, !harmonic);
     }
+    let steady = params.steady_lows.value();
+    let hover = "Hold everything below the crossover still, so a bass or a low chord stays solid while the top moves";
+    if choice(&mut child, steady, "STEADY LOWS", hover, area.width()).clicked() {
+        set(setter, &params.steady_lows, !steady);
+    }
+    Knob::new(&params.crossover, "CROSSOVER")
+        .hover("Where Harmonic and Steady lows split the lows from the highs")
+        .active(harmonic || steady)
+        .show(ui, setter, &THEME, knob_area(mod_rect, 3.35));
 
-    Knob::new(&params.output, "OUTPUT").hover("The level after the tremolo").origin(0.0).show(ui, setter, &THEME, knob_area(out_rect, 0.5));
-}
-
-/// The simple view's warning about the advanced controls that are away from their defaults and
-/// shape the sound. Clicking it opens the advanced view (ADR 0013).
-fn simple_hidden_note(ui: &mut egui::Ui, params: &TremoloParams, rect: Rect) {
-    let hidden = params.hidden_changes();
-    if hidden.is_empty() {
-        return;
-    }
-    let text = format!("Also set in Advanced: {}", hidden.join(", "));
-    let label = egui::Label::new(RichText::new(text).size(11.0).color(WARNING)).wrap().sense(Sense::click());
-    if ui.put(rect, label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-        params.advanced_view.store(true, Ordering::Relaxed);
-    }
+    let area = Rect::from_min_size(out_rect.min + Vec2::new(0.0, 30.0), Vec2::new(OUTPUT_WIDTH, 84.0));
+    Knob::new(&params.output, "OUTPUT").hover("The level after the tremolo").origin(0.0).show(ui, setter, &THEME, area);
 }
 
 fn shape_hover(shape: ShapeParam) -> &'static str {
@@ -500,15 +486,13 @@ fn shape_hover(shape: ShapeParam) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "tremolo-simple"), (MIN_SIZE, true, "tremolo-smallest"), (WINDOW_SIZE, true, "tremolo")]
-        {
+        for (size, picture) in [(MIN_SIZE, "tremolo-smallest"), (WINDOW_SIZE, "tremolo")] {
             let plugin = crate::OpenTremolo::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
             let mut editor = TremoloEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -516,11 +500,57 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
+            // SAFETY: the plugin outlives the calls, and nothing else reads its parameters meanwhile.
+            unsafe {
+                plugin.params.optical.as_ptr()._internal_set_normalized_value(1.0);
+                plugin.params.steady_lows.as_ptr()._internal_set_normalized_value(1.0);
+            }
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-optical-steady"));
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["HARMONIC", "SMOOTH: ", "CROSSOVER: "].into_iter().filter(|_| advanced);
-            for control in ["TREMOLO", "SINE", "SYNC", "RATE: ", "DEPTH: ", "OUTPUT: "].into_iter().chain(hidden) {
+            for control in [
+                "TREMOLO",
+                "SINE",
+                "OPTICAL",
+                "SMOOTH: ",
+                "RATE: ",
+                "SYNC",
+                "DEPTH: ",
+                "HARMONIC",
+                "STEADY LOWS",
+                "CROSSOVER: ",
+                "OUTPUT: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: the two bands of the harmonic mode, on both channels.
+    #[test]
+    fn the_window_shows_the_harmonic_mode() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenTremolo>::new(crate::OpenTremolo::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        host.set_plain(&params.shape, ShapeParam::Square);
+        host.set_plain(&params.harmonic, true);
+        host.set_plain(&params.rate, 3.0);
+        host.set_plain(&params.depth, 0.7);
+        host.set_plain(&params.smooth, 0.45);
+        host.set_plain(&params.stereo_phase, 90.0);
+        assert!(host.activate());
+        let song = |t| [0.6, 0.65].map(|level| level * (sound::drums(t) + sound::bass(t)));
+        host.perform(2.0, song);
+        let mut editor = TremoloEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..27 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("tremolo-playing");
     }
 }

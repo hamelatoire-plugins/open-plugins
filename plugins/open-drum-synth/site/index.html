@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Drum Synth: a free drum synth plugin, in development</title>
+  <meta name="description" content="A free, open-source drum synth with six synthesised drums, played from MIDI. In development, with no release yet.">
+  <meta property="og:title" content="Open Drum Synth">
+  <meta property="og:description" content="A free, open-source drum synth with six synthesised drums, played from MIDI. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Drum Synth</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-drum-synth">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Drum Synth</h1>
+        <p class="lede">A free drum synth for your DAW. Six drums, made from scratch rather than sampled, to
+          play from a keyboard, a pad controller or a drum pattern.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-drum-synth">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-drum-synth#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need drums today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-pad-sampler/">Open Pad
+              Sampler</a> is released, and plays drum hits that you load yourself.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Six drums</h3>
+            <p>Kick, snare, clap, closed hat, open hat and tom.</p>
+          </div>
+          <div class="card">
+            <h3>On the usual notes</h3>
+            <p>The drums are on their General MIDI notes, so most drum patterns play the right
+              ones. It listens on every MIDI channel.</p>
+          </div>
+          <div class="card">
+            <h3>Tune</h3>
+            <p>Move each drum up or down by up to 12 semitones.</p>
+          </div>
+          <div class="card">
+            <h3>Decay</h3>
+            <p>How long each drum rings, from a quarter to four times its usual length.</p>
+          </div>
+          <div class="card">
+            <h3>Level and pan</h3>
+            <p>Each drum has its own, and there's one volume for them all.</p>
+          </div>
+          <div class="card">
+            <h3>Your touch</h3>
+            <p>Hit harder and a drum gets louder. It rings out by itself, however long you hold
+              the note.</p>
+          </div>
+          <div class="card">
+            <h3>Hats that cut each other</h3>
+            <p>A closed hat stops an open one, and the other way round.</p>
+          </div>
+          <div class="card">
+            <h3>Stereo, no latency</h3>
+            <p>One stereo output, and a drum starts as soon as its note arrives.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Drum Synth is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-drum-synth/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-drum-synth">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

@@ -53,14 +53,23 @@ class Affected(unittest.TestCase):
                     ".github/workflows/updates.yml", ".github/workflows/labels.yml",
                     "plugins/.gitkeep"], False, [])
 
+    def test_the_bundle_affects_nothing(self):
+        self.check(["bundle/plugins.json", "bundle/installer/windows/bundle.iss", "bundle/installer/linux/build.sh",
+                    "bundle/.github/workflows/build.yml", "bundle/COPYING"], False, [])
+        self.check(["bundle/plugins.json", "plugins/open-chorus/src/lib.rs"], False, ["chorus"])
+
+    def test_the_bundle_is_only_the_directory_at_the_root(self):
+        self.check(["plugins/open-chorus/bundle/x.rs"], False, ["chorus"])
+        self.check(["bundler.toml"], True, ["chorus", "compressor", "tuner"], ["dynamics", "presets"])
+
     def test_the_linters_affect_nothing(self):
         self.check([".github/workflows/lint.yml", ".github/actionlint.yaml", "scripts/lint.py",
                     "scripts/test_lint.py", "rustfmt.toml"], False, [])
 
     def test_scripts_no_build_runs_affect_nothing(self):
-        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/update_files.py", "scripts/publish_release.py", "scripts/patch_notes.py", "scripts/pr_labels.py",
+        self.check(["scripts/test_affected.py", "scripts/publish_site.py", "scripts/hub_site.py", "scripts/hub_cards.py", ".github/workflows/hub-cards.yml", "scripts/update_files.py", "scripts/publish_release.py", "scripts/patch_notes.py", "scripts/pr_labels.py",
                     "scripts/release_plan.py", "scripts/check_assets.py", "scripts/identities.py",
-                    "scripts/wire_manifest.py", "scripts/retire_home.py", "scripts/move-plugin.sh", "packaging/identities.json"], False, [])
+                    "scripts/wire_manifest.py", "scripts/retire_home.py", "scripts/move-plugin.sh", "packaging/identities.json", "hub/index.html"], False, [])
 
     def test_the_shared_packaging_scripts_affect_the_plugins_that_use_them(self):
         with patch.object(module, "packaged_here", lambda directory: directory == "plugins/open-chorus"):
@@ -108,7 +117,7 @@ class Affected(unittest.TestCase):
         self.assertFalse(needs_mac([
             "plugins/open-gate/src/lib.rs", "crates/presets/src/lib.rs", "Cargo.toml", "Cargo.lock", "bundler.toml",
             "plugins/open-guitar-tuner/aax/build.sh",
-            "scripts/lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
+            "scripts/lint.py", "scripts/adr_lint.py", "scripts/test_affected.py", "packaging/identities.json", "packaging/README.md"]))
         self.assertFalse(needs_mac([]))
 
     def test_no_change_affects_nothing(self):

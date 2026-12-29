@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Stutter: a free stutter plugin for bass, in development</title>
+  <meta name="description" content="A free, open-source stutter for bass that repeats the highs in time with the song and leaves the low end alone. In development, with no release yet.">
+  <meta property="og:title" content="Open Stutter">
+  <meta property="og:description" content="A free, open-source stutter for bass that repeats the highs in time with the song and leaves the low end alone. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Stutter</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-stutter">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Stutter</h1>
+        <p class="lede">A free stutter for bass. It repeats the last slice of the highs in time with the song,
+          while everything below 120&nbsp;Hz plays on.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-stutter">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-stutter#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need a rhythm today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-tremolo/">Open Tremolo</a> is
+              released, and can chop a sound in time with the song.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>On</h3>
+            <p>It's off when you load it, and the sound passes through unchanged. Automate On to
+              stutter where you want it.</p>
+          </div>
+          <div class="card">
+            <h3>Division</h3>
+            <p>A step of 1/4, 1/8, 1/16 or 1/32.</p>
+          </div>
+          <div class="card">
+            <h3>Slice</h3>
+            <p>How much of the step the repeated slice lasts. It's never shorter than 20&nbsp;ms.</p>
+          </div>
+          <div class="card">
+            <h3>Gate</h3>
+            <p>How much of each step stutters.</p>
+          </div>
+          <div class="card">
+            <h3>Mix</h3>
+            <p>How much of the highs the stutter replaces.</p>
+          </div>
+          <div class="card">
+            <h3>In time</h3>
+            <p>The steps fall on the song's beats while your DAW plays. When it's stopped, they
+              run on at its tempo.</p>
+          </div>
+          <div class="card">
+            <h3>The low end plays on</h3>
+            <p>Below 120&nbsp;Hz nothing is repeated, so the bass line doesn't drop out.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>It repeats what has already played, so nothing is delayed. It runs in mono or
+              stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Stutter is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-stutter/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-stutter">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

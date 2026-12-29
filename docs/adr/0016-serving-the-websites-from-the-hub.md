@@ -29,10 +29,10 @@ Two things follow:
 
 ## How the hub serves them
 
-The hub's Pages source is a GitHub Actions workflow in the hub, in place of its `main` branch. That workflow checks out the hub's `main` and this repository's `main`, puts each moved plugin's site in its folder with the code `scripts/publish_site.py` already has, checks the result and deploys it as one site.
+The hub's Pages source is a GitHub Actions workflow in the hub, in place of its `main` branch. That workflow checks out this repository's `main`, takes the hub's own page from `hub/`, puts each moved plugin's site in its folder with the code `scripts/publish_site.py` already has, checks the result and deploys it as one site.
 
 - **A list in `scripts/publish_site.py`, `HUB_SITES`, names the moved plugins.** `pages.yml` here publishes the others to `gh-pages` as now, and for those on the list starts the hub's workflow.
-- **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from both `main` branches as they are then.
+- **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from this repository's `main` as it is then.
 - **It uses GitHub's runners,** free for public repositories, as publishing to `gh-pages` does.
 - **The release App only starts the workflow.** It needs contents write access to the hub for that ([`repository_dispatch`](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)). The hub's ruleset still keeps it off `main`.
 
@@ -48,6 +48,14 @@ A failed build isn't the danger, because it deploys nothing. The danger is a dep
 One bad site can then hold up the others' updates, but not take them down. What's left is the hub itself: if its repository is deleted, its Pages turned off or GitHub suspends it, every site goes. Today that takes down only the hub's page. Nothing in a workflow prevents it, so the hub's settings are left alone after the move.
 
 Not confirmed: that the old deployment stays up when a new one fails inside Pages itself. GitHub's documentation describes only unpublishing as removing one.
+
+### The hub's own page is here too
+
+On 29 December 2026 the hub's page moved from the hub repository to `hub/` here, so everything on the website is edited in one place. The hub repository keeps what can't move: its name, which is what gives the family its address, its Pages settings and the workflow that deploys.
+
+**A release that needs a card changed gets an issue** (`hub-cards.yml`, `scripts/hub_cards.py`). This replaces the hub's release bot, which was meant to open and merge a pull request by itself. It never did: it needed a GitHub App that was never made. A workflow's own token can open an issue, but a pull request it opens starts no checks, so it could never merge.
+
+**The hub repository is never archived.** An archived repository runs no workflow, so every website would stay online but could never change again.
 
 ## Limits
 
@@ -159,7 +167,9 @@ On 28 December 2026 the owner chose to end the trial early and move the other 36
 
 The last addresses were on the hub within about 10 minutes, the life of GitHub's cache. A visible change merged here then appeared, which the trial hadn't shown yet: Open Gate's patch notes page.
 
-Any one site can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
+Later the same day, 18 plugins with no release yet got their first websites, by joining `HUB_SITES`. Nothing had to be set in their release homes.
+
+Any one site that a release home served before can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
 
 ## What the owner settled
 

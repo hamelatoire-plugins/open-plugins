@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Factory presets
 
-A PRESET menu in the header, next to SIMPLE and ADVANCED so it shows in both views, offers starting points: Vocal Leveler, Drum Bus Glue, Punchy Snare, Parallel Smash, Bass Control, Gentle Master and Peak Catcher. They live in `src/presets.rs` as lists of parameter values by ID, in plain units (switches 0 or 1, Detection by its index).
+A preset menu in the header offers starting points: Vocal Leveler, Drum Bus Glue, Punchy Snare, Parallel Smash, Bass Control, Gentle Master and Peak Catcher. They live in `src/presets.rs` as lists of parameter values by ID, in plain units (switches 0 or 1, Detection by its index).
 
 - **A preset sets every parameter except the kept ones.** Any parameter a preset doesn't list goes back to its default, so a preset always lands on the same sound whatever was set before. The kept ones (`KEPT`) are the external sidechain switch, which depends on what the session routes to the plugin, and SC listen, which is for monitoring. Mix is not kept: parallel compression is part of a preset's sound.
 - **Presets go through the host.** Applying one sets each parameter with a begin/set/end gesture through the `GuiContext`, like a knob move, so the host can undo it and records it as automation.

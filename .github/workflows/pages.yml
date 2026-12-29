@@ -6,7 +6,7 @@ name: Pages
 # After a build on main or a release tag, which may have released something, and once a day, for
 # release notes edited by hand, it publishes the sites whose patch notes page is out of date (ADR 0021).
 # scripts/publish_site.py does the work. The sites its HUB_SITES names are served by the hub
-# instead, so a change to one starts the hub's own pages.yml (ADR 0016).
+# instead, so a change to one, or to the hub's page in hub/, starts the hub's own pages.yml (ADR 0016).
 
 on:
   push:
@@ -15,6 +15,10 @@ on:
       - plugins/*/site/**
       # The sites show these; they're copied in when a site is published.
       - plugins/*/docs/screenshots/**
+      # The hub's own page.
+      - hub/**
+      # The look every site shares (ADR 0023).
+      - website/**
       # HUB_SITES is in it.
       - scripts/publish_site.py
       # Makes the patch notes pages.
@@ -121,7 +125,7 @@ jobs:
           COMMIT: ${{ steps.push.outputs.commit }}
         run: scripts/publish_site.py wait "$REPO" "$COMMIT"
 
-  # The hub builds and deploys itself. Its workflow reads both main branches as they are when it runs.
+  # The hub builds and deploys itself. Its workflow reads main here as it is when it runs.
   hub:
     name: Start the hub's build
     needs: plan

@@ -8,8 +8,8 @@
 
 use user_presets::Preset;
 
-// Shape: 0 Sine, 1 Triangle. Division: 11 is 1/8 (see `DivisionParam`).
-pub const PRESETS: [Preset; 8] = [
+// Shape: 0 Sine, 1 Triangle. Character: 0 Clean, 1 Bucket brigade. Division: 11 is 1/8 (see `DivisionParam`).
+pub const PRESETS: [Preset; 9] = [
     Preset {
         name: "Gentle Vocal",
         description: "A slight, steady wobble that keeps a sustained note alive without sounding like an effect",
@@ -49,6 +49,11 @@ pub const PRESETS: [Preset; 8] = [
         name: "Seasick",
         description: "Very deep at a moderate speed, a warped tape that never settles",
         values: &[("shape", 0.0), ("sync", 0.0), ("rate", 1.3), ("depth", 90.0), ("spread", 0.0)],
+    },
+    Preset {
+        name: "Old Pedal",
+        description: "A steady wobble through a bucket-brigade chip, darker and softer at the top, like a vibrato pedal",
+        values: &[("shape", 0.0), ("sync", 0.0), ("rate", 5.5), ("depth", 28.0), ("spread", 0.0), ("character", 1.0)],
     },
 ];
 

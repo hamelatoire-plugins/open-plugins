@@ -1,5 +1,5 @@
 ---
-status: accepted (built)
+status: superseded by ADR 0022 at the root
 ---
 
 # Simple and advanced views

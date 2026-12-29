@@ -25,12 +25,16 @@ notes = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 # Decoding the rows' samples, and handing them to the audio thread.
 samples = { workspace = true }
+# Plays them.
+sample-voice = { workspace = true }
 # Embeds each sample's original file in the session (MIT/Apache-2.0).
 base64 = "0.22"
 # The opt-in update notice, shared with the other plugins (ADR 0017).
 update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
+# Choosing the rows' files, and stepping through a folder's.
+file_picker = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }

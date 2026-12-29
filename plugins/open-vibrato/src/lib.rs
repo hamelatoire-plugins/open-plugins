@@ -9,7 +9,7 @@ pub mod presets;
 pub mod vibrato;
 
 use lfo::{Division, Rate};
-use vibrato::{BlockSettings, SampleSettings, Vibrato, VibratoShape, MAX_CHANNELS, MAX_DEPTH_CENTS, MAX_RATE_HZ, MIN_RATE_HZ};
+use vibrato::{BlockSettings, Character, SampleSettings, Vibrato, VibratoShape, MAX_CHANNELS, MAX_DEPTH_CENTS, MAX_RATE_HZ, MIN_RATE_HZ};
 
 /// The meters' floor, in dB.
 pub const FLOOR_DB: f32 = -120.0;
@@ -78,6 +78,25 @@ impl ShapeParam {
         match self {
             Self::Sine => VibratoShape::Sine,
             Self::Triangle => VibratoShape::Triangle,
+        }
+    }
+}
+
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharacterParam {
+    #[id = "clean"]
+    #[name = "Clean"]
+    Clean,
+    #[id = "bbd"]
+    #[name = "Bucket brigade"]
+    BucketBrigade,
+}
+
+impl CharacterParam {
+    pub fn character(self) -> Character {
+        match self {
+            Self::Clean => Character::Clean,
+            Self::BucketBrigade => Character::BucketBrigade,
         }
     }
 }
@@ -172,10 +191,6 @@ impl DivisionParam {
 
 #[derive(Params)]
 pub struct VibratoParams {
-    /// Whether the editor shows every control or only the main ones (ADR 0013). Saved with
-    /// the session but not a parameter: it changes nothing in the sound.
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
     /// The name of the user preset the editor last loaded or saved, or empty for none. Saved
     /// with the session, not a parameter (ADR 0014).
     #[persist = "user-preset"]
@@ -197,12 +212,14 @@ pub struct VibratoParams {
     pub spread: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// What the delay is made of (ADR 0016).
+    #[id = "character"]
+    pub character: EnumParam<CharacterParam>,
 }
 
 impl Default for VibratoParams {
     fn default() -> Self {
         Self {
-            advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
             shape: EnumParam::new("Shape", ShapeParam::Sine),
             sync: BoolParam::new("Sync", false),
@@ -225,25 +242,12 @@ impl Default for VibratoParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            character: EnumParam::new("Character", CharacterParam::Clean),
         }
     }
 }
 
 impl VibratoParams {
-    /// The names of the controls only the advanced view shows that are away from their
-    /// defaults, so the simple view can say that something it hides is shaping the sound.
-    /// The simple view's Rate knob turns into the note length while Sync is on, so the note
-    /// length is never hidden, and the Hz rate does nothing then.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        [("Sync", changed(&self.sync)), ("Spread", changed(&self.spread)), ("Output", changed(&self.output))]
-            .into_iter()
-            .filter_map(|(name, changed)| changed.then_some(name))
-            .collect()
-    }
-
     pub fn lfo_rate(&self) -> Rate {
         if self.sync.value() {
             Rate::Sync(self.division.value().division())
@@ -253,7 +257,12 @@ impl VibratoParams {
     }
 
     pub fn block_settings(&self) -> BlockSettings {
-        BlockSettings { shape: self.shape.value().shape(), rate: self.lfo_rate(), spread: self.spread.value() / 360.0 }
+        BlockSettings {
+            shape: self.shape.value().shape(),
+            rate: self.lfo_rate(),
+            spread: self.spread.value() / 360.0,
+            character: self.character.value().character(),
+        }
     }
 
     /// The smoothed settings for the next sample, advancing every smoother by one.
@@ -440,28 +449,27 @@ mod tests {
     }
 
     #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
-        let params = VibratoParams::default();
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.spread, 90.0);
-        set_plain(&params.sync, true);
-        assert_eq!(params.hidden_changes(), ["Sync", "Spread"]);
-        // Controls the simple view shows don't count, the synced note length included.
-        set_plain(&params.depth, 60.0);
-        set_plain(&params.shape, ShapeParam::Triangle);
-        set_plain(&params.division, DivisionParam::Eighth);
-        assert_eq!(params.hidden_changes().len(), 2);
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
+        let saved_params = VibratoParams::default();
+        *saved_params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = saved_params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
+        let loaded = VibratoParams::default();
+        loaded.deserialize_fields(&saved);
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 
     #[test]
-    fn the_view_is_saved_with_the_session() {
+    fn the_presets_from_before_the_bucket_brigade_are_clean() {
+        // Sessions and user presets are too: an ID they don't hold keeps its default.
+        assert_eq!(VibratoParams::default().block_settings().character, Character::Clean);
         let params = VibratoParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
-        let loaded = VibratoParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
-        loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        for preset in &presets::PRESETS[..8] {
+            set_plain(&params.character, CharacterParam::BucketBrigade);
+            load_preset(&params, preset);
+            assert_eq!(params.character.value(), CharacterParam::Clean, "{}", preset.name);
+        }
     }
 
     #[test]

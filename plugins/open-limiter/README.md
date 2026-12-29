@@ -1,6 +1,6 @@
 # Open Limiter
 
-A brickwall limiter for mixes and masters, in VST3 and CLAP formats (plus Audio Unit on macOS),
+A brickwall limiter for mixes and masters, in VST3 and CLAP formats (plus Audio Unit and AUv3 on macOS),
 written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
 <img src="docs/screenshots/plugin.png" alt="Open Limiter limiting a drum and bass loop to a -1 dBTP ceiling: the input peaks rise above the ceiling, the output stops at it, and the gain reduction hangs from the top of the graph" width="720">
@@ -68,6 +68,10 @@ on its own. To build it and the macOS package on a Mac, run
 `scripts/plugin_installers.py macos --crates limiter --out target/installers` after
 `cargo xtask bundle-universal limiter --release`. CI checks it with Apple's `auval`.
 
+The same script also builds `OpenLimiter AUv3.app`, the AUv3 version (needs Xcode). Put it in
+`/Applications` and open it once so macOS lists it
+([ADR 0016](docs/adr/0016-auv3-through-clap-wrapper.md)).
+
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
 `~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag with
@@ -108,7 +112,7 @@ Download `open-limiter-<version>-macos.pkg` from the
 [latest release](https://github.com/hamelatoire-plugins/open-limiter/releases/latest) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
-so the installer asks for an administrator password. Open a newer one to update.
+and the AUv3 app to `/Applications`, so the installer asks for an administrator password. Open a newer one to update.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first:
 
@@ -125,10 +129,10 @@ delete its bundles from the folders above, then forget its receipts:
 
 ```sh
 pkgutil --pkgs | grep com.hamelatoire.open-limiter
-sudo pkgutil --forget com.hamelatoire.open-limiter.vst3   # and .clap, .au
+sudo pkgutil --forget com.hamelatoire.open-limiter.vst3   # and .clap, .au, .auv3
 ```
 
-To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+To build the package yourself on a Mac, run the same script as for the Audio Units, above. It writes
 the package to `target/installers/open-limiter/`. See
 [ADR 0013](docs/adr/0013-macos-installer-with-pkgbuild.md).
 
@@ -179,7 +183,7 @@ label to the pull request before merging it:
 | `release:major` | 0.1.4 → 1.0.0   |
 
 A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
-bundles for Windows, Linux and macOS attached, the Audio Unit in the macOS zip, the Windows and macOS
+bundles for Windows, Linux and macOS attached, the Audio Units in the macOS zip, the Windows and macOS
 installers, and the Linux packages (.deb, .rpm and Arch). To publish a specific version, push a tag such as `v0.2.0`. See
 [ADR 0009](docs/adr/0009-release-label-on-the-pull-request.md).
 

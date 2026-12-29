@@ -7,6 +7,7 @@
 use crate::analogue::Brigade;
 use crate::line::{flush, DelayLine, HighPass, LowPass};
 use crate::tape::{saturate, Wobble, MAX_WOBBLE_MS};
+use pedal_blocks::{Bypass, Pass};
 use std::f64::consts::TAU;
 
 pub const MAX_CHANNELS: usize = 2;
@@ -32,16 +33,11 @@ pub const MAX_DUCK_RELEASE_MS: f32 = 2_000.0;
 pub const MAX_MOD_MS: f32 = 2.0;
 pub const MIN_MOD_HZ: f32 = 0.1;
 pub const MAX_MOD_HZ: f32 = 5.0;
-/// How long the input to the loop takes to fade when the plugin is bypassed (ADR 0023).
-pub const BYPASS_FADE_MS: f32 = 10.0;
-/// A trail parks once the echoes have stayed under this level for a lap of the loop plus
-/// `TRAIL_QUIET_MS` (ADR 0023): -80 dB.
-pub const TRAIL_PARK_LEVEL: f32 = 1e-4;
+/// A trail parks once the echoes have stayed under -80 dB for a lap of the loop plus this (ADR 0023).
 pub const TRAIL_QUIET_MS: f32 = 100.0;
 /// The longest a trail rings, in ms, or four laps of the loop if that's longer. It then fades
-/// out over `TRAIL_FADE_MS` instead of stopping.
+/// out instead of stopping.
 pub const TRAIL_CAP_MS: f32 = 6_000.0;
-pub const TRAIL_FADE_MS: f32 = 50.0;
 
 /// How the two channels' delay lines are wired (ADR 0007).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,43 +196,6 @@ pub struct Frame {
     pub duck_gain: f32,
 }
 
-/// The echoes ringing out after the plugin is bypassed (ADR 0023). Counts in samples, so it
-/// doesn't depend on how the host cuts its blocks.
-#[derive(Clone, Copy, Debug, Default)]
-struct Trail {
-    active: bool,
-    quiet: u32,
-    age: u32,
-    /// 1 while it rings, falling to 0 once it reaches the cap.
-    gain: f32,
-}
-
-impl Trail {
-    fn start(&mut self) {
-        *self = Self { active: true, quiet: 0, age: 0, gain: 1.0 };
-    }
-
-    fn stop(&mut self) {
-        *self = Self::default();
-    }
-
-    /// Counts one frame whose echoes peak at `level`. Parks once they've been quiet for
-    /// `quiet_len` samples, or fades out from `cap` samples on.
-    #[inline]
-    fn step(&mut self, level: f32, quiet_len: u32, cap: u32, fade_step: f32) {
-        self.age = self.age.saturating_add(1);
-        self.quiet = if level < TRAIL_PARK_LEVEL { self.quiet.saturating_add(1) } else { 0 };
-        if self.quiet >= quiet_len {
-            self.stop();
-        } else if self.age >= cap {
-            self.gain -= fade_step;
-            if self.gain <= 0.0 {
-                self.stop();
-            }
-        }
-    }
-}
-
 /// A read position that crossfades to a new delay time instead of sliding to it (ADR 0005).
 #[derive(Clone, Copy, Debug)]
 struct CrossfadeTap {
@@ -308,18 +267,9 @@ pub struct Echo {
     duck_env: f32,
     duck_attack: f32,
     duck_release: f32,
-    /// How much of the input feeds the loop and the mix: 1 normally, falling to 0 over
-    /// `BYPASS_FADE_MS` when bypassed (ADR 0023).
-    send: f32,
-    send_step: f32,
-    trail: Trail,
-    /// A trail parks after this many quiet samples, and fades out after `trail_cap`.
-    trail_quiet: u32,
-    trail_cap: u32,
-    trail_fade_step: f32,
-    /// Bypassed with nothing left to ring: the output is the input, bit for bit, and the loop
-    /// isn't run. The loop is cleared when the bypass comes off, so no old echo comes back.
-    parked: bool,
+    /// The host's bypass, with its trail (ADR 0023). Once it's parked the loop isn't run, and the
+    /// loop is cleared when the bypass comes off, so no old echo comes back.
+    bypass: Bypass,
     /// Set by `reset`: the next block jumps straight to its times instead of crossfading.
     settle: bool,
 }
@@ -343,13 +293,7 @@ impl Echo {
             duck_env: 0.0,
             duck_attack: coef(DUCK_ATTACK_MS),
             duck_release: coef(DUCK_RELEASE_MS),
-            send: 1.0,
-            send_step: 1.0 / (BYPASS_FADE_MS * 0.001 * sample_rate),
-            trail: Trail::default(),
-            trail_quiet: 0,
-            trail_cap: 0,
-            trail_fade_step: 1.0 / (TRAIL_FADE_MS * 0.001 * sample_rate),
-            parked: false,
+            bypass: Bypass::new(sample_rate),
             settle: true,
         }
     }
@@ -365,15 +309,11 @@ impl Echo {
 
     pub fn set_block(&mut self, settings: &BlockSettings) {
         // A bypass that comes on with trails on lets the echoes ring out (ADR 0023).
-        if settings.bypass && !self.block.bypass && settings.trails && !self.settle {
-            self.trail.start();
-        }
+        self.bypass.set(settings.bypass, settings.trails);
         self.block = *settings;
         let times = settings.line_times_ms();
         let longest = times[0].max(times[1]);
-        let samples = |ms: f32| (ms * 0.001 * self.sample_rate) as u32;
-        self.trail_quiet = samples(longest + CROSSFADE_MS + TRAIL_QUIET_MS);
-        self.trail_cap = samples(TRAIL_CAP_MS.max(4.0 * longest));
+        self.bypass.set_lengths(longest + CROSSFADE_MS + TRAIL_QUIET_MS, TRAIL_CAP_MS.max(4.0 * longest));
         for (brigade, time) in self.brigades.iter_mut().zip(times) {
             brigade.set(time, self.sample_rate);
         }
@@ -391,9 +331,7 @@ impl Echo {
         }
         if self.settle {
             // A fresh start (or a session that opens bypassed) begins where it should be.
-            self.send = if settings.bypass { 0.0 } else { 1.0 };
-            self.parked = settings.bypass;
-            self.trail.stop();
+            self.bypass.settle(settings.bypass);
         }
         self.settle = false;
     }
@@ -415,13 +353,12 @@ impl Echo {
         self.clear_loop();
         self.wobble.reset();
         self.mod_phase = 0.0;
-        self.trail.stop();
         self.settle = true;
     }
 
     /// Whether the plugin is bypassed with no trail left, so the output is the input.
     pub fn parked(&self) -> bool {
-        self.parked
+        self.bypass.parked()
     }
 
     /// Processes one sample frame: `input` and `output` have one value per channel (one or
@@ -432,25 +369,15 @@ impl Echo {
 
         // Bypassed and silent: the input passes untouched (ADR 0023). Coming back, the loop
         // starts from silence rather than replaying what it held when it parked.
-        if self.parked {
-            if self.block.bypass {
+        match self.bypass.advance() {
+            Pass::Parked => {
                 output[..channels].copy_from_slice(&input[..channels]);
                 return Frame { time_ms: self.block.line_times_ms(), duck_gain: 1.0 };
             }
-            self.clear_loop();
-            self.parked = false;
+            Pass::Restart => self.clear_loop(),
+            Pass::Run => {}
         }
-        let target = if self.block.bypass { 0.0 } else { 1.0 };
-        if self.send < target {
-            self.send = (self.send + self.send_step).min(1.0);
-        } else if self.send > target {
-            self.send = (self.send - self.send_step).max(0.0);
-        }
-        let send = self.send;
-        if send >= 1.0 {
-            // Back on fully: a trail still ringing has handed its echoes back to the mix.
-            self.trail.stop();
-        }
+        let send = self.bypass.send();
 
         let feedback = if s.feedback.is_finite() { s.feedback.clamp(0.0, MAX_FEEDBACK) } else { 0.0 };
         let low_cut = s.low_cut_hz > LOW_CUT_OFF_HZ;
@@ -530,24 +457,11 @@ impl Echo {
             // At mix 0 the dry signal goes through untouched, bit for bit.
             let mixed = if s.mix <= 0.0 { dry[c] } else { clean(dry[c]) * dry_gain + wet[c] * wet_gain * duck_gain };
             let processed = mixed * s.output_gain;
-            output[c] = if send >= 1.0 {
-                processed
-            } else {
-                // Bypassing: the plugin's output fades to the dry input, while a trail keeps
-                // the echoes at their level as they ring out (ADR 0023).
-                let tail =
-                    if self.trail.active { wet[c] * wet_gain * duck_gain * s.output_gain * (1.0 - send) * self.trail.gain } else { 0.0 };
-                clean(dry[c]) * (1.0 - send) + processed * send + tail
-            };
+            // Bypassing: the plugin's output fades to the dry input, while a trail keeps the echoes
+            // at their level as they ring out (ADR 0023).
+            output[c] = self.bypass.mix(clean(dry[c]), processed, wet[c] * wet_gain * duck_gain * s.output_gain);
         }
-        if self.block.bypass && send <= 0.0 {
-            if self.trail.active {
-                self.trail.step(level, self.trail_quiet, self.trail_cap, self.trail_fade_step);
-            }
-            if !self.trail.active {
-                self.parked = true;
-            }
-        }
+        self.bypass.step(level);
         Frame { time_ms: self.block.line_times_ms(), duck_gain }
     }
 }
@@ -555,6 +469,7 @@ impl Echo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pedal_blocks::BYPASS_FADE_MS;
 
     const SR: f32 = 48_000.0;
 

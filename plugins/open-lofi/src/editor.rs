@@ -1,7 +1,7 @@
 use crate::dsp::wear::DROPOUT_DB;
 use crate::dsp::wobble::MAX_EXCURSION_MS;
 use crate::presets::{KEPT, PRESETS};
-use crate::{LofiParams, MainsParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
+use crate::{DistortionParam, LofiParams, MainsParam, NoiseKindParam, OpenLofi, OversamplingParam, Shared, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Role, Sense, Shape as Path, Stroke, Vec2, WidgetInfo};
 use look::{choice, in_out_meters, mix, panel, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -146,10 +146,17 @@ impl LofiEditor {
                 saturate_panel(ui, setter, cell(1, 0), params, shared);
                 wear_panel(ui, setter, cell(2, 0), params, shared);
                 degrade_panel(ui, setter, cell(3, 0), params, shared);
-                noise_panel(ui, setter, cell(0, 1), params, shared);
-                tone_panel(ui, setter, cell(1, 1), params, shared);
-                space_panel(ui, setter, cell(2, 1), params, shared);
-                global_panel(ui, setter, cell(3, 1), params, shared, meters);
+                // Noise has the most knobs, so it takes some of its row's width from the others.
+                let mut left = full.left();
+                let [noise, tone, space, global] = [1.27, 1.02, 0.82, 0.89].map(|share| {
+                    let rect = Rect::from_min_size(Pos2::new(left, full.top() + h + gap), Vec2::new(w * share, h));
+                    left = rect.right() + gap;
+                    rect
+                });
+                noise_panel(ui, setter, noise, params, shared);
+                tone_panel(ui, setter, tone, params, shared);
+                space_panel(ui, setter, space, params, shared);
+                global_panel(ui, setter, global, params, shared, meters);
             });
         });
     }
@@ -177,7 +184,9 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &LofiParams, shared: &Sh
 fn module_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, title: &str, hover: &str, on: &BoolParam, fade: f32) -> bool {
     let enabled = on.value();
     ui.painter().rect_filled(rect, 6.0, if enabled { THEME.panel } else { mix(THEME.background, THEME.panel, 0.4) });
-    let switch = Rect::from_min_size(rect.left_top() + Vec2::new(10.0, 8.0), Vec2::new(140.0, 20.0));
+    // As wide as its name, so it leaves the rest of the header to a choice beside it.
+    let name = ui.painter().layout_no_wrap(title.to_owned(), FontId::proportional(13.0), THEME.text).size().x;
+    let switch = Rect::from_min_size(rect.left_top() + Vec2::new(10.0, 8.0), Vec2::new(21.0 + name + 5.0, 20.0));
     let id = ui.scope_id().with(title);
     let response = ui.interact(switch, id, Sense::click()).on_hover_text(hover);
     if response.clicked() {
@@ -273,7 +282,7 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         setter,
         rect,
         "SATURATE",
-        "Soft tape saturation, oversampled to keep it clean of aliasing",
+        "Distortion: soft tape, a broken speaker or a cassette four-track, oversampled to keep it clean of aliasing",
         &params.saturate_on,
         fade(shared, 1),
     );
@@ -283,12 +292,10 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         &THEME,
         knob_area(rect, 0, 3, 0),
     );
-    Knob::new(&params.drive, "DRIVE").hover("How hard the signal hits the tape. The level is kept about the same").active(on).show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(rect, 1, 3, 0),
-    );
+    Knob::new(&params.drive, "DRIVE")
+        .hover("How hard the signal is pushed into the distortion. The level is kept about the same")
+        .active(on)
+        .show(ui, setter, &THEME, knob_area(rect, 1, 3, 0));
 
     Knob::new(&params.saturate_drift, "DRIFT")
         .spoken("Saturate drift")
@@ -306,7 +313,7 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let points: Vec<Pos2> = (0..=60)
         .map(|i| {
             let x = -1.0 + 2.0 * i as f32 / 60.0;
-            let y = x + amount * (crate::dsp::saturate::shape(x, drive) - x);
+            let y = x + amount * (s.kind.curve(x, drive) - x);
             Pos2::new(area.center().x + x * area.width() * 0.45, area.center().y - y.clamp(-1.0, 1.0) * area.height() * 0.45)
         })
         .collect();
@@ -333,6 +340,34 @@ fn saturate_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
                 && current != value
             {
                 set(setter, &params.oversampling, value);
+            }
+        }
+    });
+    distortion_choice(ui, setter, rect, params);
+}
+
+/// Which distortion Saturate uses, across the bottom of its panel.
+fn distortion_choice(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams) {
+    let row = Rect::from_min_max(Pos2::new(rect.left() + 10.0, knob_area(rect, 0, 1, 1).bottom() + 6.0), rect.max - Vec2::new(10.0, 6.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row));
+    child.spacing_mut().item_spacing.x = 4.0;
+    child.horizontal(|ui| {
+        let current = params.saturate_kind.value();
+        for (value, text, hover) in [
+            (DistortionParam::Tape, "TAPE", "Soft tape: it thickens the sound and never quite flattens"),
+            (
+                DistortionParam::Speaker,
+                "SPEAKER",
+                "A broken speaker: a torn cone that splutters, with a part that rattles on the low notes",
+            ),
+            (
+                DistortionParam::FourTrack,
+                "4-TRACK",
+                "A cassette four-track turned up too far: a clipped input, then tape that dulls and crushes loud highs",
+            ),
+        ] {
+            if choice(ui, current == value, text, hover, (row.width() - 8.0) / 3.0).clicked() && current != value {
+                set(setter, &params.saturate_kind, value);
             }
         }
     });
@@ -448,37 +483,69 @@ fn degrade_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &L
 }
 
 fn noise_panel(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &LofiParams, shared: &Shared) {
-    let on = module_panel(ui, setter, rect, "NOISE", "Vinyl crackle and pops, tape hiss and mains hum", &params.noise_on, fade(shared, 4));
-    Knob::new(&params.noise_amount, "AMOUNT").hover("The level of all the noise. Scaled by the Lo-fi macro").active(on).show(
+    let on = module_panel(
         ui,
         setter,
-        &THEME,
-        knob_area(rect, 0, 4, 0),
+        rect,
+        "NOISE",
+        "Crackle, hiss, rumble, scratches and mains hum, as from a worn record or a cheap radio",
+        &params.noise_on,
+        fade(shared, 4),
     );
-    Knob::new(&params.density, "DENSITY").hover("How many crackles and pops").active(on).show(ui, setter, &THEME, knob_area(rect, 1, 4, 0));
-    Knob::new(&params.crackle, "CRACKLE").hover("How loud the crackles and pops are").active(on).show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(rect, 2, 4, 0),
-    );
-    Knob::new(&params.noise_drift, "DRIFT")
-        .spoken("Noise drift")
-        .hover("How far the density, the hiss and the hum wander by themselves, slowly and at random: from a quarter to four times the crackles, and 6 dB of hiss and hum either way")
-        .active(on)
-        .show(ui, setter, &THEME, knob_area(rect, 3, 4, 0));
-    Knob::new(&params.hiss, "HISS").hover("Tape hiss").active(on).show(ui, setter, &THEME, knob_area(rect, 0, 3, 1));
-    Knob::new(&params.hum, "HUM").hover("Mains hum, with its buzzing harmonics").active(on).show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(rect, 1, 3, 1),
-    );
-    Knob::new(&params.noise_duck, "DUCK")
-        .spoken("Noise duck")
-        .hover("How far the noise drops while the input plays: up to 24 dB, coming back in the gaps. The opposite of Follow")
-        .active(on)
-        .show(ui, setter, &THEME, knob_area(rect, 2, 3, 1));
+    // What the noise comes from, beside the switch.
+    let area = Rect::from_min_max(rect.right_top() + Vec2::new(-213.0, 6.0), rect.right_top() + Vec2::new(-10.0, 30.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
+    let kind = params.noise_kind.value();
+    for (value, text, width, hover) in [
+        (NoiseKindParam::Original, "ORIGINAL", 74.0, "Even crackle and pops, and tape hiss"),
+        (
+            NoiseKindParam::Record,
+            "RECORD",
+            67.0,
+            "A worn record: the crackle is dust, thicker on some parts of each turn, and the hiss is the groove's own noise",
+        ),
+        (
+            NoiseKindParam::Radio,
+            "RADIO",
+            54.0,
+            "A cheap AM radio: the crackle is lightning's static crashes, the hiss is narrow and swells as the reception fades, and the hum is an octave up",
+        ),
+    ] {
+        if choice(&mut child, kind == value, text, hover, width).clicked() && kind != value {
+            set(setter, &params.noise_kind, value);
+        }
+    }
+
+    let knobs = [
+        (&params.noise_amount, "AMOUNT", None, "The level of all the noise. Scaled by the Lo-fi macro"),
+        (&params.density, "DENSITY", None, "How many crackles there are, or flashes of lightning on the radio"),
+        (&params.crackle, "CRACKLE", None, "How loud the crackles are"),
+        (&params.scratches, "SCRATCH", Some("Scratches"), "Scratches that come round once per turn of the record, every 1.8 seconds: how many and how loud"),
+        (
+            &params.noise_drift,
+            "DRIFT",
+            Some("Noise drift"),
+            "How far the density, the hiss and the hum wander by themselves, slowly and at random: from a quarter to four times the crackles, and 6 dB of hiss and hum either way",
+        ),
+        (&params.hiss, "HISS", None, "Tape hiss, the groove's noise on a record, or a radio's hiss between stations"),
+        (&params.rumble, "RUMBLE", None, "The turntable's low rumble. Small speakers can't play most of it"),
+        (&params.hum, "HUM", None, "Mains hum, with its buzzing harmonics"),
+        (
+            &params.noise_duck,
+            "DUCK",
+            Some("Noise duck"),
+            "How far the noise drops while the input plays: up to 24 dB, coming back in the gaps. The opposite of Follow",
+        ),
+    ];
+    for (i, (param, label, spoken, hover)) in knobs.into_iter().enumerate() {
+        let area = if i < 5 { knob_area(rect, i, 5, 0) } else { knob_area(rect, i - 5, 4, 1) };
+        let mut knob = Knob::new(param, label).hover(hover).active(on);
+        if let Some(name) = spoken {
+            knob = knob.spoken(name);
+        }
+        knob.show(ui, setter, &THEME, area);
+    }
 
     // The buttons and the gain the input gives the noise, along the bottom.
     let area = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 32.0), rect.right_bottom() - Vec2::new(12.0, 8.0));
@@ -636,6 +703,7 @@ fn level_meters(ui: &mut egui::Ui, bars: Rect, meters: &Meters, shared: &Shared)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
@@ -661,16 +729,46 @@ mod tests {
                 "MIX: ",
                 "OUTPUT: ",
                 "FOLLOW",
+                "TAPE",
+                "SPEAKER",
+                "4-TRACK",
                 "DRIFT: ",
                 "Saturate drift: ",
                 "Degrade drift: ",
                 "Noise drift: ",
                 "Noise duck: ",
+                "RUMBLE: ",
+                "Scratches: ",
+                "RECORD",
+                "RADIO",
                 "Tone drift: ",
                 "Space drift: ",
             ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a loop through a chewed-up tape.
+    #[test]
+    fn the_window_shows_a_loop() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenLofi>::new(crate::OpenLofi::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        PRESETS.iter().find(|p| p.name == "Broken Tape").unwrap().apply(&*params, &window.gui(), &KEPT);
+        assert!(host.activate());
+        let song = |t| [0.4 * (sound::drums(t) + sound::bass(t)); 2];
+        host.perform(3.0, song);
+        let mut editor = LofiEditor::new(params, shared);
+        editor.gui = Some(window.gui());
+        for _ in 0..20 {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("lofi-playing");
     }
 }

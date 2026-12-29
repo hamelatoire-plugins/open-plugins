@@ -5,7 +5,7 @@ use crate::{Meters, NamPlayer, NamPlayerParams, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use file_picker::{neighbour, Dialog, FilePicker};
-use look::{choice, panel, set, title, FileAction, FileRow, Knob, Theme};
+use look::{choice, fill_to, knob_row, on_off, panel, set, title, Axis, FileAction, FileRow, HzLabels, Knob, Plot, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -193,14 +193,19 @@ impl NamPlayerEditor {
                 let meter_rect = Rect::from_min_max(Pos2::new(middle.right() - 150.0, middle.top()), middle.max);
                 let curve_rect = Rect::from_min_max(middle.min, Pos2::new(meter_rect.left() - gap, middle.bottom()));
                 let switch_rect = Rect::from_min_max(Pos2::new(bottom.right() - 150.0, bottom.top()), bottom.max);
-                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
+                let lows_rect = Rect::from_min_max(
+                    Pos2::new(switch_rect.left() - gap - 200.0, bottom.top()),
+                    Pos2::new(switch_rect.left() - gap, bottom.bottom()),
+                );
+                let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(lows_rect.left() - gap, bottom.bottom()));
 
                 self.file_bar(ui, setter, model_rect, Kind::Model, &model.name, model.error.as_deref(), &model_details(&model));
                 self.file_bar(ui, setter, cab_rect, Kind::Cab, &cab.name, cab.error.as_deref(), &cab_details(&cab));
                 tuner_strip(ui, tuner_rect, tuner_hz);
                 tone_curve(ui, curve_rect, &params, &cab, sample_rate);
-                meters(ui, meter_rect, self.shown, gate, params.gate.value() > GATE_OFF_DB);
+                meters(ui, meter_rect, self.shown, gate, params.gate.value() > GATE_OFF_DB, input_level_dbu(&model));
                 knobs(ui, setter, knobs_rect, &params);
+                clean_lows(ui, setter, lows_rect, &params);
                 normalize_switch(ui, setter, switch_rect, &params, model.metadata.loudness.is_some() || model.name.is_empty());
             });
         });
@@ -320,6 +325,11 @@ fn cab_details(s: &CabStatus) -> String {
     format!("{channels} · {} ·{more} {:.0} ms", khz(s.file_sample_rate), s.seconds * 1000.0)
 }
 
+/// The level in dBu that 0 dBFS into the loaded model stands for, if its file says.
+fn input_level_dbu(s: &ModelStatus) -> Option<f32> {
+    s.metadata.input_level_dbu.filter(|dbu| dbu.is_finite() && s.error.is_none())
+}
+
 fn panel_title(painter: &egui::Painter, rect: Rect, title: &str) {
     painter.text(rect.left_top() + Vec2::new(12.0, 10.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
 }
@@ -330,29 +340,9 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
     panel(&painter, rect, THEME.graph);
     panel_title(&painter, rect, "TONE");
     let plot = Rect::from_min_max(rect.min + Vec2::new(36.0, 30.0), rect.max - Vec2::new(12.0, 26.0));
-    let (top_db, bottom_db) = (15.0, -15.0);
-    let y_of = |db: f32| plot.top() + (top_db - db.clamp(bottom_db, top_db)) / (top_db - bottom_db) * plot.height();
-    let x_of = |hz: f32| plot.left() + plot.width() * (hz / 20.0).ln() / (1000.0f32).ln();
-    for db in [-12.0f32, -6.0, 0.0, 6.0, 12.0] {
-        let y = y_of(db);
-        painter.line_segment(
-            [Pos2::new(plot.left(), y), Pos2::new(plot.right(), y)],
-            Stroke::new(1.0, if db == 0.0 { THEME.grid } else { THEME.faint }),
-        );
-        painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:+.0}"), FontId::proportional(10.0), THEME.dim);
-    }
-    for (hz, label) in [(50.0, ""), (100.0, "100"), (200.0, ""), (500.0, ""), (1000.0, "1k"), (2000.0, ""), (5000.0, ""), (10_000.0, "10k")]
-    {
-        let x = x_of(hz);
-        painter.line_segment(
-            [Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())],
-            Stroke::new(1.0, if label.is_empty() { THEME.faint } else { THEME.grid }),
-        );
-        if !label.is_empty() {
-            painter.text(Pos2::new(x, rect.bottom() - 14.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.dim);
-        }
-    }
-    let n = 160;
+    let graph = Plot::new(plot, Axis::log(20.0, 20_000.0), Axis::linear(-15.0, 15.0));
+    graph.y_lines(&painter, &THEME, [-12.0, -6.0, 0.0, 6.0, 12.0], Some(0.0), |db| format!("{db:+.0}"));
+    graph.hz_lines(&painter, &THEME, HzLabels::Decades);
     let stack = [
         Coefficients::bass(params.bass.value(), sample_rate),
         Coefficients::middle(params.middle.value(), sample_rate),
@@ -368,7 +358,7 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
         let points: Vec<Pos2> = (0..m)
             .map(|i| {
                 let hz = response_frequency(i, m);
-                Pos2::new(x_of(hz), y_of(cab.response[i] - reference + tone_at(hz)))
+                graph.at(hz, cab.response[i] - reference + tone_at(hz))
             })
             .filter(|p| p.x <= plot.right())
             .collect();
@@ -382,17 +372,8 @@ fn tone_curve(ui: &mut egui::Ui, rect: Rect, params: &NamPlayerParams, cab: &Cab
         );
     }
 
-    let points: Vec<Pos2> = (0..n)
-        .map(|i| {
-            let hz = 20.0 * 1000f32.powf(i as f32 / (n - 1) as f32);
-            Pos2::new(x_of(hz), y_of(tone_at(hz)))
-        })
-        .collect();
-    let zero = y_of(0.0);
-    for pair in points.windows(2) {
-        let quad = vec![Pos2::new(pair[0].x, zero), pair[0], pair[1], Pos2::new(pair[1].x, zero)];
-        painter.add(Shape::convex_polygon(quad, THEME.accent.gamma_multiply(0.1), Stroke::NONE));
-    }
+    let points = graph.curve(160, tone_at);
+    fill_to(&painter, &points, graph.y_of(0.0), THEME.accent.gamma_multiply(0.1));
     painter.add(Shape::line(points, Stroke::new(2.0, THEME.accent)));
 }
 
@@ -453,14 +434,16 @@ fn tuner_strip(ui: &mut egui::Ui, rect: Rect, hz: f32) {
     painter.text(Pos2::new(rect.right() - 14.0, rect.top() + 8.0), Align2::RIGHT_TOP, "TUNER", FontId::proportional(11.0), THEME.label);
 }
 
-/// Input and output peak meters, and a light for the gate.
-fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bool) {
+/// Input and output peak meters, a light for the gate, and the level the capture was made at.
+fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bool, input_dbu: Option<f32>) {
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.panel);
     panel_title(&painter, rect, "LEVELS");
     let floor = -60.0;
     let top = rect.top() + 32.0;
-    let bottom = rect.bottom() - 30.0;
+    // The capture's own level goes under the meters, when its file gives one.
+    let foot = if input_dbu.is_some() { rect.bottom() - 20.0 } else { rect.bottom() };
+    let bottom = foot - 30.0;
     let y_of = |db: f32| bottom - (db.clamp(floor, 0.0) - floor) / -floor * (bottom - top);
     for db in [0.0f32, -12.0, -24.0, -36.0, -48.0] {
         let y = y_of(db);
@@ -481,7 +464,14 @@ fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bo
         if db > floor {
             painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), y_of(db)), bar.max), 2.0, color);
         }
-        painter.text(Pos2::new(x, rect.bottom() - 16.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.label);
+        painter.text(Pos2::new(x, foot - 16.0), Align2::CENTER_CENTER, label, FontId::proportional(11.0), THEME.label);
+    }
+    if let Some(dbu) = input_dbu {
+        let line = Rect::from_min_max(Pos2::new(rect.left(), foot - 4.0), rect.max);
+        painter.text(line.center(), Align2::CENTER_CENTER, format!("0 dBFS in = {dbu:.1} dBu"), FontId::proportional(11.0), THEME.label);
+        ui.interact(line, ui.scope_id().with("input-dbu"), Sense::hover()).on_hover_text(
+            "The level the capture was made at. To drive it as hard as the real amp was, set Input to the level your interface reaches 0 dBFS at, in dBu, minus this one",
+        );
     }
     if gate_on {
         let centre = Pos2::new(rect.center().x, rect.top() + 16.0);
@@ -493,20 +483,37 @@ fn meters(ui: &mut egui::Ui, rect: Rect, shown: [f32; 2], gate: f32, gate_on: bo
 
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams) {
     panel(ui.painter(), rect, THEME.panel);
-    // Each arc fills from the plain value at the end.
-    let knobs: [(&FloatParam, &str, &str, f32); 6] = [
-        (&params.input, "INPUT", "How hard the model is driven. Captures are made for a DI guitar around -18 dBFS", 1.0),
-        (&params.gate, "GATE", "Silences the input while it's below this level, so the amp doesn't amplify hiss and hum", GATE_OFF_DB),
-        (&params.bass, "BASS", "A shelf below about 120 Hz, after the model", 0.0),
-        (&params.middle, "MIDDLE", "A wide peak or dip around 650 Hz, after the model", 0.0),
-        (&params.treble, "TREBLE", "A shelf above about 2.8 kHz, after the model", 0.0),
-        (&params.output, "OUTPUT", "The level after everything else", 1.0),
+    let knobs = [
+        Knob::new(&params.input, "INPUT")
+            .hover("How hard the model is driven. Captures are made for a DI guitar around -18 dBFS")
+            .origin(1.0),
+        Knob::new(&params.gate, "GATE")
+            .hover("Silences the input while it's below this level, so the amp doesn't amplify hiss and hum")
+            .origin(GATE_OFF_DB),
+        Knob::new(&params.bass, "BASS").hover("A shelf below about 120 Hz, after the model").origin(0.0),
+        Knob::new(&params.middle, "MIDDLE").hover("A wide peak or dip around 650 Hz, after the model").origin(0.0),
+        Knob::new(&params.treble, "TREBLE").hover("A shelf above about 2.8 kHz, after the model").origin(0.0),
+        Knob::new(&params.output, "OUTPUT").hover("The level after everything else").origin(1.0),
     ];
-    let cell = rect.width() / knobs.len() as f32;
-    for (i, (param, label, hover, centre)) in knobs.into_iter().enumerate() {
-        let area = Rect::from_min_size(Pos2::new(rect.left() + cell * i as f32, rect.top() + 10.0), Vec2::new(cell, rect.height() - 20.0));
-        Knob::new(param, label).hover(hover).origin(centre).show(ui, setter, &THEME, area);
+    knob_row(ui, setter, &THEME, rect.with_min_y(rect.top() + 10.0), knobs);
+}
+
+/// The clean lows' switch, and the crossover it turns on (ADR 0016).
+fn clean_lows(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams) {
+    panel(ui.painter(), rect, THEME.panel);
+    let on = params.clean_lows.value();
+    let (left, right) = rect.split_left_right_at_fraction(0.57);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(left.center(), Vec2::new(94.0, 28.0))));
+    let hover = "Keeps the sound below the crossover out of the model and adds it back clean, so a bass keeps its low end under a capture that thins or distorts it";
+    if choice(&mut child, on, "CLEAN LOWS", hover, 94.0).clicked() {
+        set(setter, &params.clean_lows, !on);
     }
+    Knob::new(&params.clean_lows_hz, "BELOW").spoken("CLEAN LOWS BELOW").hover("Where Clean lows splits the sound").active(on).show(
+        ui,
+        setter,
+        &THEME,
+        right.with_min_y(rect.top() + 10.0),
+    );
 }
 
 fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &NamPlayerParams, available: bool) {
@@ -519,15 +526,7 @@ fn normalize_switch(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params:
     ui.painter().text(rect.center_top() + Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, "NORMALIZE", FontId::proportional(13.0), THEME.text);
     let mut child =
         ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(rect.center() + Vec2::new(0.0, 10.0), Vec2::new(124.0, 28.0))));
-    child.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        let on = params.normalize.value();
-        for (text, value) in [("ON", true), ("OFF", false)] {
-            if choice(ui, on == value, text, hover, 60.0).clicked() && on != value {
-                set(setter, &params.normalize, value);
-            }
-        }
-    });
+    on_off(&mut child, setter, &params.normalize, hover);
     if !available {
         ui.painter().text(
             rect.center_bottom() - Vec2::new(0.0, 14.0),
@@ -568,6 +567,69 @@ mod tests {
         assert_eq!(note, "resampled to 48 kHz · 0.9 ms latency");
     }
 
+    /// The window with a capture and a cabinet loaded and the clean lows on, at both sizes: the
+    /// README's picture, and a check that the capture's level fits beside the rest.
+    #[test]
+    fn a_loaded_capture_shows_the_level_it_was_made_at() {
+        for (size, picture) in [(MIN_SIZE, "nam-player-loaded-smallest"), (WINDOW_SIZE, "nam-player-loaded")] {
+            let plugin = crate::NamPlayer::default();
+            // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+            unsafe { plugin.params.clean_lows.as_ptr()._internal_set_normalized_value(1.0) };
+            *plugin.params.model_path.lock().unwrap() = "Example bass amp.nam".into();
+            *plugin.params.ir_path.lock().unwrap() = "Example 4x10.wav".into();
+            *plugin.loader.model_status.lock().unwrap() = ModelStatus {
+                name: "Example bass amp.nam".into(),
+                architecture: "WaveNet".into(),
+                sample_rate: Some(48_000.0),
+                sizes: 1,
+                metadata: Metadata {
+                    gear_type: Some("amp".into()),
+                    loudness: Some(-20.0),
+                    input_level_dbu: Some(12.2),
+                    ..Metadata::default()
+                },
+                ..ModelStatus::default()
+            };
+            // A made-up speaker: it falls below 80 Hz and above 4 kHz.
+            let points = crate::loader::RESPONSE_POINTS;
+            let response = (0..points)
+                .map(|i| {
+                    let hz = response_frequency(i, points);
+                    -10.0 * (1.0 + (80.0 / hz).powi(4)).log10() - 10.0 * (1.0 + (hz / 4_000.0).powi(6)).log10()
+                })
+                .collect();
+            *plugin.loader.cab_status.lock().unwrap() = CabStatus {
+                name: "Example 4x10.wav".into(),
+                channels: 1,
+                file_sample_rate: 48_000.0,
+                seconds: 0.12,
+                response,
+                ..CabStatus::default()
+            };
+            let mut editor = NamPlayerEditor::new(
+                plugin.params.clone(),
+                plugin.loader.clone(),
+                plugin.meters.clone(),
+                AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ())),
+            );
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            for _ in 0..2 {
+                plugin.meters.input.store(0.12, Ordering::Relaxed);
+                plugin.meters.output.store(0.3, Ordering::Relaxed);
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(picture);
+        }
+        let error = ModelStatus {
+            error: Some("no".into()),
+            metadata: Metadata { input_level_dbu: Some(12.2), ..Metadata::default() },
+            ..ModelStatus::default()
+        };
+        assert_eq!(input_level_dbu(&error), None, "a file that didn't load says nothing");
+    }
+
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
         for (size, picture) in [(MIN_SIZE, "nam-player-smallest"), (WINDOW_SIZE, "nam-player")] {
@@ -585,7 +647,18 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["Load model", "Load IR", "Cab o", "INPUT: ", "GATE: ", "OUTPUT: ", "ON", "OFF"] {
+            for control in [
+                "Load model",
+                "Load IR",
+                "Cab o",
+                "INPUT: ",
+                "GATE: ",
+                "OUTPUT: ",
+                "CLEAN LOWS",
+                "CLEAN LOWS BELOW: ",
+                "Normalize: ON",
+                "Normalize: OFF",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

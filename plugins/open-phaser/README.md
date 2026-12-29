@@ -5,10 +5,17 @@ A stereo phaser in VST3 and CLAP formats (plus Audio Unit on macOS), written in 
 by an LFO, locked to your song's tempo if you like, blended with the dry sound to cut moving
 notches through the spectrum.
 
-<img src="docs/screenshots/plugin.png" alt="Open Phaser's simple view on the Eighth Pulse preset, six stages and 50% feedback: the response curve of each channel with three deep notches, the trail of the notches sweeping back and forth below it, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, the rate, depth, stages, feedback, mix and output knobs, and an orange note that the shape and center are also set in the advanced view" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Phaser on the Eighth Pulse preset, six stages and 50% feedback: the response curve of each channel with three deep notches, the trail of the notches sweeping back and forth below it, the LFO's triangle with a dot for each channel, input and output meters with a dry/wet bar, and every knob and switch along the bottom" width="760">
+
+The picture shows the next release, with every control in one window. The last one has a simple and
+an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)). It was taken before
+the Clean and JFET switch, and the website shows it too, so it waits for the release.
 
 - **2 to 12 all-pass stages**, in pairs: every two stages make one notch, so 12 stages give six.
   Changing the count crossfades instead of clicking.
+- **Clean or JFET** stages: clean ones only turn the phase, while JFET ones, as in an old pedal, add
+  more grit the louder you play and round off strong feedback
+  ([ADR 0016](docs/adr/0016-jfet-stages-beside-the-clean-ones.md)).
 - **Rate** from 0.02 to 10 Hz, or **synced** to the host's tempo from 8 bars to 1/32
   (straight, dotted or triplet). Synced, the LFO follows the song position, so it sweeps the
   same way on every playback. A **sine** or **triangle** LFO.
@@ -18,19 +25,11 @@ notches through the spectrum.
   compensated, so turning it up changes the colour more than the loudness.
 - **Stereo**: how far ahead the right channel's LFO runs of the left's, up to 180°, where the
   channels sweep in opposite directions.
-- **Ten factory presets** in the header's Preset menu, free-running and synced: Gentle Sweep,
+- **Eleven factory presets** in the header's Preset menu, free-running and synced: Gentle Sweep,
   Vintage Swirl, Jet Sweep, Funky Keys, Eighth Pulse, Two-Bar Drift, Wide Pad, Hollow Tube,
-  Bass Phase and Underwater Vibrato. A preset sets every knob except Output, goes through the
+  Bass Phase, Underwater Vibrato and Warm Pedal. A preset sets every knob except Output, goes through the
   host so it can be undone, and the menu reads "Custom" once a knob moves
   ([ADR 0011](docs/adr/0011-factory-presets.md)).
-- **Simple and advanced views**, picked at the top of the window. The simple view (the default)
-  shows Rate with its Hz/Sync switch, Depth, Stages, Feedback, Mix and Output; the advanced view
-  adds the LFO's Shape, the Center and the Stereo offset. Hidden controls keep working as set, and
-  the simple view names any that are away from their defaults ("Also set in Advanced: …"; click it
-  to open the advanced view). The view is saved with the session
-  ([ADR 0013](docs/adr/0013-simple-and-advanced-views.md)).
-
-  <img src="docs/screenshots/plugin-advanced.png" alt="The advanced view on the same preset, adding the Stereo knob, the Sine and Tri shape switch and the Center knob" width="760">
 - **User presets** in the same Preset menu: **Save** the current settings under a name, load them
   later, and **Delete** them. Each is a JSON file in `Documents\Hamelatoire\Open Phaser\Presets`
   on Windows, `~/Documents/Hamelatoire/Open Phaser/Presets` on Linux, or
@@ -54,7 +53,8 @@ only turns its phase, more and more towards the top; mixed with the dry signal, 
 frequencies the chain turns by an odd multiple of 180° cancel out, which makes the notches.
 The stages are topology-preserving filters, so they can be swept every sample without zipper
 noise, and the feedback around the chain is solved in the same sample rather than through a
-delay, so the notches land exactly where the editor draws them. [`crates/lfo`](../../crates/lfo/src/lib.rs) is
+delay, so the notches land exactly where the editor draws them. The JFET stage is shared with Open Bass
+Pedalboard, in [`crates/pedal-blocks`](../../crates/pedal-blocks). [`crates/lfo`](../../crates/lfo/src/lib.rs) is
 the LFO and [`src/phaser.rs`](src/phaser.rs) the engine, each with its own tests. Nothing is
 allocated on the audio thread.
 
@@ -185,7 +185,9 @@ puts them and are complete at mix 50% whatever the feedback, that the drawn resp
 what the processing measures, that feedback compensation keeps the average level within 3 dB,
 that the sweep is in octaves and clamped, that the Stereo control offsets the right channel,
 that changing the stage count doesn't click, that it stays stable at maximum positive and
-negative feedback, that nothing produces NaNs or denormals at extreme settings or from NaN and
+negative feedback, that Clean is bit for bit the sound from before the JFET stages, that those give
+quiet sounds the drawn response, add harmonics that grow with the level, leave no offset and tame a
+loud resonance, that nothing produces NaNs or denormals at extreme settings or from NaN and
 infinite input, mono input, the synced rates and the phase locked to the song position, that
 processing never allocates, and that every factory preset names real parameters within their
 ranges, stays free of NaNs and is recognised by the menu until a knob moves. The user presets

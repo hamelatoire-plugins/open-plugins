@@ -33,9 +33,9 @@ MOST_NAMED = 10
 
 AREAS = {
     "area:docs": re.compile(r"\.md$|^docs/|^plugins/[^/]+/docs/"),
-    "area:website": re.compile(r"^plugins/[^/]+/site/"),
+    "area:website": re.compile(r"^(hub|website)/|^plugins/[^/]+/site/"),
     "area:ci": re.compile(r"^(\.github|scripts)/"),
-    "area:packaging": re.compile(r"^packaging/|^plugins/[^/]+/(packaging\.toml$|installer/)"),
+    "area:packaging": re.compile(r"^(bundle|packaging)/|^plugins/[^/]+/(packaging\.toml$|installer/)"),
 }
 
 # Each kind of label's prefix: its colour, and its description. This script owns every label with one.

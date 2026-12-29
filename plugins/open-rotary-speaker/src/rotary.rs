@@ -52,7 +52,7 @@ impl Speed {
     }
 }
 
-/// What the editor and the host set, read once per block.
+/// What the editor and the host set, read once per sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
     pub speed: Speed,
@@ -103,6 +103,12 @@ impl Biquad {
         Self { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: (-2.0 * cos) / a0, a2: (1.0 - alpha) / a0, z1: 0.0, z2: 0.0 }
     }
 
+    /// Takes another filter's design and keeps the sound already in this one, so it can move
+    /// while it plays.
+    fn retune(&mut self, design: &Self) {
+        *self = Self { z1: self.z1, z2: self.z2, ..*design };
+    }
+
     fn process(&mut self, x: f32) -> f32 {
         let y = self.b0 * x + self.z1;
         self.z1 = self.b1 * x - self.a1 * y + self.z2;
@@ -131,8 +137,10 @@ struct Crossover {
 
 impl Crossover {
     fn set(&mut self, sample_rate: f32, fc: f32) {
-        self.low = [Biquad::butterworth(sample_rate, fc, false); 2];
-        self.high = [Biquad::butterworth(sample_rate, fc, true); 2];
+        let low = Biquad::butterworth(sample_rate, fc, false);
+        let high = Biquad::butterworth(sample_rate, fc, true);
+        self.low.iter_mut().for_each(|b| b.retune(&low));
+        self.high.iter_mut().for_each(|b| b.retune(&high));
     }
 
     fn reset(&mut self) {

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Fuzz: a free bass fuzz plugin, in development</title>
+  <meta name="description" content="A free, open-source bass fuzz whose bias sags with the note, with the clean lows kept underneath. In development, with no release yet.">
+  <meta property="og:title" content="Open Fuzz">
+  <meta property="og:description" content="A free, open-source bass fuzz whose bias sags with the note, with the clean lows kept underneath. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Fuzz</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-fuzz">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Fuzz</h1>
+        <p class="lede">A free fuzz for bass. Loud notes push it off balance and it recovers as they fade, which
+          gives the sputter, while the clean lows stay underneath.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-fuzz">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain
+              list or panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-fuzz#building">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need one today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open
+              Bass Pedalboard</a> is released, and has the fuzz this one was taken from.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>A lopsided clipper</h3>
+            <p>Soft on one side of the wave and hard on the other, in the way of a
+              transistor fuzz.</p>
+          </div>
+          <div class="card">
+            <h3>Bias</h3>
+            <p>How far a loud note shifts the clipper off balance. Turn it down to 0%
+              for a steady fuzz.</p>
+          </div>
+          <div class="card">
+            <h3>Blend</h3>
+            <p>Brings the clean sound below 250&nbsp;Hz back under the fuzz, so the
+              bottom of the note doesn't thin out.</p>
+          </div>
+          <div class="card">
+            <h3>Fuzz</h3>
+            <p>How hard the sound is pushed into the clipper.</p>
+          </div>
+          <div class="card">
+            <h3>Tone</h3>
+            <p>A low-pass on the fuzz alone, from 500&nbsp;Hz to 8&nbsp;kHz.</p>
+          </div>
+          <div class="card">
+            <h3>Level</h3>
+            <p>The level of the fuzz, from -24 to +12&nbsp;dB. The clean lows don't
+              follow it.</p>
+          </div>
+          <div class="card">
+            <h3>A footswitch</h3>
+            <p>It starts switched off: turn on Fuzz On to hear it. It fades in and out,
+              so switching doesn't click.</p>
+          </div>
+          <div class="card">
+            <h3>Latency, reported</h3>
+            <p>Three samples, on or off, reported to your DAW so the track stays in
+              time.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so
+          it doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Fuzz is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-fuzz/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-fuzz">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

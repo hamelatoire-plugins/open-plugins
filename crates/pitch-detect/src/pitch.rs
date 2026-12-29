@@ -20,6 +20,12 @@ pub const MAX_FREQ: f32 = 1500.0;
 /// How close a peak must be to the highest peak to be chosen. The first peak above this share
 /// wins, which avoids picking a multiple of the period (an octave too low).
 const PEAK_THRESHOLD: f32 = 0.9;
+/// How many periods of the lowest note a frame holds. MPM needs a little over two.
+const PERIODS_PER_FRAME: f32 = 2.5;
+/// The octave guard takes the octave below when the wave repeats this much better, as a share of its
+/// energy, after two periods than after one. A fundamental at 15% of the second harmonic passes it,
+/// and a string an octave below, still ringing 20 dB down, doesn't.
+const GUARD_LIFT: f32 = 0.03;
 
 /// A detected pitch.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,6 +40,7 @@ pub struct Pitch {
 pub struct PitchDetector {
     size: usize,
     sample_rate: f32,
+    min_freq: f32,
     fft: Arc<dyn RealToComplex<f32>>,
     ifft: Arc<dyn ComplexToReal<f32>>,
     centered: Vec<f32>,
@@ -45,8 +52,19 @@ pub struct PitchDetector {
 }
 
 impl PitchDetector {
-    /// Creates a detector for frames of `size` samples.
+    /// Creates a detector for frames of `size` samples, down to [`MIN_FREQ`].
     pub fn new(size: usize, sample_rate: f32) -> Self {
+        Self::with_lowest(size, sample_rate, MIN_FREQ)
+    }
+
+    /// Creates a detector for notes down to `min_freq`, in Hz, with the shortest frame that holds
+    /// them, 2.5 periods. A higher lowest note answers sooner.
+    pub fn down_to(min_freq: f32, sample_rate: f32) -> Self {
+        let size = ((sample_rate / min_freq) * PERIODS_PER_FRAME).ceil().max(256.0) as usize;
+        Self::with_lowest(size, sample_rate, min_freq)
+    }
+
+    fn with_lowest(size: usize, sample_rate: f32, min_freq: f32) -> Self {
         let mut planner = RealFftPlanner::<f32>::new();
         // Zero-padding to twice the frame size makes the FFT's circular correlation linear.
         let fft = planner.plan_fft_forward(size * 2);
@@ -56,6 +74,7 @@ impl PitchDetector {
         Self {
             size,
             sample_rate,
+            min_freq,
             time: fft.make_input_vec(),
             spectrum: fft.make_output_vec(),
             fft,
@@ -69,7 +88,7 @@ impl PitchDetector {
 
     /// A frame size that holds at least 2.5 periods of [`MIN_FREQ`] at this sample rate.
     pub fn frame_size_for(sample_rate: f32) -> usize {
-        ((sample_rate / MIN_FREQ) * 2.5).ceil().max(1024.0) as usize
+        ((sample_rate / MIN_FREQ) * PERIODS_PER_FRAME).ceil().max(1024.0) as usize
     }
 
     /// The frame size, in samples.
@@ -79,6 +98,30 @@ impl PitchDetector {
 
     /// Finds the pitch of `frame`, which must hold exactly [`size()`][Self::size()] samples.
     pub fn detect(&mut self, frame: &[f32]) -> Option<Pitch> {
+        self.find(frame, false).map(|(pitch, _)| pitch)
+    }
+
+    /// Like [`detect()`][Self::detect()], with a guard against reading a weak low note an octave high.
+    ///
+    /// A low string's fundamental can be far weaker than its second harmonic. The wave then nearly
+    /// repeats after half its period, and MPM settles for that. The guard looks an octave below, and
+    /// takes it when the wave repeats clearly better there. It only answers within an octave of the
+    /// lowest note, where strings do this. A note an octave above a string that's still ringing,
+    /// within about 14 dB, is read as that string.
+    ///
+    /// Also returns whether the guard moved the pitch down. A frame that's part silence, as after a
+    /// pluck, hides the octave below: until it's full, don't trust an unmoved pitch that
+    /// [`guards()`][Self::guards()] covers.
+    pub fn detect_guarded(&mut self, frame: &[f32]) -> Option<(Pitch, bool)> {
+        self.find(frame, true)
+    }
+
+    /// Whether the guard checks the octave below a reading of `freq` Hz.
+    pub fn guards(&self, freq: f32) -> bool {
+        (2.0 * self.min_freq..=4.0 * self.min_freq).contains(&freq)
+    }
+
+    fn find(&mut self, frame: &[f32], guard: bool) -> Option<(Pitch, bool)> {
         assert_eq!(frame.len(), self.size);
         let n = self.size;
 
@@ -98,7 +141,7 @@ impl PitchDetector {
         // `time` now holds r(tau) scaled by the FFT length; the scale cancels below.
 
         let min_tau = (self.sample_rate / MAX_FREQ).floor().max(1.0) as usize;
-        let max_tau = ((self.sample_rate / MIN_FREQ).ceil() as usize).min(n - 2);
+        let max_tau = ((self.sample_rate / self.min_freq).ceil() as usize).min(n - 2);
 
         // NSDF: n(tau) = 2 r(tau) / m(tau), where m(tau) is the energy of both overlapping parts.
         let mut m = 2.0 * self.centered.iter().map(|x| x * x).sum::<f32>();
@@ -116,8 +159,12 @@ impl PitchDetector {
             self.nsdf[tau] = if m > 0.0 { 2.0 * self.time[tau] * r_scale / m } else { 0.0 };
         }
 
-        let (tau, clarity) = self.pick_peak(min_tau, max_tau)?;
-        Some(Pitch { freq: self.sample_rate / tau, clarity: clarity.min(1.0) })
+        let (mut tau, mut clarity) = self.pick_peak(min_tau, max_tau)?;
+        let below = if guard { self.octave_below(tau, clarity, max_tau) } else { None };
+        if let Some(below) = below {
+            (tau, clarity) = below;
+        }
+        Some((Pitch { freq: self.sample_rate / tau, clarity: clarity.min(1.0) }, below.is_some()))
     }
 
     /// Returns the interpolated lag and height of the chosen NSDF peak.
@@ -163,14 +210,32 @@ impl PitchDetector {
         }
         let &(t, _) = keys_in_range().find(|(_, v)| *v >= PEAK_THRESHOLD * highest)?;
 
-        // Parabolic interpolation through the peak and its neighbours.
+        Some(self.refine(t))
+    }
+
+    /// The octave guard: the peak at twice the lag `tau`, if it's clearly higher than the one there.
+    fn octave_below(&self, tau: f32, height: f32, max_tau: usize) -> Option<(f32, f32)> {
+        if !self.guards(self.sample_rate / tau) {
+            return None;
+        }
+        let double = 2.0 * tau;
+        // Stiff strings and the rounding of `tau` put the peak a little off, never as far as a semitone.
+        let reach = (double / 24.0).ceil() as usize;
+        let middle = double.round() as usize;
+        let t = (middle - reach..=(middle + reach).min(max_tau)).max_by(|&a, &b| self.nsdf[a].total_cmp(&self.nsdf[b]))?;
+        (self.nsdf[t] > height + GUARD_LIFT).then(|| self.refine(t))
+    }
+
+    /// The lag and height of the peak at `t`, by parabolic interpolation through its neighbours.
+    fn refine(&self, t: usize) -> (f32, f32) {
+        let nsdf = &self.nsdf;
         let (a, b, c) = (nsdf[t - 1], nsdf[t], nsdf[t + 1]);
         let denom = a - 2.0 * b + c;
         if denom.abs() < f32::EPSILON {
-            return Some((t as f32, b));
+            return (t as f32, b);
         }
         let shift = 0.5 * (a - c) / denom;
-        Some((t as f32 + shift, b - 0.25 * (a - c) * shift))
+        (t as f32 + shift, b - 0.25 * (a - c) * shift)
     }
 }
 
@@ -328,6 +393,44 @@ mod tests {
             .collect();
         let clarity = detector.detect(&noise).map_or(0.0, |p| p.clarity);
         assert!(clarity < PitchTracker::MIN_CLARITY, "clarity {clarity}");
+    }
+
+    #[test]
+    fn a_higher_lowest_note_has_a_shorter_frame() {
+        let mut detector = PitchDetector::down_to(70.0, 48_000.0);
+        let size = detector.size();
+        assert!(size < 2_000, "frame of {size} samples");
+        for freq in [73.42, 82.41, 196.0, 329.63, 1046.5] {
+            let p = detector.detect(&tone(freq, 48_000.0, size, &[(1.0, 0.6), (2.0, 0.4)])).expect("a pitch");
+            assert!(cents(p.freq, freq).abs() < 2.0, "{freq} Hz: got {} Hz", p.freq);
+        }
+    }
+
+    #[test]
+    fn the_guard_reads_a_weak_fundamental_at_its_own_octave() {
+        // The fundamental and the odd harmonics are far under the second harmonic.
+        let mut detector = PitchDetector::down_to(29.0, 48_000.0);
+        let size = detector.size();
+        for freq in [30.87, 41.2, 55.0] {
+            let frame = tone(freq, 48_000.0, size, &[(1.0, 0.15), (2.0, 1.0), (3.0, 0.05), (4.0, 0.4)]);
+            let plain = detector.detect(&frame).expect("a pitch");
+            assert!(cents(plain.freq, 2.0 * freq).abs() < 20.0, "{freq} Hz without the guard: {} Hz", plain.freq);
+            let (guarded, moved) = detector.detect_guarded(&frame).expect("a pitch");
+            assert!(moved);
+            assert!(cents(guarded.freq, freq).abs() < 10.0, "{freq} Hz with the guard: {} Hz", guarded.freq);
+        }
+    }
+
+    #[test]
+    fn the_guard_leaves_other_notes_alone() {
+        let mut detector = PitchDetector::down_to(29.0, 48_000.0);
+        let size = detector.size();
+        for freq in [30.87, 61.74, 82.41, 110.0, 440.0] {
+            // The last partial is a string an octave below, still ringing 20 dB down.
+            let frame = tone(freq, 48_000.0, size, &[(1.0, 1.0), (2.0, 0.5), (3.0, 0.3), (0.5, 0.1)]);
+            let plain = detector.detect(&frame).map(|pitch| (pitch, false));
+            assert_eq!(detector.detect_guarded(&frame), plain, "{freq} Hz");
+        }
     }
 
     #[test]

@@ -29,6 +29,9 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 
 - **Colours:** `Theme`. The backgrounds, text, grid, meter and warning colours are the same in every window. Every text colour reads at 4.5:1 on every background, and white reads on every lit switch, for every accent in use today. The crate's tests hold that.
 - **Controls:** the knob, the number field, the switch, a row of choices, the title, a panel and its title, a meter's bar, the input, output, ducking and mix meters that eleven windows drew alike, and the row that loads a file.
+- **Rows of controls:** an enum's choices, an ON/OFF pair, a stepper for a whole number, and knobs side by side.
+- **What graphs are made of:** axes that turn a value into a place and back, the grid across and the frequency grid with their labels, a curve's points, a fill, a trace with gaps and colours, and a waveform in dB. A plugin still chooses its graph, its ranges and its colours. It draws its own curves on a shared `Plot`.
+- **The focus:** the outline of a control the plugin draws itself.
 - **The header's row:** `header` goes on to a second row when the window is too narrow, with related controls kept together. A plugin's test of its window fails if two texts overlap or one runs off the window.
 - **Behaviour:** what most knobs do today, plus the keyboard control the 13 accessible windows have: Tab reaches a knob, the arrows turn it by 1%, Page Up and Down by 10%, Shift a tenth as far, and Delete resets it.
 - **A click doesn't take the keyboard focus.** The host loses its space bar while anything in the window has it, so only Tab gives it.
@@ -36,8 +39,19 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 ## What a plugin chooses
 
 - **Its accent,** and with a warm one, a cool colour for a knob below its origin.
-- **Its layout,** window sizes, graphs, and the colours that mean something in them, such as the left and right channels.
+- **Its layout,** window sizes, which graphs it shows and what's in them, and the colours that mean something in them, such as the left and right channels.
 - **How fast its meters fall and their scale,** which suit what it measures.
+
+## What only looks alike
+
+Compared in December 2026, and left in the plugins:
+
+- **Whole graphs:** transfer curves, sweeps, echoes and decays. They share the parts above and little else.
+- **Meters with a scale beside them,** as in Open Limiter, Open NAM Player and Open Transient Shaper: each has its own range, colours and extra bars.
+- **Value formatting:** the same number is "1k" on an axis, "1.0 kHz" in a reading and "1.00 kHz" on a knob, each for the room it has. Only the axis's is shared, inside `Plot::hz_lines`.
+- **The big shift display** of Open Pitch Shifter and Open Formant Shifter: the same drag, in two different layouts. Their interval names are the same text, which isn't a window part.
+
+These are the same in several windows, but wait for the pull requests that are changing those windows: a spectrum's curve and the finer frequency grid of the analyzers, a graph's title line, the host tempo in a header, and a round step for a time axis.
 
 ## Which stay different
 
@@ -49,7 +63,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 
 One group of similar plugins to a pull request, with before and after pictures. The windows with the least drift go first, then the tinted five, then the four with displays of their own. The 13 with the update notice wait for [ADR 0017](0017-one-update-notice-for-every-plugin.md) to land. Its notice then needs no change in the plugins: `Theme::apply` sets egui's own widgets, which its button and menu are made of, and its yellow for a new version can become `Theme::warn`.
 
-Each plugin's test draws its whole window at its smallest size and checks that Tab reaches every control by name (`look::headless`). With `LOOK_PICTURES` set to a folder, it also writes the picture there. README and website screenshots are retaken with each plugin's next release.
+Each plugin's test draws its whole window at its smallest size and checks that Tab reaches every control by name (`look::headless`). With `LOOK_PICTURES` set to a folder, it also writes the picture there. README and website screenshots are retaken in the pull request that visibly changes a window ([ADR 0023](0023-one-look-for-every-website.md)).
 
 ## Considered Options
 
@@ -57,6 +71,7 @@ Each plugin's test draws its whole window at its smallest size and checks that T
 - **Put it in `crates/presets`:** Open Bass Pedalboard and the plugins without user presets need one and not the other.
 - **Share the whole window, with its header and layout:** the headers hold different things, and a layout is what makes a plugin quick to use.
 - **Share the modulation effects' LFO views:** compared, they mostly share only a name.
+- **Share whole graphs, such as one response graph:** the filter, the comb and the impulse response differ in what they draw and what can be dragged, so it would be mostly options. Their axes and grids were the copied part.
 - **One accent for all:** the accent is how you tell two open windows apart.
 
 ## Consequences

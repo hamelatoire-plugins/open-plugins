@@ -51,6 +51,10 @@ class Labels(unittest.TestCase):
         self.check(["docs/roadmap.md", "AGENTS.md"], "area:docs")
         self.check([])
 
+    def test_the_hub_and_the_bundle_have_an_area_and_no_plugin(self):
+        self.check(["hub/index.html", "website/look.css"], "area:website")
+        self.check(["bundle/plugins.json"], "area:packaging")
+
 
 class Changes(unittest.TestCase):
     def test_labels_people_set_are_never_removed(self):

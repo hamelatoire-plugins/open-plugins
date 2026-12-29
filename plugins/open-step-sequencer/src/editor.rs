@@ -1,4 +1,7 @@
+mod rows_view;
+
 use crate::pattern::{tools, Lane, PatternData, MAX_STEPS, PATTERNS};
+use crate::rows::{RowLane, ROWS};
 use crate::{Shared, StepSequencerParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use look::{choice, panel, set, title, toggle, Theme, BLUE};
@@ -6,6 +9,7 @@ use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
+use rows_view::RowsView;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use update_notice::{Product, Updates};
@@ -56,6 +60,9 @@ pub struct StepSequencerEditor {
     /// The tools change every lane instead.
     all_lanes: bool,
     rng: tools::Rng,
+    /// Whether the window shows the sample rows in place of the note line. Both always play.
+    show_rows: bool,
+    rows: RowsView,
 }
 
 impl NiceEguiApp for StepSequencerEditor {
@@ -91,6 +98,8 @@ impl StepSequencerEditor {
             selected: Lane::Pitch,
             all_lanes: false,
             rng: tools::Rng::new(seed_from_clock()),
+            show_rows: false,
+            rows: RowsView::default(),
         }
     }
 
@@ -108,11 +117,16 @@ impl StepSequencerEditor {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                 top_bar(ui, &params, &shared, &mut self.updates);
                 ui.add_space(6.0);
-                controls(ui, setter, &params);
+                controls(ui, setter, &params, &mut self.show_rows);
                 ui.add_space(8.0);
 
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
+                let pattern = params.pattern_index();
+                if self.show_rows {
+                    self.rows.show(ui, full, &params, &shared, pattern);
+                    return;
+                }
                 let gap = 10.0;
                 let tools_height = 40.0;
                 let lanes_rect = Rect::from_min_max(full.min, Pos2::new(full.left() + 190.0, full.bottom()));
@@ -122,7 +136,6 @@ impl StepSequencerEditor {
                 );
                 let tools_rect = Rect::from_min_max(Pos2::new(grid_rect.left(), grid_rect.bottom() + gap), full.max);
 
-                let pattern = params.pattern_index();
                 self.lane_list(ui, lanes_rect, &params, pattern);
                 self.grid(ui, grid_rect, &params, &shared, pattern);
                 self.tools(ui, tools_rect, &params, pattern);
@@ -154,8 +167,9 @@ fn top_bar(ui: &mut egui::Ui, params: &StepSequencerParams, shared: &Shared, upd
     });
 }
 
-/// The pattern slots and the settings that apply to the whole pattern.
-fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &StepSequencerParams) {
+/// The pattern slots, the settings that apply to the whole pattern, and which part of it to show.
+/// The second line is for the note line only.
+fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &StepSequencerParams, show_rows: &mut bool) {
     egui::Frame::default().fill(THEME.panel).corner_radius(6.0).inner_margin(10.0).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -163,7 +177,7 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &StepSequencerParam
             label(ui, "PATTERN");
             let current = params.pattern.value();
             for slot in 1..=PATTERNS as i32 {
-                let used = (0..MAX_STEPS).any(|s| params.bank.get(slot as usize - 1, Lane::On, s) != 0);
+                let used = pattern_is_used(params, slot as usize - 1);
                 let text = RichText::new(slot.to_string()).color(if used || slot == current { THEME.text } else { THEME.dim });
                 if ui.add_sized([26.0, 24.0], egui::Button::selectable(slot == current, text)).on_hover_text("Switch pattern. Automate the Pattern parameter to switch during a song")
                     .clicked()
@@ -183,7 +197,20 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &StepSequencerParam
             ui.add_space(8.0);
             label(ui, "SEED");
             int_drag(ui, setter, &params.seed, "Chooses which steps a chance below 100% plays, and the random direction's order. The same seed plays the same way every time");
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                let hover = "Show the rows of steps that each play a sample. They play along with the note line";
+                if choice(ui, *show_rows, "Sample rows", hover, 0.0).clicked() {
+                    *show_rows = true;
+                }
+                if choice(ui, !*show_rows, "Note line", "Show the line of notes that plays a synth", 0.0).clicked() {
+                    *show_rows = false;
+                }
+            });
         });
+        if *show_rows {
+            return;
+        }
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
@@ -214,6 +241,13 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, params: &StepSequencerParam
             toggle(ui, setter, &THEME, &params.thru, "MIDI thru", "Incoming MIDI goes out too. Turn it off to keep the transposing keys from sounding", THEME.accent);
         });
     });
+}
+
+/// Whether anything plays in a pattern, in the note line or a row.
+fn pattern_is_used(params: &StepSequencerParams, pattern: usize) -> bool {
+    let rows = &params.rows;
+    (0..MAX_STEPS).any(|step| params.bank.get(pattern, Lane::On, step) != 0)
+        || (0..ROWS).any(|row| rows.exists(row) && (0..MAX_STEPS).any(|step| rows.step(pattern, row, RowLane::On, step) != 0))
 }
 
 fn label(ui: &mut egui::Ui, text: &str) {
@@ -590,6 +624,8 @@ fn value_row(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pattern::pitch_to_raw;
+    use conformance::Host;
     use look::headless::Headless;
 
     #[test]
@@ -608,5 +644,34 @@ mod tests {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: a 16-step pattern playing, with the pitch lane open.
+    #[test]
+    fn the_window_shows_a_pattern() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::StepSequencer>::new(crate::StepSequencer::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        const REST: i32 = i32::MIN;
+        let line = [0, REST, 7, 0, 3, REST, 10, 12, 0, REST, 7, 0, 5, REST, 0, -2];
+        for (step, pitch) in line.into_iter().enumerate() {
+            params.bank.set(0, Lane::On, step, u8::from(pitch != REST));
+            params.bank.set(0, Lane::Pitch, step, pitch_to_raw(if pitch == REST { 0 } else { pitch }));
+        }
+        params.bank.set(0, Lane::Tie, 6, 1);
+        assert!(host.activate());
+        // At 120 BPM a step is an eighth of a second, so this is on step 10.
+        host.perform(1.15, |_| [0.0; 2]);
+        let mut editor = StepSequencerEditor::new(params.clone(), shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        for _ in 0..2 {
+            host.perform(1.0 / 60.0, |_| [0.0; 2]);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("step-sequencer-playing");
     }
 }

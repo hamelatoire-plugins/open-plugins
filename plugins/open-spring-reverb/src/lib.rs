@@ -1,9 +1,12 @@
+//! Open Spring Reverb: the parameters and the plugin. The engine is in `spring.rs` (ADR 0001, ADR
+//! 0002).
+
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
 pub mod spring;
 
-use spring::{Spring, MAX_CHANNELS};
+use spring::{Settings, Spring, MAX_CHANNELS};
 
 #[derive(Params)]
 pub struct SpringParams {
@@ -13,13 +16,13 @@ pub struct SpringParams {
     /// RT60 in seconds.
     #[id = "decay"]
     pub decay: FloatParam,
-    /// How much the tank disperses: low is a soft, dark tank, high a bright, chirpy one.
+    /// How much the tank disperses: low is a soft, dark tank, high a bright, chirpy one (ADR 0002).
     #[id = "tension"]
     pub tension: FloatParam,
-    /// How much rattle the tank gives on a transient.
+    /// How much the springs rattle when a note starts.
     #[id = "drip"]
     pub drip: FloatParam,
-    /// The high-pass on the wet signal, in Hz. Off is 20 Hz (ADR 0001).
+    /// The high-pass on the wet signal, in Hz. 20 Hz leaves the bass in (ADR 0001).
     #[id = "low_cut"]
     pub low_cut: FloatParam,
     /// The low-pass on the wet signal, in Hz.
@@ -42,6 +45,7 @@ impl Default for SpringParams {
         Self {
             mix: percent("Mix", 0.3),
             decay: FloatParam::new("Decay", 2.0, FloatRange::Skewed { min: 0.3, max: 8.0, factor: FloatRange::skew_factor(-2.0) })
+                .with_smoother(SmoothingStyle::Logarithmic(50.0))
                 .with_unit(" s")
                 .with_value_to_string(formatters::v2s_f32_rounded(2)),
             tension: percent("Tension", 0.5),
@@ -137,22 +141,24 @@ impl Plugin for OpenSpringReverb {
             return ProcessStatus::Normal;
         };
         let params = &*self.params;
-        for mut frame in buffer.iter_samples() {
-            let mix = params.mix.smoothed.next();
-            let low_cut = params.low_cut.smoothed.next();
-            let high_cut = params.high_cut.smoothed.next();
-            let output = util::db_to_gain(params.output.smoothed.next());
-            let channels = frame.len().min(MAX_CHANNELS);
-            let mut input = [0.0f32; MAX_CHANNELS];
-            for (input, sample) in input.iter_mut().zip(frame.iter_mut()) {
-                // Non-finite input is silence, on the dry path too.
-                *input = if sample.is_finite() { *sample } else { 0.0 };
+        for mut channels in buffer.iter_samples() {
+            let settings = Settings {
+                mix: params.mix.smoothed.next(),
+                decay_s: params.decay.smoothed.next(),
+                tension: params.tension.smoothed.next(),
+                drip: params.drip.smoothed.next(),
+                low_cut_hz: params.low_cut.smoothed.next(),
+                high_cut_hz: params.high_cut.smoothed.next(),
+                output_gain: util::db_to_gain(params.output.smoothed.next()),
+            };
+            let count = channels.len().min(MAX_CHANNELS);
+            let mut frame = [0.0; MAX_CHANNELS];
+            for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
+                *x = *sample;
             }
-            let wet = engine.process(low_cut, high_cut, &input[..channels]);
-            for c in 0..channels {
-                if let Some(sample) = frame.get_mut(c) {
-                    *sample = (input[c] * (1.0 - mix) + wet[c] * mix) * output;
-                }
+            engine.process(&settings, &mut frame[..count]);
+            for (x, sample) in frame.iter().zip(channels) {
+                *sample = *x;
             }
         }
         // A tail goes on after the input stops, so never report silence.
@@ -184,9 +190,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn engine_output_is_finite() {
-        let mut s = Spring::new(48_000.0);
-        let out = s.process(180.0, 8_000.0, &[0.5, -0.5]);
-        assert!(out.iter().all(|v| v.is_finite()));
+    fn the_parameters_start_where_the_engine_does() {
+        let params = SpringParams::default();
+        let from_params = Settings {
+            mix: params.mix.value(),
+            decay_s: params.decay.value(),
+            tension: params.tension.value(),
+            drip: params.drip.value(),
+            low_cut_hz: params.low_cut.value(),
+            high_cut_hz: params.high_cut.value(),
+            output_gain: util::db_to_gain(params.output.value()),
+        };
+        assert_eq!(from_params, Settings::default());
+    }
+
+    #[test]
+    fn the_saved_ids_never_change() {
+        let ids: Vec<String> = SpringParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(ids, ["mix", "decay", "tension", "drip", "low_cut", "high_cut", "output"]);
     }
 }

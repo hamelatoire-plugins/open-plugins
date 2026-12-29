@@ -10,17 +10,15 @@ pub mod analogue;
 pub mod auto_gain;
 pub mod chain;
 pub mod effects;
+pub mod layout;
 pub mod loading;
 pub mod multiband;
 pub mod output_tools;
-// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
-pub mod pitch_shift;
-// The tuner's stretch fit (ADR 0049): beside `crates/pitch-detect`, which stays unchanged.
-pub mod layout;
 pub mod pages;
 pub mod pedals;
 pub mod preset_menu;
-pub mod stretch_fit;
+// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
+pub mod pitch_shift;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
 // The bass overdrive (ADR 0072): a stompbox with dry lows, beside the amp drive and the fuzz.
@@ -56,11 +54,11 @@ pub mod midi;
 use bass_overdrive::BassOverdriveSettings;
 use output_tools::OutputToolSettings;
 use pedals::{
-    BitcrusherSettings, Board, CabSettings, ChorusSettings, CompSettings, DelaySettings, DiSettings, DriveSettings, EqSettings,
+    di_mid_hz, BitcrusherSettings, Board, CabSettings, ChorusSettings, CompSettings, DelaySettings, DiSettings, DriveSettings, EqSettings,
     FilterSettings, FlangerSettings, FreezeSettings, FuzzSettings, GateMains, GateSettings, MergeSettings, MultibandSettings, NamSettings,
     OctSettings, PhaserSettings, PitchSettings, ReverbSettings, Settings, SplitSettings, SynthSettings, TremoloLows, TremoloSettings,
-    TremoloShape, TremoloStereo, TremoloSync, TunerSettings, WahSettings, COMP_RATIOS, EQ_BANDS, EQ_RANGE_DB, GATE_SILENCE_DB,
-    MAX_CHANNELS, MAX_DELAY_MS, NAM_MAX_HZ, NAM_MIN_HZ, SPLIT_MAX_HZ, SPLIT_MIN_HZ, TREMOLO_RATE_HZ,
+    TremoloShape, TremoloStereo, TremoloSync, TunerSettings, WahSettings, COMP_RATIOS, DI_MID_HIGH_HZ, EQ_BANDS, EQ_RANGE_DB,
+    GATE_SILENCE_DB, MAX_CHANNELS, MAX_DELAY_MS, NAM_MAX_HZ, NAM_MIN_HZ, SPLIT_MAX_HZ, SPLIT_MIN_HZ, TREMOLO_RATE_HZ,
 };
 
 /// The meters' floor, in dB.
@@ -1618,7 +1616,7 @@ impl Default for BassPedalboardParams {
                 low_cut: EnumParam::new("DI low cut", DiLowCutParam::nearest(d.di.low_cut_hz)),
                 grunt: db_param("DI grunt", d.di.grunt_db, -12.0, 12.0),
                 mid: db_param("DI mid", d.di.mid_db, -12.0, 12.0),
-                mid_high: BoolParam::new("DI mid at 800 Hz", d.di.mid_high),
+                mid_high: BoolParam::new("DI mid at 800 Hz", d.di.mid_hz == DI_MID_HIGH_HZ),
                 attack: db_param("DI attack", d.di.attack_db, -12.0, 12.0),
                 presence: db_param("DI presence", d.di.presence_db, -12.0, 12.0),
                 level: db_param("DI level", d.di.level_db, -24.0, 12.0),
@@ -1910,7 +1908,7 @@ impl BassPedalboardParams {
                 low_cut_hz: self.di.low_cut.value().hz(),
                 grunt_db: self.di.grunt.value(),
                 mid_db: self.di.mid.value(),
-                mid_high: self.di.mid_high.value(),
+                mid_hz: di_mid_hz(self.di.mid_high.value()),
                 attack_db: self.di.attack.value(),
                 presence_db: self.di.presence.value(),
                 level_db: self.di.level.value(),
@@ -2223,6 +2221,16 @@ conformance::conforms!(OpenBassPedalboard);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_di_preamps_mid_switch_is_500_or_800_hz() {
+        let params = BassPedalboardParams::default();
+        for (high, hz) in [(true, 800.0), (false, 500.0)] {
+            // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
+            unsafe { params.di.mid_high.as_ptr()._internal_set_normalized_value(f32::from(high)) };
+            assert_eq!(params.settings().di.mid_hz, hz);
+        }
+    }
 
     #[test]
     fn param_defaults_match_the_engine_defaults() {

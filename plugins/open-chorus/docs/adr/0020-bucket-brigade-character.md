@@ -1,3 +1,7 @@
+---
+status: accepted (built)
+---
+
 # A bucket-brigade character beside the clean delay
 
 Open Bass Pedalboard's chorus research (its ADR 0041, with the tone helper of its ADR 0025) measured a bucket-brigade (BBD) delay, a 24 dB/octave low cut and offset left and right centres, and replaced its chorus with them. Here sessions already exist and the plugin is for any instrument, so it is a **choice**, not a replacement.

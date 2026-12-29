@@ -387,6 +387,7 @@ dependencies = [
  "conformance",
  "convolution",
  "crusher",
+ "di-preamp",
  "dirs 7.0.0",
  "egui",
  "file_picker",
@@ -932,6 +933,8 @@ name = "correlation"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-plug",
  "nice-plug-egui",
 ]
@@ -1117,6 +1120,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -1126,6 +1130,14 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+
+[[package]]
+name = "di-preamp"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pedal-blocks",
+]
 
 [[package]]
 name = "digest"
@@ -1232,6 +1244,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -1637,6 +1650,7 @@ dependencies = [
  "nice-plug-egui",
  "notes",
  "pitch-detect",
+ "psola",
  "user_presets",
 ]
 
@@ -1881,6 +1895,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]
@@ -2419,6 +2434,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "metronome"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "egui",
+ "look",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+]
+
+[[package]]
 name = "midi-consts"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2560,6 +2587,7 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "convolution",
+ "crossover",
  "egui",
  "file_picker",
  "look",
@@ -3235,6 +3263,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "pedal-blocks",
 ]
 
 [[package]]
@@ -3256,6 +3285,21 @@ dependencies = [
  "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
+]
+
+[[package]]
+name = "open_bass_di_preamp"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "di-preamp",
+ "egui",
+ "look",
+ "nice-assert-no-alloc",
+ "nice-plug",
+ "nice-plug-egui",
+ "pedal-blocks",
+ "user_presets",
 ]
 
 [[package]]
@@ -3420,6 +3464,7 @@ name = "pedal-blocks"
 version = "0.1.0"
 dependencies = [
  "nice-assert-no-alloc",
+ "realfft",
 ]
 
 [[package]]
@@ -3472,6 +3517,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -3521,6 +3567,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "notes",
+ "psola",
  "realfft",
  "update_notice",
  "user_presets",
@@ -3537,7 +3584,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "notes",
- "realfft",
+ "pitch-detect",
  "update_notice",
 ]
 
@@ -3669,6 +3716,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 
 [[package]]
+name = "psola"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
+ "pitch-detect",
+]
+
+[[package]]
 name = "pxfm"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3795,8 +3850,16 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
+]
+
+[[package]]
+name = "reverb-blocks"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
 ]
 
 [[package]]
@@ -4013,6 +4076,7 @@ name = "saturator"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "crossover",
  "egui",
  "look",
  "nice-plug",
@@ -4154,6 +4218,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]
@@ -4277,6 +4342,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]
@@ -4292,11 +4358,13 @@ dependencies = [
  "base64 0.22.1",
  "conformance",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
  "notes",
+ "sample-voice",
  "samples",
  "serde",
  "serde_json",
@@ -4788,6 +4856,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -4993,6 +5062,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -5002,10 +5072,10 @@ name = "vocoder"
 version = "0.1.0"
 dependencies = [
  "conformance",
- "egui",
+ "crossover",
  "nice-assert-no-alloc",
  "nice-plug",
- "nice-plug-egui",
+ "reverb-blocks",
 ]
 
 [[package]]

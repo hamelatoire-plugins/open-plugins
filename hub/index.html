@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hamelatoire: free, open-source audio plugins</title>
+  <meta name="description" content="Free, open-source audio plugins written in Rust: tuning and pitch tools, a step sequencer, meters and analyzers, an EQ, channel strip, saturator, bitcrusher and auto filter, a Neural Amp Modeler player, and dynamics from compressors and limiters to a multiband compressor and transient shaper, plus modulation effects (chorus, flanger, phaser, tremolo, ring modulator), a delay and a reverb. VST3 and CLAP for Windows, macOS and Linux, plus Audio Unit on macOS.">
+  <meta property="og:title" content="Hamelatoire audio plugins">
+  <meta property="og:description" content="Free, open-source audio plugins in VST3, CLAP and Audio Unit formats.">
+  <meta property="og:image" content="https://hamelatoire-plugins.github.io/open-spectrum-analyzer/screenshots/plugin-analyzer.png">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark"></span>Hamelatoire</a>
+    <nav>
+      <a href="#plugins">Plugins</a>
+      <a href="#bundle">All-in-one</a>
+      <a href="#formats">Formats</a>
+      <a href="https://github.com/hamelatoire-plugins">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Free audio plugins,<br>open source all the way down.</h1>
+        <p class="lede">Small, focused tools for musicians and engineers. Written in Rust, licensed under the GPL, and free to use in any DAW on Windows, macOS and Linux.</p>
+        <ul class="tags">
+          <li>VST3</li><li>CLAP</li><li>Audio Unit</li><li>Windows</li><li>macOS</li><li>Linux</li><li>GPL-3.0</li>
+        </ul>
+      </div>
+    </div>
+
+    <section id="plugins">
+      <div class="wrap">
+        <h2>Plugins</h2>
+        <p class="sub">Each one has its own page with downloads and install steps.</p>
+
+        <div class="bundle" id="bundle">
+          <div>
+            <h3>Get them all at once</h3>
+            <p>The Open Plugins Bundle installs every released plugin in one go, on Windows (VST3, CLAP) and macOS (VST3, CLAP, Audio Unit), and as .deb, .rpm and Arch packages on Linux (VST3, CLAP). On Windows and macOS, tick the plugins and formats you want, and it puts them where every host looks. A new bundle comes out within a day of any plugin's release.</p>
+          </div>
+          <div class="links">
+            <a class="button primary" id="bundle-windows" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest">Download for Windows</a>
+            <a class="button primary" id="bundle-macos" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest" hidden>Download for macOS</a>
+            <a class="button primary" id="bundle-linux" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest">Download for Linux</a>
+            <a class="button primary" id="bundle-linux-arm64" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest" hidden>Download for Linux ARM64</a>
+            <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins-bundle">Source</a>
+          </div>
+        </div>
+
+        <div class="category" id="pitch">
+          <h3 class="category-title">Tuning and pitch</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-guitar-tuner/">
+                <img src="https://hamelatoire-plugins.github.io/open-guitar-tuner/screenshots/plugin.png" alt="Open Guitar Tuner reading the A string, 6 cents flat" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-guitar-tuner/">Open Guitar Tuner</a></h3>
+                <p>A guitar and bass tuner with a needle and a strobe. Tunes down to a 5-string bass's low B, with chromatic mode and preset tunings.</p>
+                <ul class="meta"><li>Tuner</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-guitar-tuner/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-guitar-tuner">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-auto-pitch/">
+                <img src="https://hamelatoire-plugins.github.io/open-auto-pitch/screenshots/plugin.png" alt="Open Auto Pitch correcting a sung melody to C major: the heard pitch wavers around the notes and the corrected pitch steps onto them" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-auto-pitch/">Open Auto Pitch</a></h3>
+                <p>Pulls a voice onto the notes of a key and scale, from a gentle correction that keeps vibrato to a hard snap for the robotic effect, without turning the singer into a chipmunk.</p>
+                <ul class="meta"><li>Pitch correction</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-auto-pitch/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-auto-pitch">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-pitch-shifter/">
+                <img src="https://hamelatoire-plugins.github.io/open-pitch-shifter/screenshots/plugin.png" alt="Open Pitch Shifter shifting a plucked tone a fifth up, with a graph of the waveform and the shift over the last five seconds" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-pitch-shifter/">Open Pitch Shifter</a></h3>
+                <p>Shifts any sound, from a voice to a whole mix, up or down two octaves. Set it by knob, or play it as a melody from MIDI, with grains that line up so held notes stay smooth.</p>
+                <ul class="meta"><li>Pitch shifting</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-pitch-shifter/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-pitch-shifter">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-pitch-to-midi/">
+                <img src="https://hamelatoire-plugins.github.io/open-pitch-to-midi/screenshots/plugin.png" alt="Pitch to MIDI set to the guitar range, waiting for a note" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-pitch-to-midi/">Pitch to MIDI</a></h3>
+                <p>Turns guitar and bass into MIDI notes, with velocity from how hard you pick and pitch bend that follows your bends, so you can play synths and samplers from your instrument.</p>
+                <ul class="meta"><li>MIDI</li><li>VST3 · CLAP</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-pitch-to-midi/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-pitch-to-midi">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="category" id="midi">
+          <h3 class="category-title">MIDI</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-step-sequencer/">
+                <img src="https://hamelatoire-plugins.github.io/open-step-sequencer/screenshots/plugin.png" alt="Open Step Sequencer playing a 16-step pattern, with the steps, pitch and tie rows and the playhead" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-step-sequencer/">Open Step Sequencer</a></h3>
+                <p>A step sequencer that plays your synths in time with the song: up to 64 steps, swing, scales, and lanes for pitch, velocity, gate, chance, ratchets and ties, each with its own length.</p>
+                <ul class="meta"><li>MIDI sequencer</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-step-sequencer/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-step-sequencer">Source</a>
+                </div>
+              </div>
+            </article>
+
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-pad-sampler/">
+                <img src="https://hamelatoire-plugins.github.io/open-pad-sampler/screenshots/plugin.png" alt="Open Pad Sampler's sixteen-pad grid" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-pad-sampler/">Open Pad Sampler</a></h3>
+                <p>A free, open-source 16-pad sampler instrument. Load WAV, AIFF or FLAC files, saved inside the project so it opens with its sounds on any machine.</p>
+                <ul class="meta"><li>Sampler</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-pad-sampler/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-pad-sampler">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="category" id="metering">
+          <h3 class="category-title">Metering and analysis</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-loudness-meter/">
+                <img src="https://hamelatoire-plugins.github.io/open-loudness-meter/screenshots/plugin.png" alt="Open Loudness Meter reading a signal against a -14 LUFS target" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-loudness-meter/">Open Loudness Meter</a></h3>
+                <p>An EBU R128 meter: momentary, short-term and integrated loudness, loudness range, true peak, and targets for streaming and broadcast.</p>
+                <ul class="meta"><li>Metering</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-loudness-meter/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-loudness-meter">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-spectrum-analyzer/">
+                <img src="https://hamelatoire-plugins.github.io/open-spectrum-analyzer/screenshots/plugin-analyzer.png" alt="Open Spectrum Analyzer showing a bass-heavy spectrum" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-spectrum-analyzer/">Open Spectrum Analyzer</a></h3>
+                <p>A real-time spectrum and sonogram from 20 Hz to 20 kHz, with averaging, slope, mid/side analysis, peak meters and a stereo width meter.</p>
+                <ul class="meta"><li>Analysis</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-spectrum-analyzer/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-spectrum-analyzer">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-stereo-scope/">
+                <img src="https://hamelatoire-plugins.github.io/open-stereo-scope/screenshots/plugin-scope.png" alt="Open Stereo Scope showing a mostly mono mix" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-stereo-scope/">Open Stereo Scope</a></h3>
+                <p>A goniometer and polar view with correlation, balance, width and mid/side meters, and solo buttons to hear the left, right, mid or side on its own.</p>
+                <ul class="meta"><li>Metering</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-stereo-scope/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-stereo-scope">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-key-detector/">
+                <img src="https://hamelatoire-plugins.github.io/open-key-detector/screenshots/plugin.png" alt="Open Key Detector naming A minor, with its relative key, alternatives and a circle of fifths" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-key-detector/">Open Key Detector</a></h3>
+                <p>Finds the key and scale of a sample, a track or a full mix, with the relative key, the DJ wheel code, alternatives, the tuning and a circle of fifths.</p>
+                <ul class="meta"><li>Analysis</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-key-detector/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-key-detector">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-wave-editor/">
+                <img src="https://hamelatoire-plugins.github.io/open-wave-editor/screenshots/dual.png" alt="Open Wave Editor in the dual view: a stereo waveform with two markers and a selection above a spectrogram of the same audio" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-wave-editor/">Open Wave Editor</a></h3>
+                <p>A wave editor and recorder in the spirit of Edison: record what comes into the plugin, edit it, look at its waveform or spectrogram, slice it and play it back.</p>
+                <ul class="meta"><li>Analysis</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-wave-editor/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-wave-editor">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="category" id="mixing">
+          <h3 class="category-title">Mixing</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-parametric-eq/">
+                <img src="https://hamelatoire-plugins.github.io/open-parametric-eq/screenshots/plugin-eq.png" alt="Open Parametric EQ with eight bands on its curve over the spectrum before and after it" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-parametric-eq/">Open Parametric EQ</a></h3>
+                <p>An eight-band EQ laid out like the one in your DAW: bells, shelves, notch, band-pass, and low and high cuts up to 48&nbsp;dB/oct. Drag the bands on the curve over a live pre and post spectrum, and set each band to stereo, mid, side, left or right.</p>
+                <ul class="meta"><li>Mixing</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-parametric-eq/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-parametric-eq">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-stereo-expander/">
+                <img src="https://hamelatoire-plugins.github.io/open-stereo-expander/screenshots/plugin.png" alt="Open Stereo Expander widening a mono source between 150 Hz and 8 kHz" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-stereo-expander/">Open Stereo Expander</a></h3>
+                <p>Widens a band of a track, even a mono one, with a delayed side built from its mid. Width, delay and sweep controls, and a mono fold-down that never changes.</p>
+                <ul class="meta"><li>Stereo</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-stereo-expander/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-stereo-expander">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-utility/">
+                <img src="https://hamelatoire-plugins.github.io/open-utility/screenshots/plugin.png" alt="Open Utility with its gain, pan, width and bass mono knobs, its phase, swap and mono switches, and the output meter" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-utility/">Open Utility</a></h3>
+                <p>The small box for every track: gain down to silence, pan with your pan law, width, phase, mono and bass mono, L/R swap, channel modes and a DC filter. Every control glides, so nothing clicks.</p>
+                <ul class="meta"><li>Gain and stereo</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-utility/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-utility">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-ir-loader/">
+                <img src="https://hamelatoire-plugins.github.io/open-ir-loader/screenshots/plugin.png" alt="Open IR Loader with a 4x12 cabinet response loaded, showing its waveform with Start and End markers, its frequency response with the filters drawn in, and the Start, Length, Low cut, High cut, Mix and Output knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-ir-loader/">Open IR Loader</a></h3>
+                <p>Plays a guitar or bass through a cabinet, or anything through a room or short reverb, from a WAV impulse response, with zero latency. Start, Length and Normalize, low and high cut, mix, and a waveform and frequency response of the file.</p>
+                <ul class="meta"><li>Cabinets and reverb</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-ir-loader/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-ir-loader">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-nam-player/">
+                <img src="https://hamelatoire-plugins.github.io/open-nam-player/screenshots/plugin.png" alt="Open NAM Player with a bass amp capture and a cabinet IR loaded, showing the tone curve over the cabinet's response, the input and output meters, and the Input, Gate, Bass, Middle, Treble and Output knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-nam-player/">Open NAM Player</a></h3>
+                <p>Plays Neural Amp Modeler captures of amps, pedals and whole rigs, each at the rate it was trained at, with a noise gate, a tone stack and a zero-latency cabinet IR loader.</p>
+                <ul class="meta"><li>Amp modeling</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-nam-player/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-nam-player">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-bitcrusher/">
+                <img src="https://hamelatoire-plugins.github.io/open-bitcrusher/screenshots/plugin.png" alt="Open Bitcrusher turning a sine into 3-bit steps held 24 samples, drawn in orange over the input in blue, with input and output meters and the bit depth, rate, jitter and mix knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-bitcrusher/">Open Bitcrusher</a></h3>
+                <p>A bitcrusher like the one in your DAW: bit depth from 1 to 24 with a fractional mode, sample-rate reduction by factor or in hertz with jitter, anti-alias and smoothing filters, TPDF dither, mid-tread or mid-rise, drive, mix and a DC blocker. A waveform shows the crushed steps against the input.</p>
+                <ul class="meta"><li>Lo-fi and distortion</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-bitcrusher/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-bitcrusher">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-saturator/">
+                <img src="https://hamelatoire-plugins.github.io/open-saturator/screenshots/plugin-saturator.png" alt="Open Saturator on the Tube curve with a little bias, showing its lopsided transfer curve, the even and odd harmonics it adds, and input and output meters" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-saturator/">Open Saturator</a></h3>
+                <p>A saturator like the one in your DAW: soft, hard, tube, tape, foldback and sine-fold curves, drive, bias for even harmonics, low or high emphasis, a DC filter, auto gain and dry/wet mix, with 1x to 8x oversampling. The transfer curve and its harmonics are drawn live.</p>
+                <ul class="meta"><li>Saturation and distortion</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-saturator/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-saturator">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-channel-strip/">
+                <img src="https://hamelatoire-plugins.github.io/open-channel-strip/screenshots/plugin.png" alt="Open Channel Strip showing its filter, gate, EQ, compressor and output sections with the colour selector" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-channel-strip/">Open Channel Strip</a></h3>
+                <p>A console channel strip: input trim, filters, gate, four-band EQ, compressor and output in one, with a choice of sound colours (Clean, British, American, Modern, Tube and Tape) that change its saturation and tone.</p>
+                <ul class="meta"><li>Channel strip</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-channel-strip/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-channel-strip">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-auto-filter/">
+                <img src="https://hamelatoire-plugins.github.io/open-auto-filter/screenshots/plugin.png" alt="Open Auto Filter showing its filter response at the live cutoff, the LFO shape and input and output meters" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-auto-filter/">Open Auto Filter</a></h3>
+                <p>A resonant low-pass, high-pass, band-pass and notch filter swept by an LFO (free or tempo-synced, with dotted and triplet notes) and an envelope follower with optional sidechain.</p>
+                <ul class="meta"><li>Filter and modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-auto-filter/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-auto-filter">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">
+                <img src="https://hamelatoire-plugins.github.io/open-bass-pedalboard/screenshots/plugin.png" alt="Open Bass Pedalboard's board of coloured stompboxes wired in a chain, each with knobs, a live screen and a footswitch" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open Bass Pedalboard</a></h3>
+                <p>A bass pedalboard: any seven of nineteen bass-voiced effects, from compressor, drive and synth to a NAM amp and a cabinet IR, in any order, with two parallel paths, presets and auto gain.</p>
+                <ul class="meta"><li>Bass effects</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-bass-pedalboard">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="category" id="dynamics">
+          <h3 class="category-title">Dynamics</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-compressor/">
+                <img src="https://hamelatoire-plugins.github.io/open-compressor/screenshots/plugin.png" alt="Open Compressor compressing a drum loop, with its transfer curve, a graph of the gain reduction over the last four seconds, and input, gain reduction and output meters" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-compressor/">Open Compressor</a></h3>
+                <p>A compressor laid out like the one in your DAW: threshold, ratio up to &infin;:1, soft knee, attack and auto release, peak or RMS, makeup, parallel mix, stereo link, lookahead, and a sidechain input with its own filter. A transfer curve and gain reduction graph show what it does.</p>
+                <ul class="meta"><li>Dynamics</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-compressor/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-compressor">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-gate/">
+                <img src="https://hamelatoire-plugins.github.io/open-gate/screenshots/plugin-gate.png" alt="Open Gate letting drum hits through and cutting the noise between them, with the open and close thresholds and the gain envelope over a scrolling waveform" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-gate/">Open Gate</a></h3>
+                <p>A noise gate and downward expander like the one in your DAW: threshold with hysteresis, range, attack, hold and release, lookahead, a sidechain input with high-pass and low-pass filters and Listen, Flip for ducking, and stereo link. A scrolling waveform shows the thresholds and the gain over the sound.</p>
+                <ul class="meta"><li>Dynamics</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-gate/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-gate">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-de-esser/">
+                <img src="https://hamelatoire-plugins.github.io/open-de-esser/screenshots/plugin-split-band.png" alt="Open De-Esser cutting sibilance at 6.5 kHz in split-band mode, with the detection band highlighted over a voice's spectrum and a history of gain reduction below" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-de-esser/">Open De-Esser</a></h3>
+                <p>A de-esser like the one in your DAW: split-band or wideband, band or high-pass detection from 2 to 16&nbsp;kHz, threshold (fixed or relative to the overall level), ratio, depth, attack and release, Listen and stereo link. The spectrum shows the band and the cut, with a gain reduction history below.</p>
+                <ul class="meta"><li>Dynamics</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-de-esser/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-de-esser">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-limiter/">
+                <img src="https://hamelatoire-plugins.github.io/open-limiter/screenshots/plugin.png" alt="Open Limiter holding a drum and bass loop under a -1 dBTP ceiling, with the input, output and gain reduction over eight seconds" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-limiter/">Open Limiter</a></h3>
+                <p>A brickwall limiter like the one in your DAW: gain, a ceiling the output never passes, true-peak detection with 4x oversampling, 1 to 10 ms of lookahead, manual or auto release, and stereo link. Meters show the gain reduction over time and the short-term and integrated loudness.</p>
+                <ul class="meta"><li>Dynamics</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-limiter/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-limiter">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-multiband-compressor/">
+                <img src="https://hamelatoire-plugins.github.io/open-multiband-compressor/screenshots/plugin.png" alt="Open Multiband Compressor showing the spectrum with draggable crossovers and per-band gain reduction meters" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-multiband-compressor/">Open Multiband Compressor</a></h3>
+                <p>A three-band compressor with phase-coherent Linkwitz-Riley crossovers that sum flat, full controls per band with solo, mute and bypass, and a spectrum with draggable crossover points.</p>
+                <ul class="meta"><li>Dynamics</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-multiband-compressor/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-multiband-compressor">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-transient-shaper/">
+                <img src="https://hamelatoire-plugins.github.io/open-transient-shaper/screenshots/plugin-punch.png" alt="Open Transient Shaper adding punch, showing its input and output meters and gain change display" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-transient-shaper/">Open Transient Shaper</a></h3>
+                <p>A transient shaper with no threshold: boost or cut the attack and sustain of drums, guitars and more, with mix, a soft clipper, stereo link and lookahead.</p>
+                <ul class="meta"><li>Dynamics</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-transient-shaper/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-transient-shaper">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="category" id="modulation">
+          <h3 class="category-title">Modulation</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-chorus/">
+                <img src="https://hamelatoire-plugins.github.io/open-chorus/screenshots/plugin.png" alt="Open Chorus in Classic mode with two voices: each voice's delay over time, the LFO with a dot per voice, input and output meters and the knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-chorus/">Open Chorus</a></h3>
+                <p>A stereo chorus with one to four modulated voices, rate in Hz or synced to tempo, depth, feedback, low cut and width, from a subtle ensemble to a lush multi-voice sound.</p>
+                <ul class="meta"><li>Modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-chorus/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-chorus">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-flanger/">
+                <img src="https://hamelatoire-plugins.github.io/open-flanger/screenshots/plugin.png" alt="Open Flanger's window with its LFO sweep, meters and knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-flanger/">Open Flanger</a></h3>
+                <p>A stereo flanger: a short delay swept by an LFO in Hz or synced to tempo, with feedback, stereo phase and a through-zero mode.</p>
+                <ul class="meta"><li>Modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-flanger/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-flanger">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-phaser/">
+                <img src="https://hamelatoire-plugins.github.io/open-phaser/screenshots/plugin.png" alt="Open Phaser's window with its stage response, LFO, meters and knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-phaser/">Open Phaser</a></h3>
+                <p>A stereo phaser with 2 to 12 all-pass stages swept by an LFO in Hz or synced to tempo, with feedback and a stereo offset.</p>
+                <ul class="meta"><li>Modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-phaser/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-phaser">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-tremolo/">
+                <img src="https://hamelatoire-plugins.github.io/open-tremolo/screenshots/plugin.png" alt="Open Tremolo's window with its LFO shape, meters and knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-tremolo/">Open Tremolo</a></h3>
+                <p>Tremolo and auto-pan with six LFO shapes and smoothing, tempo sync, stereo phase and a harmonic mode.</p>
+                <ul class="meta"><li>Modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-tremolo/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-tremolo">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-ring-modulator/">
+                <img src="https://hamelatoire-plugins.github.io/open-ring-modulator/screenshots/plugin.png" alt="Open Ring Modulator's window with its live spectrum, carrier controls and meters" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-ring-modulator/">Open Ring Modulator</a></h3>
+                <p>A ring modulator and frequency shifter: a carrier with four waveforms, a single-sideband shifter with opposite stereo shift, LFO and envelope modulation, feedback and a live spectrum.</p>
+                <ul class="meta"><li>Modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-ring-modulator/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-ring-modulator">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-vibrato/">
+                <img src="https://hamelatoire-plugins.github.io/open-vibrato/screenshots/plugin.png" alt="Open Vibrato's window with its pitch motion, LFO, meters and knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-vibrato/">Open Vibrato</a></h3>
+                <p>A vibrato with its depth in cents, sine or triangle shape, tempo sync and stereo spread.</p>
+                <ul class="meta"><li>Modulation</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-vibrato/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-vibrato">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div class="category" id="space">
+          <h3 class="category-title">Delay and reverb</h3>
+          <div class="plugins">
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-delay/">
+                <img src="https://hamelatoire-plugins.github.io/open-delay/screenshots/plugin.png" alt="Open Delay's window with its echo taps, feedback filters, meters and knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-delay/">Open Delay</a></h3>
+                <p>A delay with free or tempo-synced times, stereo, ping-pong and dual modes, filters and tape wow, flutter and saturation in the feedback loop, ducking and width.</p>
+                <ul class="meta"><li>Delay</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-delay/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-delay">Source</a>
+                </div>
+              </div>
+            </article>
+            <article class="plugin">
+              <a class="thumb" href="https://hamelatoire-plugins.github.io/open-reverb/">
+                <img src="https://hamelatoire-plugins.github.io/open-reverb/screenshots/plugin.png" alt="Open Reverb's window with its decay display, meters and knobs" loading="lazy">
+              </a>
+              <div class="body">
+                <h3><a href="https://hamelatoire-plugins.github.io/open-reverb/">Open Reverb</a></h3>
+                <p>An algorithmic reverb with 29 modes, from rooms, chambers and halls to plates, vintage and lo-fi digital and vast modulated spaces, plus a gated mode, with tempo-synced pre-delay, freeze and ducking.</p>
+                <ul class="meta"><li>Reverb</li><li>VST3 · CLAP · AU</li></ul>
+                <div class="links">
+                  <a class="button primary" href="https://hamelatoire-plugins.github.io/open-reverb/#download">Download</a>
+                  <a class="button" href="https://github.com/hamelatoire-plugins/open-reverb">Source</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Works where you do</h2>
+        <p class="sub">Every plugin is built for all three platforms from the same source.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Windows</h3>
+            <p>VST3 and CLAP. Use each plugin's installer or the <a href="#bundle">all-in-one bundle</a>, or copy them into your plugin folders yourself.</p>
+          </div>
+          <div class="card">
+            <h3>macOS</h3>
+            <p>VST3, CLAP and Audio Unit as a universal build for Apple silicon and Intel. Copy them into your plugin folders, or use the <a href="#bundle">all-in-one bundle</a>.</p>
+          </div>
+          <div class="card">
+            <h3>Linux</h3>
+            <p>VST3 and CLAP for x86-64<span id="linux-arm64-note" hidden> and ARM64 (Raspberry Pi, Asahi Linux, ARM laptops)</span>, for Bitwig, Reaper, Ardour and other hosts. Use the <a href="#bundle">all-in-one bundle</a>, or download a plugin from its own page.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>All plugins are free software under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a>. Built with <a href="https://codeberg.org/RustAudio/nice-plug">nice-plug</a>. VST is a trademark of Steinberg Media Technologies GmbH.</p>
+  </footer>
+
+  <script>
+    // Points the bundle buttons at the latest release's installers. The macOS button stays
+    // hidden until a release has the .pkg, and the Linux ARM64 button and note until it has
+    // ARM64 packages (the bundle's ADR 0012); offline or rate limited, the links go to the
+    // releases page.
+    (async () => {
+      try {
+        const response = await fetch("https://api.github.com/repos/hamelatoire-plugins/open-plugins-bundle/releases/latest", {
+          headers: { Accept: "application/vnd.github+json" },
+        });
+        if (!response.ok) return;
+        const assets = (await response.json()).assets || [];
+        const find = (pattern) => assets.find((asset) => pattern.test(asset.name));
+        const windows = find(/-windows-setup\.exe$/);
+        const macos = find(/-macos\.pkg$/);
+        if (windows) document.getElementById("bundle-windows").href = windows.browser_download_url;
+        if (macos) {
+          const link = document.getElementById("bundle-macos");
+          link.href = macos.browser_download_url;
+          link.hidden = false;
+        }
+        if (find(/-linux-(arm64|aarch64)\./)) {
+          document.getElementById("bundle-linux-arm64").hidden = false;
+          document.getElementById("linux-arm64-note").hidden = false;
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

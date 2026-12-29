@@ -1,0 +1,169 @@
+/* What only the hub has. Its look is look.css, which open-plugins' website/ holds for every site
+   and scripts/hub_site.py adds when the website is built (open-plugins ADR 0023). */
+
+/* A sentence, not a plugin's name as its window writes it. */
+.hero h1 {
+  max-width: 15em;
+  font-size: clamp(2.2rem, 5.6vw, 4rem);
+  line-height: 1.1;
+  text-transform: none;
+}
+
+/* No buttons above them here. */
+.hero .tags {
+  grid-row: 2;
+  margin-top: 4px;
+}
+
+/* All-in-one bundle. The buttons go under the text at every width: five of them leave no room beside it. */
+
+#plugins > .wrap {
+  display: block;
+}
+
+.bundle {
+  margin: 32px 0 72px;
+  padding: 28px;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.bundle h3 {
+  margin: 0 0 6px;
+  font: 400 1.5rem/1.3 var(--title);
+}
+
+.bundle p {
+  max-width: 46em;
+  margin: 0 0 22px;
+  color: var(--muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bundle .button:not(.primary) {
+  background: var(--graph);
+}
+
+/* Plugin categories */
+
+.category + .category {
+  margin-top: 72px;
+}
+
+.category-title {
+  margin: 0 0 20px;
+  font: 400 1.5rem/1.3 var(--title);
+}
+
+.plugins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 24px;
+}
+
+.plugin {
+  display: flex;
+  flex-direction: column;
+}
+
+.thumb {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius);
+  background: var(--graph);
+  box-shadow: 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+
+.thumb:hover {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.plugin .body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 16px;
+}
+
+.plugin h3 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.plugin h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.plugin h3 a:hover {
+  color: var(--accent);
+}
+
+.plugin p {
+  margin: 0 0 10px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.plugin .links {
+  margin-top: auto;
+}
+
+/* One on every card, so quieter than the bundle's. */
+.plugin .button {
+  padding: 8px 16px;
+  background: var(--panel);
+  font-size: 0.95rem;
+}
+
+.plugin .button.primary {
+  color: var(--accent);
+}
+
+.plugin .button:hover {
+  background: var(--line);
+}
+
+.foot {
+  padding: 32px 32px 56px;
+}
+
+@media (max-width: 860px) {
+  .hero .tags {
+    margin-top: 18px;
+  }
+
+  .plugins {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .foot {
+    padding-inline: 20px;
+  }
+}

@@ -21,7 +21,7 @@ Some hosts load only AUv3 extensions, and an AUv3 runs out of process in its own
 
 ## Consequences
 
-- The macOS installer does not offer an AUv3 choice yet (`macos_auv3` in `packaging.toml`). The AUv3 ships in the plugins zip with the AUv2, as the app does.
+- The macOS installer offers the AUv3 as a choice and puts its host app in `/Applications` (ADR 0013). It's in the plugins zip too, with the AUv2.
 - Builds are ad-hoc signed like the other formats. A player may need to open the host app once from `/Applications` before hosts list the AUv3.
 - A clap-wrapper bump changes both wrappers and must carry the patch. Check `auval` for both.
 - The AUv3 has not been run in a host here; the first CI run is its first `auval` check.

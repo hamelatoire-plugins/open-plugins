@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # Rows of steps that play samples
@@ -14,9 +14,9 @@ Open Step Sequencer gets up to 16 rows of steps, each playing a sample of its ow
 
 ![A mock-up of the window: seven coloured rows named Kick to Shaker, each with mute, solo and length on the left and 16 steps on the right](0016-mockup.svg)
 
-*A mock-up, not a screenshot. It shows what goes where; sizes and colours are settled when it's built.*
+*A mock-up, not a screenshot. The `README.md` shows the window as it was built.*
 
-The design is agreed. Steps 1 to 3 of the [order of work](#order-of-work) are built: the rows exist and are saved, but nothing plays or shows them yet. Building the rest amends [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): the plugin is still a MIDI effect in every format, but its stereo output is no longer always silent, and "a built-in sound" is no longer turned down. Until then ADR 0006 stands.
+Steps 1 to 6 of the [order of work](#order-of-work) are built. The checks by hand in step 6 come before the first release. This amended [ADR 0006](0006-a-midi-effect-with-a-silent-output.md): the plugin is still a MIDI effect in every format, but its stereo output is no longer always silent.
 
 ## Words used here
 
@@ -34,6 +34,9 @@ The design is agreed. Steps 1 to 3 of the [order of work](#order-of-work) are bu
 - **Rate, swing, direction and seed are shared** with the note line, so everything stays on one grid. A row's chance is worked out from the seed, the step and the row, so rows don't all skip together, and it plays the same way every time ([ADR 0007](0007-chance-from-a-seeded-hash.md)).
 - **A sample plays to its end,** whatever the step's length. A new hit in the same row fades out the last one, and so does a hit in a row of the same choke group, so a closed hi-hat cuts an open one.
 - **Stopping silences the samples** with a 4 ms fade, and so do bypass and a reset. After a loop, a jump or a change of pattern, what is sounding rings on, so a cymbal isn't cut at every loop.
+- **A row that is no longer heard fades out too,** in the same 4 ms: a mute, another row's solo, or its removal. A change of level glides over 20 ms.
+- **When two rows of a choke group hit on one sample,** the lower one in the list is heard, as in Open Pad Sampler. A row with no sample still chokes its group.
+- **Loudness is Open Pad Sampler's:** half the velocity is about -12 dB, and the lowest level, -60 dB, is silence.
 - **The keyboard doesn't move the rows.** MIDI transpose, Root and Scale are for the note line.
 
 **The note line stays, and plays along with the rows.** A pattern can use either or both, so one plugin can play a beat and a bass line. The window switches between them, and the switch changes only what is shown.
@@ -46,13 +49,25 @@ The design is agreed. Steps 1 to 3 of the [order of work](#order-of-work) are bu
 - **A new plugin for the rows:** this one would stay a pure MIDI effect. But the timing, swing, chance, ratchets, pattern slots and most of the window would be written twice, and a beat and a bass line would no longer share a pattern.
 - **Send notes to Open Pad Sampler only, with no sound here:** no samples to load or save, but it still takes two plugins to hear a beat, which is what the roadmap item is meant to end.
 
+## The window
+
+- **It follows the mock-up.** **Note line** and **Sample rows** switch what is shown. The Root and Scale line is hidden with the rows, since it doesn't change them.
+- **The selected row opens up** while it shows velocity, pitch, chance or ratchet, because its values can't be drawn with any precision at a row's height. A click on another row's steps then only opens that one, so it can't change a value by accident. Steps are turned on and off in every row at once.
+- **Play lets you hear a row's sample once,** while the song is stopped or the row is muted too, and without MIDI. It is the row's own voice, so a hit of the row cuts it, and it uses a new step's velocity. Bypass ends it. A host that stops calling the plugin while stopped plays nothing.
+- **A problem stays with its row.** A file that is missing, unreadable or too big, or one the session holds damaged, is named in red on the row with the reason, until another loads. A row that had a sample keeps it. A sample whose original file has moved is no problem, since the session holds it.
+- **Removing a row asks first,** because nothing brings its steps back.
+- **Seven rows fit** in the smallest window, and more scroll.
+
 ## The MIDI output
 
 **The note line's MIDI is exactly what it is now. A row also sends its MIDI note at each hit,** on channel 10, the usual drum channel. The rows start at note 36 and go up by one, which are the notes of Open Pad Sampler's first 16 pads.
 
 - One switch turns the rows' MIDI off. It is on at first, and saved with the rows.
 - No existing session changes, since none has rows.
-- Each row's note is tracked until its note-off, as [ADR 0005](0005-every-note-is-tracked-until-its-note-off.md) asks. Mute and solo apply to the MIDI too.
+- Each row's note is tracked until its note-off, as [ADR 0005](0005-every-note-is-tracked-until-its-note-off.md) asks. Mute and solo apply to the MIDI too, and a row that has both is muted.
+- A row has no gate, so each note lasts half the time to the row's next repeat or step, as the note line's do at their default gate. The velocity is the step's; the row's level, the step's pitch and the choke groups are for the samples only.
+- Two rows can have the same note. When both hit on one sample, it is sent once, at the louder velocity.
+- If the note line is set to channel 10 too, and plays a row's note while it sounds, both are sent as they are, since the note line's MIDI never changes. Each still gets its note-off, but the first one may end both.
 
 Two things need trying in hosts. A synth that listens to every channel would play the rows' notes as pitches when both are in use, which the switch is for. And placed before a synth on the same track, as the `README.md` suggests for Bitwig and Reaper, the samples' audio reaches the synth's input, and may or may not be heard.
 
@@ -149,12 +164,12 @@ Each step is one pull request, and each passes the plugin's tests, including the
 1. **Done: `crates/samples`, used by Open Pad Sampler.** Tested by the pad sampler's own tests, a `*_never_allocates` test in the crate, and a kit saved before the change that loads the same after it.
 2. **Done: `crates/sample-voice`, used by Open Pad Sampler.** Tested by rendering the same notes before and after and comparing every sample, at several pitches, filters and sample rates: all identical. A listening check with real drum hits and loops comes before Open Pad Sampler's next release.
 3. **Done: the rows and their saved format** (`src/rows.rs`): the `rows` key, the 32 MB limit and `filter_state`, with nothing playing them yet. Tested with a session saved by v0.3.0, which restores the same patterns and parameters, and replaces one that has rows.
-4. **The rows' timing and MIDI.** Tested for: the exact sample of each hit at several tempos, rates and block sizes; rows of different lengths; no hanging notes; and the note line's MIDI staying the same with and without rows.
-5. **The samples' sound.** Tested for: 16 rows starting on one sample; the right pitch, in cents; choke; silence after a stop; no click on a stop or a repeat; no allocation; and output independent of the block size. The last two need tests here, since the conformance test loads no files.
-6. **The window:** the rows, their settings and the tools. The `README.md` stops saying the plugin makes no sound. Tested with the window test at its smallest size, screenshots, and by hand in Reaper, Bitwig, Ableton Live and Logic: the samples are heard, the MIDI still reaches a synth, a saved project reopens, and the Audio Unit behaves as before. **The first version that can be released.**
+4. **Done: the rows' timing and MIDI** (`src/row_player.rs`), on the same steps as the note line, whose timing code they share. Tested for: the exact sample of each hit at several tempos, rates and block sizes; rows of different lengths; no hanging notes; and the note line's MIDI staying the same with and without rows.
+5. **Done: the samples' sound** (`src/row_sampler.rs`), heard on the stereo output. Tested for: 16 rows starting on one sample; the right pitch, in cents; choke; silence after a stop; no click on a stop or a repeat; no allocation; and output independent of the block size. The last two have tests here, since the conformance test loads no files. A listening check with real drum hits comes with step 6, once the window can load them.
+6. **Built, to be checked by hand: the window** (`src/editor/rows_view.rs`): the rows, their settings and the tools. Tested by clicking, dragging and tabbing through it at its smallest size, with screenshots. Before a release it is checked with real drum hits, by ear, and by hand in Reaper, Bitwig, Ableton Live and Logic: the samples are heard, the MIDI still reaches a synth, a saved project reopens, and the Audio Unit behaves as before. **The first version that can be released.**
 7. **The second Audio Unit, if wanted later.** First a trial that isn't merged: does Logic list both, does each pass `auval`, and do old projects still open the MIDI effect?
 
-Step 6 deletes the roadmap item and marks this ADR `accepted (built)`.
+The roadmap item is deleted once step 6 is checked.
 
 ## Settled with the owner
 

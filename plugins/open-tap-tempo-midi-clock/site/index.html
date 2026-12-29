@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tap Tempo Clock: a free tap tempo that sends MIDI clock, in development</title>
+  <meta name="description" content="A free, open-source tap tempo that sends MIDI clock to drum machines and synths. In development, with no release yet.">
+  <meta property="og:title" content="Tap Tempo Clock">
+  <meta property="og:description" content="A free, open-source tap tempo that sends MIDI clock to drum machines and synths. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Tap Tempo Clock</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-tap-tempo-midi-clock">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Tap Tempo Clock</h1>
+        <p class="lede">A free tap tempo that sends MIDI clock. Tap a tempo, and your drum machines and synths
+          follow it.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-tap-tempo-midi-clock">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-tap-tempo-midi-clock#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>The VST3 version can't send clock</h3>
+            <p>VST3 has no message for a clock tick. Use the standalone app, or the CLAP version.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Tap</h3>
+            <p>Play any MIDI note, or turn the Tap control on. Two taps make a tempo, and it
+              averages the last five.</p>
+          </div>
+          <div class="card">
+            <h3>Or set it</h3>
+            <p>Type or automate a tempo from 30 to 300&nbsp;BPM.</p>
+          </div>
+          <div class="card">
+            <h3>Follow the DAW</h3>
+            <p>Or take the tempo and the song position from your DAW instead of your taps.</p>
+          </div>
+          <div class="card">
+            <h3>Start and Stop</h3>
+            <p>It sends those too, so the other machines start and stop with it. In a DAW, the
+              clock runs while the song plays.</p>
+          </div>
+          <div class="card">
+            <h3>Bypass</h3>
+            <p>Stops the clock.</p>
+          </div>
+          <div class="card">
+            <h3>The sound passes through</h3>
+            <p>It sits on a stereo track and leaves its sound unchanged, with no latency.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Standalone app</h3>
+            <p>Sends the clock to any MIDI port, with no DAW. You start it from a terminal. It
+              has no window either.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One. It sends the
+              clock to the DAW, which may not pass it on to a device. It hasn't been tried in
+              one yet.</p>
+          </div>
+          <div class="card">
+            <h3>VST3</h3>
+            <p>Loads in most DAWs, but <strong>sends no clock</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Tap Tempo Clock is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-tap-tempo-midi-clock/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-tap-tempo-midi-clock">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

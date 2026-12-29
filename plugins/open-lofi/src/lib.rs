@@ -9,9 +9,9 @@ pub mod presets;
 
 use dsp::degrade::{DegradeSettings, MAX_BITS, MAX_RATE_HZ, MIN_BITS, MIN_RATE_HZ};
 use dsp::engine::{Engine, Settings, MAX_CHANNELS, MODULES};
-use dsp::noise::{Mains, NoiseSettings};
+use dsp::noise::{Mains, NoiseKind, NoiseSettings};
 use dsp::oversampling::Factor;
-use dsp::saturate::{SaturateSettings, MAX_DRIVE_DB};
+use dsp::saturate::{Kind, SaturateSettings, MAX_DRIVE_DB};
 use dsp::space::{SpaceSettings, MAX_DECAY_S, MAX_TONE_HZ, MIN_DECAY_S, MIN_TONE_HZ};
 use dsp::tone::{ToneSettings, MAX_LOW_CUT_HZ, MAX_TILT_DB, MIN_HIGH_CUT_HZ, OPEN_HIGH_HZ, OPEN_LOW_HZ};
 use dsp::wear::WearSettings;
@@ -100,6 +100,53 @@ impl MainsParam {
         match self {
             Self::Hz50 => Mains::Hz50,
             Self::Hz60 => Mains::Hz60,
+        }
+    }
+}
+
+/// What the noise comes from. New kinds go at the end (ADR 0020).
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoiseKindParam {
+    #[id = "original"]
+    #[name = "Original"]
+    Original,
+    #[id = "record"]
+    #[name = "Record"]
+    Record,
+    #[id = "radio"]
+    #[name = "Radio"]
+    Radio,
+}
+
+impl NoiseKindParam {
+    pub fn kind(self) -> NoiseKind {
+        match self {
+            Self::Original => NoiseKind::Original,
+            Self::Record => NoiseKind::Record,
+            Self::Radio => NoiseKind::Radio,
+        }
+    }
+}
+
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DistortionParam {
+    #[id = "tape"]
+    #[name = "Tape"]
+    Tape,
+    #[id = "speaker"]
+    #[name = "Broken speaker"]
+    Speaker,
+    #[id = "four_track"]
+    #[name = "Four-track"]
+    FourTrack,
+}
+
+impl DistortionParam {
+    pub fn kind(self) -> Kind {
+        match self {
+            Self::Tape => Kind::Tape,
+            Self::Speaker => Kind::Speaker,
+            Self::FourTrack => Kind::FourTrack,
         }
     }
 }
@@ -241,9 +288,20 @@ pub struct LofiParams {
     #[id = "space_drift"]
     pub space_drift: FloatParam,
 
-    /// How far the input turns the noise down (ADR 0020).
+    // The noise settings that came after the first ones (ADR 0020).
+    /// How far the input turns the noise down.
     #[id = "noise_duck"]
     pub noise_duck: FloatParam,
+    #[id = "noise_kind"]
+    pub noise_kind: EnumParam<NoiseKindParam>,
+    #[id = "rumble"]
+    pub rumble: FloatParam,
+    #[id = "scratches"]
+    pub scratches: FloatParam,
+
+    /// What Saturate distorts like (ADR 0021). Last, for the same reason.
+    #[id = "sat_kind"]
+    pub saturate_kind: EnumParam<DistortionParam>,
 
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
@@ -363,8 +421,13 @@ impl Default for LofiParams {
             tone_drift: percent("Tone drift", 0.0),
             space_drift: percent("Space drift", 0.0),
 
-            // Zero for the same reason (ADR 0020).
+            // Off for the same reason (ADR 0020).
             noise_duck: percent("Noise duck", 0.0),
+            noise_kind: EnumParam::new("Noise kind", NoiseKindParam::Original),
+            rumble: percent("Rumble", 0.0),
+            scratches: percent("Scratches", 0.0),
+            // The tape, the only kind there was before it (ADR 0021).
+            saturate_kind: EnumParam::new("Distortion", DistortionParam::Tape),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -413,7 +476,12 @@ impl LofiParams {
                 drift: get(&self.drift),
                 stereo: get(&self.wobble_stereo),
             },
-            saturate: SaturateSettings { amount: saturate_amount, drive_db: get(&self.drive), drift: get(&self.saturate_drift) },
+            saturate: SaturateSettings {
+                amount: saturate_amount,
+                drive_db: get(&self.drive),
+                drift: get(&self.saturate_drift),
+                kind: self.saturate_kind.value().kind(),
+            },
             wear: WearSettings {
                 amount: wear_amount,
                 drift: get(&self.wear_drift),
@@ -428,11 +496,14 @@ impl LofiParams {
                 drift: get(&self.degrade_drift),
             },
             noise: NoiseSettings {
+                kind: self.noise_kind.value().kind(),
                 amount: noise_amount,
                 density: get(&self.density),
                 crackle: get(&self.crackle),
                 hiss: get(&self.hiss),
                 hum: get(&self.hum),
+                rumble: get(&self.rumble),
+                scratches: get(&self.scratches),
                 mains: self.mains.value().mains(),
                 follow: self.follow.value(),
                 duck: get(&self.noise_duck),

@@ -9,7 +9,8 @@
     scripts/publish_site.py wait open-lofi <commit>  # until GitHub Pages has deployed that commit
 
 A site is plugins/<repo>/site/ plus the plugin's docs/screenshots images under screenshots/, as
-the plugins' own Pages workflows assembled it. If its index.html links to patch-notes.html, that page
+the plugins' own Pages workflows assembled it. If its index.html links to look.css, it gets the
+files in website/, the look every site shares (ADR 0023). If its index.html links to patch-notes.html, that page
 is made from the plugin's releases (patch_notes.py, ADR 0021). `push` adds one ordinary commit, never a forced
 one. It lists the files it published in .published-files on the branch, and only ever replaces or
 removes files on that list: anything else there stays, and a clash with one is an error. With
@@ -39,21 +40,40 @@ HERE = f"{OWNER}/open-plugins"
 ADDRESS = f"https://{OWNER}.github.io"
 BRANCH = "gh-pages"
 MANIFEST = ".published-files"
+# The look every site shares, and the file a page links to for it (ADR 0023).
+WEBSITE = ROOT / "website"
+LOOK = "look.css"
 # The plugins whose site the hub serves, from its own workflow (ADR 0016): every one that's live. A
 # new plugin's site is added here when it should go live. Taking the last one off
 # the list starts nothing: run the hub's Pages workflow by hand.
 HUB_SITES = (
+    "open-arpeggiator",
     "open-auto-filter",
+    "open-auto-gain",
     "open-auto-pitch",
+    "open-band-splitter",
+    "open-bass-di-preamp",
+    "open-bass-overdrive",
     "open-bass-pedalboard",
+    "open-bass-synth",
     "open-bitcrusher",
+    "open-cabinet-simulator",
     "open-channel-strip",
+    "open-chord-generator",
     "open-chorus",
+    "open-clipper",
+    "open-comb-filter",
     "open-compressor",
     "open-de-esser",
     "open-delay",
+    "open-drum-synth",
+    "open-dynamic-eq",
+    "open-exciter",
     "open-flanger",
     "open-formant-shifter",
+    "open-freeze",
+    "open-frequency-shifter",
+    "open-fuzz",
     "open-gate",
     "open-guitar-tuner",
     "open-ir-loader",
@@ -61,24 +81,39 @@ HUB_SITES = (
     "open-limiter",
     "open-lofi",
     "open-loudness-meter",
+    "open-low-end-tools",
+    "open-metronome",
     "open-multiband-compressor",
     "open-nam-player",
+    "open-octaver",
     "open-pad-sampler",
     "open-parametric-eq",
     "open-phaser",
     "open-pitch-shifter",
     "open-pitch-to-midi",
+    "open-polysynth",
     "open-reverb",
     "open-ring-modulator",
+    "open-rotary-speaker",
     "open-saturator",
+    "open-shimmer-reverb",
+    "open-sidechain-ducker",
     "open-spectrum-analyzer",
+    "open-spring-reverb",
     "open-step-sequencer",
     "open-stereo-expander",
     "open-stereo-scope",
+    "open-stutter",
+    "open-tap-tempo-midi-clock",
+    "open-tape-stop",
+    "open-test-tone",
+    "open-tilt-eq",
+    "open-trance-gate",
     "open-transient-shaper",
     "open-tremolo",
     "open-utility",
     "open-vibrato",
+    "open-wah",
     "open-wave-editor",
 )
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
@@ -101,8 +136,8 @@ def changed_repos(paths):
 
 
 def hub_changed(repos, paths):
-    """Whether the hub has to be built again: one of its sites changed, or the list did."""
-    return bool(HUB_SITES) and (any(r in HUB_SITES for r in repos) or "scripts/publish_site.py" in paths)
+    """Whether the hub has to be built again: its page, one of its sites, the look or the list changed."""
+    return bool(HUB_SITES) and (any(r in HUB_SITES for r in repos) or any(p == "scripts/publish_site.py" or p.startswith(("hub/", "website/")) for p in paths))
 
 
 def check_name(repo, root=ROOT):
@@ -180,6 +215,11 @@ def plan(repos, app, root=ROOT, home=has_home):
     return sites, notices
 
 
+def look_for(index):
+    """{path: bytes} of the shared look, for a page that links to it, or nothing."""
+    return {p.name: p.read_bytes() for p in sorted(WEBSITE.iterdir())} if f'href="{LOOK}"' in index else {}
+
+
 def assemble(folder, releases=releases_of):
     """{path on the website: its bytes} for a plugin's folder."""
     site, shots = folder / "site", folder / "docs/screenshots"
@@ -195,6 +235,10 @@ def assemble(folder, releases=releases_of):
         raise SystemExit(f"{site} has no index.html")
     files = {path: source.read_bytes() for path, source in sources.items()}
     index = files["index.html"].decode("utf-8")
+    look = look_for(index)
+    if own := sorted(look.keys() & files.keys()):
+        raise SystemExit(f"{site} has its own {', '.join(own)}, which comes from website/")
+    files.update(look)
     if patch_notes.wanted(index):
         files[patch_notes.PAGE] = patch_notes.page(index, folder.name, releases(folder.name), OWNER).encode()
     return files

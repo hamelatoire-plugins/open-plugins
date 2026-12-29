@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["hamelatoire"]
 license = "GPL-3.0-or-later"
-description = "A tempo-synced trance gate for bass: a 16-step pattern per bar with smooth edges (VST3 and CLAP)"
+description = "A tempo-synced trance gate for bass: a choice of patterns with smooth edges, and a slicer (VST3 and CLAP)"
 
 [lib]
 # `lib` is needed for the standalone binary and for the tests.

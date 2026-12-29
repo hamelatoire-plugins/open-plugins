@@ -1,5 +1,5 @@
 use crate::presets::{KEPT, PRESETS};
-use crate::{OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};
+use crate::{CharacterParam, OpenVibrato, ShapeParam, Shared, VibratoParams, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
 use lfo::shape_value;
 use look::{at_right, choice, header, in_out_meters, panel, panel_title, set, title, together, Knob, Theme};
@@ -24,6 +24,11 @@ const RIGHT: Color32 = Color32::from_rgb(120, 190, 235);
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1020.0, 560.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(980.0, 520.0);
+
+/// The row of knobs along the bottom.
+const CONTROLS_HEIGHT: f32 = 124.0;
+/// The meters, and the output's knob under them.
+const OUTPUT_WIDTH: f32 = 120.0;
 
 const METER_MIN: f32 = -60.0;
 const METER_MAX: f32 = 6.0;
@@ -148,15 +153,15 @@ impl VibratoEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
+                top_bar(ui, gui, params, shared, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 150.0), full.max);
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - CONTROLS_HEIGHT), full.max);
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
-                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
+                let meters_rect = Rect::from_min_max(Pos2::new(top.right() - OUTPUT_WIDTH, top.top()), top.max);
                 let lfo_rect = Rect::from_min_max(
                     Pos2::new(meters_rect.left() - gap - 230.0, top.top()),
                     Pos2::new(meters_rect.left() - gap, top.bottom()),
@@ -166,47 +171,15 @@ impl VibratoEditor {
                 motion_view(ui, motion_rect, params, shared, history);
                 lfo_view(ui, lfo_rect, params, shared);
                 level_meters(ui, meters_rect, meters, shared);
-                if params.advanced_view.load(Ordering::Relaxed) {
-                    controls(ui, setter, bottom, params, shared);
-                } else {
-                    simple_controls(ui, setter, bottom, params);
-                }
+                controls(ui, setter, bottom, params, shared);
             });
         });
     }
 }
 
-fn top_bar(
-    ui: &mut egui::Ui,
-    gui: &GuiContext,
-    setter: &ParamSetter,
-    params: &VibratoParams,
-    shared: &Shared,
-    presets: &mut PresetMenu,
-    updates: &mut Updates,
-) {
+fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, params: &VibratoParams, shared: &Shared, presets: &mut PresetMenu, updates: &mut Updates) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN VIBRATO");
-        ui.add_space(14.0);
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: tempo sync, spread and output"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 76.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(14.0);
-        let shape = params.shape.value();
-        for (s, text, hover) in [
-            (ShapeParam::Sine, "SINE", "A smooth wobble: the pitch glides up and down"),
-            (ShapeParam::Triangle, "TRIANGLE", "The pitch flips between sharp and flat, a quicker, choppier shake"),
-        ] {
-            if choice(ui, shape == s, text, hover, 76.0).clicked() && shape != s {
-                set(setter, &params.shape, s);
-            }
-        }
         ui.add_space(14.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
@@ -331,19 +304,16 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     in_out_meters(&painter, &THEME, bars, METER_MIN..=METER_MAX, &meters.input[..channels], &meters.output[..channels]);
 }
 
-const RATE_HOVER: &str = "The LFO's speed in cycles per second";
-const DIVISION_HOVER: &str = "The LFO's cycle as a note length at the host's tempo. A bar is four beats";
-const DEPTH_HOVER: &str =
-    "How far the pitch goes up, in cents (100 is a semitone). It holds at any rate, down to the longest sweep the delay allows";
-
-/// The two sections of knobs along the bottom.
+/// The two sections of controls along the bottom, the output under the meters.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &VibratoParams, shared: &Shared) {
-    let gap = 10.0;
-    let cell = (rect.width() - 2.0 * gap) / 12.0;
-    let mod_rect = Rect::from_min_max(rect.min, Pos2::new(rect.left() + 7.0 * cell, rect.bottom()));
-    let out_rect =
-        Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), Pos2::new(mod_rect.right() + gap + 2.0 * cell, rect.bottom()));
-    let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
+    let out_rect = Rect::from_min_max(Pos2::new(rect.right() - OUTPUT_WIDTH, rect.top()), rect.max);
+    let mod_rect = Rect::from_min_max(rect.min, Pos2::new(out_rect.left() - 10.0, rect.bottom()));
+    // The switches sit between Rate and the other two knobs, and the character on the right. The
+    // knobs share the rest of the width.
+    let switches = 190.0;
+    let character_width = 110.0;
+    let cell = (mod_rect.width() - switches - character_width) / 3.0;
+    let knob_area = |left: f32, width: f32| Rect::from_min_size(Pos2::new(left, rect.top() + 30.0), Vec2::new(width, 84.0));
 
     for (r, title) in [(mod_rect, "MODULATION"), (out_rect, "OUTPUT")] {
         panel(ui.painter(), r, THEME.panel);
@@ -352,87 +322,80 @@ fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Vibrat
     let stereo = shared.channels.load(Ordering::Relaxed) > 1;
 
     let sync = params.sync.value();
+    let area = knob_area(mod_rect.left(), cell);
     if sync {
-        Knob::new(&params.division, "RATE").hover(DIVISION_HOVER).show(ui, setter, &THEME, knob_area(mod_rect, 0));
+        let hover = "The LFO's cycle as a note length at the host's tempo. A bar is four beats";
+        Knob::new(&params.division, "RATE").hover(hover).show(ui, setter, &THEME, area);
     } else {
-        Knob::new(&params.rate, "RATE").hover(RATE_HOVER).show(ui, setter, &THEME, knob_area(mod_rect, 0));
+        Knob::new(&params.rate, "RATE").hover("The LFO's speed in cycles per second").show(ui, setter, &THEME, area);
     }
-    Knob::new(&params.depth, "DEPTH").hover(DEPTH_HOVER).show(ui, setter, &THEME, knob_area(mod_rect, 1));
-    let hover = "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions";
-    Knob::new(&params.spread, "SPREAD").hover(hover).active(stereo).show(ui, setter, &THEME, knob_area(mod_rect, 2));
+    // What the rate counts in, and the shape, beside the knob they belong to.
     {
-        let area = Rect::from_min_max(
-            Pos2::new(mod_rect.left() + cell * 3.0 + 8.0, mod_rect.top() + 34.0),
-            Pos2::new(mod_rect.left() + cell * 4.0 + 8.0, mod_rect.top() + 100.0),
-        );
+        let area = Rect::from_min_size(Pos2::new(mod_rect.left() + cell, mod_rect.top() + 34.0), Vec2::new(switches, 66.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        child.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-        let w = area.width();
-        if choice(&mut child, !sync, "Hz", "A free rate in Hz", w).clicked() && sync {
-            set(setter, &params.sync, false);
-        }
-        let hover = "Lock the rate to the host's tempo, and the LFO to the song position while it plays";
-        if choice(&mut child, sync, "SYNC", hover, w).clicked() && !sync {
-            set(setter, &params.sync, true);
-        }
+        child.spacing_mut().item_spacing = Vec2::new(6.0, 8.0);
+        let w = (area.width() - 6.0) / 2.0;
+        child.horizontal(|ui| {
+            if choice(ui, !sync, "Hz", "A free rate in Hz", w).clicked() && sync {
+                set(setter, &params.sync, false);
+            }
+            if choice(ui, sync, "SYNC", "Lock the rate to the host's tempo, and the LFO to the song position while it plays", w).clicked()
+                && !sync
+            {
+                set(setter, &params.sync, true);
+            }
+        });
+        let shape = params.shape.value();
+        child.horizontal(|ui| {
+            for (s, text, hover) in [
+                (ShapeParam::Sine, "SINE", "A smooth wobble: the pitch glides up and down"),
+                (ShapeParam::Triangle, "TRIANGLE", "The pitch flips between sharp and flat, a quicker, choppier shake"),
+            ] {
+                if choice(ui, shape == s, text, hover, w).clicked() && shape != s {
+                    set(setter, &params.shape, s);
+                }
+            }
+        });
     }
-    Knob::new(&params.output, "OUTPUT").hover("The level of the vibrato's output").origin(0.0).show(
+    let hover = "How far the pitch goes up, in cents (100 is a semitone). It holds at any rate, down to the longest sweep the delay allows";
+    Knob::new(&params.depth, "DEPTH").hover(hover).show(ui, setter, &THEME, knob_area(mod_rect.left() + cell + switches, cell));
+    let hover = "How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions";
+    Knob::new(&params.spread, "SPREAD").hover(hover).active(stereo).show(
         ui,
         setter,
         &THEME,
-        knob_area(out_rect, 0),
+        knob_area(mod_rect.right() - character_width - cell, cell),
     );
-}
-
-/// The simple view's knobs, and a note on what the advanced view adds, in orange when a
-/// control it hides is shaping the sound.
-fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &VibratoParams) {
-    let gap = 10.0;
-    // The same knob spacing as the advanced view, so knobs don't jump when switching.
-    let cell = (rect.width() - 2.0 * gap) / 12.0;
-    let mod_rect = Rect::from_min_max(rect.min, Pos2::new(rect.left() + 2.0 * cell, rect.bottom()));
-    let note_rect = Rect::from_min_max(Pos2::new(mod_rect.right() + gap, rect.top()), rect.max);
-    let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 30.0), Vec2::new(cell, 84.0));
-
-    for (r, title) in [(mod_rect, "MODULATION"), (note_rect, "ADVANCED")] {
-        panel(ui.painter(), r, THEME.panel);
-        panel_title(ui.painter(), &THEME, r, title);
-    }
-
-    if params.sync.value() {
-        Knob::new(&params.division, "RATE").hover(DIVISION_HOVER).show(ui, setter, &THEME, knob_area(mod_rect, 0));
-    } else {
-        Knob::new(&params.rate, "RATE").hover(RATE_HOVER).show(ui, setter, &THEME, knob_area(mod_rect, 0));
-    }
-    Knob::new(&params.depth, "DEPTH").hover(DEPTH_HOVER).show(ui, setter, &THEME, knob_area(mod_rect, 1));
-
-    let area = Rect::from_min_max(note_rect.min + Vec2::new(12.0, 34.0), note_rect.max - Vec2::new(12.0, 12.0));
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-    let ui = &mut child;
-    ui.spacing_mut().item_spacing = Vec2::new(4.0, 8.0);
-    ui.label(RichText::new("Tempo sync, stereo spread and the output level are in the advanced view.").color(THEME.dim));
-    let hidden = params.hidden_changes();
-    if !hidden.is_empty() {
-        let text = format!("Also set in Advanced: {}", hidden.join(", "));
-        let label = egui::Label::new(RichText::new(text).color(THEME.warn)).truncate().sense(Sense::click());
-        if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-            params.advanced_view.store(true, Ordering::Relaxed);
+    {
+        let min = Pos2::new(mod_rect.right() - character_width, mod_rect.top() + 34.0);
+        let area = Rect::from_min_size(min, Vec2::new(character_width - 12.0, 66.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
+        child.spacing_mut().item_spacing = Vec2::new(6.0, 8.0);
+        let character = params.character.value();
+        for (c, text, hover) in [
+            (CharacterParam::Clean, "CLEAN", "A clean delay, with the whole top end"),
+            (CharacterParam::BucketBrigade, "BBD", "A bucket-brigade chip's delay, as in an old pedal: darker and softer at the top"),
+        ] {
+            if choice(&mut child, character == c, text, hover, area.width()).clicked() && character != c {
+                set(setter, &params.character, c);
+            }
         }
     }
+
+    let area = knob_area(out_rect.left(), OUTPUT_WIDTH);
+    Knob::new(&params.output, "OUTPUT").hover("The level of the vibrato's output").origin(0.0).show(ui, setter, &THEME, area);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use conformance::{sound, Host};
     use look::headless::Headless;
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (advanced, size, picture) in
-            [(true, MIN_SIZE, "vibrato-smallest"), (true, WINDOW_SIZE, "vibrato"), (false, WINDOW_SIZE, "vibrato-simple")]
-        {
+        for (size, picture) in [(MIN_SIZE, "vibrato-smallest"), (WINDOW_SIZE, "vibrato")] {
             let (params, shared) = (Arc::new(VibratoParams::default()), Arc::new(Shared::default()));
-            params.advanced_view.store(advanced, Ordering::Relaxed);
             shared.channels.store(2, Ordering::Relaxed);
             shared.tempo.store(120.0, Ordering::Relaxed);
             let mut window = Headless::new(size.width, size.height);
@@ -459,11 +422,44 @@ mod tests {
                 window.frame(vec![], |ui| editor.draw(ui));
             }
             window.picture(picture);
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { params.character.as_ptr()._internal_set_normalized_value(1.0) };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-bbd"));
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden: &[&str] = if advanced { &["SPREAD: ", "OUTPUT: ", "SYNC"] } else { &[] };
-            for control in ["SIMPLE", "ADVANCED", "SINE", "TRIANGLE", "RATE: ", "DEPTH: "].iter().chain(hidden) {
+            for control in ["RATE: ", "SYNC", "SINE", "TRIANGLE", "DEPTH: ", "SPREAD: ", "BBD", "OUTPUT: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// The README's and the website's picture: the Wide Shimmer preset at work, its waves drawn from
+    /// every frame.
+    #[test]
+    fn the_window_shows_the_pitch_move() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        let mut host = Host::<crate::OpenVibrato>::new(crate::OpenVibrato::AUDIO_IO_LAYOUTS[0], 48_000.0);
+        let (params, shared) = (host.plugin.params.clone(), host.plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        PRESETS.iter().find(|p| p.name == "Wide Shimmer").unwrap().apply(&*params, &window.gui(), &KEPT);
+        assert!(host.activate());
+        let song = |t| [0.5, 0.45].map(|level| level * (sound::drums(t) + sound::bass(t)));
+        let mut editor = VibratoEditor {
+            presets: PresetMenu::new(OpenVibrato::NAME, OpenVibrato::CLAP_ID, &KEPT, params.user_preset.clone()),
+            params,
+            shared,
+            gui: Some(window.gui()),
+            updates: Updates::new(PRODUCT),
+            meters: Meters::default(),
+            history: VecDeque::new(),
+        };
+        for _ in 0..(HISTORY + 20) {
+            host.perform(1.0 / 60.0, song);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        window.picture("vibrato-playing");
     }
 }

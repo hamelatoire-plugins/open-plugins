@@ -4,7 +4,7 @@ An impulse response loader for guitar and bass cabinets and short reverbs, in VS
 formats (plus Audio Unit on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="Open IR Loader with a closed-back 4x12 cabinet response loaded: the file's name and details, its waveform on a dB scale with Start and End markers, its frequency response with the Low cut and High cut drawn in, and the Start, Length, Low cut, High cut, Mix and Output knobs beside the Normalize switch" width="720">
+<img src="docs/screenshots/plugin.png" alt="Open IR Loader with a closed-back 4x12 cabinet response loaded: the file's name and details, its waveform on a dB scale with Start and End markers, its frequency response with the Low cut and High cut drawn in, and the Start, Length, Low cut, High cut, Mix and Output knobs beside the Normalize switch and the built-in cabinets" width="720">
 
 - Load any **WAV** impulse response (mono or stereo, 8 to 32-bit integer or 32-bit float, any
   sample rate) with **Load IR…**, and step through the other files in its folder with **◀** and

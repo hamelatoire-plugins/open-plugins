@@ -2,7 +2,7 @@
 //! compressor, octaver, overdrive, envelope filter, chorus, delay, EQ (ADR 0003).
 
 pub use crate::amp::*;
-use crate::analogue::{ln_cosh, tape_saturate, BucketBrigade, TapeWobble, BBD_TONE_HZ};
+use crate::analogue::{tape_saturate, TapeWobble, BBD_BUCKETS, BBD_TONE_HZ};
 use crate::auto_gain::{AutoGain, Heard};
 use crate::bass_overdrive::{BassOverdrive, BassOverdriveSettings};
 use crate::chain::{Layout, Order, Pedal};
@@ -14,11 +14,28 @@ use crate::output_tools::{OutputToolSettings, OutputTools};
 use crate::oversampling::{Aligned, Oversampler};
 pub use crate::pitch_shift::PitchSettings;
 use crate::pitch_shift::PitchShifter;
-use pedal_blocks::{db_to_gain, flush, one_pole, Biquad, Coeffs, DelayLine, Fade, NoteTracker, Svf, Trail};
+use di_preamp::DiPreamp;
+pub use di_preamp::Settings as DiSettings;
+use pedal_blocks::{
+    db_to_gain, drive_gain, flush, ln_cosh, one_pole, Biquad, BucketBrigade, Coeffs, DelayLine, Fade, NoteTracker, Svf, Trail,
+};
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
 pub const MAX_CHANNELS: usize = 2;
+
+/// Where the DI preamp's switch puts its Mid band (ADR 0055).
+pub const DI_MID_HZ: f32 = 500.0;
+pub const DI_MID_HIGH_HZ: f32 = 800.0;
+
+/// The DI preamp's Mid frequency for its switch.
+pub fn di_mid_hz(high: bool) -> f32 {
+    if high {
+        DI_MID_HIGH_HZ
+    } else {
+        DI_MID_HZ
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CompSettings {
@@ -259,7 +276,7 @@ impl Default for Settings {
                 low_cut_hz: 120.0,
                 grunt_db: 0.0,
                 mid_db: 0.0,
-                mid_high: false,
+                mid_hz: DI_MID_HZ,
                 attack_db: 0.0,
                 presence_db: 0.0,
                 level_db: 0.0,
@@ -429,11 +446,6 @@ impl Compressor {
         self.slow = 0.0;
         self.reduction_db = 0.0;
     }
-}
-
-/// The overdrive's gain into the clipper for a Drive setting.
-pub fn drive_gain(drive: f32) -> f32 {
-    60f32.powf(drive)
 }
 
 /// The bias in the overdrive's clipper: it makes the curve lopsided, so it adds even harmonics.
@@ -836,7 +848,7 @@ impl Chorus {
         Self {
             fade: Fade::new(false, sr),
             sr,
-            brigade: std::array::from_fn(|_| BucketBrigade::new(sr)),
+            brigade: std::array::from_fn(|_| BucketBrigade::new(sr, BBD_BUCKETS)),
             highpass: [[hp; 2]; MAX_CHANNELS],
             phase: 0.0,
             rate_hz: 0.8,
@@ -1774,7 +1786,7 @@ impl Board {
             Pedal::Pitch => self.pitch.off(),
             Pedal::Overdrive => self.overdrive.fade.off(),
             Pedal::Multiband => self.multiband.fade.off(),
-            Pedal::Di => self.di.fade.off(),
+            Pedal::Di => self.di.off(),
             Pedal::Nam => self.nam.fade.off() && self.nam.latency() == 0,
             Pedal::Cab => self.cab.fade.off(),
             Pedal::Split | Pedal::Merge => true,
@@ -1824,7 +1836,7 @@ impl Board {
             Pedal::Pitch => self.pitch.process(frame, n),
             Pedal::Overdrive => self.overdrive.process(frame, n),
             Pedal::Multiband => self.multiband.process(frame, n),
-            Pedal::Di => self.di.process(frame, n),
+            Pedal::Di => self.di.process(&mut frame[..n]),
             // These run a chunk at a time, in `run_chunk`.
             Pedal::Nam | Pedal::Cab | Pedal::Split | Pedal::Merge => {}
         }
@@ -2843,7 +2855,7 @@ mod tests {
     fn the_brigade_delay_follows_the_clock() {
         // The brigade is 512 buckets on its clock, so the delay is the clock's period times 512:
         // a 14 ms delay runs the clock at about 36.6 kHz.
-        let mut b = BucketBrigade::new(SR);
+        let mut b = BucketBrigade::new(SR, BBD_BUCKETS);
         let mut peak = (0usize, 0.0f32);
         for i in 0..1_000 {
             let x = if i == 0 { 1.0 } else { 0.0 };

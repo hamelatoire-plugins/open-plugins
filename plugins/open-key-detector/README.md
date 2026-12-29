@@ -1,7 +1,7 @@
 # Open Key Detector
 
 A plugin that listens to a sample, a track or a whole mix and tells you its key and scale, in
-VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust with
+VST3 and CLAP formats (plus Audio Unit and AUv3 on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
 <img src="docs/screenshots/plugin.png" alt="The key detector showing A minor, its relative key, three alternatives, the notes heard and a circle of fifths" width="720">
@@ -70,6 +70,10 @@ on its own. To build it and the macOS package on a Mac, run
 `cargo xtask bundle-universal key_detector --release`, both from the repository's root. CI checks it with
 Apple's `auval`.
 
+The same script also builds `KeyDetector AUv3.app`, the AUv3 version (needs Xcode). Put it in
+`/Applications` and open it once so macOS lists it
+([ADR 0013](docs/adr/0013-auv3-through-clap-wrapper.md)).
+
 The macOS builds aren't signed, so macOS blocks them at first. After copying them to
 `~/Library/Audio/Plug-Ins/VST3`, `~/Library/Audio/Plug-Ins/CLAP` and
 `~/Library/Audio/Plug-Ins/Components`, clear the quarantine flag with
@@ -110,7 +114,7 @@ Download `open-key-detector-<version>-macos.pkg` from the
 [latest release](https://github.com/hamelatoire-plugins/open-key-detector/releases/latest) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
-so the installer asks for an administrator password. Open a newer one to update.
+and the AUv3 app to `/Applications`, so the installer asks for an administrator password. Open a newer one to update.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first:
 
@@ -127,10 +131,10 @@ delete its bundles from the folders above, then forget its receipts:
 
 ```sh
 pkgutil --pkgs | grep com.hamelatoire.open-key-detector
-sudo pkgutil --forget com.hamelatoire.open-key-detector.vst3   # and .clap, .au
+sudo pkgutil --forget com.hamelatoire.open-key-detector.vst3   # and .clap, .au, .auv3
 ```
 
-To build the package yourself on a Mac, run the same script as for the Audio Unit, above. It writes
+To build the package yourself on a Mac, run the same script as for the Audio Units, above. It writes
 the package to `target/installers/open-key-detector/`. See
 [ADR 0011](docs/adr/0011-macos-installer-with-pkgbuild.md).
 
@@ -180,7 +184,7 @@ label to the pull request before merging it (or before turning on auto-merge):
 | `release:major` | 0.1.4 → 1.0.0   |
 
 A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
-bundles for Windows, Linux and macOS attached, the Audio Unit in the macOS zip, the Windows and macOS
+bundles for Windows, Linux and macOS attached, the Audio Units in the macOS zip, the Windows and macOS
 installers, and the Linux packages (.deb, .rpm and Arch). To publish a specific version, push a tag such as `v0.2.0`. See
 [ADR 0008](docs/adr/0008-release-label-on-the-pull-request.md).
 

@@ -10,7 +10,7 @@ The tilt's analog prototype is `(√G·s + 1) / (s + √G)`, unity at the pivot,
 
 ## Considered Options
 
-- **A crossover that saturates one band and passes the other clean (multiband):** sharper separation, but it needs phase-matched crossovers and a set of band controls, and the bands sum with phase shifts. Emphasis is the classic tape-machine approach and costs two first-order filters.
+- **A crossover that saturates one band and passes the other clean (multiband)** (added since for the lows, beside the emphasis: [ADR 0016](0016-clean-lows-below-a-crossover.md)): sharper separation, but it needs phase-matched crossovers and a set of band controls, and the bands sum with phase shifts. Emphasis is the classic tape-machine approach and costs two first-order filters.
 - **Separate pre and post EQs:** more flexible, but they'd only cancel when set by hand, so tone and distortion couldn't be changed independently.
 
 ## Consequences

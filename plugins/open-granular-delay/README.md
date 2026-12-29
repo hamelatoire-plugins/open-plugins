@@ -3,13 +3,16 @@
 A granular delay for bass, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** It's an early skeleton. There's nothing to download yet, and the controls
-can still change. It has no window yet, so the host shows its generic controls.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
+no window yet, so the host shows its generic controls.
 
 ## What it does
 
-Nothing you can hear yet. **The sound passes through unchanged:** the grain engine is designed but
-not built.
+It plays what you just played back as many short, overlapping grains. A few of them close together
+are a delay. Scattered, dense or pitched, they turn into a texture behind the note. Each grain lines
+up with the one before, and panning leaves the lows in the centre, so the low end stays solid.
+
+It starts with **Mix** at 0%, where the sound passes through untouched. Turn it up to hear the grains.
 
 Mono or stereo. No latency.
 
@@ -17,7 +20,14 @@ Mono or stereo. No latency.
 
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
-| **Mix** | 0 to 100% | 0% | Does nothing yet |
+| **Mix** | 0 to 100% | 0% | The grains against the dry sound. At 50% both are at full level |
+| **Grain** | 80 to 400 ms | 150 ms | The length of each grain |
+| **Density** | 1 to 40 a second | 8 | How many grains start each second. Few short ones leave gaps, many blend into a texture |
+| **Pitch** | −12 to +12 semitones | 0 | The pitch of the grains |
+| **Spread** | 0 to 100% | 20% | Scatters the grains, up to half a second further back, and pans them apart. At 0% the grains are a clean delay |
+| **Feedback** | 0 to 90% | 0% | How much of the grains goes back in, to repeat |
+| **Tone** | 40 to 400 Hz | 80 Hz | Takes the lows below this out of each repeat, 12 dB per octave |
+| **Delay** | 0 to 2 s | 0.25 s | How far back the grains play from. Never less than one grain: with Grain at 150 ms, anything below 0.15 s is 0.15 s |
 
 ## Building
 
@@ -42,7 +52,7 @@ An empty `--input-device` lists the available inputs. Pass one of the names to p
 cargo test -p granular_delay --lib
 ```
 
-The design, and what's still planned, is in
+The design, and what's still planned, are in
 [`docs/adr/0002-granular-delay-design.md`](docs/adr/0002-granular-delay-design.md).
 
 ## Releases

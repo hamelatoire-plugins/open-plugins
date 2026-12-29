@@ -1,6 +1,8 @@
-# 0001: A make-room ducker for bass, on a sidechain key
+---
+status: proposed
+---
 
-Status: proposed
+# 0001: A make-room ducker for bass, on a sidechain key
 
 ## Context
 

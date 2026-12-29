@@ -37,7 +37,7 @@ elif args[:2] == ["release", "create"]:
     files = args[3:args.index("-R")]
     body = pathlib.Path(args[args.index("--notes-file") + 1]).read_text()
     assets = [dict(name=pathlib.Path(f).name, state="uploaded") for f in files]
-    release = dict(tag_name=args[2], draft=False, prerelease=False, body=body, assets=assets)
+    release = dict(tag_name=args[2], draft=False, prerelease=False, body=body, assets=assets, flags=args)
     path.write_text(json.dumps([release] + json.loads(path.read_text())))
 else:
     sys.exit("unexpected: " + " ".join(args))
@@ -106,6 +106,7 @@ class Dry(unittest.TestCase):
         for name in ("a", "b"):
             packages.append({"id": name, "name": name, "manifest_path": f"{self.work}/plugins/open-{name}/Cargo.toml", "dependencies": []})
             self.home(f"open-{name}", [release(OTHER, ["a.zip", "latest.json"], "0.1.0")])
+            self.home("open-plugins", [])
             assets = self.tmp / "release" / f"open-{name}"
             assets.mkdir(parents=True)
             for asset in ("a.zip", "latest.json"):
@@ -163,6 +164,11 @@ class Dry(unittest.TestCase):
     def publish(self, repo, version):
         return self.call("publish", "--repo", repo, "--version", version, "--title", "Open A",
                          "--assets", str(self.tmp / "release" / repo), "--home", f"owner/{repo}", "--source", SOURCE)
+
+    def here(self, repo, version, *options, where="both"):
+        with mock.patch.dict(publish_release.RELEASED, {repo: where}):
+            return self.call("here", "--repo", repo, "--version", version, "--title", "Open A",
+                             "--assets", str(self.tmp / "release" / repo), "--source", SOURCE, *options)
 
     def tag(self, repo, version):
         return self.call("tag", "--repo", repo, "--version", version)
@@ -279,7 +285,9 @@ class Dry(unittest.TestCase):
 
     def test_a_kind_of_asset_the_last_release_had_is_still_required(self):
         self.home("open-a", [release(OTHER, ["open-a-0.1.0-setup.exe"], "0.1.0")])
-        self.assertEqual(self.publish("open-a", "0.1.1"), 1)
+        with self.assertRaises(SystemExit) as stopped:
+            self.publish("open-a", "0.1.1")
+        self.assertEqual(stopped.exception.code, 1)
         self.assertEqual(len(self.home("open-a")), 1)
 
     def test_no_earlier_release_is_not_a_failed_lookup(self):
@@ -313,6 +321,55 @@ class Dry(unittest.TestCase):
     def test_a_release_home_that_cant_be_looked_up_stops_the_plan(self):
         (self.stub / "down").touch()
         self.assertIn("502", self.refused(release_plan.untagged_release, "owner/open-a", SOURCE, COMMIT))
+
+    def test_a_plugin_in_both_places_is_published_here_on_its_tag_without_the_old_checks_file(self):
+        self.assertEqual(self.here("open-a", "0.1.1", "--check"), 0)
+        self.assertEqual(self.home("open-plugins"), [])
+        self.publish("open-a", "0.1.1")
+        self.tag("open-a", "0.1.1")
+        self.assertEqual(self.here("open-a", "0.1.1"), 0)
+        [new] = self.home("open-plugins")
+        self.assertEqual(new["tag_name"], "open-a/v0.1.1")
+        self.assertEqual([a["name"] for a in new["assets"]], ["a.zip"])
+        self.assertEqual(new["body"], self.home("open-a")[0]["body"])
+        # GitHub's "Latest" is one per repository, so no plugin takes it. gh makes a missing tag itself.
+        self.assertIn("--latest=false", new["flags"])
+        self.assertIn("--verify-tag", new["flags"])
+        # Run again, each step changes nothing.
+        before = self.home("open-a"), self.home("open-plugins")
+        self.here("open-a", "0.1.1", "--check")
+        self.publish("open-a", "0.1.1")
+        self.tag("open-a", "0.1.1")
+        self.here("open-a", "0.1.1")
+        self.assertEqual((self.home("open-a"), self.home("open-plugins")), before)
+
+    def test_a_plugin_at_home_is_not_published_here(self):
+        self.tag("open-a", "0.1.1")
+        self.assertEqual(self.here("open-a", "0.1.1", "--check", where="home"), 0)
+        self.assertEqual(self.here("open-a", "0.1.1", where="home"), 0)
+        self.assertEqual(self.home("open-plugins"), [])
+
+    def test_nothing_is_published_here_before_the_tag(self):
+        self.assertIn("no tag", self.refused(self.here, "open-a", "0.1.1"))
+        self.assertEqual(self.home("open-plugins"), [])
+
+    def test_the_check_refuses_what_could_not_be_published_here(self):
+        def refused_with(*releases):
+            self.home("open-plugins", list(releases))
+            return self.refused(self.here, "open-a", "0.1.1", "--check")
+
+        self.assertIn("draft", refused_with(release(self.first, tag_name="open-a/v0.1.1", draft=True)))
+        self.assertIn("isn't this release", refused_with(release(OTHER, tag_name="open-a/v0.1.1")))
+        self.assertIn("open-a/v0.10.0", refused_with(release(OTHER, tag_name="open-a/v0.9.0"), release(OTHER, tag_name="open-a/v0.10.0")))
+        self.git("push", "-q", "origin", "HEAD^:refs/tags/open-a/v0.1.1")
+        self.assertIn("already names", refused_with())
+
+    def test_another_plugins_releases_here_do_not_count(self):
+        others = [release(OTHER, tag_name="open-b/v9.0.0"), release(OTHER, tag_name="open-a-b/v9.0.0"), release(OTHER, tag_name="v9.0.0")]
+        self.home("open-plugins", others)
+        self.tag("open-a", "0.1.1")
+        self.assertEqual(self.here("open-a", "0.1.1"), 0)
+        self.assertEqual([r["tag_name"] for r in self.home("open-plugins")][0], "open-a/v0.1.1")
 
     def test_a_push_with_no_pull_request_or_no_release_label_releases_nothing(self):
         self.pulls()

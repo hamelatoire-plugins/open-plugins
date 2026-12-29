@@ -1,17 +1,22 @@
 use nice_plug::midi::{Channel, Key, VoiceID};
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::iter::Peekable;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, Ordering};
 use std::sync::Arc;
 
 mod editor;
 pub mod pattern;
+pub mod row_player;
+pub mod row_sampler;
 pub mod rows;
 pub mod scale;
 pub mod sequencer;
 
 use pattern::{PatternBank, PatternData, LANES, PATTERNS};
-use rows::Rows;
+use row_player::RowPlayer;
+use row_sampler::RowSampler;
+use rows::{Rows, ROWS};
 use scale::Scale;
 use sequencer::{Direction, Event, Rate, Sequencer, Settings, Timeline};
 
@@ -20,18 +25,34 @@ const HELD_NOTES: usize = 16;
 /// The most incoming events passed through in one block.
 const MAX_THRU: usize = 1024;
 
-/// What the audio thread hands to the editor.
+/// [`Shared::step`] while stopped.
+pub const STOPPED: i64 = i64::MIN;
+
+/// What the audio thread and the editor hand to each other.
 pub struct Shared {
     pub playing: AtomicBool,
     /// The step each lane is on, or -1 while stopped.
     pub playheads: [AtomicI32; LANES],
+    /// The song's step, which the rows' playheads come from, or [`STOPPED`].
+    pub step: AtomicI64,
+    /// Whether the host gave the plugin an audio output. Without one the rows only send MIDI.
+    pub audible: AtomicBool,
+    /// The rows whose samples the editor asks to hear once, one bit each.
+    pub audition: AtomicU32,
     /// The semitones the MIDI keyboard transposes by.
     pub transpose: AtomicI32,
 }
 
 impl Default for Shared {
     fn default() -> Self {
-        Self { playing: AtomicBool::new(false), playheads: std::array::from_fn(|_| AtomicI32::new(-1)), transpose: AtomicI32::new(0) }
+        Self {
+            playing: AtomicBool::new(false),
+            playheads: std::array::from_fn(|_| AtomicI32::new(-1)),
+            step: AtomicI64::new(STOPPED),
+            audible: AtomicBool::new(true),
+            audition: AtomicU32::new(0),
+            transpose: AtomicI32::new(0),
+        }
     }
 }
 
@@ -40,7 +61,7 @@ pub struct StepSequencerParams {
     /// The steps of every pattern, saved with the session.
     #[persist = "patterns"]
     pub bank: PatternBank,
-    /// The rows of steps and their samples, with the files embedded (ADR 0016). Nothing plays them yet.
+    /// The rows of steps and their samples, with the files embedded (ADR 0016).
     #[persist = "rows"]
     pub rows: Rows,
 
@@ -113,6 +134,10 @@ pub struct StepSequencer {
     editor_state: Arc<EguiEditorState>,
     shared: Arc<Shared>,
     sequencer: Sequencer,
+    /// Plays the rows, on the sequencer's steps.
+    row_player: RowPlayer,
+    /// Makes the rows' hits heard.
+    row_sampler: RowSampler,
     /// The current pattern, copied from the bank each block.
     pattern: PatternData,
     /// The pattern slot that played last block, to release its notes when it changes.
@@ -136,6 +161,8 @@ impl Default for StepSequencer {
             editor_state: editor::default_state(),
             shared: Arc::new(Shared::default()),
             sequencer: Sequencer::default(),
+            row_player: RowPlayer::default(),
+            row_sampler: RowSampler::default(),
             pattern: PatternData::default(),
             last_pattern: 0,
             release_on_next_block: false,
@@ -214,6 +241,28 @@ impl StepSequencer {
         self.push_thru(event);
     }
 
+    /// Plays the note line and the rows for `len` samples from `offset` in the block.
+    fn play(&mut self, timeline: &Timeline, offset: u32, len: u32, settings: &Settings, output: &mut [&mut [f32]]) {
+        let sampler = &mut self.row_sampler;
+        // In the layout without audio, the rows only send MIDI.
+        let audible = output.len() >= 2;
+        let mut rendered = offset as usize;
+        match self.sequencer.run(timeline, offset, len, settings, &self.pattern) {
+            Some(stretch) => self.row_player.run(&stretch, settings, self.last_pattern, &self.params.rows, |hit| {
+                if audible {
+                    sampler.render(output, rendered..hit.timing as usize);
+                    rendered = hit.timing as usize;
+                    sampler.hit(&hit);
+                }
+            }),
+            None => {
+                self.row_player.all_notes_off(offset);
+                sampler.fade_out_steps();
+            }
+        }
+        sampler.render(output, rendered..(offset + len) as usize);
+    }
+
     fn settings(&self) -> Settings {
         let params = &*self.params;
         Settings {
@@ -248,6 +297,21 @@ fn to_note_event(event: Event) -> NoteEvent<()> {
     }
 }
 
+/// Sends, in time order, the incoming events up to and including `timing`, and the rows' before it.
+fn send_until(
+    context: &mut impl ProcessContext<StepSequencer>,
+    thru: &mut Peekable<impl Iterator<Item = NoteEvent<()>>>,
+    rows: &mut Peekable<impl Iterator<Item = NoteEvent<()>>>,
+    timing: u32,
+) {
+    while let Some(event) = {
+        let next_row = rows.peek().map_or(u32::MAX, |e| e.timing());
+        thru.next_if(|e| e.timing() <= timing.min(next_row)).or_else(|| rows.next_if(|e| e.timing() < timing))
+    } {
+        let _ = context.try_send_event(event);
+    }
+}
+
 impl Plugin for StepSequencer {
     const NAME: &'static str = "Open Step Sequencer";
     const VENDOR: &'static str = "hamelatoire";
@@ -255,8 +319,8 @@ impl Plugin for StepSequencer {
     const EMAIL: &'static str = "";
     const VERSION: &'static str = env!("CARGO_PKG_VERSION");
 
-    // A MIDI effect (ADR 0006): a silent stereo output first, since many hosts only load a
-    // VST3 instrument that has one, then no audio at all for hosts that allow it.
+    // A MIDI effect (ADR 0006): a stereo output first, which only the rows' samples use, since many
+    // hosts only load a VST3 instrument that has one, then no audio at all for hosts that allow it.
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[
         AudioIOLayout { main_input_channels: None, main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() },
         AudioIOLayout::const_default(),
@@ -284,36 +348,59 @@ impl Plugin for StepSequencer {
         state.fields.entry(rows::PERSIST_KEY.to_owned()).or_insert_with(|| "{}".to_owned());
     }
 
+    fn activate(&mut self, layout: &AudioIOLayout, buffer_config: &BufferConfig, _context: &mut impl ActivateContext<Self>) -> bool {
+        self.params.rows.prepare();
+        self.shared.audible.store(layout.main_output_channels.is_some(), Ordering::Relaxed);
+        // One asked for while nothing processed would sound long after the click.
+        self.shared.audition.store(0, Ordering::Relaxed);
+        self.row_sampler.prepare(buffer_config.sample_rate);
+        true
+    }
+
     fn reset(&mut self) {
-        // `reset()` can't send events, so the next block releases what was sounding.
+        // `reset()` can't send events, so the next block releases what was sounding, and fades out
+        // the samples.
         self.release_on_next_block = true;
         self.held_len = 0;
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        for channel in buffer.as_slice() {
+        let block_len = buffer.samples() as u32;
+        let output = buffer.as_slice();
+        for channel in output.iter_mut() {
             channel.fill(0.0);
         }
         let params = self.params.clone();
-        let block_len = buffer.samples() as u32;
         let pattern_index = params.pattern_index();
         params.bank.load_into(pattern_index, &mut self.pattern);
         let bypass = params.bypass.value();
         let thru = params.thru.value() || bypass;
 
         self.sequencer.begin_block();
+        self.row_player.begin_block();
+        self.row_sampler.begin_block(&params.rows);
         self.thru.clear();
         if self.release_on_next_block {
             self.release_on_next_block = false;
             self.sequencer.stop(0);
+            self.row_player.all_notes_off(0);
+            self.row_sampler.fade_out_all();
             self.release_thru(0);
         }
         if pattern_index != self.last_pattern {
             self.last_pattern = pattern_index;
+            // The samples ring on, so a cymbal isn't cut.
             self.sequencer.all_notes_off(0);
+            self.row_player.all_notes_off(0);
         }
         if !thru {
             self.release_thru(0);
+        }
+        let auditions = self.shared.audition.swap(0, Ordering::Relaxed);
+        if bypass {
+            self.row_sampler.fade_out_all();
+        } else if output.len() >= 2 {
+            (0..ROWS).filter(|row| auditions >> row & 1 != 0).for_each(|row| self.row_sampler.audition(row));
         }
 
         let transport = context.transport();
@@ -339,7 +426,7 @@ impl Plugin for StepSequencer {
             };
             if let Some((note, on)) = key {
                 if timing > from {
-                    self.sequencer.run(&at(from), from, timing - from, &settings, &self.pattern);
+                    self.play(&at(from), from, timing - from, &settings, output);
                     from = timing;
                 }
                 if on {
@@ -351,29 +438,34 @@ impl Plugin for StepSequencer {
             }
         }
         if block_len > from || from == 0 {
-            self.sequencer.run(&at(from), from, block_len - from, &settings, &self.pattern);
+            self.play(&at(from), from, block_len - from, &settings, output);
         }
 
-        // Both lists are in time order: merge them.
+        // All three lists are in time order: merge them. On the same sample, what came in goes first,
+        // then the note line, then the rows.
         let mut thru_events = self.thru.iter().copied().peekable();
-        for event in self.sequencer.events() {
-            while let Some(passed) = thru_events.next_if(|e| e.timing() <= event.timing()) {
-                let _ = context.try_send_event(passed);
-            }
-            let _ = context.try_send_event(to_note_event(event));
+        let mut row_events = self.row_player.events().map(to_note_event).peekable();
+        for event in self.sequencer.events().map(to_note_event) {
+            let timing = event.timing();
+            send_until(context, &mut thru_events, &mut row_events, timing);
+            let _ = context.try_send_event(event);
         }
-        for passed in thru_events {
-            let _ = context.try_send_event(passed);
-        }
+        send_until(context, &mut thru_events, &mut row_events, u32::MAX);
 
         let shared = &*self.shared;
         shared.playing.store(start.playing, Ordering::Relaxed);
         shared.transpose.store(settings.transpose, Ordering::Relaxed);
         let playheads = self.sequencer.playheads();
+        shared.step.store(playheads.map_or(STOPPED, |(n, _)| n), Ordering::Relaxed);
         for (lane, head) in shared.playheads.iter().enumerate() {
             head.store(playheads.map_or(-1, |(_, heads)| heads[lane] as i32), Ordering::Relaxed);
         }
-        ProcessStatus::Normal
+        if self.row_sampler.ringing() {
+            // The host mustn't suspend the plugin in the middle of a sample.
+            ProcessStatus::KeepAlive
+        } else {
+            ProcessStatus::Normal
+        }
     }
 }
 
@@ -393,6 +485,9 @@ impl Vst3Plugin for StepSequencer {
 
 nice_export_clap!(StepSequencer);
 nice_export_vst3!(StepSequencer);
+
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 conformance::conforms!(StepSequencer);

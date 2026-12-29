@@ -247,7 +247,8 @@ impl Plugin for UtilityPlugin {
         let Some(utility) = self.utility.as_mut() else {
             return ProcessStatus::Normal;
         };
-        let measure = self.editor_state.is_open();
+        // The window's tests draw it without opening one.
+        let measure = cfg!(test) || self.editor_state.is_open();
         let params = &*self.params;
 
         for mut samples in buffer.iter_samples() {

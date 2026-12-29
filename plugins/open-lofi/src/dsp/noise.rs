@@ -9,9 +9,14 @@
 //! With "follow" on, everything scales with an envelope of the input, so the noise rises with
 //! the music and sinks away in the gaps, the way a noisy channel only shows while it plays. Duck
 //! uses the same envelope the other way round: the noise falls as the music rises (ADR 0020).
+//!
+//! That is the original kind. In the others the crackle and the hiss come from `record.rs` or
+//! `radio.rs`, and the radio has a hum of its own (ADR 0020).
 
 use super::delay::{flush, OnePoleLowPass};
 use super::movement::move_octaves;
+use super::radio::{supply_hum, Radio, RadioSettings};
+use super::record::{Record, RecordSettings};
 use crusher::quantize::Noise;
 use std::f64::consts::TAU;
 
@@ -41,6 +46,8 @@ const FOLLOW_FULL: f32 = 0.25;
 pub const MAX_DUCK_DB: f32 = 24.0;
 /// How long the follow switch takes to fade.
 const FOLLOW_FADE_S: f32 = 0.05;
+/// How long a change of kind takes to fade.
+const KIND_FADE_S: f32 = 0.05;
 /// How far drift moves the knobs at full, either way. Both are squared on their way to the sound, so
 /// this is about four times as many clicks or a quarter, and 6 dB of hiss and hum.
 pub const DRIFT_DENSITY_OCTAVES: f32 = 1.0;
@@ -63,9 +70,22 @@ impl Mains {
     }
 }
 
+/// What the crackle and the hiss come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NoiseKind {
+    /// The plugin's first noise (ADR 0006).
+    #[default]
+    Original,
+    /// A worn record: dust, and the groove's surface noise (ADR 0020).
+    Record,
+    /// A cheap AM radio: static crashes, and hiss in a narrow band (ADR 0020).
+    Radio,
+}
+
 /// The module's settings, already smoothed and scaled by the macro.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoiseSettings {
+    pub kind: NoiseKind,
     /// 0 to 1: scales every source.
     pub amount: f32,
     /// 0 to 1: how many clicks and pops.
@@ -74,6 +94,10 @@ pub struct NoiseSettings {
     pub crackle: f32,
     pub hiss: f32,
     pub hum: f32,
+    /// 0 to 1: the turntable's rumble, in every kind.
+    pub rumble: f32,
+    /// 0 to 1: how many scratches come round, and how loud, in every kind.
+    pub scratches: f32,
     pub mains: Mains,
     pub follow: bool,
     /// 0 to 1: how far the input turns the noise down.
@@ -149,6 +173,13 @@ pub struct NoiseSource {
     follow: f32,
     /// What the input's level does to the noise, from `track`.
     input_gain: f32,
+    record: Record,
+    /// How much of the crackle and hiss is the record's, 0 to 1.
+    recorded: f32,
+    radio: Radio,
+    /// How much of the crackle, hiss and hum is the radio's, 0 to 1.
+    received: f32,
+    kind_step: f32,
     click_decay: f32,
     pop_decay: f32,
     attack: f32,
@@ -168,6 +199,11 @@ impl NoiseSource {
             envelope: 0.0,
             follow: 0.0,
             input_gain: 1.0,
+            record: Record::new(sample_rate),
+            recorded: 0.0,
+            radio: Radio::new(sample_rate),
+            received: 0.0,
+            kind_step: 1.0 / (KIND_FADE_S * sample_rate),
             click_decay: decay(CLICK_TAU_S),
             pop_decay: decay(POP_TAU_S),
             attack: 1.0 - decay(FOLLOW_ATTACK_S),
@@ -176,7 +212,12 @@ impl NoiseSource {
         }
     }
 
-    pub fn reset(&mut self) {
+    /// Clears the noise and starts it at `kind`, unfaded.
+    pub fn reset(&mut self, kind: NoiseKind) {
+        self.record.reset();
+        self.recorded = if kind == NoiseKind::Record { 1.0 } else { 0.0 };
+        self.radio.reset();
+        self.received = if kind == NoiseKind::Radio { 1.0 } else { 0.0 };
         for c in &mut self.crackle {
             c.reset();
         }
@@ -223,15 +264,53 @@ impl NoiseSource {
         self.hum_phase = (self.hum_phase + s.mains.hz() / self.sample_rate as f64).fract();
         let p = TAU * self.hum_phase;
         let hum = (p.sin() + 0.3 * (2.0 * p).sin() + 0.45 * (3.0 * p).sin()) as f32 / 1.4;
-        let hum = hum * s.hum.clamp(0.0, 1.0).powi(2) * HUM_GAIN;
         let hiss = s.hiss.clamp(0.0, 1.0).powi(2) * HISS_GAIN;
+
+        // One fades in as fast as another fades out, so the shares never add up to more than 1.
+        let fade = |share: f32, kind: NoiseKind| {
+            if s.kind == kind {
+                (share + self.kind_step).min(1.0)
+            } else {
+                (share - self.kind_step).max(0.0)
+            }
+        };
+        self.recorded = fade(self.recorded, NoiseKind::Record);
+        self.received = fade(self.received, NoiseKind::Radio);
+        let original = (1.0 - self.recorded - self.received).max(0.0);
+        // The rumble and the scratches come from the record in every kind. Without them, or any of its
+        // crackle and hiss, it's skipped, and the original noise is what it always was.
+        let mut kinds = [0.0; MAX_CHANNELS];
+        if self.recorded > 0.0 || s.rumble > 0.0 || s.scratches > 0.0 || self.record.is_ringing() {
+            let settings = RecordSettings {
+                crackle: crackle * self.recorded,
+                density,
+                surface: s.hiss.clamp(0.0, 1.0) * self.recorded.sqrt(),
+                rumble: s.rumble,
+                scratches: s.scratches,
+            };
+            self.record.next(&settings, &mut kinds);
+        }
+        // The radio has a hum of its own, and its noise is the same on both channels.
+        let mut hum = hum;
+        if self.received > 0.0 {
+            hum += (supply_hum(self.hum_phase) - hum) * self.received;
+            let radio = self.radio.next(&RadioSettings { crackle, density, hiss: s.hiss });
+            kinds.iter_mut().for_each(|y| *y += radio * self.received);
+        }
+        let hum = hum * s.hum.clamp(0.0, 1.0).powi(2) * HUM_GAIN;
+        if original == 0.0 {
+            for c in 0..channels {
+                out[c] = level * (kinds[c] + hum);
+            }
+            return;
+        }
 
         for c in 0..channels {
             let clicks = self.crackle[c].next(probability, crackle, self.click_decay, self.pop_decay);
             // Uniform noise has 1/√12 of its peak as RMS: bring it back to the knob's level.
             let white = self.hiss_noise[c].uniform() as f32 * 3.46;
             let hissing = self.hiss_tone[c].process(white) * hiss;
-            out[c] = level * (clicks + hissing + hum);
+            out[c] = level * ((clicks + hissing) * original + hum + kinds[c]);
         }
     }
 }
@@ -241,17 +320,7 @@ mod tests {
     use super::*;
 
     fn settings() -> NoiseSettings {
-        NoiseSettings {
-            amount: 1.0,
-            density: 0.5,
-            crackle: 1.0,
-            hiss: 1.0,
-            hum: 1.0,
-            mains: Mains::Hz50,
-            follow: false,
-            duck: 0.0,
-            drift: 0.0,
-        }
+        NoiseSettings { amount: 1.0, density: 0.5, crackle: 1.0, hiss: 1.0, hum: 1.0, ..NoiseSettings::default() }
     }
 
     #[test]
@@ -365,5 +434,92 @@ mod tests {
             }
         }
         assert!(next.peek().is_none());
+    }
+
+    #[test]
+    fn a_change_of_kind_fades_and_ends_as_the_other_kind_alone() {
+        let quiet = NoiseSettings { density: 0.0, crackle: 0.0, hum: 0.0, ..settings() };
+        let mut n = NoiseSource::new(48_000.0);
+        let mut out = [0.0; 2];
+        for (kind, shares) in [
+            (NoiseKind::Record, [1.0, 0.0]),
+            (NoiseKind::Radio, [0.0, 1.0]),
+            (NoiseKind::Original, [0.0, 0.0]),
+            (NoiseKind::Radio, [0.0, 1.0]),
+            (NoiseKind::Record, [1.0, 0.0]),
+        ] {
+            for i in 0..2_401 {
+                n.next(&NoiseSettings { kind, ..quiet }, 1.0, &mut out);
+                assert!(n.recorded + n.received <= 1.0 + 1e-3);
+                assert!(i > 2_300 || [n.recorded, n.received] != shares);
+            }
+            assert_eq!([n.recorded, n.received], shares);
+        }
+    }
+
+    /// Samples of the record as it was made before the radio, taken from the code of 28 December 2026.
+    #[test]
+    fn the_record_is_what_it_was_before_the_radio() {
+        const BEFORE: [(usize, [f32; 2]); 7] = [
+            (41_154, [7.2996065e-2, 5.021344e-2]),
+            (48_007, [1.4453032e-4, 1.3942227e-2]),
+            (57_668, [-7.530493e-2, -9.880873e-2]),
+            (71_815, [-1.6277142e-2, 1.5418603e-1]),
+            (79_566, [-1.3023806e-1, -5.4103296e-2]),
+            (84_007, [2.3658669e-2, 1.1167187e-3]),
+            (86_694, [-7.3780045e-2, -6.453569e-2]),
+        ];
+        let kind = NoiseKind::Record;
+        let s = NoiseSettings {
+            kind,
+            amount: 0.7,
+            density: 0.62,
+            crackle: 0.6,
+            hiss: 0.5,
+            hum: 0.0,
+            rumble: 0.45,
+            scratches: 0.4,
+            ..settings()
+        };
+        let mut n = NoiseSource::new(48_000.0);
+        n.reset(kind);
+        let mut out = [0.0; 2];
+        let mut next = BEFORE.iter().peekable();
+        for i in 0..96_000 {
+            n.next(&s, 1.0, &mut out);
+            if let Some((_, before)) = next.next_if(|(at, _)| *at == i) {
+                // The ticks are sines, whose last bits may differ between systems.
+                assert!((0..2).all(|c| (out[c] - before[c]).abs() < 1e-5), "sample {i}: {out:?} isn't {before:?}");
+            }
+        }
+        assert!(next.peek().is_none());
+    }
+
+    #[test]
+    fn the_radio_is_the_same_on_both_channels() {
+        let s = NoiseSettings { kind: NoiseKind::Radio, ..settings() };
+        let mut n = NoiseSource::new(48_000.0);
+        n.reset(NoiseKind::Radio);
+        let mut out = [0.0; 2];
+        for _ in 0..96_000 {
+            n.next(&s, 1.0, &mut out);
+            assert_eq!(out[0], out[1]);
+        }
+    }
+
+    /// Turning the scratches off leaves the last one ringing, and then nothing.
+    #[test]
+    fn scratches_turned_off_ring_out() {
+        let s = NoiseSettings { density: 0.0, crackle: 0.0, hiss: 0.0, hum: 0.0, scratches: 1.0, ..settings() };
+        let mut n = NoiseSource::new(48_000.0);
+        let mut out = [0.0; 2];
+        while !n.record.is_ringing() {
+            n.next(&s, 1.0, &mut out);
+        }
+        for _ in 0..48_000 {
+            n.next(&NoiseSettings { scratches: 0.0, ..s }, 1.0, &mut out);
+        }
+        assert!(!n.record.is_ringing());
+        assert_eq!(out, [0.0, 0.0]);
     }
 }

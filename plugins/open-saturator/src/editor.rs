@@ -3,7 +3,7 @@ use crate::dsp::saturator::{auto_gain, harmonics, MAX_CHANNELS};
 use crate::presets::{KEPT, PRESETS};
 use crate::{CurveType, OversamplingFactor, SaturatorParams, SaturatorPlugin, Shared};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, choice, drag_field, header, panel, set, title, together, Theme};
+use look::{at_right, drag_field, header, panel, set, title, together, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -27,10 +27,8 @@ const METER_FLOOR_DB: f32 = -60.0;
 const METER_TOP_DB: f32 = 6.0;
 /// The level the harmonics are shown at when nothing is playing.
 const IDLE_LEVEL_DB: f32 = -6.0;
-/// The controls under the graphs: two rows in the simple view, three in the advanced one. The
-/// window stays the same size, so the graphs take the height the simple view gives up.
-const SIMPLE_STRIP_HEIGHT: f32 = 66.0;
-const ADVANCED_STRIP_HEIGHT: f32 = 102.0;
+/// The three rows of controls under the graphs.
+const STRIP_HEIGHT: f32 = 102.0;
 
 /// The window's size when it first opens.
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(920.0, 560.0);
@@ -134,12 +132,10 @@ impl SaturatorEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                let advanced = params.advanced_view.load(Ordering::Relaxed);
-                top_bar(ui, gui, setter, params, advanced, presets, &mut self.updates);
+                top_bar(ui, gui, setter, params, presets, &mut self.updates);
                 ui.add_space(8.0);
                 let full = ui.available_rect_before_wrap();
-                let strip_height = if advanced { ADVANCED_STRIP_HEIGHT } else { SIMPLE_STRIP_HEIGHT };
-                let main_bottom = full.bottom() - strip_height - 8.0;
+                let main_bottom = full.bottom() - STRIP_HEIGHT - 8.0;
                 let curve_size = (main_bottom - full.top()).min(full.width() * 0.45);
                 let curve_rect = Rect::from_min_size(full.min, Vec2::splat(curve_size));
                 let meter_rect = Rect::from_min_max(Pos2::new(full.right() - 112.0, full.top()), Pos2::new(full.right(), main_bottom));
@@ -150,7 +146,7 @@ impl SaturatorEditor {
                 transfer_curve(ui, curve_rect, params, level);
                 harmonic_view(ui, harmonic_rect, params, level);
                 meters(ui, meter_rect, state);
-                controls(ui, strip_rect, setter, params, advanced);
+                controls(ui, strip_rect, setter, params);
                 ui.allocate_rect(full, Sense::hover());
             });
         });
@@ -162,21 +158,11 @@ fn top_bar(
     gui: &GuiContext,
     setter: &ParamSetter,
     params: &SaturatorParams,
-    advanced: bool,
     presets: &mut PresetMenu,
     updates: &mut Updates,
 ) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN SATURATOR");
-        ui.add_space(16.0);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: bias, emphasis, the DC filter and oversampling"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 84.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
         ui.add_space(16.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("Preset").color(THEME.label));
@@ -185,40 +171,22 @@ fn top_bar(
         });
 
         at_right(ui, |ui| {
-            if advanced {
-                let current = params.oversampling.value();
-                egui::ComboBox::from_id_salt("oversampling")
-                    .width(110.0)
-                    .selected_text(format!("Oversampling {}", OversamplingFactor::variants()[current.to_index()]))
-                    .show_ui(ui, |ui| {
-                        for i in 0..OversamplingFactor::variants().len() {
-                            let option = OversamplingFactor::from_index(i);
-                            if ui.selectable_label(option == current, OversamplingFactor::variants()[i]).clicked() {
-                                set(setter, &params.oversampling, option);
-                            }
+            let current = params.oversampling.value();
+            egui::ComboBox::from_id_salt("oversampling")
+                .width(110.0)
+                .selected_text(format!("Oversampling {}", OversamplingFactor::variants()[current.to_index()]))
+                .show_ui(ui, |ui| {
+                    for i in 0..OversamplingFactor::variants().len() {
+                        let option = OversamplingFactor::from_index(i);
+                        if ui.selectable_label(option == current, OversamplingFactor::variants()[i]).clicked() {
+                            set(setter, &params.oversampling, option);
                         }
-                    })
-                    .response
-                    .on_hover_text("Runs the curve at a higher rate to keep aliasing down, at the cost of a little latency and CPU");
-            } else {
-                hidden_warning(ui, params);
-            }
+                    }
+                })
+                .response
+                .on_hover_text("Runs the curve at a higher rate to keep aliasing down, at the cost of a little latency and CPU");
         });
     });
-}
-
-/// In the simple view, names the controls it hides that are still shaping the sound. Clicking
-/// it opens the advanced view.
-fn hidden_warning(ui: &mut egui::Ui, params: &SaturatorParams) {
-    let hidden = params.hidden_changes();
-    if hidden.is_empty() {
-        return;
-    }
-    let text = format!("Also set in Advanced: {}", hidden.join(", "));
-    let label = egui::Label::new(RichText::new(text).size(11.0).color(THEME.accent)).truncate().sense(Sense::click());
-    if ui.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-        params.advanced_view.store(true, Ordering::Relaxed);
-    }
 }
 
 /// The curve as heard: drive, bias, the offset the DC filter takes out, and the auto gain.
@@ -388,11 +356,13 @@ fn field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &st
     drag_field(ui, setter, &THEME, param, label, label, rect, THEME.accent);
 }
 
-fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, rect: Rect) {
+fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, rect: Rect) -> egui::Response {
     let on = param.value();
-    if ui.put(rect, egui::Button::selectable(on, label)).clicked() {
+    let response = ui.put(rect, egui::Button::selectable(on, label));
+    if response.clicked() {
         set(setter, param, !on);
     }
+    response
 }
 
 fn curve_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &SaturatorParams, rect: Rect) {
@@ -409,34 +379,32 @@ fn curve_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &SaturatorPara
     }
 }
 
-/// The controls under the graphs. Both views have the curve, drive, output, mix and auto gain;
-/// the advanced view adds bias, emphasis and the DC filter (ADR 0013).
-fn controls(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &SaturatorParams, advanced: bool) {
+/// The controls under the graphs: the curve, then five columns, each with what goes together: the
+/// drive and its auto gain, the bias and the filter that takes its offset out, the emphasis and its
+/// frequency, the clean lows and where they end, the mix and the output.
+fn controls(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &SaturatorParams) {
     panel(ui.painter(), rect, THEME.panel);
     let inner = rect.shrink(6.0);
-    let rows = if advanced { 3 } else { 2 };
-    let row = (inner.height() - 6.0 * (rows - 1) as f32) / rows as f32;
-    let columns = 4;
-    let cell = (inner.width() - 6.0 * (columns - 1) as f32) / columns as f32;
+    let row = (inner.height() - 12.0) / 3.0;
+    let cell = (inner.width() - 24.0) / 5.0;
     let at = |r: usize, c: usize| {
         Rect::from_min_size(Pos2::new(inner.left() + c as f32 * (cell + 6.0), inner.top() + r as f32 * (row + 6.0)), Vec2::new(cell, row))
     };
     curve_buttons(ui, setter, params, Rect::from_min_size(inner.min, Vec2::new(inner.width(), row)));
-    if advanced {
-        field(ui, setter, &params.drive, "Drive", at(1, 0));
-        field(ui, setter, &params.bias, "Bias", at(1, 1));
-        field(ui, setter, &params.tilt, "Emphasis", at(1, 2));
-        field(ui, setter, &params.tilt_freq, "Emphasis Freq", at(1, 3));
-        field(ui, setter, &params.output, "Output", at(2, 0));
-        field(ui, setter, &params.mix, "Mix", at(2, 1));
-        switch(ui, setter, &params.dc_block, "DC Filter", at(2, 2));
-        switch(ui, setter, &params.auto_gain, "Auto Gain", at(2, 3));
-    } else {
-        field(ui, setter, &params.drive, "Drive", at(1, 0));
-        field(ui, setter, &params.output, "Output", at(1, 1));
-        field(ui, setter, &params.mix, "Mix", at(1, 2));
-        switch(ui, setter, &params.auto_gain, "Auto Gain", at(1, 3));
-    }
+    field(ui, setter, &params.drive, "Drive", at(1, 0));
+    field(ui, setter, &params.bias, "Bias", at(1, 1));
+    field(ui, setter, &params.tilt, "Emphasis", at(1, 2));
+    field(ui, setter, &params.mix, "Mix", at(1, 4));
+    switch(ui, setter, &params.auto_gain, "Auto Gain", at(2, 0));
+    switch(ui, setter, &params.dc_block, "DC Filter", at(2, 1));
+    // It does nothing while the emphasis is flat.
+    let line = if params.tilt.value() == 0.0 { THEME.dim } else { THEME.accent };
+    drag_field(ui, setter, &THEME, &params.tilt_freq, "Emphasis Freq", "Emphasis Freq", at(2, 2), line);
+    field(ui, setter, &params.output, "Output", at(2, 4));
+    switch(ui, setter, &params.clean_lows, "Clean Lows", at(1, 3))
+        .on_hover_text("Keeps the sound below this frequency out of the curve and adds it back clean, without the drive or the auto gain");
+    let line = if params.clean_lows.value() { THEME.accent } else { THEME.dim };
+    drag_field(ui, setter, &THEME, &params.clean_lows_hz, "Below", "Clean Lows Below", at(2, 3), line);
 }
 
 #[cfg(test)]
@@ -444,13 +412,37 @@ mod tests {
     use super::*;
     use look::headless::Headless;
 
+    /// The README's picture: a bass through the Bass Grit preset with the clean lows on.
+    #[test]
+    fn the_window_with_the_clean_lows_on_is_not_crowded() {
+        for (size, picture) in [(MIN_SIZE, "saturator-lows-smallest"), (WINDOW_SIZE, "saturator-lows")] {
+            let plugin = crate::SaturatorPlugin::default();
+            let preset = PRESETS.iter().find(|preset| preset.name == "Bass Grit").unwrap();
+            for (param, value) in preset.targets(&*plugin.params, &KEPT) {
+                // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+                unsafe { param._internal_set_normalized_value(value) };
+            }
+            // SAFETY: as above.
+            unsafe { plugin.params.clean_lows.as_ptr()._internal_set_normalized_value(1.0) };
+            let mut editor = SaturatorEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            for _ in 0..2 {
+                for ch in 0..MAX_CHANNELS {
+                    plugin.shared.input_peak[ch].store(0.4, Ordering::Relaxed);
+                    plugin.shared.output_peak[ch].store(0.42, Ordering::Relaxed);
+                }
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(picture);
+        }
+    }
+
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "saturator-simple"), (MIN_SIZE, true, "saturator-smallest"), (WINDOW_SIZE, true, "saturator")]
-        {
+        for (size, picture) in [(MIN_SIZE, "saturator-smallest"), (WINDOW_SIZE, "saturator")] {
             let plugin = crate::SaturatorPlugin::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
             let mut editor = SaturatorEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -459,8 +451,18 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["Bias: ", "Emphasis: ", "Emphasis Freq: ", "DC Filter"].into_iter().filter(|_| advanced);
-            for control in ["Drive: ", "Output: ", "Mix: ", "Auto Gain"].into_iter().chain(hidden) {
+            for control in [
+                "Drive: ",
+                "Bias: ",
+                "Emphasis: ",
+                "Mix: ",
+                "Auto Gain",
+                "DC Filter",
+                "Emphasis Freq: ",
+                "Clean Lows",
+                "Clean Lows Below: ",
+                "Output: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

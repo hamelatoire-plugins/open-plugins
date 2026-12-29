@@ -25,7 +25,7 @@ A de-esser plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written 
   `~/Library/Audio/Presets/Hamelatoire/Open De-Esser/Presets` on macOS; **Folder** opens it. The
   menu remembers the preset with the project. See [ADR 0014](docs/adr/0014-user-presets.md).
 
-  <img src="docs/screenshots/preset-menu.png" alt="The header with the PRESET menu after the Mode, Filter and Relative switches" width="760">
+  <img src="docs/screenshots/preset-menu.png" alt="The header with the PRESET menu and its buttons under the Mode, Filter and Relative switches" width="760">
 - **Split-band** mode turns down only the sibilant band and leaves the rest alone.
   **Wideband** mode turns down the whole signal, which can sound more natural on some voices.
 - **Band** detection listens to a band around the **Frequency** (2 to 16 kHz) as wide as the
@@ -51,7 +51,8 @@ A de-esser plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written 
   Shift is fine).
 - **Update notice**, off by default: turn on **Check for updates** in the **Updates** menu and
   at most once a day the plugin asks GitHub for the latest release, sending your IP address and
-  the plugin's version. It only links to the release page.
+  the plugin's version. It only links to the release page. See
+  [ADR 0016](docs/adr/0016-opt-in-update-notice.md).
 
 ## How it works
 
@@ -206,7 +207,7 @@ loud tone without NaNs and is recognised until a knob moves; and that the simple
 ## Releases
 
 To publish a [release](https://github.com/hamelatoire-plugins/open-de-esser/releases), add a
-label to the pull request before merging it:
+label to a pull request that changes the plugin's code or packaging before merging it:
 
 | Label           | Example         |
 | --------------- | --------------- |
@@ -214,9 +215,11 @@ label to the pull request before merging it:
 | `release:minor` | 0.1.4 → 0.2.0   |
 | `release:major` | 0.1.4 → 1.0.0   |
 
-A merge without one of these labels publishes nothing. The release has the VST3 and CLAP
+A merge without one of these labels publishes nothing, nor does one that only changes the website or
+documentation. The release has the VST3 and CLAP
 bundles for Windows, Linux and macOS attached, the Audio Unit in the macOS zip, the Windows and macOS
-installers, and the Linux packages (.deb, .rpm and Arch). To publish a specific version, push a tag such as `v0.2.0`. See
+installers, and the Linux packages (.deb, .rpm and Arch). To publish a specific version, push a tag
+such as `open-de-esser/v0.8.0`. See
 [ADR 0008](docs/adr/0008-release-label-on-the-pull-request.md).
 
 After a release, run `/update-website` in Claude Code. The skill in

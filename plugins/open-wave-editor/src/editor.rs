@@ -4,7 +4,7 @@ use crate::sample::{Marker, Range, Sample};
 use crate::spectro;
 use crate::{StartParam, WaveEditorParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, TextureHandle, TextureOptions, Vec2};
-use look::{mix, set, Theme};
+use look::{focus_outline, mix, set, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -727,9 +727,7 @@ fn card_frame() -> egui::Frame {
 /// Names a drawn button for a screen reader, and rings it while it has the keyboard's focus.
 fn show_focus(ui: &egui::Ui, response: &egui::Response, selected: bool, name: &str) {
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, name));
-    if response.has_focus() {
-        ui.painter().rect_stroke(response.rect, 5.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
-    }
+    focus_outline(ui, response, response.rect, 5.0);
 }
 
 fn chip_ui(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32) -> egui::Response {
@@ -2005,6 +2003,49 @@ mod tests {
             for control in ["File", "Dual", "Fit", "Play or pause", "Apply", "Natural"] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
+        }
+    }
+
+    /// The README's and the website's pictures: eight plucks cut at their markers, with a selection,
+    /// in the dual view and as a waveform.
+    #[test]
+    fn the_window_shows_a_recording() {
+        if std::env::var_os("LOOK_PICTURES").is_none() {
+            return;
+        }
+        const RATE: usize = 48_000;
+        let plugin = crate::OpenWaveEditor::default();
+        let shared = plugin.shared.clone();
+        let pluck = |level: f64| {
+            let at = |i: usize| {
+                let (step, age) = (i / (RATE / 2), (i % (RATE / 2)) as f64 / RATE as f64);
+                let hz = 110.0 * 2f64.powf(step as f64 / 3.0);
+                let tone: f64 = (1..=6).map(|h| (std::f64::consts::TAU * hz * h as f64 * age).sin() / (h * h) as f64).sum();
+                (level * (-7.0 * age).exp() * tone) as f32
+            };
+            (0..RATE * 39 / 10).map(at).collect::<Vec<_>>()
+        };
+        {
+            let mut project = shared.lock();
+            project.sample = Sample { rate: RATE as u32, channels: vec![pluck(0.8), pluck(0.55)] };
+            project.markers = markers(&(1..8).map(|i| i * RATE / 2).collect::<Vec<_>>());
+        }
+        shared.touch();
+        shared.set_selection(Some(RATE..RATE * 11 / 5));
+        shared.play_pos.store(RATE * 7 / 5, Ordering::Relaxed);
+        for (mode, picture) in [(ViewMode::Dual, "wave-editor-dual"), (ViewMode::Wave, "wave-editor-wave")] {
+            let mut editor = WaveEditor::new(plugin.params.clone(), shared.clone());
+            editor.mode = mode;
+            let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+            apply_style(window.ctx());
+            editor.gui = Some(window.gui());
+            for _ in 0..3 {
+                for (peak, db) in shared.in_peak.iter().zip([-14.0, -16.0]) {
+                    peak.store(db, Ordering::Relaxed);
+                }
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(picture);
         }
     }
 }

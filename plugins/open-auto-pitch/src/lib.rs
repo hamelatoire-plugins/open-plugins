@@ -1,6 +1,6 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 pub mod accessibility;
@@ -107,13 +107,8 @@ pub struct AutoPitchParams {
     #[id = "mix"]
     pub mix: FloatParam,
 
-    /// Whether the editor shows every control (ADR 0012). Saved with the session, not a
-    /// parameter, so hosts don't list it.
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
-
     /// The name of the user preset the editor last applied, so its menu can show it while the
-    /// settings still match it. Saved with the project, like `advanced_view` (ADR 0014).
+    /// settings still match it. Saved with the project (ADR 0014).
     #[persist = "user-preset"]
     pub user_preset: Arc<RwLock<String>>,
 }
@@ -152,30 +147,12 @@ impl Default for AutoPitchParams {
                 .with_step_size(0.01)
                 .with_unit(" st"),
             mix: percent("Mix", 1.0),
-            advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
 }
 
 impl AutoPitchParams {
-    /// The names of the controls only the advanced view shows that are away from their
-    /// defaults, so the simple view can say that something it hides is shaping the sound.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        [
-            ("Range", changed(&self.range)),
-            ("Formant", changed(&self.formant)),
-            ("Detune", changed(&self.detune)),
-            ("Reference", changed(&self.reference)),
-        ]
-        .into_iter()
-        .filter_map(|(name, changed)| changed.then_some(name))
-        .collect()
-    }
-
     /// The notes of the custom scale.
     pub fn custom_notes(&self) -> NoteSet {
         NoteSet(self.custom.iter().enumerate().fold(0, |set, (i, note)| set | (note.on.value() as u16) << i))
@@ -353,35 +330,15 @@ conformance::conforms!(AutoPitch);
 mod tests {
     use super::*;
 
-    /// Sets a parameter the way a host does.
-    fn set_plain<P: Param>(param: &P, value: P::Plain) {
-        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
-        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
-    }
-
     #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
-        let params = AutoPitchParams::default();
-        assert!(params.hidden_changes().is_empty());
-        // Controls the simple view shows don't count.
-        set_plain(&params.tolerance, 10.0);
-        set_plain(&params.speed, 60.0);
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.formant, 2.0);
-        set_plain(&params.reference, 442.0);
-        assert_eq!(params.hidden_changes(), ["Formant", "Reference"]);
-        set_plain(&params.range, Range::High);
-        assert_eq!(params.hidden_changes(), ["Range", "Formant", "Reference"]);
-    }
-
-    #[test]
-    fn the_view_is_saved_with_the_session() {
-        let params = AutoPitchParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
+        let saved_params = AutoPitchParams::default();
+        *saved_params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = saved_params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
         let loaded = AutoPitchParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 }

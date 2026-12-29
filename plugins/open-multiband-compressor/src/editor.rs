@@ -5,7 +5,7 @@ use crate::presets::{KEPT, PRESETS};
 use crate::{hz_to_string, BandParams, DetectionParam, MultibandParams, OpenMultibandCompressor, Shared, BAND_NAMES};
 use crossover::{self, BANDS, MIN_RATIO, SPLITS};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, choice, header, level_meter, panel, set, title, together, Knob, Theme, BLUE};
+use look::{at_right, choice, header, level_meter, panel, set, title, together, toggle, turn_with_keys, Knob, Theme, BLUE, KNOB_SIZE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -27,6 +27,10 @@ const BAND_COLORS: [Color32; BANDS] =
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1060.0, 680.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(980.0, 640.0);
+/// The band strips' height, with two rows of knobs. The spectrum gets the rest.
+const STRIPS_HEIGHT: f32 = 248.0;
+/// The room for the AUTO switch beside a band's Release knob.
+const AUTO_WIDTH: f32 = 38.0;
 
 /// The level meters' range, in dB.
 const METER_MIN: f32 = -60.0;
@@ -182,15 +186,12 @@ impl MultibandEditor {
         self.meters.update(shared);
         let meters = &self.meters;
         let spectrum = &mut self.spectrum;
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                 header(ui, |ui| {
                     title(ui, &THEME, "OPEN MULTIBAND COMPRESSOR");
-                    ui.add_space(12.0);
-                    view_switch(ui, params);
                     ui.add_space(12.0);
                     together(ui, "preset", |ui| {
                         preset_menu(ui, gui, params, &mut self.presets);
@@ -208,39 +209,24 @@ impl MultibandEditor {
                 let gap = 10.0;
                 let side = Rect::from_min_max(Pos2::new(full.right() - 230.0, full.top()), full.max);
                 let main = Rect::from_min_max(full.min, Pos2::new(side.left() - gap, full.bottom()));
-                // The simple view has one row of knobs per band, so the spectrum gets the rest.
-                let strips_height = if advanced { 300.0 } else { 190.0 };
-                let graph = Rect::from_min_max(main.min, Pos2::new(main.right(), main.bottom() - strips_height - gap));
+                let graph = Rect::from_min_max(main.min, Pos2::new(main.right(), main.bottom() - STRIPS_HEIGHT - gap));
                 let strips = Rect::from_min_max(Pos2::new(main.left(), graph.bottom() + gap), main.max);
                 let meters_rect = Rect::from_min_max(side.min, Pos2::new(side.right(), graph.bottom()));
                 let globals = Rect::from_min_max(Pos2::new(side.left(), strips.top()), side.max);
 
                 spectrum_view(ui, setter, graph, params, shared, meters, spectrum);
                 level_meters(ui, meters_rect, meters, shared);
-                global_controls(ui, setter, globals, params, advanced);
+                global_controls(ui, setter, globals, params);
                 let width = (strips.width() - 2.0 * gap) / BANDS as f32;
                 for i in 0..BANDS {
                     let rect = Rect::from_min_size(
                         Pos2::new(strips.left() + i as f32 * (width + gap), strips.top()),
                         Vec2::new(width, strips.height()),
                     );
-                    band_strip(ui, setter, rect, params, i, meters.reduction[i], advanced);
+                    band_strip(ui, setter, rect, params, i, meters.reduction[i]);
                 }
             });
         });
-    }
-}
-
-/// SIMPLE or ADVANCED (ADR 0013). Only changes what's drawn: hidden controls keep working.
-fn view_switch(ui: &mut egui::Ui, params: &MultibandParams) {
-    let advanced = params.advanced_view.load(Ordering::Relaxed);
-    for (text, value, hover) in [
-        ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-        ("ADVANCED", true, "Every control: each band's knee, attack and release, input, stereo link and detection"),
-    ] {
-        if choice(ui, advanced == value, text, hover, 84.0).clicked() {
-            params.advanced_view.store(value, Ordering::Relaxed);
-        }
     }
 }
 
@@ -295,7 +281,7 @@ fn spectrum_view(
     let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
 
     // The crossovers' handles.
-    let mut hovered = None;
+    let (mut hovered, mut focused) = (None, None);
     for i in 0..SPLITS {
         let x = x_of(plot, freqs[i]);
         let handle = Rect::from_x_y_ranges(x - 7.0..=x + 7.0, plot.y_range());
@@ -303,10 +289,18 @@ fn spectrum_view(
         let response = ui
             .interact(handle, id, Sense::click_and_drag())
             .on_hover_text("Drag sideways to move the crossover. Double-click to reset it.");
+        let param = crossover_param(params, i);
+        response.widget_info(|| {
+            let name = format!("{}: {}", param.name(), hz_to_string(freqs[i]));
+            egui::WidgetInfo::labeled(egui::Role::Slider, true, name)
+        });
+        turn_with_keys(ui, setter, param, &response);
+        if response.has_focus() {
+            focused = Some(i);
+        }
         if response.hovered() {
             hovered = Some(i);
         }
-        let param = crossover_param(params, i);
         if response.double_clicked() {
             set(setter, param, param.default_plain_value());
         } else if response.drag_started() {
@@ -416,7 +410,10 @@ fn spectrum_view(
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(if hot { 2.0 } else { 1.0 }, color));
         let knob = Pos2::new(x, plot.top() + 16.0);
         painter.circle_filled(knob, if hot { 8.0 } else { 7.0 }, color);
-        painter.text(knob + Vec2::new(0.0, 12.0), Align2::CENTER_TOP, hz_to_string(freqs[i]), FontId::proportional(11.0), color);
+        if focused == Some(i) {
+            painter.circle_stroke(knob, 11.0, Stroke::new(1.5, Color32::WHITE));
+        }
+        on_graph(&painter, knob + Vec2::new(0.0, 15.0), Align2::CENTER_TOP, hz_to_string(freqs[i]), 11.0, THEME.text);
     }
 
     // The bands' names and gain reduction in their regions.
@@ -424,8 +421,16 @@ fn spectrum_view(
         let centre = (edges[i].max(plot.left()) + edges[i + 1].min(plot.right())) / 2.0;
         let gr = meters.reduction[i];
         let text = if gr > -0.05 { BAND_NAMES[i].to_uppercase() } else { format!("{}  {gr:.1}", BAND_NAMES[i].to_uppercase()) };
-        painter.text(Pos2::new(centre, plot.bottom() - 8.0), Align2::CENTER_BOTTOM, text, FontId::proportional(12.0), BAND_COLORS[i]);
+        on_graph(&painter, Pos2::new(centre, plot.bottom() - 8.0), Align2::CENTER_BOTTOM, text, 12.0, BAND_COLORS[i]);
     }
+}
+
+/// Text over the graph's lines, on a patch of the graph's own colour so they don't run through it.
+fn on_graph(painter: &egui::Painter, at: Pos2, align: Align2, text: String, size: f32, color: Color32) {
+    let galley = painter.layout_no_wrap(text, FontId::proportional(size), color);
+    let place = align.anchor_size(at, galley.size());
+    painter.rect_filled(place.expand2(Vec2::new(4.0, 1.0)), 3.0, THEME.graph.gamma_multiply(0.85));
+    painter.galley(place.min, galley, color);
 }
 
 /// Fills from a line down to `bottom`, fading out.
@@ -464,7 +469,7 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     }
 }
 
-fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &MultibandParams, advanced: bool) {
+fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &MultibandParams) {
     panel(ui.painter(), rect, THEME.panel);
     ui.painter().text(rect.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, "GLOBAL", FontId::proportional(12.0), THEME.label);
     let input = (&params.input, "INPUT", "Gain before the crossover, to drive the bands harder or softer");
@@ -472,19 +477,11 @@ fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     let mix = (&params.mix, "MIX", "The compressed sound against the dry one, for parallel compression. The dry sound gets the crossover's phase shift, so the two blend without comb filtering");
     let link =
         (&params.link, "STEREO LINK", "At 100 % both channels get the same gain reduction in each band, so the stereo image holds still");
-    let knobs: Vec<(&FloatParam, &str, &str)> = if advanced { vec![input, output, mix, link] } else { vec![output, mix] };
-    let cell = Vec2::new(rect.width() / 2.0, 92.0);
+    let knobs: [(&FloatParam, &str, &str); 4] = [output, mix, input, link];
+    let cell = Vec2::new(rect.width() / 2.0, 88.0);
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
         let area = Rect::from_min_size(Pos2::new(rect.left() + cell.x * (i % 2) as f32, rect.top() + 30.0 + cell.y * (i / 2) as f32), cell);
         Knob::new(param, label).hover(hover).from_zero().show(ui, setter, &THEME, area);
-    }
-    if !advanced {
-        hidden_changes_note(
-            ui,
-            Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.top() + 126.0), rect.max - Vec2::new(12.0, 6.0)),
-            params,
-        );
-        return;
     }
     let row = Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.bottom() - 36.0), rect.max - Vec2::new(12.0, 8.0));
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(row));
@@ -502,25 +499,9 @@ fn global_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: 
     });
 }
 
-/// In the simple view, names the hidden controls that are away from their defaults and still
-/// shape the sound. Clicking it opens the advanced view.
-fn hidden_changes_note(ui: &mut egui::Ui, rect: Rect, params: &MultibandParams) {
-    let hidden = params.hidden_changes();
-    if hidden.is_empty() {
-        return;
-    }
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    let text = format!("Also set in Advanced: {}", hidden.join(", "));
-    let label = egui::Label::new(RichText::new(text).size(11.0).color(REDUCTION)).wrap().sense(Sense::click());
-    if child.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-        params.advanced_view.store(true, Ordering::Relaxed);
-    }
-}
-
-/// One band: its solo, mute and bypass, its gain reduction meter and its knobs: threshold, ratio
-/// and makeup, plus knee, attack and release in the advanced view.
-#[allow(clippy::too_many_arguments)]
-fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &MultibandParams, index: usize, reduction: f32, advanced: bool) {
+/// One band: its solo, mute and bypass, its gain reduction meter and its knobs: how hard
+/// it compresses and how loud it comes back, then how it moves.
+fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &MultibandParams, index: usize, reduction: f32) {
     let band: &BandParams = &params.bands[index];
     let color = BAND_COLORS[index];
     let painter = ui.painter().clone();
@@ -556,7 +537,10 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
             let button = egui::Button::new(RichText::new(text).strong().color(if on { Color32::BLACK } else { THEME.text }))
                 .fill(if on { on_color } else { THEME.graph })
                 .min_size(Vec2::new(32.0, 22.0));
-            if ui.add(button).on_hover_text(hover).clicked() {
+            let response = ui.add(button).on_hover_text(hover);
+            // "S" alone says nothing to a screen reader.
+            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, param.name()));
+            if response.clicked() {
                 set(setter, param, !on);
             }
         }
@@ -585,51 +569,138 @@ fn band_strip(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Mult
     let threshold = (&band.threshold, "THRESHOLD", "The level where this band starts compressing");
     let ratio = (&band.ratio, "RATIO", "How much this band's level over the threshold is turned down. ∞:1 holds it at the threshold");
     let makeup = (&band.makeup, "MAKEUP", "Gain after this band's compression");
-    let knobs: Vec<(&FloatParam, &str, &str)> = if advanced {
-        vec![
-            threshold,
-            ratio,
-            (&band.knee, "KNEE", "How gradually compression starts around the threshold. 0 dB is a hard knee"),
-            (&band.attack, "ATTACK", "How fast the gain reduction starts"),
-            (&band.release, "RELEASE", "How fast the gain reduction lets go"),
-            makeup,
-        ]
-    } else {
-        vec![threshold, ratio, makeup]
-    };
+    let attack = (&band.attack, "ATTACK", "How fast the gain reduction starts");
+    let release = (&band.release, "RELEASE", "How fast the gain reduction lets go");
+    let knee = (&band.knee, "KNEE", "How gradually compression starts around the threshold. 0 dB is a hard knee");
+    let knobs: [(&FloatParam, &str, &str); 6] = [threshold, ratio, makeup, attack, release, knee];
+    let auto = band.auto_release.value();
     let area = Rect::from_min_max(Pos2::new(meter.right() + 8.0, rect.top() + 54.0), rect.max - Vec2::new(4.0, 6.0));
     let rows = knobs.len().div_ceil(3);
     let cell = Vec2::new(area.width() / 3.0, area.height() / rows as f32);
     for (i, (param, label, hover)) in knobs.into_iter().enumerate() {
-        let cell_rect = Rect::from_min_size(Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32), cell);
-        Knob::new(param, label).hover(hover).from_zero().active(enabled).color(color).show(ui, setter, &THEME, cell_rect);
+        let mut cell_rect =
+            Rect::from_min_size(Pos2::new(area.left() + cell.x * (i % 3) as f32, area.top() + cell.y * (i / 3) as f32), cell);
+        if i >= 3 {
+            // The second row makes room for the AUTO switch between Release and Knee.
+            let width = (area.width() - AUTO_WIDTH) / 3.0;
+            let left = area.left() + width * (i - 3) as f32 + if label == "KNEE" { AUTO_WIDTH } else { 0.0 };
+            cell_rect = Rect::from_min_size(Pos2::new(left, cell_rect.top()), Vec2::new(width, cell.y));
+        }
+        let active = enabled && !(label == "RELEASE" && auto);
+        Knob::new(param, label).hover(hover).from_zero().active(active).color(color).show(ui, setter, &THEME, cell_rect);
+        if label == "RELEASE" {
+            let knob = cell_rect.center_top() + Vec2::splat(KNOB_SIZE / 2.0);
+            let place = Rect::from_min_size(knob + Vec2::new(4.0, -11.0), Vec2::new(AUTO_WIDTH + 4.0, 22.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().id_salt(band.auto_release.name()).max_rect(place));
+            child.spacing_mut().button_padding.x = 3.0;
+            let hover = "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob";
+            let response = toggle(&mut child, setter, &THEME, &band.auto_release, "AUTO", hover, THEME.accent);
+            // "AUTO" alone doesn't say of which band.
+            response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, auto, band.auto_release.name()));
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::multiband::MultibandCompressor;
+    use crate::spectrum::SpectrumAnalyzer;
     use look::headless::Headless;
+
+    /// One sample of a drum loop at 120 BPM and 48 kHz, over a little noise.
+    fn drums(i: usize) -> f32 {
+        let t = i as f32 / 48_000.0;
+        let since = |every: f32, offset: f32| (t - offset).rem_euclid(every);
+        let mut hash = (i as u32).wrapping_mul(0x9E37_79B1);
+        hash = (hash ^ (hash >> 15)).wrapping_mul(0x85EB_CA77);
+        let noise = (hash ^ (hash >> 13)) as i32 as f32 / 2_147_483_648.0;
+        let (kick, snare, hat) = (since(0.5, 0.0), since(1.0, 0.5), since(0.25, 0.0));
+        let body = (std::f32::consts::TAU * (50.0 * kick + 4.0 * (1.0 - (-30.0 * kick).exp()))).sin() * (-9.0 * kick).exp();
+        0.4 * body + noise * (0.2 * (-18.0 * snare).exp() + 0.12 * (-60.0 * hat).exp() + 0.002)
+    }
+
+    /// Applies a factory preset, the way a host does.
+    fn load(params: &impl Params, name: &str) {
+        let preset = PRESETS.iter().find(|p| p.name == name).unwrap();
+        for (ptr, value) in preset.targets(params, &KEPT) {
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { ptr._internal_set_normalized_value(value) };
+        }
+        for (_, ptr, _) in params.param_map() {
+            // SAFETY: as above.
+            unsafe { ptr._internal_update_smoother(48_000.0, true) };
+        }
+    }
+
+    /// Plays the drum loop until just after a hit, and keeps what the display shows of it.
+    fn play(plugin: &mut crate::OpenMultibandCompressor) {
+        let (params, shared) = (plugin.params.clone(), plugin.shared.clone());
+        let mut compressor = MultibandCompressor::new(48_000.0);
+        let mut analyzers = [SpectrumAnalyzer::new(48_000.0), SpectrumAnalyzer::new(48_000.0)];
+        {
+            let mut frame = shared.spectrum.lock().unwrap();
+            frame.pre = vec![0.0; analyzers[0].max_bins()];
+            frame.post = frame.pre.clone();
+        }
+        let db = |x: f32| 20.0 * x.abs().max(1e-6).log10();
+        for x in (0..73_500).map(drums) {
+            compressor.set(&params.next_settings());
+            let mut out = [0.0; 2];
+            let reduction = compressor.process(&[x, x], &mut out).gain_reduction_db;
+            analyzers[0].push(x, crate::ANALYZER_AVERAGING);
+            analyzers[1].push(out[0], crate::ANALYZER_AVERAGING);
+            for c in 0..2 {
+                shared.input_peak[c].fetch_max(db(x), Ordering::Relaxed);
+                shared.output_peak[c].fetch_max(db(out[c]), Ordering::Relaxed);
+            }
+            for (shown, now) in shared.gain_reduction.iter().zip(reduction) {
+                shown.fetch_min(now, Ordering::Relaxed);
+            }
+        }
+        let [pre, post] = analyzers;
+        (plugin.pre, plugin.post) = (Some(pre), Some(post));
+        plugin.publish_spectrum();
+    }
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in [
-            (MIN_SIZE, false, "multiband-compressor-simple"),
-            (MIN_SIZE, true, "multiband-compressor-smallest"),
-            (WINDOW_SIZE, true, "multiband-compressor"),
-        ] {
-            let plugin = crate::OpenMultibandCompressor::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
+        for (size, picture) in [(MIN_SIZE, "multiband-compressor-smallest"), (WINDOW_SIZE, "multiband-compressor")] {
+            let mut plugin = crate::OpenMultibandCompressor::default();
+            load(&*plugin.params, "Drum Bus Punch");
             let mut editor = MultibandEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());
             window.frame(vec![], |ui| editor.draw(ui));
+            play(&mut plugin);
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { plugin.params.bands[0].auto_release.as_ptr()._internal_set_normalized_value(1.0) };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-auto"));
+            assert!(window.crowded().is_empty(), "{picture}: {}", window.crowded().join(", "));
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["INPUT: ", "STEREO LINK: "].into_iter().filter(|_| advanced);
-            for control in ["OUTPUT: ", "MIX: "].into_iter().chain(hidden) {
+            for control in [
+                "Low/Mid Crossover",
+                "Mid/High Crossover",
+                "Low Solo",
+                "Mid Mute",
+                "High Bypass",
+                "Low Auto release",
+                "High Auto release",
+                "THRESHOLD: ",
+                "RATIO: ",
+                "MAKEUP: ",
+                "ATTACK: ",
+                "RELEASE: ",
+                "KNEE: ",
+                "OUTPUT: ",
+                "MIX: ",
+                "INPUT: ",
+                "STEREO LINK: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

@@ -1,0 +1,43 @@
+name: Hub cards
+
+# Opens an issue when a released plugin's card on the hub still says "Coming soon", or when it has
+# no card (scripts/hub_cards.py, ADR 0016). It changes nothing itself.
+# - After the update files are served, which follows every release from here.
+# - Once a day, for one it missed.
+# - By hand: gh workflow run hub-cards.yml
+
+on:
+  workflow_run:
+    workflows: [Update files]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '7 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so two runs can't open the same issue.
+concurrency:
+  group: hub-cards
+  cancel-in-progress: false
+
+jobs:
+  cards:
+    name: Check the cards
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/hub_cards.py --issues

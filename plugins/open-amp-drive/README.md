@@ -12,13 +12,14 @@ A soft clipper with a fixed bias, so it adds even harmonics, then a speaker-like
 and the tone controls. Clean bass can run beside it. It's ported from [Open Bass
 Pedalboard](../open-bass-pedalboard).
 
-Mono or stereo. No latency.
+Mono or stereo. The clipper runs at twice the sample rate, to keep high notes and high drive clean of
+aliasing. That takes 3 samples (0.06 ms at 48 kHz), always, and the host is told.
 
 ## Controls
 
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
-| **On** | On or off | On | Off, the sound passes bit for bit |
+| **On** | On or off | On | Off, the sound passes bit for bit, 3 samples late |
 | **Drive** | 0 to 100% | 40% | The gain into the clipper, from 1x to 60x |
 | **Blend** | 0 to 100% | 35% | Clean bass beside the drive |
 | **Tight** | 0 to 100% | 100% | Cuts the bass before the clipper, by up to 6 dB, and puts it back after |
@@ -29,10 +30,6 @@ Mono or stereo. No latency.
 | **Treble** | −24 to +24 dB | 0 dB | A shelf at 2.5 kHz |
 | **Presence** | −24 to +24 dB | 0 dB | A peak at 5 kHz |
 | **Level** | −24 to +24 dB | 0 dB | The output level |
-
-## Good to know
-
-- **The clipper isn't oversampled yet,** so high notes and high drive make some aliasing.
 
 ## Building
 

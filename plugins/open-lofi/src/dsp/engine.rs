@@ -127,7 +127,7 @@ impl Engine {
         let step = 1.0 / (FADE_SECONDS * sample_rate).max(1.0);
         let mut engine = Self {
             wobble,
-            saturate: Saturate::new(factor),
+            saturate: Saturate::new(factor, sample_rate),
             saturate_bypass: std::array::from_fn(|_| FixedDelay::new(Oversampler::latency_for(Factor::X8))),
             wear: Wear::new(sample_rate),
             degrade: Degrade::new(sample_rate),
@@ -171,13 +171,13 @@ impl Engine {
     /// Clears every module's state, and starts each module at its current switch, unfaded.
     pub fn reset(&mut self, settings: &Settings) {
         self.wobble.reset();
-        self.saturate.reset();
+        self.saturate.reset(settings.saturate.kind);
         for d in self.saturate_bypass.iter_mut().chain(&mut self.dry) {
             d.reset();
         }
         self.wear.reset(settings.wear.linked);
         self.degrade.reset();
-        self.noise.reset();
+        self.noise.reset(settings.noise.kind);
         self.tone.reset();
         self.space.reset();
         self.saturate_wander.reset();
@@ -242,7 +242,7 @@ impl Engine {
             w[i] = self.fades[i].next(s.enabled[i] && amounts[i] > 0.0);
             // A module coming back on starts from silence, not from where it stopped.
             if was == 0.0 && w[i] > 0.0 {
-                self.clear(Module::ALL[i]);
+                self.clear(Module::ALL[i], s);
             }
         }
         // Non-finite input is treated as silence, so one bad sample can't poison the room.
@@ -322,10 +322,10 @@ impl Engine {
         }
     }
 
-    fn clear(&mut self, module: Module) {
+    fn clear(&mut self, module: Module, s: &Settings) {
         match module {
             Module::Wobble => {}
-            Module::Saturate => self.saturate.reset(),
+            Module::Saturate => self.saturate.reset(s.saturate.kind),
             Module::Wear => {}
             Module::Degrade => self.degrade.reset(),
             Module::Noise => {}

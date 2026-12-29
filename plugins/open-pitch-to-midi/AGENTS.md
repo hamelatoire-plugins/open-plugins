@@ -24,7 +24,8 @@ The window's colours and controls are `crates/look`, at the root, shared with ot
 - **Note tracking is tuned by tests:** the thresholds in `src/tracker.rs` and `src/analyzer.rs` (ADR 0005) are checked against synthetic plucks in `src/converter.rs`. Run `cargo test --lib` after changing any of them.
 - **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Range` variant `#[id]`s, `CLAP_ID` and `VST3_CLASS_ID` in users' projects, and in `packaging.toml` Windows keys the installer on its `AppId` (ADR 0008), macOS the package on its identifier (ADR 0011) and Linux the packages on their name (ADR 0012). Renaming one breaks every saved session or install, so add new ones beside the old ones.
 - **GPL-3.0-or-later:** the project's licence (ADR 0002). A new dependency needs a GPL-compatible licence.
-- **The detector is a copy:** `src/pitch.rs` came from Open Guitar Tuner (ADR 0001). A fix to it may belong in the tuner too.
+- **The detector is shared:** it's `crates/pitch-detect`, at the root, which the tuner, the pedalboard and other plugins use too.
+- **Octave guard and Fine tuning are off by default** (ADR 0013), so old sessions send the same MIDI. `src/fine.rs` is the fine tuning.
 - **Note names are shared:** they come from `crates/notes`, at the root, which three other plugins use.
 
 ## Pull requests

@@ -5,7 +5,7 @@ with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: tape wobble
 crackle and hiss, a cheap sampler's grit, tape saturation, a narrow radio band and a small dark room,
 each with its own switch and amount, and one Lo-fi knob that turns them all up together.
 
-<img src="docs/screenshots/plugin.png" alt="Open Lo-fi: six module panels (Wobble, Saturate, Degrade, Noise, Tone and Space), each with an on/off light, an amount knob, its own knobs and a small display, and a Global column with the Lo-fi macro, mix, output and input and output meters" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Lo-fi: seven module panels (Wobble, Saturate, Wear, Degrade, Noise, Tone and Space), each with an on/off light, an amount knob, its own knobs and a small display, and a Global column with the Lo-fi macro, mix, output and input and output meters" width="760">
 
 - **Wobble**: tape **wow** (a slow pitch sway), **flutter** (a fast warble) and **drift** (a
   random wander that also makes the wow unsteady), with a **stereo** knob that lets the left
@@ -20,11 +20,17 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
 - **Noise**: vinyl **crackle and pops** (density and level), tape **hiss** and mains **hum**
   at 50 or 60 Hz. **Follow** makes the noise rise and fall with the input and stop in the
   gaps; off, it plays all the time. **Duck** does the opposite: the noise drops by up to 24 dB
-  while the input plays, and comes back in the gaps.
+  while the input plays, and comes back in the gaps. Set to **Record**, the crackle is dust,
+  thicker on some parts of each turn, and the hiss is the groove's own noise. Set to
+  **Radio**, the crackle is the static crashes of lightning, the hiss is narrow and swells slowly as
+  the reception fades, and the hum is strongest at 100 or 120 Hz. **Scratches** come
+  round once per turn, and **Rumble** is the turntable's, whichever is set.
 - **Degrade**: a lower **sample rate** (1 to 48 kHz, aliasing on purpose) and **bit depth**
   (2 to 16 bits).
-- **Saturate**: soft tape saturation with **drive** up to 24 dB, level-compensated, and
-  oversampled 2x or 4x (or not at all) so it doesn't alias.
+- **Saturate**: three kinds of distortion with **drive** up to 24 dB. **Tape** is soft, **Speaker**
+  is a broken one, with a torn cone that rattles on loud low notes, and **4-track** is a cassette
+  recorder turned up too far, which crushes loud highs first. They're level-compensated, and
+  oversampled 2x or 4x (or not at all) to keep aliasing down.
 - **Tone**: steep 24 dB/octave **low cut** and **high cut**, from full range down to a
   telephone or AM-radio band, plus a **tilt** of up to ±6 dB.
 - **Space**: a short, dark room with **decay** and **tone**, added on top.
@@ -32,7 +38,9 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
   100%. Each amount slides from clean towards its module's knobs, so the macro is a smooth
   "more worn" control.
 - **Mix** with the dry signal (delayed to match, so nothing combs) and **Output** gain.
-- **Factory presets**: Cassette, Vinyl, Old Radio, Dusty Sampler and Broken Tape. They set the
+- **Factory presets**: 25 of them. Cassette, Vinyl, Old Radio, Dusty Sampler and Broken Tape come
+  first, then five each for a dusty record, a worn cassette, an old sampler and a cheap radio, from
+  Dusty LP to Torn Speaker. Point at a name to read what it does. They set the
   modules and leave the Lo-fi, mix, output and oversampling where they are. The menu shows a
   preset's name until a knob moves.
 - **User presets**: **Save** the current settings under a name, pick them from the same menu
@@ -55,9 +63,9 @@ each with its own switch and amount, and one Lo-fi knob that turns them all up t
 The signal goes through the modules in a fixed order: Wobble, Saturate, Wear, Degrade, Noise,
 Tone, Space. Wobble writes each channel into a delay line and reads it back at a delay that sways
 around 6 ms; Saturate runs Open Saturator's tape curve inside Open Saturator's half-band
-oversampler; Wear turns each channel down by random amounts, which start again from the same
+oversampler, or one of two other distortions built for this plugin; Wear turns each channel down by random amounts, which start again from the same
 point whenever the host resets the plugin; Degrade is a sample and hold with Open Bitcrusher's quantizer; Noise adds
-synthesised crackle, pops, hiss and hum; Tone is a pair of Butterworth cuts and a tilt; Space
+synthesised crackle, pops, hiss, rumble, scratches and hum; Tone is a pair of Butterworth cuts and a tilt; Space
 is a four-line feedback delay network with damping. Drift moves a module's settings before the module
 uses them, never past the knobs' ranges, and starts again from the same point too. Switching a module fades it over 10 ms, and
 a module that's off or at zero amount is skipped, so with everything off the output is the
@@ -196,8 +204,11 @@ delay; that the wear only turns down, by a bounded amount, the same way after ev
 reset, with the channels together when linked and apart when not, and changes nothing while
 it's off; that a drift at zero changes no setting, and turned up moves each by a bounded amount,
 smoothly and the same way after every reset; that the noise is exactly silent when off, at zero amount, or following a silent input,
-and sounds as it did before the newer settings came while they're at zero;
-that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
+and sounds as it did before the newer settings came while they're off; that scratches come round
+once per turn, that the radio's hiss has a receiver's narrow band and its flashes come in strokes, and that neither
+the record nor the radio passes its ceiling;
+that every kind of distortion is about as loud as the tape, leaves a quiet signal's tone alone, and
+fades in when chosen; that Degrade at full amount quantizes to exactly the knob's bit depth and holds samples at the
 rate; the Butterworth cuts' slopes, the telephone band and the tilt; that the room's tail
 decays; that nothing produces NaNs or denormals at extreme settings, from NaN and infinite
 input, or through any preset; that the parameters' state round-trips; that every preset names
