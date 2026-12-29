@@ -4,7 +4,7 @@ use crate::sample::{Marker, Range, Sample};
 use crate::spectro;
 use crate::{StartParam, WaveEditorParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, TextureHandle, TextureOptions, Vec2};
-use look::{mix, set, Theme};
+use look::{focus_outline, mix, set, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -727,9 +727,7 @@ fn card_frame() -> egui::Frame {
 /// Names a drawn button for a screen reader, and rings it while it has the keyboard's focus.
 fn show_focus(ui: &egui::Ui, response: &egui::Response, selected: bool, name: &str) {
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, name));
-    if response.has_focus() {
-        ui.painter().rect_stroke(response.rect, 5.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Inside);
-    }
+    focus_outline(ui, response, response.rect, 5.0);
 }
 
 fn chip_ui(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32) -> egui::Response {
