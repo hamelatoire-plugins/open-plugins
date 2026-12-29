@@ -1,7 +1,7 @@
 //! The whole path from samples to note events, without the plugin around it, so it can be tested
 //! on synthetic audio.
 
-use crate::analyzer::{Analyzer, Range};
+use crate::analyzer::{Analyzer, Listening};
 use crate::tracker::{Events, NoteTracker, Reading, Settings};
 
 /// What one analysis produced.
@@ -37,9 +37,9 @@ impl Converter {
     }
 
     /// Adds one mono sample. Returns an update at the end of every hop.
-    pub fn push(&mut self, sample: f32, range: Range, settings: &Settings) -> Option<Update> {
-        let reading = self.analyzer.push(sample, range)?;
-        let holdoff = self.analyzer.half_frame_hops(range);
+    pub fn push(&mut self, sample: f32, listening: &Listening, settings: &Settings) -> Option<Update> {
+        let reading = self.analyzer.push(sample, listening)?;
+        let holdoff = self.analyzer.half_frame_hops(listening.range);
         let events = self.tracker.update(reading, settings, holdoff);
         Some(Update { reading, events, note: self.tracker.current(), bend: self.tracker.bend() })
     }
@@ -48,6 +48,7 @@ impl Converter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::analyzer::Range;
     use crate::tracker::Event;
     use std::f32::consts::TAU;
 
@@ -72,12 +73,21 @@ mod tests {
             .collect()
     }
 
+    /// As a session from before the guard and the fine tuning listens.
+    fn plain(range: Range) -> Listening {
+        Listening { range, octave_guard: false, fine_tuning: false }
+    }
+
     /// Runs `audio` through a converter and returns each event with its time in seconds.
     fn run(audio: &[f32], range: Range) -> Vec<(f32, Event)> {
+        run_with(audio, &plain(range))
+    }
+
+    fn run_with(audio: &[f32], listening: &Listening) -> Vec<(f32, Event)> {
         let mut converter = Converter::new(SAMPLE_RATE);
         let mut out = Vec::new();
         for (i, &s) in audio.iter().enumerate() {
-            if let Some(update) = converter.push(s, range, &SETTINGS) {
+            if let Some(update) = converter.push(s, listening, &SETTINGS) {
                 for e in update.events.iter() {
                     out.push((i as f32 / SAMPLE_RATE, e));
                 }
@@ -198,6 +208,104 @@ mod tests {
         let (soft, hard) = (velocity(0.02), velocity(0.5));
         assert!(soft + 0.2 < hard, "{soft} vs {hard}");
     }
+
+    /// A plucked low string whose second harmonic is far above its fundamental, as near the neck
+    /// or through a small pickup.
+    fn weak_pluck(midi: i32, fundamental: f32, seconds: f32) -> Vec<f32> {
+        let f = freq(midi);
+        (0..(seconds * SAMPLE_RATE) as usize)
+            .map(|i| {
+                let t = i as f32 / SAMPLE_RATE;
+                let env = 0.3 * (t / 0.002).min(1.0) * (-t / 0.5).exp();
+                let partial = |k: f32, level: f32| level * (TAU * k * f * t + 0.7 * k).sin();
+                env * (partial(1.0, fundamental) + partial(2.0, 1.0) + partial(3.0, 0.05) + partial(4.0, 0.4))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_octave_guard_plays_weak_low_notes_at_their_own_octave() {
+        for (range, line) in [(Range::BassFromB0, [23, 28]), (Range::GuitarFromD2, [38, 40])] {
+            for midi in line {
+                let mut audio = weak_pluck(midi, 0.15, 0.4);
+                audio.extend(silence(0.2));
+                assert_eq!(notes_on(&run(&audio, range)), [midi + 12], "without the guard");
+                let guarded = run_with(&audio, &Listening { octave_guard: true, ..plain(range) });
+                assert_eq!(notes_on(&guarded), [midi], "{guarded:?}");
+                assert_balanced(&guarded);
+            }
+        }
+    }
+
+    #[test]
+    fn the_octave_guard_leaves_a_line_with_octaves_alone() {
+        let line = [28, 40, 28, 33, 45, 38, 26, 38];
+        let mut audio = Vec::new();
+        for &midi in &line {
+            audio.extend(pluck(midi, 0.3, 0.5, 0.35));
+        }
+        audio.extend(silence(0.5));
+        let guarded = run_with(&audio, &Listening { octave_guard: true, ..plain(Range::BassFromD1) });
+        assert_eq!(notes_on(&guarded), line, "{guarded:?}");
+        assert_balanced(&guarded);
+        // A note the guard has to check still sounds within the time the window shows for the range.
+        let frame = Analyzer::new(SAMPLE_RATE).frame_seconds(Range::BassFromD1);
+        let first = |note: i32| guarded.iter().find(|(_, e)| matches!(e, Event::NoteOn { note: n, .. } if *n == note)).map(|(t, _)| *t);
+        let late = first(40).expect("an E2") - 0.35;
+        assert!(late < frame + 0.015, "E2 after {late}s");
+    }
+
+    /// A stiff string: partial `k` is sharp by the stiffness `b`, as `sqrt(1 + b k²)`.
+    fn stiff(midi: i32, b: f32, seconds: f32) -> Vec<f32> {
+        let f = freq(midi);
+        (0..(seconds * SAMPLE_RATE) as usize)
+            .map(|i| {
+                let t = i as f64 / SAMPLE_RATE as f64;
+                let partial = |k: i32| {
+                    let hz = f as f64 * k as f64 * (1.0 + b as f64 * (k * k) as f64).sqrt();
+                    let level = if k == 1 { 0.4 } else { 1.0 / k as f64 };
+                    level * (std::f64::consts::TAU * hz * t).sin()
+                };
+                (0.2 * (-t / 1.5).exp() * (1..=8).map(partial).sum::<f64>()) as f32
+            })
+            .collect()
+    }
+
+    /// The last bend of a held note, in cents.
+    fn held_cents(audio: &[f32], listening: &Listening, sample_rate: f32) -> f32 {
+        let mut converter = Converter::new(sample_rate);
+        let update = audio.iter().filter_map(|&s| converter.push(s, listening, &SETTINGS)).last().expect("a reading");
+        assert!(update.note.is_some(), "no note");
+        100.0 * update.bend
+    }
+
+    #[test]
+    fn fine_tuning_reads_a_stiff_string_in_tune() {
+        for (midi, range) in [(23, Range::BassFromB0), (40, Range::GuitarFromD2)] {
+            let audio = stiff(midi, 2e-4, 0.8);
+            let before = held_cents(&audio, &plain(range), SAMPLE_RATE);
+            let after = held_cents(&audio, &Listening { fine_tuning: true, ..plain(range) }, SAMPLE_RATE);
+            println!("note {midi}: {before:+.2} cents, {after:+.2} with the fine tuning");
+            assert!(before > 3.0, "the stiffness should read sharp: {before:+.2} cents");
+            assert!(after.abs() < 0.5, "note {midi}: {after:+.2} cents");
+        }
+    }
+
+    #[test]
+    fn fine_tuning_still_follows_a_bend() {
+        // Half a semitone up over 0.2 s, after the note has been corrected.
+        let f = freq(40);
+        let mut phase = 0.0f32;
+        let audio: Vec<f32> = (0..72_000)
+            .map(|i| {
+                let bend = ((i as f32 / SAMPLE_RATE - 1.0) / 0.2).clamp(0.0, 1.0) * 0.5;
+                phase = (phase + f * 2f32.powf(bend / 12.0) / SAMPLE_RATE) % 1.0;
+                0.2 * ((TAU * phase).sin() + 0.5 * (TAU * 2.0 * phase).sin() + 0.3 * (TAU * 3.0 * phase).sin())
+            })
+            .collect();
+        let cents = held_cents(&audio, &Listening { fine_tuning: true, ..plain(Range::GuitarFromD2) }, SAMPLE_RATE);
+        assert!((cents - 50.0).abs() < 1.0, "{cents:+.2} cents");
+    }
 }
 
 /// `process` must never allocate (the same rule as the tuner's ADR 0004). nih-plug's
@@ -206,6 +314,7 @@ mod tests {
 #[cfg(test)]
 mod no_allocations {
     use super::*;
+    use crate::analyzer::Range;
     use std::f32::consts::TAU;
 
     #[test]
@@ -224,9 +333,10 @@ mod no_allocations {
 
         let events = nice_assert_no_alloc::assert_no_alloc(|| {
             let mut events = 0;
-            for range in [Range::BassFromB0, Range::GuitarFromD2] {
+            for (range, extras) in [(Range::BassFromB0, false), (Range::GuitarFromD2, true), (Range::BassFromB0, true)] {
+                let listening = Listening { range, octave_guard: extras, fine_tuning: extras };
                 for &s in &audio {
-                    if let Some(update) = converter.push(s, range, &settings) {
+                    if let Some(update) = converter.push(s, &listening, &settings) {
                         events += update.events.iter().count();
                     }
                 }

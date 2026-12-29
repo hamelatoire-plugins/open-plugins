@@ -1,7 +1,6 @@
-//! The tuner's stretch fit (ADR 0049, option S): the fundamental of a stiff string, read from the
+//! The stretch fit (Open Bass Pedalboard ADR 0049, option S): the fundamental of a stiff string, read from the
 //! stretched partials, so the cents readout isn't pulled sharp by the string's stiffness. The
-//! fast needle still comes from `crates/pitch-detect`, shared with Open Guitar Tuner; this file sits
-//! beside it.
+//! fast reading still comes from [`Analyzer`][crate::Analyzer] or [`PitchDetector`][crate::PitchDetector].
 //!
 //! The fit takes the last 0.4 s, Hann-windowed and zero-padded to four times its length, finds
 //! each partial near `k * guess`, refines it by parabolic interpolation and fits
@@ -23,6 +22,7 @@ const MAX_PARTIALS: usize = 8;
 /// A partial weaker than this share of the strongest one is not used.
 const MIN_PARTIAL: f32 = 0.02;
 
+/// The fit and the window it reads. Its buffers are made in [`new()`][Self::new()].
 pub struct StretchFit {
     window: usize,
     /// The last `window` samples, as a circular buffer; `pos` is the oldest.
@@ -39,6 +39,8 @@ pub struct StretchFit {
 }
 
 impl StretchFit {
+    /// A fit with an empty window. Its cost grows with the sample rate, and partials up to the
+    /// eighth are used, so a rate of 16 times the highest note is enough.
     pub fn new(sample_rate: f32) -> Self {
         let window = (WINDOW_SECONDS * sample_rate).round() as usize;
         let mut planner = RealFftPlanner::<f32>::new();
@@ -204,7 +206,7 @@ mod tests {
         }
     }
 
-    /// Run with `cargo test --release --lib stretch_fit_release_timing -- --ignored --nocapture`.
+    /// Run with `cargo test --release -p pitch-detect --lib stretch_fit_release_timing -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn stretch_fit_release_timing() {

@@ -7,10 +7,10 @@ use std::sync::Arc;
 pub mod analyzer;
 pub mod converter;
 mod editor;
-pub mod pitch;
+pub mod fine;
 pub mod tracker;
 
-use analyzer::Range;
+use analyzer::{Listening, Range};
 use converter::{Converter, Update};
 use tracker::{Event, Settings};
 
@@ -69,6 +69,15 @@ pub struct PitchToMidiParams {
     #[id = "bend-range"]
     pub bend_range: IntParam,
 
+    /// Reads a low note whose fundamental is weak at its own octave (ADR 0013). Off, as it was
+    /// before this existed, so old sessions play the same notes.
+    #[id = "octave-guard"]
+    pub octave_guard: BoolParam,
+
+    /// Takes the string's stiffness off a held note's pitch (ADR 0013). Off, as before.
+    #[id = "fine-tuning"]
+    pub fine_tuning: BoolParam,
+
     /// Silences the guitar, so only the synth is heard.
     #[id = "mute"]
     pub mute: BoolParam,
@@ -88,6 +97,8 @@ impl Default for PitchToMidiParams {
             retrigger: BoolParam::new("Retrigger", true),
             pitch_bend: BoolParam::new("Pitch bend", false),
             bend_range: IntParam::new("Bend range", 2, IntRange::Linear { min: 1, max: 24 }).with_unit(" st"),
+            octave_guard: BoolParam::new("Octave guard", false),
+            fine_tuning: BoolParam::new("Fine tuning", false),
             mute: BoolParam::new("Mute guitar", false),
         }
     }
@@ -283,6 +294,7 @@ impl Plugin for PitchToMidi {
         }
 
         let range = params.range.value();
+        let listening = Listening { range, octave_guard: params.octave_guard.value(), fine_tuning: params.fine_tuning.value() };
         let settings = Settings { gate_db: params.gate.value(), retrigger: params.retrigger.value() };
         let mute = params.mute.value();
         shared.frame_seconds.store(converter.analyzer().frame_seconds(range), Ordering::Relaxed);
@@ -300,7 +312,7 @@ impl Plugin for PitchToMidi {
                 }
             }
 
-            if let Some(update) = converter.push(mono, range, &settings) {
+            if let Some(update) = converter.push(mono, &listening, &settings) {
                 out.apply(&update, i as u32, params, context);
                 let heard = update.reading.midi.filter(|_| update.reading.level_db >= settings.gate_db);
                 shared.heard.store(heard.unwrap_or(-1.0), Ordering::Relaxed);

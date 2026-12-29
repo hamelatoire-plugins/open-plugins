@@ -10,17 +10,15 @@ pub mod analogue;
 pub mod auto_gain;
 pub mod chain;
 pub mod effects;
+pub mod layout;
 pub mod loading;
 pub mod multiband;
 pub mod output_tools;
-// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
-pub mod pitch_shift;
-// The tuner's stretch fit (ADR 0049): beside `crates/pitch-detect`, which stays unchanged.
-pub mod layout;
 pub mod pages;
 pub mod pedals;
 pub mod preset_menu;
-pub mod stretch_fit;
+// The pitch shifter (ADR 0057): tracker-guided TD-PSOLA, on the tuner's detector (`crates/pitch-detect`).
+pub mod pitch_shift;
 // The factory presets, shipped beside the user's (ADR 0063).
 pub mod factory_presets;
 // The bass overdrive (ADR 0072): a stompbox with dry lows, beside the amp drive and the fuzz.

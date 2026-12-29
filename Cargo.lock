@@ -3578,7 +3578,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "notes",
- "realfft",
+ "pitch-detect",
  "update_notice",
 ]
 
