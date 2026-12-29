@@ -4061,6 +4061,7 @@ name = "saturator"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "crossover",
  "egui",
  "look",
  "nice-plug",

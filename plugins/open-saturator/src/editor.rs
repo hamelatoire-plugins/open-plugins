@@ -356,11 +356,13 @@ fn field(ui: &mut egui::Ui, setter: &ParamSetter, param: &FloatParam, label: &st
     drag_field(ui, setter, &THEME, param, label, label, rect, THEME.accent);
 }
 
-fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, rect: Rect) {
+fn switch(ui: &mut egui::Ui, setter: &ParamSetter, param: &BoolParam, label: &str, rect: Rect) -> egui::Response {
     let on = param.value();
-    if ui.put(rect, egui::Button::selectable(on, label)).clicked() {
+    let response = ui.put(rect, egui::Button::selectable(on, label));
+    if response.clicked() {
         set(setter, param, !on);
     }
+    response
 }
 
 fn curve_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &SaturatorParams, rect: Rect) {
@@ -377,14 +379,14 @@ fn curve_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &SaturatorPara
     }
 }
 
-/// The controls under the graphs: the curve, then four columns, each with what goes together: the
+/// The controls under the graphs: the curve, then five columns, each with what goes together: the
 /// drive and its auto gain, the bias and the filter that takes its offset out, the emphasis and its
-/// frequency, the mix and the output.
+/// frequency, the clean lows and where they end, the mix and the output.
 fn controls(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &SaturatorParams) {
     panel(ui.painter(), rect, THEME.panel);
     let inner = rect.shrink(6.0);
     let row = (inner.height() - 12.0) / 3.0;
-    let cell = (inner.width() - 18.0) / 4.0;
+    let cell = (inner.width() - 24.0) / 5.0;
     let at = |r: usize, c: usize| {
         Rect::from_min_size(Pos2::new(inner.left() + c as f32 * (cell + 6.0), inner.top() + r as f32 * (row + 6.0)), Vec2::new(cell, row))
     };
@@ -392,19 +394,50 @@ fn controls(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &Satura
     field(ui, setter, &params.drive, "Drive", at(1, 0));
     field(ui, setter, &params.bias, "Bias", at(1, 1));
     field(ui, setter, &params.tilt, "Emphasis", at(1, 2));
-    field(ui, setter, &params.mix, "Mix", at(1, 3));
+    field(ui, setter, &params.mix, "Mix", at(1, 4));
     switch(ui, setter, &params.auto_gain, "Auto Gain", at(2, 0));
     switch(ui, setter, &params.dc_block, "DC Filter", at(2, 1));
     // It does nothing while the emphasis is flat.
     let line = if params.tilt.value() == 0.0 { THEME.dim } else { THEME.accent };
     drag_field(ui, setter, &THEME, &params.tilt_freq, "Emphasis Freq", "Emphasis Freq", at(2, 2), line);
-    field(ui, setter, &params.output, "Output", at(2, 3));
+    field(ui, setter, &params.output, "Output", at(2, 4));
+    switch(ui, setter, &params.clean_lows, "Clean Lows", at(1, 3))
+        .on_hover_text("Keeps the sound below this frequency out of the curve and adds it back clean, without the drive or the auto gain");
+    let line = if params.clean_lows.value() { THEME.accent } else { THEME.dim };
+    drag_field(ui, setter, &THEME, &params.clean_lows_hz, "Below", "Clean Lows Below", at(2, 3), line);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use look::headless::Headless;
+
+    /// The README's picture: a bass through the Bass Grit preset with the clean lows on.
+    #[test]
+    fn the_window_with_the_clean_lows_on_is_not_crowded() {
+        for (size, picture) in [(MIN_SIZE, "saturator-lows-smallest"), (WINDOW_SIZE, "saturator-lows")] {
+            let plugin = crate::SaturatorPlugin::default();
+            let preset = PRESETS.iter().find(|preset| preset.name == "Bass Grit").unwrap();
+            for (param, value) in preset.targets(&*plugin.params, &KEPT) {
+                // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+                unsafe { param._internal_set_normalized_value(value) };
+            }
+            // SAFETY: as above.
+            unsafe { plugin.params.clean_lows.as_ptr()._internal_set_normalized_value(1.0) };
+            let mut editor = SaturatorEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            for _ in 0..2 {
+                for ch in 0..MAX_CHANNELS {
+                    plugin.shared.input_peak[ch].store(0.4, Ordering::Relaxed);
+                    plugin.shared.output_peak[ch].store(0.42, Ordering::Relaxed);
+                }
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
+            window.picture(picture);
+        }
+    }
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
@@ -418,7 +451,18 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["Drive: ", "Bias: ", "Emphasis: ", "Mix: ", "Auto Gain", "DC Filter", "Emphasis Freq: ", "Output: "] {
+            for control in [
+                "Drive: ",
+                "Bias: ",
+                "Emphasis: ",
+                "Mix: ",
+                "Auto Gain",
+                "DC Filter",
+                "Emphasis Freq: ",
+                "Clean Lows",
+                "Clean Lows Below: ",
+                "Output: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
