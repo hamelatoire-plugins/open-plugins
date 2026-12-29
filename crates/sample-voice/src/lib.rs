@@ -12,6 +12,9 @@ use std::sync::Arc;
 pub const DECLICK_MS: f32 = 4.0;
 /// How long the end of a trimmed sample fades over, in ms, so cutting it mid-waveform doesn't click.
 pub const END_FADE_MS: f32 = 1.5;
+/// How many samples pass between two updates of the pitch and the cutoff while an envelope moves
+/// them.
+const CONTROL_SAMPLES: u32 = 8;
 /// The envelope counts as silent below this.
 const SILENT: f32 = 1e-4;
 
@@ -28,13 +31,17 @@ pub enum Filter {
     HighPass,
 }
 
-/// How a voice plays its sample. A voice reads the trim, the direction and the envelope when it
-/// starts, and the rest at each [`Voice::render`], so changing those moves a sounding voice.
+/// How a voice plays its sample. A voice reads the trim, the direction and the envelopes'
+/// times when it starts, and the rest at each [`Voice::render`], so changing those moves a sounding voice.
 /// The caller keeps every value finite and in its range.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     /// Transposition from the recorded pitch, in semitones, with the cents as a fraction.
     pub semitones: f32,
+    /// How far above that pitch the sound starts, in semitones, or below it when negative.
+    pub pitch_env_semitones: f32,
+    /// How long the pitch takes to settle: to fall 60 dB, as the decay does.
+    pub pitch_env_ms: f32,
     /// The voice's level as a linear gain, with the velocity already in it.
     pub gain: f32,
     /// From -1 (left) to 1 (right). A stereo sample is balanced rather than panned.
@@ -42,6 +49,10 @@ pub struct Settings {
     pub filter: Filter,
     /// The filter's cutoff in Hz.
     pub cutoff_hz: f32,
+    /// How far above the cutoff the filter starts, in octaves, or below it when negative.
+    pub filter_env_octaves: f32,
+    /// How long the cutoff takes to settle: to fall 60 dB, as the decay does.
+    pub filter_env_ms: f32,
     /// From 0 (gentle, Q 0.5) to 1 (close to self-oscillation).
     pub resonance: f32,
     pub attack_ms: f32,
@@ -61,10 +72,14 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             semitones: 0.0,
+            pitch_env_semitones: 0.0,
+            pitch_env_ms: 60.0,
             gain: 1.0,
             pan: 0.0,
             filter: Filter::Off,
             cutoff_hz: 2_000.0,
+            filter_env_octaves: 0.0,
+            filter_env_ms: 200.0,
             resonance: 0.2,
             attack_ms: 0.0,
             decay_ms: 200.0,
@@ -155,6 +170,30 @@ impl Envelope {
     }
 }
 
+/// What the pitch and the filter envelopes follow: full at the start of the sound, then an
+/// exponential fall. It moves every [`CONTROL_SAMPLES`].
+#[derive(Clone, Copy, Debug, Default)]
+struct Fall {
+    level: f32,
+    coef: f32,
+}
+
+impl Fall {
+    fn new(ms: f32, sample_rate: f32) -> Self {
+        Self { level: 1.0, coef: sixty_db_coef(ms, sample_rate / CONTROL_SAMPLES as f32) }
+    }
+
+    /// Moves on, and returns whether that changed the level.
+    fn next(&mut self) -> bool {
+        let before = self.level;
+        self.level *= self.coef;
+        if self.level < SILENT {
+            self.level = 0.0;
+        }
+        self.level != before
+    }
+}
+
 /// A state-variable filter in the topology-preserving form: stable at any cutoff and smooth to
 /// sweep.
 #[derive(Clone, Copy, Debug, Default)]
@@ -220,6 +259,10 @@ pub struct Voice {
     /// Frames before the end over which a cut end fades out. 0 when the end is the sample's own.
     end_fade: f64,
     env: Option<Envelope>,
+    pitch_env: Fall,
+    filter_env: Fall,
+    /// Samples until the pitch and filter envelopes move, counted across blocks.
+    until_control: u32,
     filter: StateVariable,
     /// 1 while playing. Falls to 0 once the voice is killed.
     fade: f32,
@@ -258,6 +301,9 @@ impl Voice {
             reverse: settings.reverse,
             end_fade,
             env: Some(Envelope::new(settings, sample_rate)),
+            pitch_env: Fall::new(settings.pitch_env_ms, sample_rate),
+            filter_env: Fall::new(settings.filter_env_ms, sample_rate),
+            until_control: CONTROL_SAMPLES,
             filter: StateVariable::default(),
             fade: 1.0,
             fade_step: 0.0,
@@ -310,6 +356,19 @@ impl Voice {
         self.env = None;
     }
 
+    /// How many of the sample's frames one output sample moves by, with the pitch envelope.
+    fn step(&self, settings: &Settings, sample: &Sample) -> f64 {
+        let semitones = settings.semitones + settings.pitch_env_semitones * self.pitch_env.level;
+        let direction = if self.reverse { -1.0 } else { 1.0 };
+        2f64.powf(semitones as f64 / 12.0) * sample.sample_rate as f64 / self.sample_rate as f64 * direction
+    }
+
+    /// Sets the filter's cutoff, with the filter envelope, and its resonance.
+    fn set_filter(&mut self, settings: &Settings) {
+        let cutoff_hz = settings.cutoff_hz * (settings.filter_env_octaves * self.filter_env.level).exp2();
+        self.filter.set(cutoff_hz, settings.resonance, self.sample_rate);
+    }
+
     /// Adds the voice's next `left.len()` samples to `left` and `right`.
     pub fn render(&mut self, settings: &Settings, left: &mut [f32], right: &mut [f32]) {
         let Some(sample) = self.sample.clone() else {
@@ -320,7 +379,6 @@ impl Voice {
             self.stop();
             return;
         };
-        let direction = if self.reverse { -1.0 } else { 1.0 };
         // Equal-power pan; for a stereo sample it's a balance that keeps the centre at unity.
         let angle = (settings.pan + 1.0) * PI / 4.0;
         let (pan_l, pan_r) = if sample.stereo {
@@ -328,17 +386,27 @@ impl Voice {
         } else {
             (angle.cos() * std::f32::consts::SQRT_2, angle.sin() * std::f32::consts::SQRT_2)
         };
-        let block = Block {
-            step: 2f64.powf(settings.semitones as f64 / 12.0) * sample.sample_rate as f64 / self.sample_rate as f64 * direction,
+        let mut block = Block {
+            step: self.step(settings, &sample),
             left: settings.gain * pan_l,
             right: settings.gain * pan_r,
             filter: settings.filter,
         };
         if block.filter != Filter::Off {
-            self.filter.set(settings.cutoff_hz, settings.resonance, self.sample_rate);
+            self.set_filter(settings);
         }
 
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            if self.until_control == 0 {
+                self.until_control = CONTROL_SAMPLES;
+                if self.pitch_env.next() && settings.pitch_env_semitones != 0.0 {
+                    block.step = self.step(settings, &sample);
+                }
+                if self.filter_env.next() && settings.filter_env_octaves != 0.0 && block.filter != Filter::Off {
+                    self.set_filter(settings);
+                }
+            }
+            self.until_control -= 1;
             let remaining = if self.reverse { self.pos - self.from + 1.0 } else { self.to - self.pos };
             if remaining <= 0.0 {
                 self.stop();
@@ -490,8 +558,53 @@ mod tests {
     }
 
     #[test]
+    fn the_pitch_envelope_starts_away_from_the_pitch_and_settles_on_it() {
+        for semitones in [24.0, -12.0] {
+            let settings = Settings { pitch_env_semitones: semitones, pitch_env_ms: 100.0, ..Settings::default() };
+            let mut voice = Voice::default();
+            voice.start(constant(100_000), &settings, RATE);
+            let mut moved = |len: usize| {
+                let before = voice.pos;
+                render(&mut voice, &settings, len, 64);
+                (voice.pos - before) / len as f64
+            };
+            let start = moved(CONTROL_SAMPLES as usize);
+            assert!((start - 2f64.powf(semitones as f64 / 12.0)).abs() < 1e-6, "{start} at the start");
+            // At 50 ms it's 30 dB down, and past 60 dB down it's gone.
+            moved(2_400 - CONTROL_SAMPLES as usize);
+            let half = 12.0 * moved(8).log2() / semitones as f64;
+            assert!((half - 0.0316).abs() < 0.002, "{half} of the way at half the time");
+            moved(10_000);
+            assert_eq!(moved(64), 1.0);
+        }
+    }
+
+    #[test]
+    fn the_filter_envelope_opens_the_filter_then_lets_it_settle() {
+        // The level of a 2 kHz tone through a 200 Hz low-pass.
+        let level = |filter_env_octaves, from: usize| {
+            let settings =
+                Settings { filter: Filter::LowPass, cutoff_hz: 200.0, filter_env_octaves, filter_env_ms: 200.0, ..Settings::default() };
+            let mut voice = Voice::default();
+            voice.start(sine(2_000.0, RATE, 48_000), &settings, RATE);
+            let out = render(&mut voice, &settings, 24_000, 64);
+            20.0 * out[from..from + 480].iter().map(|x| x.abs()).fold(1e-9, f32::max).log10()
+        };
+        assert!(level(5.0, 0) > level(0.0, 0) + 20.0, "{} dB open, {} dB closed", level(5.0, 0), level(0.0, 0));
+        assert!((level(5.0, 23_000) - level(0.0, 23_000)).abs() < 0.1);
+    }
+
+    #[test]
     fn the_block_size_never_changes_the_sound() {
-        let settings = Settings { semitones: 3.3, filter: Filter::LowPass, attack_ms: 3.0, end: 0.4, ..Settings::default() };
+        let settings = Settings {
+            semitones: 3.3,
+            pitch_env_semitones: 12.0,
+            filter: Filter::LowPass,
+            filter_env_octaves: 3.0,
+            attack_ms: 3.0,
+            end: 0.4,
+            ..Settings::default()
+        };
         let play = |block| {
             let mut voice = Voice::default();
             voice.start(sine(200.0, 44_100.0, 20_000), &settings, RATE);
@@ -529,11 +642,15 @@ mod tests {
     #[test]
     fn extreme_settings_stay_finite() {
         for filter in [Filter::Off, Filter::LowPass, Filter::HighPass] {
-            for (semitones, cutoff_hz) in [(-72.0, 20.0), (72.0, 20_000.0)] {
+            for (semitones, cutoff_hz, envelope) in [(-72.0, 20.0, -1.0), (72.0, 20_000.0, 1.0)] {
                 for reverse in [false, true] {
                     let settings = Settings {
                         semitones,
+                        pitch_env_semitones: 48.0 * envelope,
+                        pitch_env_ms: 1.0,
                         cutoff_hz,
+                        filter_env_octaves: 8.0 * envelope,
+                        filter_env_ms: 1.0,
                         filter,
                         reverse,
                         resonance: 1.0,
@@ -557,7 +674,7 @@ mod tests {
     #[test]
     fn processing_never_allocates() {
         let sample = sine(440.0, 44_100.0, 4_000);
-        let settings = Settings { filter: Filter::HighPass, ..Settings::default() };
+        let settings = Settings { filter: Filter::HighPass, filter_env_octaves: 2.0, pitch_env_semitones: 24.0, ..Settings::default() };
         let mut voice = Voice::default();
         let (mut left, mut right) = ([0.0; 128], [0.0; 128]);
         assert_no_alloc(|| {

@@ -37,6 +37,8 @@ pub struct Voice {
 fn settings(values: &PadValues, velocity: f32, extra_semitones: f32) -> Settings {
     Settings {
         semitones: values.tune + extra_semitones + values.cents / 100.0,
+        pitch_env_semitones: values.pitch_env,
+        pitch_env_ms: values.pitch_env_ms,
         gain: values.gain(velocity),
         pan: values.pan,
         filter: match values.filter {
@@ -44,7 +46,9 @@ fn settings(values: &PadValues, velocity: f32, extra_semitones: f32) -> Settings
             FilterMode::LowPass => Filter::LowPass,
             FilterMode::HighPass => Filter::HighPass,
         },
-        cutoff_hz: values.cutoff,
+        cutoff_hz: values.cutoff_for(velocity),
+        filter_env_octaves: values.filter_env,
+        filter_env_ms: values.filter_env_ms,
         resonance: values.resonance,
         attack_ms: values.attack_ms,
         decay_ms: values.decay_ms,

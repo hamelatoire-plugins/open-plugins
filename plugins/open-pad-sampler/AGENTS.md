@@ -14,10 +14,10 @@ Check changes to the editor in a host or the standalone, since the tests cover t
 
 ## Where things are
 
-- `src/pad.rs`: a pad's settings as atomics (`pad_fields!`), their ranges and the velocity law (ADR 0003).
+- `src/pad.rs`: a pad's settings as atomics (`pad_fields!`), their ranges, the velocity law and velocity to filter (ADR 0003, ADR 0018).
 - `crates/samples`, at the root: decoding WAV, AIFF and FLAC with symphonia, keeping the original bytes (ADR 0004), and the sample table the audio thread copies (ADR 0005).
 - `src/kit.rs`: the 64 pads and their samples, 16 levels, the saved state and kit folders (ADR 0007).
-- `crates/sample-voice`, at the root: one voice: ADSR, filter, Hermite playback, trim, reverse and the fade-out. `src/voice.rs`: the pad, note and choke group a voice belongs to. `src/engine.rs`: voice allocation, choke, stealing, buses (ADR 0006, ADR 0009).
+- `crates/sample-voice`, at the root: one voice: ADSR, filter, pitch and filter envelopes (ADR 0018), Hermite playback, trim, reverse and the fade-out. `src/voice.rs`: the pad, note and choke group a voice belongs to. `src/engine.rs`: voice allocation, choke, stealing, buses (ADR 0006, ADR 0009).
 - `src/chop.rs`: slicing (ADR 0008). `src/wave.rs`: the waveform's zoom, and the levels it draws. `src/lib.rs`: parameters, MIDI and the audio layouts. `src/editor.rs`: the window; samples load from file dialogs (ADR 0014).
 - `src/presets.rs`: the factory pad presets. `src/user_presets.rs`: user presets as JSON files and the menu (ADR 0015), a version of this plugin's own, not the family's shared copy. A preset never changes a pad's note, trim or output.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
