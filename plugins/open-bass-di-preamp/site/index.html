@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Bass DI Preamp: a free bass preamp plugin, in development</title>
+  <meta name="description" content="A free, open-source bass DI preamp with two voicings, a sweepable mid and a clean blend. In development, with no release yet.">
+  <meta property="og:title" content="Open Bass DI Preamp">
+  <meta property="og:description" content="A free, open-source bass DI preamp with two voicings, a sweepable mid and a clean blend. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Bass DI Preamp</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-di-preamp">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Bass DI Preamp</h1>
+        <p class="lede">A free preamp for a bass recorded straight into the interface. Go from nearly clean to
+          heavily driven, and mix the untouched bass back in so the low notes stay solid.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-di-preamp">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1800" height="1040"
+             alt="Open Bass DI Preamp with the Mid Push preset: a graph of the clipper's curve, a graph of the tone with a lift at 700 Hz and the low cut dashed under it, the input and output meters, and the knobs for the drive, the tone and the output">
+        <figcaption>The development version, with its Mid Push preset</figcaption>
+      </figure>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>It has a window</h3>
+            <p>Every control and both graphs are there, and you can resize it. Its layout can
+              still change.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-di-preamp#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need drive today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-bass-pedalboard/">Open Bass
+              Pedalboard</a>, with an amp drive among its pedals, and
+              <a href="https://hamelatoire-plugins.github.io/open-saturator/">Open Saturator</a>
+              are released.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Two voicings</h3>
+            <p>Tight adds odd harmonics only, and sounds harder. Valve adds even ones too, and
+              sounds rounder.</p>
+          </div>
+          <div class="card">
+            <h3>Drive and low cut</h3>
+            <p>The low cut, at 90, 120 or 160&nbsp;Hz or off, takes the lows out before the
+              drive, so low notes stay clear.</p>
+          </div>
+          <div class="card">
+            <h3>Clean blend</h3>
+            <p>Bring the clean bass back under the driven one. At 100% the bass is untouched.</p>
+          </div>
+          <div class="card">
+            <h3>A mid that sweeps</h3>
+            <p>Up to 12&nbsp;dB up or down, anywhere from 250&nbsp;Hz to 1.5&nbsp;kHz.</p>
+          </div>
+          <div class="card">
+            <h3>Grunt, attack and presence</h3>
+            <p>A shelf at 100&nbsp;Hz for the body, a peak at 1.8&nbsp;kHz for fingers and pick,
+              and a shelf at 3&nbsp;kHz for air. Each goes up or down by up to 12&nbsp;dB.</p>
+          </div>
+          <div class="card">
+            <h3>See what it does</h3>
+            <p>Graphs of the drive and the tone, with input and output meters.</p>
+          </div>
+          <div class="card">
+            <h3>Presets</h3>
+            <p>Seven to start from, and you can save your own.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing you play through it is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Bass DI Preamp is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-bass-di-preamp/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-bass-di-preamp">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>
