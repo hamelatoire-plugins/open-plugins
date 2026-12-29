@@ -8,6 +8,7 @@ use std::sync::Arc;
 pub mod drive;
 
 use drive::{AmpDrive, DriveSettings};
+use pedal_blocks::OVERSAMPLE_LATENCY;
 
 pub const DRIVE_MIN_DB: f32 = -24.0;
 pub const DRIVE_MAX_DB: f32 = 24.0;
@@ -154,9 +155,11 @@ impl Plugin for AmpDrivePlugin {
         &mut self,
         _audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
-        _context: &mut impl ActivateContext<Self>,
+        context: &mut impl ActivateContext<Self>,
     ) -> bool {
         self.sample_rate = buffer_config.sample_rate;
+        // The same whether the drive is on or off, so it never changes (ADR 0001).
+        context.set_latency_samples(OVERSAMPLE_LATENCY as u32);
         self.drive = Some(AmpDrive::new(self.sample_rate));
         true
     }
@@ -216,17 +219,95 @@ conformance::conforms!(AmpDrivePlugin);
 #[cfg(test)]
 mod tests {
     use super::drive::*;
+    use super::*;
+    use nice_plug::context::PluginApi;
     use pedal_blocks::Coeffs;
+    use std::cell::Cell;
 
     const SR: f32 = 48_000.0;
 
-    #[test]
-    fn off_is_a_bit_exact_bypass() {
+    /// Plays `input` in both channels and returns the left output.
+    fn play(settings: DriveSettings, input: &[f32]) -> Vec<f32> {
         let mut d = AmpDrive::new(SR);
-        d.set(SR, &DriveSettings { on: false, ..DriveSettings::default() });
-        let mut frame = [0.3_f32, -0.7];
-        d.process(&mut frame);
-        assert_eq!(frame, [0.3, -0.7]);
+        d.set(SR, &settings);
+        let left = |&x: &f32| {
+            let mut frame = [x, x];
+            d.process(&mut frame);
+            frame[0]
+        };
+        input.iter().map(left).collect()
+    }
+
+    #[test]
+    fn off_is_a_bit_exact_bypass_delayed_by_the_latency() {
+        let input: Vec<f32> = (0..500).map(|i| (i as f32 * 0.1).sin()).collect();
+        let output = play(DriveSettings { on: false, ..DriveSettings::default() }, &input);
+        assert_eq!(output[..OVERSAMPLE_LATENCY], [0.0; OVERSAMPLE_LATENCY]);
+        assert_eq!(output[OVERSAMPLE_LATENCY..], input[..input.len() - OVERSAMPLE_LATENCY]);
+    }
+
+    struct Host(Cell<Option<u32>>);
+
+    impl ActivateContext<AmpDrivePlugin> for Host {
+        fn plugin_api(&self) -> PluginApi {
+            PluginApi::Clap
+        }
+        fn execute(&self, _: ()) {}
+        fn set_latency_samples(&self, samples: u32) {
+            self.0.set(Some(samples));
+        }
+        fn set_current_voice_capacity(&self, _: u32) {}
+    }
+
+    #[test]
+    fn activate_reports_the_oversamplers_latency() {
+        let mut plugin = AmpDrivePlugin::default();
+        let mut host = Host(Cell::new(None));
+        let config = BufferConfig { sample_rate: SR, min_buffer_size: None, max_buffer_size: 512, process_mode: ProcessMode::Realtime };
+        assert!(plugin.activate(&AmpDrivePlugin::AUDIO_IO_LAYOUTS[0], &config, &mut host));
+        assert_eq!(host.0.get(), Some(OVERSAMPLE_LATENCY as u32));
+    }
+
+    /// The driven sound is as late as the clean bass beside it. The speaker low-pass adds its own
+    /// phase shift, as it would at any sample rate, so this looks at the oversampler alone.
+    #[test]
+    fn the_clipper_is_as_late_as_the_clean_bass() {
+        let mut os = pedal_blocks::Oversampler::new();
+        let out: Vec<f32> =
+            (0..200).map(|i| os.process(if i == 100 { 0.01 } else { 0.0 }, drive_curve, drive_antiderivative).abs()).collect();
+        let peak = (0..out.len()).max_by(|&a, &b| out[a].total_cmp(&out[b])).unwrap();
+        assert_eq!(peak - 100, OVERSAMPLE_LATENCY);
+    }
+
+    /// The level of a tone that ends on an exact bin of a `y.len()` point transform.
+    fn bin_power(y: &[f32], bin: usize) -> f64 {
+        let w = std::f64::consts::TAU * bin as f64 / y.len() as f64;
+        let (re, im) = y.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, &v)| {
+            let (sin, cos) = (w * i as f64).sin_cos();
+            (re + f64::from(v) * cos, im + f64::from(v) * sin)
+        });
+        2.0 * (re * re + im * im) / (y.len() * y.len()) as f64
+    }
+
+    /// Everything in `y` that is neither DC nor a harmonic of `bin`, in dB below the tone itself.
+    fn alias_db(y: &[f32], bin: usize) -> f64 {
+        let mean = y.iter().map(|&v| f64::from(v)).sum::<f64>() / y.len() as f64;
+        let total = y.iter().map(|&v| (f64::from(v) - mean).powi(2)).sum::<f64>() / y.len() as f64;
+        let harmonics: f64 = (1..).map(|h| h * bin).take_while(|&k| k < y.len() / 2).map(|k| bin_power(y, k)).sum();
+        10.0 * ((total - harmonics).max(1e-20) / bin_power(y, bin)).log10()
+    }
+
+    #[test]
+    fn a_hard_driven_high_note_aliases_far_less_than_the_bare_clipper() {
+        // 4,995 Hz, on an exact bin that shares no factor with the length, into a hard drive.
+        const N: usize = 4_096;
+        const BIN: usize = 427;
+        let tone = |i: usize| 10.0 * (std::f64::consts::TAU * (BIN * i) as f64 / N as f64).sin() as f32;
+        let mut os = pedal_blocks::Oversampler::new();
+        let bare: Vec<f32> = (0..2 * N).map(|i| drive_curve(tone(i))).collect();
+        let oversampled: Vec<f32> = (0..2 * N).map(|i| os.process(tone(i), drive_curve, drive_antiderivative)).collect();
+        let (bare, oversampled) = (alias_db(&bare[N..], BIN), alias_db(&oversampled[N..], BIN));
+        assert!(oversampled < bare - 10.0, "oversampled {oversampled:.1} dB, bare {bare:.1} dB");
     }
 
     #[test]

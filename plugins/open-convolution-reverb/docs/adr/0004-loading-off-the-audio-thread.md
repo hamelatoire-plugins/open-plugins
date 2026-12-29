@@ -13,11 +13,11 @@ Reading a WAV file, resampling it and computing the partition spectra allocate a
 
 Loading:
 
-- The WAV is read with hound (8 to 32-bit integer or 32-bit float, the first two channels), at most 2.25 seconds of it, and resampled to the host's rate with a windowed-sinc resampler (`ir::resample`). The resampled file is cached, so Start, Length and Normalize rebuild the engine without reading the file again.
+- The WAV is read with hound (8 to 32-bit integer or 32-bit float, the first two channels), at most 2.25 seconds of it, and resampled to the host's rate with a windowed-sinc resampler (`ir::resample`). The resampled file is cached, so Start, Length, Normalize and Decay ([ADR 0012](0012-pre-delay-decay-and-width.md)) rebuild the engine without reading the file again.
 - **Start** (0 to 200 ms) skips the beginning. **Length** (10 ms to 2 s) keeps what follows, with a short fade-out when it cuts the response short. **Normalize** scales the response to unit energy, so noise comes out at the level it went in, with the same gain on both channels. When the audio thread sees one of these change, it asks for a rebuild. Requests coalesce, so turning a knob doesn't queue a load per step.
 - A mono response serves both channels. A stereo response convolves left with left and right with right, or the two averaged on a mono track.
 
-Low cut, High cut, Mix and Output act on the audio directly and need no rebuild.
+Pre-delay, Low cut, High cut, Width, Mix and Output act on the audio directly and need no rebuild.
 
 ## Considered Options
 
