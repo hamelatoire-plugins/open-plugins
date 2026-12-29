@@ -2,7 +2,7 @@
 
 use crate::{RotaryParams, Shared, SpeedParam};
 use egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
-use look::{choice, panel, panel_title, set, title, Knob, Theme};
+use look::{at_right, choice, header, panel, panel_title, set, title, Knob, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -10,9 +10,13 @@ use nice_plug_egui::{
 use std::f32::consts::TAU;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the plugin's own accent (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(200, 140, 245));
+
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-rotary-speaker", name: "OpenRotarySpeaker", version: env!("CARGO_PKG_VERSION") };
 
 const KNOBS_HEIGHT: f32 = 100.0;
 
@@ -39,6 +43,8 @@ pub struct RotaryEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 impl NiceEguiApp for RotaryEditor {
@@ -50,6 +56,8 @@ impl NiceEguiApp for RotaryEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -64,7 +72,7 @@ impl NiceEguiApp for RotaryEditor {
 
 impl RotaryEditor {
     fn new(params: Arc<RotaryParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT) }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -74,11 +82,15 @@ impl RotaryEditor {
         };
         let setter = &gui.param_setter();
         let (params, shared) = (&*self.params, &*self.shared);
+        let updates = &mut self.updates;
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                title(ui, &THEME, "OPEN ROTARY SPEAKER");
+                header(ui, |ui| {
+                    title(ui, &THEME, "OPEN ROTARY SPEAKER");
+                    at_right(ui, |ui| updates.menu(ui));
+                });
                 ui.add_space(8.0);
                 let full = ui.available_rect_before_wrap();
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - KNOBS_HEIGHT - 10.0));
@@ -150,7 +162,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["SLOW", "HORN: ", "BASS ROTOR: ", "CROSSOVER: ", "MIX: ", "OUTPUT: "] {
+            for control in ["Update menu", "SLOW", "HORN: ", "BASS ROTOR: ", "CROSSOVER: ", "MIX: ", "OUTPUT: "] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
