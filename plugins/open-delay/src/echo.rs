@@ -369,7 +369,7 @@ impl Echo {
 
         // Bypassed and silent: the input passes untouched (ADR 0023). Coming back, the loop
         // starts from silence rather than replaying what it held when it parked.
-        match self.bypass.next() {
+        match self.bypass.advance() {
             Pass::Parked => {
                 output[..channels].copy_from_slice(&input[..channels]);
                 return Frame { time_ms: self.block.line_times_ms(), duck_gain: 1.0 };

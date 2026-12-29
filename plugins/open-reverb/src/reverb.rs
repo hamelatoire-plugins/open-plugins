@@ -507,7 +507,7 @@ impl Reverb {
             dry[c] = clean(input[c]);
             level = level.max(dry[c].abs());
         }
-        match self.bypass.next() {
+        match self.bypass.advance() {
             Pass::Parked => {
                 output[..channels].copy_from_slice(&dry[..channels]);
                 return Frame { duck_gain: 1.0, wet_level: 0.0 };

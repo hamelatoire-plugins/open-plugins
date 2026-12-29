@@ -104,7 +104,7 @@ impl Bypass {
 
     /// Call once per sample, first.
     #[inline]
-    pub fn next(&mut self) -> Pass {
+    pub fn advance(&mut self) -> Pass {
         let restart = self.parked;
         if self.parked {
             if self.on {
@@ -180,7 +180,7 @@ mod tests {
         bypass.set(true, trails);
         (0..SR as usize * 5)
             .find(|_| {
-                bypass.next();
+                bypass.advance();
                 bypass.step(level);
                 bypass.parked()
             })
@@ -198,13 +198,13 @@ mod tests {
     #[test]
     fn it_passes_the_sound_untouched_when_on_and_restarts_after_being_parked() {
         let mut bypass = Bypass::new(SR);
-        assert_eq!(bypass.next(), Pass::Run);
+        assert_eq!(bypass.advance(), Pass::Run);
         assert_eq!(bypass.mix(0.3, 0.7, 0.4), 0.7);
         bypass.settle(true);
-        assert_eq!(bypass.next(), Pass::Parked);
+        assert_eq!(bypass.advance(), Pass::Parked);
         bypass.set(false, true);
-        assert_eq!(bypass.next(), Pass::Restart);
-        assert_eq!(bypass.next(), Pass::Run);
+        assert_eq!(bypass.advance(), Pass::Restart);
+        assert_eq!(bypass.advance(), Pass::Run);
     }
 
     #[test]
@@ -214,7 +214,7 @@ mod tests {
         bypass.set(true, true);
         // A silent dry signal, and an effect whose whole output is its tail.
         for _ in 0..2_000 {
-            bypass.next();
+            bypass.advance();
             assert!((bypass.mix(0.0, 0.5, 0.5) - 0.5).abs() < 1e-6);
             bypass.step(0.5);
         }
@@ -228,7 +228,7 @@ mod tests {
             for i in 0..100_000 {
                 bypass.set_lengths(20.0, 100.0);
                 bypass.set((i / 9_000) % 2 == 1, true);
-                bypass.next();
+                bypass.advance();
                 std::hint::black_box(bypass.mix(0.1, 0.2, 0.3));
                 bypass.step(0.1);
             }
