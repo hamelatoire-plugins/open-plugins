@@ -26,6 +26,6 @@ status: accepted (built)
 
 ## Consequences
 
-- A held note that lands on one of the network's resonances is louder than the energy sum says. Four of the strongest, at full scale, full shimmer and 20 s, stay within 10 dB of the level without shimmer (`a_held_note_at_full_shimmer_stays_bounded`).
+- A held note that lands on one of the network's resonances is louder than the energy sum says. Two of the strongest, at full scale, full shimmer and 20 s, stay within 10 dB of the level without shimmer (`a_held_note_at_full_shimmer_stays_bounded`).
 - The first sound of the shimmer comes later at higher intervals: a grain that reads four times as fast has to start further back, about 120 ms on average for two octaves against 40 ms for one.
 - The tests measure decay, pitch, level, stability and clicks. They can't say whether it sounds good: that needs a listening check, on a real bass too.
