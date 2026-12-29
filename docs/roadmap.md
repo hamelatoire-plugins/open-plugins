@@ -136,3 +136,8 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - Look first at open-spectrum-analyzer's spectrum, open-loudness-meter, open-ab-comparator's level match and `crates/convolution`.
 - [ ] A spectral panner: you draw where each frequency sits between left and right, as an EQ curve for pan, to keep two instruments apart or widen a mono sound. Decide first between a few bands without latency and an FFT with it, and check what the result does in mono.
 - [ ] An oscilloscope: the waveform over a few milliseconds or a few beats, held still by the pitch, by a level or by the song's tempo, with the sidechain drawn over the track to compare two signals. It passes the sound through untouched. The scrolling waveforms in open-gate and open-transient-shaper show seconds of level, not the shape of the wave. `trace` in `crates/look` and `crates/pitch-detect` look closest.
+- [ ] An FM synth, played from MIDI: several sine oscillators that bend each other's pitch, for electric pianos, bells and hard basses that open-polysynth's one filtered oscillator can't make.
+  - Six operators, each with its own tuning ratio, level, envelope and velocity response. A grid sets how much each one modulates every other, itself included.
+  - A few large knobs for brightness, attack and decay come first, so a sound can be changed without knowing FM.
+  - It answers pitch bend, the mod wheel and the sustain pedal, which open-polysynth ignores.
+  - Start with an ADR: how many voices and operators, how aliasing is kept down, and whether it can load the DX7's sound files.
