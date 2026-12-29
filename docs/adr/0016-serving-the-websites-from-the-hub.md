@@ -29,10 +29,10 @@ Two things follow:
 
 ## How the hub serves them
 
-The hub's Pages source is a GitHub Actions workflow in the hub, in place of its `main` branch. That workflow checks out the hub's `main` and this repository's `main`, puts each moved plugin's site in its folder with the code `scripts/publish_site.py` already has, checks the result and deploys it as one site.
+The hub's Pages source is a GitHub Actions workflow in the hub, in place of its `main` branch. That workflow checks out this repository's `main`, takes the hub's own page from `hub/`, puts each moved plugin's site in its folder with the code `scripts/publish_site.py` already has, checks the result and deploys it as one site.
 
 - **A list in `scripts/publish_site.py`, `HUB_SITES`, names the moved plugins.** `pages.yml` here publishes the others to `gh-pages` as now, and for those on the list starts the hub's workflow.
-- **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from both `main` branches as they are then.
+- **It runs on a merge that changes a moved site, a push to the hub's `main`, or by hand,** one run at a time, always from this repository's `main` as it is then.
 - **It uses GitHub's runners,** free for public repositories, as publishing to `gh-pages` does.
 - **The release App only starts the workflow.** It needs contents write access to the hub for that ([`repository_dispatch`](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)). The hub's ruleset still keeps it off `main`.
 
@@ -48,6 +48,12 @@ A failed build isn't the danger, because it deploys nothing. The danger is a dep
 One bad site can then hold up the others' updates, but not take them down. What's left is the hub itself: if its repository is deleted, its Pages turned off or GitHub suspends it, every site goes. Today that takes down only the hub's page. Nothing in a workflow prevents it, so the hub's settings are left alone after the move.
 
 Not confirmed: that the old deployment stays up when a new one fails inside Pages itself. GitHub's documentation describes only unpublishing as removing one.
+
+### The hub's own page is here too
+
+On 29 December 2026 the hub's page moved from the hub repository to `hub/` here, so everything on the website is edited in one place. The hub repository keeps what can't move: its name, which is what gives the family its address, its Pages settings and the workflow that deploys.
+
+**The hub repository is never archived.** An archived repository runs no workflow, so every website would stay online but could never change again.
 
 ## Limits
 

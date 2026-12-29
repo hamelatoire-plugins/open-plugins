@@ -136,8 +136,8 @@ def changed_repos(paths):
 
 
 def hub_changed(repos, paths):
-    """Whether the hub has to be built again: one of its sites changed, or the look or the list did."""
-    return bool(HUB_SITES) and (any(r in HUB_SITES for r in repos) or any(p == "scripts/publish_site.py" or p.startswith("website/") for p in paths))
+    """Whether the hub has to be built again: its page, one of its sites, the look or the list changed."""
+    return bool(HUB_SITES) and (any(r in HUB_SITES for r in repos) or any(p == "scripts/publish_site.py" or p.startswith(("hub/", "website/")) for p in paths))
 
 
 def check_name(repo, root=ROOT):
