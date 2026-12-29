@@ -1,32 +1,77 @@
-//! Open Vocoder: skeleton. The engine is a placeholder that passes the input through; the
-//! filterbank, envelope followers and carrier are designed in docs/adr/0001 and not built yet.
+//! Open Vocoder: the parameters and the plugin. The engine is in `vocoder.rs` (ADR 0001).
 
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
-/// The number of bands the design's filterbank will split the input into (ADR 0001).
-pub const BANDS: usize = 16;
+pub mod vocoder;
 
-/// The lowest and highest edge of the filterbank (ADR 0001). Below the lowest, the clean lows
-/// blend keeps the fundamental.
-pub const BAND_LOW_HZ: f32 = 100.0;
-pub const BAND_HIGH_HZ: f32 = 8_000.0;
+use vocoder::{Settings, Vocoder, Wave, MAX_CHANNELS};
+
+/// What the carrier is made of. The ids are saved in sessions.
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CarrierWave {
+    #[id = "saw"]
+    #[name = "Saw"]
+    Saw,
+    #[id = "noise"]
+    #[name = "Noise"]
+    Noise,
+    #[id = "saw-and-noise"]
+    #[name = "Saw and noise"]
+    SawAndNoise,
+}
+
+impl From<CarrierWave> for Wave {
+    fn from(wave: CarrierWave) -> Self {
+        match wave {
+            CarrierWave::Saw => Wave::Saw,
+            CarrierWave::Noise => Wave::Noise,
+            CarrierWave::SawAndNoise => Wave::SawAndNoise,
+        }
+    }
+}
 
 #[derive(Params)]
 pub struct VocoderParams {
-    /// Dry/wet mix. Zero is bit-transparent (ADR 0001).
+    /// Dry/wet mix, above the clean lows. Zero is bit-transparent (ADR 0001).
     #[id = "mix"]
     pub mix: FloatParam,
 
     /// Output gain.
     #[id = "output"]
     pub output: FloatParam,
+
+    #[id = "carrier-wave"]
+    pub carrier_wave: EnumParam<CarrierWave>,
+
+    /// The saw's pitch, in Hz. Noise has none.
+    #[id = "carrier-pitch"]
+    pub carrier_pitch: FloatParam,
+
+    /// How fast each band opens, in ms.
+    #[id = "attack"]
+    pub attack: FloatParam,
+
+    /// How fast each band closes, in ms.
+    #[id = "release"]
+    pub release: FloatParam,
+
+    /// The crossover the input's own lows are kept below, in Hz (ADR 0001).
+    #[id = "clean-lows"]
+    pub clean_lows: FloatParam,
+}
+
+/// A control in Hz or ms whose middle is the geometric mean of its ends.
+fn logarithmic(name: &'static str, default: f32, min: f32, max: f32) -> FloatParam {
+    let factor = 0.5f32.ln() / (((min * max).sqrt() - min) / (max - min)).ln();
+    FloatParam::new(name, default, FloatRange::Skewed { min, max, factor })
 }
 
 impl Default for VocoderParams {
     fn default() -> Self {
         Self {
             mix: FloatParam::new("Mix", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
@@ -43,17 +88,29 @@ impl Default for VocoderParams {
             .with_unit(" dB")
             .with_value_to_string(formatters::v2s_f32_gain_to_db(1))
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
+            carrier_wave: EnumParam::new("Carrier", CarrierWave::Saw),
+            carrier_pitch: logarithmic("Carrier pitch", 110.0, 40.0, 400.0)
+                .with_smoother(SmoothingStyle::Logarithmic(30.0))
+                .with_unit(" Hz")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            attack: logarithmic("Attack", 5.0, 1.0, 50.0).with_unit(" ms").with_value_to_string(formatters::v2s_f32_rounded(1)),
+            release: logarithmic("Release", 40.0, 5.0, 500.0).with_unit(" ms").with_value_to_string(formatters::v2s_f32_rounded(0)),
+            clean_lows: logarithmic("Clean lows", 150.0, 80.0, 250.0)
+                .with_smoother(SmoothingStyle::Logarithmic(30.0))
+                .with_unit(" Hz")
+                .with_value_to_string(formatters::v2s_f32_rounded(0)),
         }
     }
 }
 
 pub struct OpenVocoder {
     params: Arc<VocoderParams>,
+    engine: Option<Vocoder>,
 }
 
 impl Default for OpenVocoder {
     fn default() -> Self {
-        Self { params: Arc::new(VocoderParams::default()) }
+        Self { params: Arc::new(VocoderParams::default()), engine: None }
     }
 }
 
@@ -80,7 +137,7 @@ impl Plugin for OpenVocoder {
     const MIDI_INPUT: MidiConfig = MidiConfig::None;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
 
-    /// No editor yet; the design's editor is a later step (ADR 0001).
+    /// No editor yet: the window is a later pull request.
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -89,17 +146,51 @@ impl Plugin for OpenVocoder {
         self.params.clone()
     }
 
+    fn activate(
+        &mut self,
+        _audio_io_layout: &AudioIOLayout,
+        buffer_config: &BufferConfig,
+        context: &mut impl ActivateContext<Self>,
+    ) -> bool {
+        // Nothing looks ahead, so there is no latency to report (ADR 0001).
+        context.set_latency_samples(0);
+        self.engine = Some(Vocoder::new(buffer_config.sample_rate));
+        true
+    }
+
+    fn reset(&mut self) {
+        if let Some(engine) = self.engine.as_mut() {
+            engine.reset();
+        }
+    }
+
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        // Placeholder: the vocoder isn't built yet, so only the output gain is applied. The mix
-        // parameter exists for the engine to use (ADR 0001).
-        for channel_samples in buffer.iter_samples() {
-            let output_gain = self.params.output.smoothed.next();
-            for sample in channel_samples {
-                // Non-finite input is silence.
-                *sample = if sample.is_finite() { *sample * output_gain } else { 0.0 };
+        let Some(engine) = self.engine.as_mut() else {
+            return ProcessStatus::Normal;
+        };
+        let params = &*self.params;
+        for mut channels in buffer.iter_samples() {
+            let settings = Settings {
+                mix: params.mix.smoothed.next(),
+                output_gain: params.output.smoothed.next(),
+                wave: params.carrier_wave.value().into(),
+                pitch_hz: params.carrier_pitch.smoothed.next(),
+                attack_ms: params.attack.value(),
+                release_ms: params.release.value(),
+                clean_lows_hz: params.clean_lows.smoothed.next(),
+            };
+            let count = channels.len().min(MAX_CHANNELS);
+            let mut frame = [0.0; MAX_CHANNELS];
+            for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
+                *x = *sample;
+            }
+            engine.process(&settings, &mut frame[..count]);
+            for (x, sample) in frame.iter().zip(channels) {
+                *sample = *x;
             }
         }
-        ProcessStatus::Normal
+        // The bands go on closing after the input stops, so never report silence.
+        ProcessStatus::KeepAlive
     }
 }
 
@@ -127,9 +218,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_mix_and_output_are_unity() {
-        let p = VocoderParams::default();
-        assert_eq!(p.mix.default_plain_value(), 1.0);
-        assert!((p.output.default_plain_value() - 1.0).abs() < 1e-6);
+    fn the_parameters_start_where_the_engine_does() {
+        let params = VocoderParams::default();
+        let from_params = Settings {
+            mix: params.mix.value(),
+            output_gain: params.output.value(),
+            wave: params.carrier_wave.value().into(),
+            pitch_hz: params.carrier_pitch.value(),
+            attack_ms: params.attack.value(),
+            release_ms: params.release.value(),
+            clean_lows_hz: params.clean_lows.value(),
+        };
+        assert_eq!(from_params, Settings::default());
+    }
+
+    #[test]
+    fn the_saved_ids_never_change() {
+        let ids: Vec<String> = VocoderParams::default().param_map().into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(ids, ["mix", "output", "carrier-wave", "carrier-pitch", "attack", "release", "clean-lows"]);
+        assert_eq!(CarrierWave::ids(), Some(&["saw", "noise", "saw-and-noise"][..]));
     }
 }
