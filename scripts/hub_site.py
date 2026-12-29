@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Builds the hub's website with the moved plugins' sites in it, and checks what is served (ADR 0016).
 
-    scripts/hub_site.py build <hub checkout> <new folder>  # the whole website, checked
-    scripts/hub_site.py check <built folder>               # until its pages are what the internet gets
+    scripts/hub_site.py build <new folder>    # the whole website, checked
+    scripts/hub_site.py check <built folder>  # until its pages are what the internet gets
 
-Run by the hub repository's pages.yml, which checks this repository out beside its own. The sites
-are the ones HUB_SITES names in publish_site.py, each in a folder with the plugin's name. The hub's
+Run by the hub repository's pages.yml, which checks this repository out. The hub's own page is hub/
+here, and the sites are the ones HUB_SITES names in publish_site.py, each in a folder with the plugin's name. The hub's
 own page gets the shared look if it links to it (ADR 0023). `build`
 stops, so nothing is deployed, when a page is missing, two things want one path, the website is
 too big, or a site the hub serves now would vanish while its plugin's own Pages is off. Both read
@@ -99,14 +99,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("build", help="put the website together and check it")
-    p.add_argument("hub", type=Path)
+    # The hub's pages.yml named its own checkout here while the page was still in it. Ignored.
+    p.add_argument("old_hub", nargs="?", help=argparse.SUPPRESS)
     p.add_argument("out", type=Path)
     p = commands.add_parser("check", help="wait until the website is served as built")
     p.add_argument("built", type=Path)
     args = parser.parse_args(argv)
     if args.command == "check":
         return check(args.built)
-    size = build(args.hub, args.out)
+    size = build(ROOT / "hub", args.out)
     print(f"Built the hub with {len(HUB_SITES)} plugin sites, {size:,} bytes")
     return 0
 

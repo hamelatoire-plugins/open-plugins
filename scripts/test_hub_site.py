@@ -4,10 +4,11 @@ import contextlib
 import io
 import json
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import publish_site
-from hub_site import SITES_FILE, build, check
+from hub_site import SITES_FILE, build, check, main
 from publish_site import HUB_SITES, ROOT, hub_changed
 from test_publish_site import Temporary, write
 
@@ -77,6 +78,16 @@ class Build(Hub):
         self.assertFalse(self.out.exists())
         self.build("open-gate", served=served, own_pages=["open-chorus"])
 
+    def test_the_hubs_own_page_builds_from_this_repository(self):
+        build(ROOT / "hub", self.out, (), ROOT, lambda path: None)
+        self.assertEqual(self.files(), sorted([SITES_FILE, "index.html", "style.css", *(p.name for p in publish_site.WEBSITE.iterdir())]))
+
+    def test_the_command_takes_the_page_from_here_with_or_without_the_old_argument(self):
+        for args in (["build", "site"], ["build", "hub", "site"]):
+            with mock.patch("hub_site.build", return_value=1) as built, contextlib.redirect_stdout(io.StringIO()):
+                main(args)
+            built.assert_called_once_with(ROOT / "hub", Path("site"))
+
     def test_a_website_over_the_limit_stops_the_build(self):
         with self.assertRaisesRegex(SystemExit, "over the 10 allowed"):
             self.build("open-chorus", limit=10)
@@ -120,10 +131,11 @@ class Check(Hub):
 class Start(unittest.TestCase):
     """When a merge here starts the hub's workflow."""
 
-    def test_only_a_change_to_a_site_on_the_list_or_to_the_list_starts_it(self):
+    def test_only_a_change_to_the_page_a_site_on_the_list_or_the_list_starts_it(self):
         with mock.patch.object(publish_site, "HUB_SITES", ("open-gate",)):
             self.assertTrue(hub_changed(["open-chorus", "open-gate"], []))
             self.assertTrue(hub_changed([], ["scripts/publish_site.py"]))
+            self.assertTrue(hub_changed([], ["hub/index.html"]))
             self.assertFalse(hub_changed(["open-chorus"], ["plugins/open-chorus/site/index.html"]))
 
     def test_an_empty_list_never_starts_it(self):

@@ -38,8 +38,8 @@ IGNORED = [
     # The bundle holds no Rust: it packs the plugins' published releases (ADR 0011).
     re.compile(r"^bundle/"),
     re.compile(r"^plugins/[^/]+/(docs|site)/"),
-    # The look of the websites.
-    re.compile(r"^website/"),
+    # The hub's page, and the look of the websites.
+    re.compile(r"^(hub|website)/"),
     re.compile(r"^\.github/workflows/(pages|auto-author-assign|lint|updates)\.yml$"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
