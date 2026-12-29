@@ -104,7 +104,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - open-pitch-shifter: pitch shifting that follows the note (the pedalboard's ADR 0057).
   - open-pitch-to-midi: the guard against octave errors on weak low notes, and the finer tuning fit (0034, 0049).
   - open-reverb: a tail that rings out when bypassed (0062).
-  - open-saturator: clean lows below a crossover.
   - open-multiband-compressor: the two-stage release, whose code is there but unused (0056).
   - open-stereo-expander: mono lows for a sound that is already stereo (0064).
 - [ ] An AUv3 for the 23 released plugins without one (ADR 0015). Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
