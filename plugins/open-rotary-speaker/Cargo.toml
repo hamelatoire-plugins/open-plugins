@@ -21,6 +21,7 @@ nice-plug-egui = { workspace = true }
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
+update_notice = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }

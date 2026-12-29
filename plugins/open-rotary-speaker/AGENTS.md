@@ -17,6 +17,7 @@ cargo run --release --bin rotary-standalone -- --input-device ""
 - `src/lib.rs`: parameters, the Plugin implementation and the audio thread's loop.
 - `src/editor.rs`: the window.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit, the Windows and macOS installers and the Linux packages from (the root's ADR 0015).
 
 The tests check levels, speeds and stability, not the sound: listen to a change to the engine on a real bass.

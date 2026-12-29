@@ -31,6 +31,9 @@ can be resized.
   slower one.
 - The sound changes a little even with **Horn** and **Bass rotor** at 0%: the crossover shifts its phase
   and the highs come 2.5 ms late. Only **Mix** at 0% leaves it untouched.
+- The update check is off by default. Turn on **Check for updates** in the **Updates** menu, and at
+  most once a day the plugin asks GitHub for the latest release, sending your IP address and the
+  plugin's version. It only links to the release page.
 
 ## Building
 

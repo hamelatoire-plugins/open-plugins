@@ -28,7 +28,7 @@ SOURCE = "open-plugins"
 INDEX = "releases.json"
 # Where each plugin is released (ADR 0020). One that isn't here is at "home": in its release home only.
 # "both" is its release home and this repository, "here" this repository only.
-RELEASED = {"open-de-esser": "both"}
+RELEASED = {"open-de-esser": "both", "open-rotary-speaker": "here"}
 # The repositories each of those reads. The first one with the newest version is where its file points.
 READS = {"home": ("home",), "both": ("here", "home"), "here": ("here",)}
 # Lookups at a time. GitHub allows 100.

@@ -8,8 +8,7 @@ Reviewed on 28 December 2026. Every plugin is here, and all 77 are linted and te
 
 1. **The other 35 released plugins,** in batches, each heard first where its sound changed. All have changes waiting that no user has. They waited for Open De-Esser v0.7.2, which brought the new update check on 29 December 2026 (ADR 0020).
 2. **Open De-Esser's next release,** the first to be published here as well as in its release home (stage 6), then checked.
-3. **New plugins released without a release home** (stage 6): the bundle and the hub's cards read the new address, so what's left is the release job for a plugin at `here`.
-4. **The first new plugin** (stage 1). Open Rotary Speaker is closest.
+3. **The first new plugin** (stage 1): Open Rotary Speaker, released here only. It's ready but for its listening check.
 
 ## 0. Before the first plugin
 
@@ -26,9 +25,9 @@ Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open
 - [ ] Smaller gaps: open-looper's undo.
 - [ ] A window, then screenshots, for the 34 unreleased plugins without one: all but open-bass-di-preamp, open-convolution-reverb, open-correlation-meter, open-formant-shifter, open-low-end-tools, open-metronome and open-rotary-speaker.
 - [ ] A website for the 8 unreleased plugins without one: open-ab-comparator, open-amp-drive, open-correlation-meter, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment and open-vocoder. open-convolution-reverb's is written but not in `HUB_SITES`.
-- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (none of the 41 has it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site.
+- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (only open-rotary-speaker has it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site (only open-rotary-speaker has one, which shows itself once there's a release).
 - [ ] Listening checks already due: open-looper with a real bass in a host and in the standalone, open-granular-delay with a real bass (its ADR 0002), open-shimmer-reverb and open-spring-reverb with a real bass and a guitar (each one's ADR 0002), open-vocoder with a real bass and a voice (its ADR 0001), open-rotary-speaker with a real bass (the checklist is in pull request 150), open-formant-shifter with a real bass and a voice (its ADR 0015), open-low-end-tools (pull request 142), and open-amp-drive, open-phase-alignment, open-convolution-reverb and open-ab-comparator (pull requests 194, 197, 200 and 202).
-- [ ] First release of one of them, published here only (ADR 0020, step 7), checked: `latest.json`, the site's download button, the bundle's next daily run.
+- [ ] First release of one of them, open-rotary-speaker, published here only (ADR 0020, step 7: the release job does it, but hasn't yet), checked: `latest.json`, the site's download button, the bundle's next daily run.
 
 ## 2. Released plugins with no copied code
 

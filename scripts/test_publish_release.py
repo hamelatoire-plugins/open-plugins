@@ -343,6 +343,40 @@ class Dry(unittest.TestCase):
         self.here("open-a", "0.1.1")
         self.assertEqual((self.home("open-a"), self.home("open-plugins")), before)
 
+    def test_a_plugin_released_here_only_never_touches_a_release_home(self):
+        # A first release, of a plugin with no repository and no tag.
+        self.git("push", "-q", "origin", ":refs/tags/open-a/v0.1.0")
+        (self.stub / "open-a.json").unlink()
+        self.assertEqual(self.plan()["open-a"], "0.1.0")
+        with mock.patch.dict(publish_release.RELEASED, {"open-a": "here"}):
+            self.assertIn("this repository only", self.refused(self.publish, "open-a", "0.1.0"))
+        self.assertEqual(self.here("open-a", "0.1.0", "--check", where="here"), 0)
+        self.tag("open-a", "0.1.0")
+        for _ in range(2):
+            self.assertEqual(self.here("open-a", "0.1.0", where="here"), 0)
+        [new] = self.home("open-plugins")
+        self.assertEqual(new["tag_name"], "open-a/v0.1.0")
+        self.assertEqual([a["name"] for a in new["assets"]], ["a.zip"])
+        self.assertFalse((self.stub / "open-a.json").exists())
+
+    def test_the_check_says_whether_there_is_a_release_home_to_publish_in(self):
+        for where, home in (("home", "true"), ("both", "true"), ("here", "false")):
+            output = self.tmp / where
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+                self.here("open-a", "0.1.1", "--check", "--github-output", where=where)
+            self.assertEqual(output.read_text(), f"home={home}\n")
+
+    def test_the_release_job_skips_the_release_home_only_when_told_there_is_none(self):
+        workflow = (Path(publish_release.__file__).parent.parent / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        job = workflow[workflow.index("\n  release:\n"):workflow.index("\n  updates:\n")]
+        steps = job.split("\n      - ")
+        for needle in ("create-github-app-token", "publish_release.py publish"):
+            [step] = [s for s in steps if needle in s]
+            self.assertIn("if: steps.places.outputs.home != 'false'", step)
+        [check] = [s for s in steps if "here --check" in s]
+        self.assertTrue(check.startswith("id: places"))
+        self.assertIn("--github-output", check)
+
     def test_a_plugin_at_home_is_not_published_here(self):
         self.tag("open-a", "0.1.1")
         self.assertEqual(self.here("open-a", "0.1.1", "--check", where="home"), 0)
