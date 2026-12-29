@@ -73,6 +73,14 @@ pub struct ExpanderParams {
     #[id = "listen"]
     pub listen: EnumParam<Listen>,
 
+    /// Takes the lows out of the side, so they're the same in both channels (ADR 0015).
+    #[id = "mono-lows"]
+    pub mono_lows: BoolParam,
+
+    /// The frequency the lows are mono below.
+    #[id = "mono-lows-freq"]
+    pub mono_lows_freq: FloatParam,
+
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -121,6 +129,8 @@ impl Default for ExpanderParams {
             .with_value_to_string(formatters::v2s_f32_gain_to_db(2))
             .with_string_to_value(formatters::s2v_f32_gain_to_db()),
             listen: EnumParam::new("Listen", Listen::Stereo),
+            mono_lows: BoolParam::new("Mono Lows", false),
+            mono_lows_freq: frequency("Mono Lows Below", 120.0, 40.0, 400.0),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -221,14 +231,17 @@ impl Plugin for ExpanderPlugin {
         // Measuring only matters while someone can see the result.
         let measure = self.editor_state.is_open();
         let listen = self.params.listen.value();
+        let mono_lows = self.params.mono_lows.value();
         let p = &self.params;
 
         for mut samples in buffer.iter_samples() {
             let high_pass = p.high_pass.smoothed.next();
             let low_pass = p.low_pass.smoothed.next();
             let resonance = p.resonance.smoothed.next();
+            let mono_lows_freq = p.mono_lows_freq.smoothed.next();
             if self.band_countdown == 0 {
                 expander.set_band(high_pass, low_pass, resonance_to_q(resonance));
+                expander.set_mono_lows(mono_lows_freq);
                 self.band_countdown = BAND_UPDATE_SAMPLES;
             }
             self.band_countdown -= 1;
@@ -237,6 +250,7 @@ impl Plugin for ExpanderPlugin {
                 width: p.width.smoothed.next(),
                 delay_ms: p.delay.smoothed.next(),
                 delay_depth: p.delay_depth.smoothed.next(),
+                mono_lows,
             };
             let gain = p.output.smoothed.next();
 
@@ -322,6 +336,18 @@ mod tests {
         }
     }
 
+    /// Hosts save parameters by id: every id a released version had is still here (ADR 0010 at the
+    /// root), and the newer mono lows are off, so an older session sounds as it did.
+    #[test]
+    fn saved_parameter_ids_are_still_there_and_the_mono_lows_are_off() {
+        let params = ExpanderParams::default();
+        let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
+        let released = "depth high-pass low-pass resonance delay delay-depth width output listen";
+        let expected: Vec<&str> = released.split(' ').chain(["mono-lows", "mono-lows-freq"]).collect();
+        assert_eq!(ids, expected);
+        assert!(!params.mono_lows.value());
+    }
+
     #[test]
     fn an_applied_preset_is_recognised_until_a_knob_moves() {
         let params = ExpanderParams::default();
@@ -351,6 +377,7 @@ mod tests {
                 width: params.width.value(),
                 delay_ms: params.delay.value(),
                 delay_depth: params.delay_depth.value(),
+                mono_lows: params.mono_lows.value(),
             };
             let mut seed = 1u32;
             let mut side = 0.0f32;
