@@ -573,12 +573,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # One job per released plugin. Each publishes the plugin's release in its own repository, tagged
+  # One job per released plugin. Each publishes the plugin's release in its release home, tagged
   # vX.Y.Z, with the same asset names as before, so installed plugins' update check, each site's
   # download button and the bundle keep working (ADR 0007), then tags this repository <repo>/vX.Y.Z
   # (ADR 0008). A plugin that RELEASED in scripts/update_files.py lists as "both" is then published
-  # here too, on that tag (ADR 0020). The GitHub App's key is only in the release environment, which only main and
-  # release tags can use. Every step can be run again (scripts/publish_release.py). A label and a
+  # here too, on that tag, and one it lists as "here" is published here only (ADR 0020). The GitHub
+  # App's key is only in the release environment, which only main and release tags can use. Every step can be run again (scripts/publish_release.py). A label and a
   # pushed tag run in different workflow groups, so one plugin's release jobs share a group here.
   release:
     name: Release ${{ matrix.repo }}
@@ -620,7 +620,9 @@ jobs:
           path: release
 
       # Before anything is uploaded, so a release doesn't go up in its release home and then stop here.
-      - name: Check that this repository can take the release
+      # Its output says whether the plugin has a release home to publish in.
+      - id: places
+        name: Check that this repository can take the release
         env: &here
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ matrix.repo }}
@@ -628,9 +630,11 @@ jobs:
           VERSION: ${{ matrix.version }}
         run: |
           scripts/publish_release.py here --check --repo "$REPO" --version "$VERSION" --title "$TITLE" \
-            --assets "release/$REPO" --source "$GITHUB_REPOSITORY"
+            --assets "release/$REPO" --source "$GITHUB_REPOSITORY" --github-output
 
+      # A missing output counts as a release home, so a mistake here can't skip one quietly.
       - id: token
+        if: steps.places.outputs.home != 'false'
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
@@ -641,6 +645,7 @@ jobs:
       # Refuses a release with fewer kinds of asset than the last one, and skips one that an earlier
       # attempt already published from this commit.
       - name: Publish the release in ${{ matrix.repo }}
+        if: steps.places.outputs.home != 'false'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           HOME_REPO: ${{ github.repository_owner }}/${{ matrix.repo }}

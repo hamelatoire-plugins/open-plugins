@@ -11,7 +11,7 @@ A plugin's site describes the plugin and links to the downloads of its latest re
 
 ## 1. List what changed for a visitor
 
-The release is in the plugin's own repository, tagged `vX.Y.Z`. The source is here, tagged `<repo>/vX.Y.Z`. Use the newest release unless the user names one.
+The release is in the plugin's own repository, tagged `vX.Y.Z`. The source is here, tagged `<repo>/vX.Y.Z`. A plugin listed as `here` in `RELEASED`, in `scripts/update_files.py`, has its releases here too: use `-R hamelatoire-plugins/open-plugins` and the tag `<repo>/vX.Y.Z`. Use the newest release unless the user names one.
 
 ```sh
 gh release list -R hamelatoire-plugins/<repo> -L 2
@@ -43,6 +43,8 @@ Read `site/index.html` in full. Each of these must hold for the release, not for
 - **"Download":** one link per release file, whose name matches a real asset exactly. `data-asset="<file name>"` is for names without a version; `data-asset-pattern="<regex>"` with `data-fallback` is for names with one, such as the Windows installer. Each link's `<span>` says what's in the file.
 - **"Installing the plugins":** the folder for each format and system, and the quarantine step for macOS bundles.
 - **The screenshot:** change which file the page uses only if the README changed its own. `scripts/publish_site.py` copies `docs/screenshots/` to `screenshots/` when it publishes, so that path is missing locally. `scripts/publish_site.py preview <repo> <new folder>` writes the whole site as it will be published.
+
+**After a first release**, a page may still be written as unreleased, with `download.js` switching it. Make it say so by itself: remove what's marked `data-unreleased`, and the `data-released hidden` from the rest, and take "in development" out of the title and descriptions.
 
 ## 3. Edit and look at it
 
