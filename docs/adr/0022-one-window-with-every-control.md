@@ -8,7 +8,7 @@ A plugin shows all its controls in one window, without a choice between a simple
 
 Most of the simple views left out only two to four settings, so they hid little and cost a lot. A preset that used a hidden setting needed a warning line to say so, two buttons took the header's best place, and every new control had to be given to one view or the other.
 
-A plugin keeps both views only where one window would be crowded. Its own ADR then says why.
+A plugin keeps both views only where one window would be crowded. Its own ADR then says why. Open Pad Sampler does ([its ADR 0019](../../plugins/open-pad-sampler/docs/adr/0019-simple-and-advanced-views.md)).
 
 In the one window:
 

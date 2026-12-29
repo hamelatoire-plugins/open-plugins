@@ -7,6 +7,14 @@ multi-out.
 
 <img src="docs/screenshots/plugin.png" alt="Open Pad Sampler: a four-by-four grid of pads with the kick, snare, hi-hats, clap and tom loaded, and the selected pad's waveform with its start and end markers above its tune, level, pan, filter, envelope, choke and output controls" width="760">
 
+That is the advanced view. The window opens in a simple one, with the main controls and a larger
+waveform:
+
+<img src="docs/screenshots/simple.png" alt="Open Pad Sampler's simple view: the same pads, a larger waveform, and only the main sound, filter, envelope and playback controls under it" width="760">
+
+- **Simple and advanced views:** SIMPLE and ADVANCED switch between them. The simple view says when
+  a setting it hides is shaping the sound
+  ([ADR 0019](docs/adr/0019-simple-and-advanced-views.md)).
 - **16 pads in a 4×4 grid, banks A to D** for 64 pads. Pad 1 is at the bottom left and pad 16 at
   the top right. Each pad plays a MIDI note (any channel), by default chromatic from C1 (note 36
   with middle C as C3) up to D#6. Click a pad to play it, harder near the top. Gate pads play
