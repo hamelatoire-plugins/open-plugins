@@ -20,6 +20,8 @@ nice-plug-egui = { workspace = true }
 pitch-detect = { workspace = true }
 convolution = { workspace = true }
 nam = { workspace = true }
+# The split that keeps the lows out of the model (ADR 0016).
+crossover = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 
