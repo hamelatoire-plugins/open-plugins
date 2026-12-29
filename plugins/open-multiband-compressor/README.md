@@ -3,7 +3,7 @@
 A three-band compressor in VST3 and CLAP formats (plus Audio Unit on macOS), written in Rust
 with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="Open Multiband Compressor on a drum loop with the Drum Bus Punch preset: the spectrum with the two crossover handles and each band's filter shape, input and output meters, three band strips with solo, mute and bypass, a gain reduction meter and six knobs, and the global controls" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Multiband Compressor on a drum loop with the Drum Bus Punch preset: the spectrum with the two crossover handles and each band's filter shape, input and output meters, three band strips with solo, mute and bypass, a gain reduction meter, six knobs and an AUTO switch beside Release, and the global controls" width="760">
 
 The picture shows the next release, which has every control in one window. The last one has a simple
 and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
@@ -13,6 +13,8 @@ and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-
   to 16 kHz; they stay at least half an octave apart.
 - Per band: **Threshold** from -60 to 0 dB, **Ratio** from 1:1 to **∞:1**, a **soft Knee** up
   to 24 dB, **Attack** from 0.05 to 250 ms, **Release** from 5 ms to 2.5 s and **Makeup** gain.
+- Per band: **Auto release**, which recovers fast from short peaks and slowly from long stretches
+  of compression, instead of the Release knob.
 - Per band: **Solo** (hear only the soloed bands), **Mute** (leave the band out) and **Bypass**
   (no compression).
 - **Input** and **Output** gain, **Mix** of the compressed sound with the dry one for parallel
@@ -32,7 +34,7 @@ and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-
   opens it. The menu remembers the preset with the project. See
   [ADR 0014](docs/adr/0014-user-presets.md).
 - **Every control in one window:** each band's Threshold, Ratio and Makeup come first, with its
-  Attack, Release and Knee under them.
+  Attack, Release (with its AUTO switch) and Knee under them.
 - **Keyboard control:** Tab to a knob or a crossover, then the arrows or Page Up and Down.
 - No latency. Mono or stereo. Drag the corner to resize the window. Drag a knob up or down to
   turn it, hold Shift for fine steps, and double-click to reset it.
