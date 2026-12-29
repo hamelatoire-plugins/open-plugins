@@ -8,7 +8,7 @@ Reviewed on 28 December 2026. Every plugin is here, and all 77 are linted and te
 
 1. **The other 35 released plugins,** in batches, each heard first where its sound changed. All have changes waiting that no user has. They waited for Open De-Esser v0.7.2, which brought the new update check on 29 December 2026 (ADR 0020).
 2. **Open De-Esser's next release,** the first to be published here as well as in its release home (stage 6), then checked.
-3. **The bundle and the hub's bot read the new address** (stage 6), which lets new plugins be released without a release home.
+3. **New plugins released without a release home** (stage 6): the bundle and the hub's bot read the new address, so what's left is the release job for a plugin at `here`, and the hub's Source link for a plugin with no repository.
 4. **The first new plugin** (stage 1). Open Rotary Speaker is closest.
 
 ## 0. Before the first plugin
@@ -62,7 +62,7 @@ The goal: this repository is the only one with code, and the release homes are a
 Done: every live website served from the hub at the same addresses (ADR 0016); the 32 repositories of plugins that were never released, archived (ADR 0013).
 
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Its step 2, the new update check, is out in Open De-Esser v0.7.2 (29 December 2026): v0.7.1's check and the new one both offer it, and v0.7.2 shows no notice. Its step 3, publishing here too, is built. Next: Open De-Esser's next release is the first in both places, then the checks step 3 lists.
-- [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
+- [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. The bundle and the hub's bot do (ADR 0020, step 5); the check is out in Open De-Esser only. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
 - [ ] Archive the release home of each released plugin, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
 
 ## Plugin features

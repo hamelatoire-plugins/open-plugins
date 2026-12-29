@@ -3,7 +3,7 @@
 #
 #   ./installer/macos/build.sh                          # latest release of every plugin
 #   ./installer/macos/build.sh --version 0.3.0          # stamp a version
-#   ./installer/macos/build.sh --manifest pins.json     # exact tags, {"open-guitar-tuner": "v0.3.0", ...}
+#   ./installer/macos/build.sh --releases releases.json  # exact releases, a file from installer/find_releases.py
 #   ./installer/macos/build.sh --skip-installer         # download and generate only (no pkgbuild)
 #
 # For each plugin in plugins.json it downloads <repo>-plugins-macos-universal.zip from the
@@ -18,16 +18,16 @@
 #   MACOS_KEYCHAIN            the keychain holding them (CI uses a temporary one)
 #
 # Needs bash, curl, jq and unzip; building the pkg needs macOS (pkgbuild, productbuild).
-# Set GH_TOKEN to avoid GitHub's anonymous rate limit.
+# Without --releases it needs python3 too, to look up the newest ones.
 set -euo pipefail
 
 version=0.0.0
-manifest=
+releases=
 skip_installer=false
 while [[ $# -gt 0 ]]; do
     case $1 in
         --version) version=$2; shift 2 ;;
-        --manifest) manifest=$2; shift 2 ;;
+        --releases) releases=$2; shift 2 ;;
         --skip-installer) skip_installer=true; shift ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
@@ -35,7 +35,6 @@ done
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version" >&2; exit 2; }
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-org=hamelatoire-plugins
 build=$root/build/macos
 downloads=$build/downloads
 staging=$build/staging
@@ -48,17 +47,15 @@ mkdir -p "$downloads" "$staging" "$roots" "$packages" "$resources"
 for tool in curl jq unzip; do
     command -v "$tool" >/dev/null || { echo "$tool not found" >&2; exit 1; }
 done
-pins='{}'
-[[ -n $manifest ]] && pins=$(jq -c . "$manifest")
+releases_file=$build/releases.json
+if [[ -n $releases ]]; then
+    cp "$releases" "$releases_file"
+else
+    python3 "$root/installer/find_releases.py" "$releases_file"
+fi
 
-# A token lifts the API rate limit from 60 to 5000 requests an hour. CI sets GH_TOKEN.
-token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
-api() {
-    local args=(-sS -H 'Accept: application/vnd.github+json' -H 'User-Agent: open-plugins-bundle'
-        -w '%{http_code}' -o "$build/response.json")
-    [[ -n $token ]] && args+=(-H "Authorization: Bearer $token")
-    curl "${args[@]}" "https://api.github.com/$1"
-}
+# Prints the SHA-256 of a file: sha256sum on Linux, shasum on a Mac.
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1; }
 
 # The same identifier every release, so macOS upgrades the receipt in place (ADR 0009).
 identifier() { echo "com.hamelatoire.bundle.$1.$2"; }
@@ -103,23 +100,20 @@ count=0
 total=$(jq length "$root/plugins.json")
 
 while IFS=$'\t' read -r repo name description; do
-    pin=$(jq -r --arg r "$repo" '.[$r] // empty' <<< "$pins")
-    path=latest
-    [[ -n $pin ]] && path=tags/$pin
-    status=$(api "repos/$org/$repo/releases/$path")
-    if [[ $status == 404 ]]; then
-        [[ -n $pin ]] && { echo "$repo has no release $pin" >&2; exit 1; }
+    release=$(jq -c --arg r "$repo" '.[$r] // empty' "$releases_file")
+    if [[ -z $release ]]; then
         echo "::warning::$repo has no release yet, so it isn't in the bundle."
         continue
     fi
-    [[ $status == 200 ]] || { echo "GitHub answered $status for $repo: $(cat "$build/response.json")" >&2; exit 1; }
-    tag=$(jq -r .tag_name "$build/response.json")
+    tag=v$(jq -r .version <<< "$release")
     zip_name=$repo-plugins-macos-universal.zip
-    url=$(jq -r --arg n "$zip_name" '.assets[] | select(.name == $n) | .browser_download_url' "$build/response.json")
+    url=$(jq -r --arg n "$zip_name" '.files[] | select(.name == $n) | .url' <<< "$release")
     [[ -n $url ]] || { echo "$repo $tag has no $zip_name" >&2; exit 1; }
 
     echo "$name $tag"
     curl -sSfL -H 'User-Agent: open-plugins-bundle' -o "$downloads/$zip_name" "$url"
+    expected=$(jq -r --arg n "$zip_name" '.files[] | select(.name == $n) | .sha256' <<< "$release")
+    [[ $(sha256 "$downloads/$zip_name") == "$expected" ]] || { echo "$repo $tag: $zip_name doesn't match its checksum" >&2; exit 1; }
     dir=$staging/$repo
     mkdir -p "$dir"
     if command -v ditto >/dev/null; then ditto -x -k "$downloads/$zip_name" "$dir"; else unzip -q "$downloads/$zip_name" -d "$dir"; fi

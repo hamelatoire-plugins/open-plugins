@@ -17,11 +17,12 @@ One Windows installer, one macOS installer and Linux packages (.deb, .rpm and Ar
 ./installer/linux/build.sh --arch aarch64 --skip-packages  # the same from the -linux-arm64 zips (ADR 0012)
 ```
 
-Set `GH_TOKEN` (for example `$env:GH_TOKEN = gh auth token`) to avoid GitHub's anonymous rate limit. `-Manifest file.json` (`--manifest` on macOS) pins exact tags, as CI does.
+Without `-Releases file.json` (`--releases` on macOS and Linux), a build looks up the newest releases itself with Python 3. CI looks them up once with `installer/find_releases.py` and gives every build that file. `python3 -m unittest discover -s installer` runs the scripts' tests.
 
 ## Where things are
 
 - `plugins.json`: the plugins, in the order the installer lists them (ADR 0001).
+- `installer/find_releases.py`: the newest release of every plugin, with its files and checksums, from the `latest.json` files open-plugins serves (ADR 0004).
 - `installer/windows/build.ps1`: downloads each release zip, writes `build/plugins.iss`, `build/versions.txt` and `build/manifest.json`, then runs iscc.
 - `installer/windows/bundle.iss`: the wizard, formats, `AppId` and checks; it `#include`s the generated `plugins.iss`.
 - `installer/macos/build.sh`: downloads each macOS release zip, builds one component package per plugin and format, writes `build/macos/distribution.xml` (the choices), then runs productbuild (ADR 0009).

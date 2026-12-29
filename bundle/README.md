@@ -84,23 +84,21 @@ The bundle doesn't build plugins from source. CI downloads each plugin's `*-plug
 
 ### Building
 
-On Windows with PowerShell 7 and [Inno Setup 6](https://jrsoftware.org/isdl.php) (`choco install innosetup`):
+On Windows with PowerShell 7, Python 3 and [Inno Setup 6](https://jrsoftware.org/isdl.php) (`choco install innosetup`):
 
 ```powershell
-$env:GH_TOKEN = gh auth token   # optional, avoids GitHub's rate limit
 ./installer/windows/build.ps1 -Version 0.1.0
 ```
 
 The installer lands in `build/installer/`.
 
-On a Mac with `jq` (built into macOS 15, otherwise `brew install jq`):
+On a Mac with Python 3 and `jq` (built into macOS 15, otherwise `brew install jq`):
 
 ```sh
-export GH_TOKEN=$(gh auth token)   # optional, avoids GitHub's rate limit
 ./installer/macos/build.sh --version 0.1.0
 ```
 
-The package lands in `build/macos/installer/`. `--manifest pins.json` pins exact tags, as CI does, and `--skip-installer` only downloads and writes `build/macos/distribution.xml` (that part also runs on Linux).
+The package lands in `build/macos/installer/`. `--releases releases.json` takes a file from `installer/find_releases.py`, so several builds hold the same releases, as in CI, and `--skip-installer` only downloads and writes `build/macos/distribution.xml` (that part also runs on Linux).
 
 ### Signing the macOS package
 

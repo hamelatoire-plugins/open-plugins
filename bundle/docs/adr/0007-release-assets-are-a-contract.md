@@ -9,7 +9,7 @@ status: accepted (built)
 - an asset named exactly `<repo>-plugins-windows.zip` (for example `open-guitar-tuner-plugins-windows.zip`), which the family's `build.yml` produces by zipping the `<repo>-plugins-windows` artifact;
 - inside it, at the top level, exactly one `<Name>.vst3` folder and one `<Name>.clap` file, as `cargo xtask bundle` writes them.
 
-Releases are tagged `vX.Y.Z` and published as GitHub's latest release, not as drafts or pre-releases, since the bundle reads `releases/latest`.
+The bundle takes the release that the plugin's `latest.json` in open-plugins names (ADR 0004). That is never a draft or a pre-release.
 
 ## Consequences
 

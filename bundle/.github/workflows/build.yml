@@ -20,9 +20,6 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  ORG: hamelatoire-plugins
-
 jobs:
   # Which plugin releases go in the bundle, whether this run is released, and as which version.
   # - A merged pull request is released only with a release:patch|minor|major label (ADR 0003).
@@ -48,27 +45,24 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The latest release tag of every plugin that has one, as {"open-guitar-tuner": "v0.3.0", ...}.
-      # The build downloads exactly these, so the release notes and the bundle agree.
+      - name: Test the scripts
+        run: python3 -m unittest discover -s installer
+
+      # The newest release of every plugin that has one, and their versions as
+      # {"open-guitar-tuner": "v0.3.0", ...}. Every build job downloads exactly these files, so the
+      # release notes and the installers agree. A failed lookup stops the run.
       - id: manifest
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          manifest='{}'
-          repos=$(jq -r '.[].repo' plugins.json)
-          for repo in $repos; do
-            if tag=$(gh api "repos/$ORG/$repo/releases/latest" --jq .tag_name 2>/dev/null); then
-              manifest=$(jq -c --arg r "$repo" --arg t "$tag" '. + {($r): $t}' <<< "$manifest")
-            else
-              echo "::warning::$repo has no release yet, so it isn't in the bundle."
-            fi
-          done
-          if [[ "$manifest" == '{}' ]]; then
-            echo "::error::No plugin's latest release was found, so there is nothing to bundle"
-            exit 1
-          fi
+          python3 installer/find_releases.py "$RUNNER_TEMP/releases.json" --manifest "$RUNNER_TEMP/manifest.json"
+          manifest=$(cat "$RUNNER_TEMP/manifest.json")
           echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
           echo "Plugins: $manifest"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-releases
+          path: ${{ runner.temp }}/releases.json
+          if-no-files-found: error
 
       - id: next
         env:
@@ -88,11 +82,10 @@ jobs:
               fi
             done
           elif [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            previous='{}'
-            if gh release download --repo "$GITHUB_REPOSITORY" --pattern manifest.json --output previous.json 2>/dev/null; then
-              previous=$(cat previous.json)
-            fi
-            if [[ "$(jq -S -c . <<< "$MANIFEST")" != "$(jq -S -c . <<< "$previous")" && "$MANIFEST" != '{}' ]]; then
+            # A failure here stops the run: read as "no bundle yet", it would release for nothing.
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern manifest.json --output previous.json
+            previous=$(cat previous.json)
+            if [[ "$(jq -S -c . <<< "$MANIFEST")" != "$(jq -S -c . <<< "$previous")" ]]; then
               echo "The plugins changed since the latest bundle: $previous"
               release=true
             fi
@@ -119,7 +112,7 @@ jobs:
             build=true
           elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            if grep -qvE '^(docs/.*|[^/]+\.md|\.gitignore|installer/find_new_plugins\.py|\.github/workflows/(release-bot|auto-author-assign)\.yml)$' <<< "$changed"; then
+            if grep -qvE '^(docs/.*|[^/]+\.md|\.gitignore|installer/(find_new_plugins|test_[^/]+)\.py|\.github/workflows/(release-bot|auto-author-assign)\.yml)$' <<< "$changed"; then
               build=true
             fi
           fi
@@ -137,16 +130,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       - name: Build the installer
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           choco install innosetup -y --no-progress
-          Set-Content "$env:RUNNER_TEMP\manifest.json" $env:MANIFEST
-          ./installer/windows/build.ps1 -Version $env:VERSION -Manifest "$env:RUNNER_TEMP\manifest.json"
+          ./installer/windows/build.ps1 -Version $env:VERSION -Releases plugin-releases/releases.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -175,6 +170,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       # Puts the Developer ID certificates in a throwaway keychain and tells build.sh their
       # names through MACOS_APP_IDENTITY and MACOS_INSTALLER_IDENTITY.
       - name: Import the signing certificates
@@ -202,12 +202,9 @@ jobs:
 
       - name: Build the installer
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
-          ./installer/macos/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json"
+          ./installer/macos/build.sh --version "$VERSION" --releases plugin-releases/releases.json
 
       # Apple only notarizes a pkg whose plugins are signed with a Developer ID too.
       - name: Notarize
@@ -298,14 +295,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       - name: Build the .deb
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
-          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format deb
+          ./installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format deb
 
       - name: Install the .deb and check the plugins
         run: |
@@ -333,15 +332,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       - name: Build the .rpm
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           dnf install -y rpm-build jq unzip
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
-          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format rpm
+          ./installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format rpm
 
       - name: Install the .rpm and check the plugins
         run: |
@@ -369,19 +370,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       # makepkg refuses to run as root, so the package is built as a normal user.
       - name: Build the Arch package
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           pacman -Sy --noconfirm base-devel jq unzip
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
           useradd --create-home builder
           chown -R builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- env VERSION="$VERSION" GH_TOKEN="$GH_TOKEN" \
-            bash installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format arch
+          runuser -u builder -- env VERSION="$VERSION" \
+            bash installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format arch
 
       - name: Install the Arch package and check the plugins
         run: |
@@ -414,14 +417,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       - name: Build the .deb
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
-          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format deb --arch aarch64
+          ./installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format deb --arch aarch64
 
       - name: Install the .deb and check the plugins
         run: |
@@ -450,15 +455,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       - name: Build the .rpm
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           dnf install -y rpm-build jq unzip
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
-          ./installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format rpm --arch aarch64
+          ./installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format rpm --arch aarch64
 
       - name: Install the .rpm and check the plugins
         run: |
@@ -487,19 +494,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-releases
+          path: plugin-releases
+
       # makepkg refuses to run as root, so the package is built as a normal user.
       - name: Build the Arch package
         env:
-          GH_TOKEN: ${{ github.token }}
-          MANIFEST: ${{ needs.version.outputs.manifest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           pacman -Sy --noconfirm base-devel jq unzip
-          printf '%s' "$MANIFEST" > "$RUNNER_TEMP/manifest.json"
           useradd --create-home builder
           chown -R builder "$GITHUB_WORKSPACE"
-          runuser -u builder -- env VERSION="$VERSION" GH_TOKEN="$GH_TOKEN" \
-            bash installer/linux/build.sh --version "$VERSION" --manifest "$RUNNER_TEMP/manifest.json" --format arch --arch aarch64
+          runuser -u builder -- env VERSION="$VERSION" \
+            bash installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format arch --arch aarch64
 
       - uses: actions/upload-artifact@v4
         with:

@@ -2,7 +2,7 @@
 #
 #   ./installer/windows/build.ps1                       # latest release of every plugin
 #   ./installer/windows/build.ps1 -Version 0.3.0        # stamp a version
-#   ./installer/windows/build.ps1 -Manifest pins.json   # exact tags, {"open-guitar-tuner": "v0.3.0", ...}
+#   ./installer/windows/build.ps1 -Releases releases.json  # exact releases, a file from installer/find_releases.py
 #   ./installer/windows/build.ps1 -SkipInstaller        # download and generate only (no Inno Setup)
 #
 # For each plugin in plugins.json it downloads <repo>-plugins-windows.zip from the release,
@@ -11,13 +11,12 @@
 # Writes build\installer\open-plugins-bundle-<version>-windows-setup.exe.
 param(
     [string]$Version = '0.0.0',
-    [string]$Manifest,
+    [string]$Releases,
     [switch]$SkipInstaller
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
-$org = 'hamelatoire-plugins'
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Not a version: $Version" }
 
@@ -28,26 +27,14 @@ if (Test-Path $build) { Remove-Item $build -Recurse -Force }
 New-Item -ItemType Directory -Force $downloads, $staging | Out-Null
 
 $plugins = Get-Content (Join-Path $root 'plugins.json') -Raw | ConvertFrom-Json
-$pins = @{}
-if ($Manifest) {
-    (Get-Content $Manifest -Raw | ConvertFrom-Json).PSObject.Properties |
-        ForEach-Object { $pins[$_.Name] = $_.Value }
+$releasesFile = Join-Path $build 'releases.json'
+if ($Releases) {
+    Copy-Item $Releases $releasesFile
+} else {
+    python (Join-Path $root 'installer/find_releases.py') $releasesFile
+    if ($LASTEXITCODE -ne 0) { throw "The plugins' releases couldn't be looked up." }
 }
-
-# A token lifts the API rate limit from 60 to 5000 requests an hour. CI sets GH_TOKEN.
-$headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'open-plugins-bundle' }
-$token = if ($env:GH_TOKEN) { $env:GH_TOKEN } elseif ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $null }
-if ($token) { $headers.Authorization = "Bearer $token" }
-
-function Get-Release([string]$repo) {
-    $path = if ($pins.ContainsKey($repo)) { "tags/$($pins[$repo])" } else { 'latest' }
-    try {
-        Invoke-RestMethod -Headers $headers "https://api.github.com/repos/$org/$repo/releases/$path"
-    } catch {
-        if ($_.Exception.Response.StatusCode.value__ -eq 404) { return $null }
-        throw
-    }
-}
+$found = Get-Content $releasesFile -Raw | ConvertFrom-Json
 
 # Inno Setup component names allow letters, digits and underscores.
 function Get-ComponentName([string]$repo) { 'plugins\' + ($repo -replace '[^A-Za-z0-9]', '_') }
@@ -60,20 +47,20 @@ $bundled = [ordered]@{}
 
 foreach ($plugin in $plugins) {
     $repo = $plugin.repo
-    $release = Get-Release $repo
+    $release = $found.$repo
     if (-not $release) {
-        if ($pins.ContainsKey($repo)) { throw "$repo has no release $($pins[$repo])" }
         Write-Warning "$repo has no release yet, so it isn't in the bundle."
         continue
     }
-    $tag = $release.tag_name
+    $tag = "v$($release.version)"
     $zipName = "$repo-plugins-windows.zip"
-    $asset = $release.assets | Where-Object name -eq $zipName
+    $asset = $release.files | Where-Object name -eq $zipName
     if (-not $asset) { throw "$repo $tag has no $zipName" }
 
     Write-Host "$($plugin.name) $tag"
     $zip = Join-Path $downloads $zipName
-    Invoke-WebRequest -Headers @{ 'User-Agent' = 'open-plugins-bundle' } -Uri $asset.browser_download_url -OutFile $zip
+    Invoke-WebRequest -Headers @{ 'User-Agent' = 'open-plugins-bundle' } -Uri $asset.url -OutFile $zip
+    if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $asset.sha256) { throw "$repo ${tag}: $zipName doesn't match its checksum" }
     $dir = Join-Path $staging $repo
     Expand-Archive $zip -DestinationPath $dir
 
