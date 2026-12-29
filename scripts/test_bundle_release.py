@@ -6,7 +6,7 @@ import re
 import unittest
 
 from affected import IGNORED, ROOT
-from bundle_release import OLD_HOME, decide, newest_bundle
+from bundle_release import BUNDLE_FILES, OLD_HOME, decide, newest_bundle
 
 HERE = "hamelatoire-plugins/open-plugins"
 MAIN = "refs/heads/main"
@@ -47,6 +47,21 @@ class Decide(unittest.TestCase):
         self.assertEqual(self.decide("schedule", changed=True), ("0.3.13", True, True))
         self.assertEqual(self.decide("schedule"), ("0.3.13", False, False))
 
+    def test_the_run_after_a_plugin_release_builds_only_what_changed(self):
+        self.assertEqual(self.decide("workflow_dispatch", only_if_changed=True, changed=True), ("0.3.13", True, True))
+        self.assertEqual(self.decide("workflow_dispatch", only_if_changed=True), ("0.3.13", False, False))
+        self.assertEqual(self.decide("workflow_dispatch"), ("0.3.13", False, True))
+
+    def test_the_build_after_a_merge_never_releases(self):
+        self.assertEqual(self.decide("workflow_dispatch", build_only=True, changed=True)[1:], (False, True))
+        self.assertEqual(self.decide("workflow_dispatch", build_only=True)[1:], (False, True))
+
+    def test_only_the_bundles_own_files_make_a_label_the_bundles(self):
+        for path in ("bundle/plugins.json", "bundle/installer/linux/build.sh", "scripts/bundle_release.py", ".github/workflows/bundle.yml"):
+            self.assertTrue(BUNDLE_FILES.fullmatch(path), path)
+        for path in ("plugins/open-gate/src/lib.rs", "bundle/README.md", "bundle/docs/adr/0001-x.md", "bundler.toml"):
+            self.assertFalse(BUNDLE_FILES.fullmatch(path), path)
+
     def test_a_merge_releases_only_with_a_label(self):
         self.assertEqual(self.decide("push", labels={"release:minor"}), ("0.4.0", True, True))
         self.assertEqual(self.decide("push", labels={"bug"}, changed=True), ("0.3.13", False, False))
@@ -71,6 +86,13 @@ class Workflow(unittest.TestCase):
     def test_no_job_shares_a_name_with_build_yml(self):
         # The "Protect main" ruleset requires build.yml's jobs by name, and a job here would count.
         self.assertEqual(self.names("bundle.yml") & self.names("build.yml"), set())
+
+    def test_the_update_files_start_the_bundle_once_they_are_served(self):
+        updates = (ROOT / ".github/workflows/updates.yml").read_text(encoding="utf-8")
+        job = updates[updates.index("\n  bundle:\n"):]
+        self.assertIn("needs: check\n", job)
+        self.assertIn("gh workflow run bundle.yml", job)
+        self.assertIn("only_if_changed=true", job)
 
     def test_a_bundle_change_builds_no_plugin(self):
         for path in ("bundle/plugins.json", ".github/workflows/bundle.yml", "scripts/bundle_release.py"):
