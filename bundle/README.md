@@ -46,11 +46,11 @@ A plugin joins the bundle with its first release. Each release's notes list the 
 
 ### Windows
 
-Download `open-plugins-bundle-<version>-windows-setup.exe` from the [latest release](https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest) and run it. The plugins go to `C:\Program Files\Common Files\VST3` and `...\CLAP`. The installer isn't signed yet, so Windows SmartScreen may warn about it: choose **More info**, then **Run anyway**.
+Download `open-plugins-bundle-<version>-windows-setup.exe` from the [latest release](https://github.com/hamelatoire-plugins/open-plugins/releases/latest) and run it. The plugins go to `C:\Program Files\Common Files\VST3` and `...\CLAP`. The installer isn't signed yet, so Windows SmartScreen may warn about it: choose **More info**, then **Run anyway**.
 
 ### macOS
 
-Download `open-plugins-bundle-<version>-macos.pkg` from the [latest release](https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest) and open it. Choose **Customize** to untick plugins or formats. The plugins (universal: Apple Silicon and Intel) go to `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (Audio Units), so the installer asks for an administrator password.
+Download `open-plugins-bundle-<version>-macos.pkg` from the [latest release](https://github.com/hamelatoire-plugins/open-plugins/releases/latest) and open it. Choose **Customize** to untick plugins or formats. The plugins (universal: Apple Silicon and Intel) go to `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (Audio Units), so the installer asks for an administrator password.
 
 The package isn't signed or notarized yet, so macOS refuses to open it at first ("can't be opened because Apple cannot check it for malicious software"):
 
@@ -68,7 +68,7 @@ sudo pkgutil --forget com.hamelatoire.bundle.open-guitar-tuner.vst3
 
 ### Linux
 
-Download the package for your distribution from the [latest release](https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest) and install it as root. The plugins go to `/usr/lib/vst3` and `/usr/lib/clap`, where hosts look by default, so rescan plugins in your host afterwards.
+Download the package for your distribution from the [latest release](https://github.com/hamelatoire-plugins/open-plugins/releases/latest) and install it as root. The plugins go to `/usr/lib/vst3` and `/usr/lib/clap`, where hosts look by default, so rescan plugins in your host afterwards.
 
 ```sh
 sudo apt install ./open-plugins-bundle-<version>-linux-amd64.deb        # Debian and Ubuntu

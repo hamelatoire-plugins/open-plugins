@@ -44,11 +44,11 @@
             <p>The Open Plugins Bundle installs every released plugin in one go, on Windows (VST3, CLAP) and macOS (VST3, CLAP, Audio Unit), and as .deb, .rpm and Arch packages on Linux (VST3, CLAP). On Windows and macOS, tick the plugins and formats you want, and it puts them where every host looks. A new bundle comes out within a day of any plugin's release.</p>
           </div>
           <div class="links">
-            <a class="button primary" id="bundle-windows" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest">Download for Windows</a>
-            <a class="button primary" id="bundle-macos" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest" hidden>Download for macOS</a>
-            <a class="button primary" id="bundle-linux" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest">Download for Linux</a>
-            <a class="button primary" id="bundle-linux-arm64" href="https://github.com/hamelatoire-plugins/open-plugins-bundle/releases/latest" hidden>Download for Linux ARM64</a>
-            <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins-bundle">Source</a>
+            <a class="button primary" id="bundle-windows" href="https://github.com/hamelatoire-plugins/open-plugins/releases/latest">Download for Windows</a>
+            <a class="button primary" id="bundle-macos" href="https://github.com/hamelatoire-plugins/open-plugins/releases/latest" hidden>Download for macOS</a>
+            <a class="button primary" id="bundle-linux" href="https://github.com/hamelatoire-plugins/open-plugins/releases/latest">Download for Linux</a>
+            <a class="button primary" id="bundle-linux-arm64" href="https://github.com/hamelatoire-plugins/open-plugins/releases/latest" hidden>Download for Linux ARM64</a>
+            <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/bundle">Source</a>
           </div>
         </div>
 
@@ -620,7 +620,7 @@
     // releases page.
     (async () => {
       try {
-        const response = await fetch("https://api.github.com/repos/hamelatoire-plugins/open-plugins-bundle/releases/latest", {
+        const response = await fetch("https://api.github.com/repos/hamelatoire-plugins/open-plugins/releases/latest", {
           headers: { Accept: "application/vnd.github+json" },
         });
         if (!response.ok) return;
