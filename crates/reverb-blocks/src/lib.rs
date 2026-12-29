@@ -4,6 +4,8 @@
 //!
 //! Nothing here allocates after construction.
 
+pub mod measure;
+
 use std::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
 /// Clears a value under 1e-20 (-400 dB), or one that isn't finite, so feedback tails and filter

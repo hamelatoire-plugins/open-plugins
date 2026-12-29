@@ -1,5 +1,5 @@
 use super::*;
-use crate::measure::{level_at, noise, peak_hz, rms_db, rt60, sine};
+use reverb_blocks::measure::{level_at, noise, peak_hz, rms_db, rt60, sine};
 
 const SR: f32 = 48_000.0;
 const WET: Settings =

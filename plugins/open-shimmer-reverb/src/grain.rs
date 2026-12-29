@@ -113,7 +113,7 @@ impl Shifter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::measure::{level_at, peak_hz, sine};
+    use reverb_blocks::measure::{level_at, peak_hz, sine};
 
     #[test]
     fn a_held_note_comes_out_in_tune_at_every_interval() {
@@ -139,7 +139,7 @@ mod tests {
     fn it_never_adds_energy_to_noise() {
         for ratio in [2.0, 3.0, 4.0] {
             let mut shifter = Shifter::new(48_000.0, 0.5);
-            let noise = crate::measure::noise(96_000, 5);
+            let noise = reverb_blocks::measure::noise(96_000, 5);
             let energy: f32 = noise.iter().map(|x| x * x).sum();
             let out: f32 = noise.iter().map(|&x| shifter.process(x, ratio).powi(2)).sum();
             assert!(out < energy, "{ratio}: {out} from {energy}");

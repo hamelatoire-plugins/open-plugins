@@ -1,4 +1,5 @@
-//! What the tests measure with: test signals, levels, pitch and decay times.
+//! What the reverbs' tests measure with: test signals, levels, pitch and decay times. For tests only:
+//! it allocates, and panics on empty input.
 
 use std::f64::consts::TAU;
 
@@ -15,6 +16,7 @@ pub fn noise(samples: usize, seed: u32) -> Vec<f32> {
         .collect()
 }
 
+/// A sine of `level` at its peak, from zero.
 pub fn sine(hz: f32, level: f32, sample_rate: f32, seconds: f32) -> Vec<f32> {
     let step = TAU * hz as f64 / sample_rate as f64;
     (0..(seconds * sample_rate) as usize).map(|i| level * (step * i as f64).sin() as f32).collect()
@@ -65,6 +67,7 @@ pub fn rt60(tail: &[f32], sample_rate: f32, from: f32, to: f32) -> f32 {
     (-60.0 / slope) as f32
 }
 
+/// The RMS level in dB.
 pub fn rms_db(x: &[f32]) -> f32 {
     (10.0 * (x.iter().map(|&x| (x as f64).powi(2)).sum::<f64>() / x.len() as f64 + 1e-30).log10()) as f32
 }
