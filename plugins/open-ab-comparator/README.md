@@ -1,6 +1,6 @@
 # Open A/B Comparator
 
-A level-matched A/B switch, in VST3 and CLAP formats, written in Rust with
+A level-matched A/B switch between a track and its sidechain, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
@@ -8,11 +8,11 @@ no window yet, so the host shows its generic controls.
 
 ## What it does
 
-You switch **Compare** between A and B, and the plugin turns the state you hear up or down so both
-are equally loud. It remembers the last loudness it measured in each state.
+It switches between two sounds at the same loudness, so the louder one doesn't win just for being
+louder. **A** is the track the plugin is on. **B** is whatever you send to its sidechain: a reference
+song, another mix, or the same track before its effects.
 
-It has one input, so it doesn't hold two sounds itself. Automate **Compare** together with the
-change you want to judge.
+B is turned to A's loudness, by up to 24 dB either way. A is never changed.
 
 Stereo only. No latency.
 
@@ -20,16 +20,19 @@ Stereo only. No latency.
 
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
-| **Compare** | A or B | A | Which state you're listening to |
-| **Level Match** | On or off | On | Matches the loudness of A and B, by up to 24 dB either way |
+| **Compare** | A or B | A | Which of the two you hear |
+| **Level Match** | On or off | On | Turns B to A's loudness. Off, you hear B at its own level |
 
 ## Good to know
 
-- **Play both states before you judge.** Nothing is matched until A and B have both been heard: until
-  then, the sound passes at its own level.
-- A pause doesn't count: each state keeps the loudness it last had.
-- The loudness is a plain average (RMS) of each block the host sends, so the gain moves from block
-  to block.
+- **Route a track to the plugin's sidechain first,** as you would for a compressor. With nothing there,
+  B is silent.
+- To judge an effect, put the plugin after it, and send the track from before the effect to the
+  sidechain.
+- Both are measured while they play, whichever you hear. The match follows the last 3 seconds or so,
+  and a pause in either keeps it.
+- The loudness is weighted as in a loudness meter, so deep lows count less.
+- Turning up a quiet B can take its peaks over 0 dB.
 
 ## Building
 
@@ -47,7 +50,8 @@ This writes `target/bundled/OpenABComparator.vst3` and `OpenABComparator.clap`.
 cargo test -p open_ab_comparator --lib
 ```
 
-The design, and what's still planned, is in [`docs/design.md`](docs/design.md).
+The decisions are in [`docs/adr/`](docs/adr), and what's still planned is in
+[`docs/design.md`](docs/design.md).
 
 ## Releases
 

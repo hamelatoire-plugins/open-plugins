@@ -1,8 +1,8 @@
-use crate::expander::{band_gain, resonance_to_q, Listen, MOD_RANGE};
+use crate::expander::{band_gain, mono_lows_gain, resonance_to_q, Listen, MOD_RANGE};
 use crate::presets::{KEPT, PRESETS};
 use crate::{ExpanderParams, ExpanderPlugin, Shared};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
-use look::{at_right, header, lit_choice, panel, set, title, together, Knob, Theme, BLUE};
+use look::{at_right, header, lit_choice, panel, set, title, together, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -207,7 +207,7 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &ExpanderParams) {
         [(&params.depth, "DEPTH"), (&params.high_pass, "HIGH PASS"), (&params.low_pass, "LOW PASS"), (&params.resonance, "RESONANCE")],
         [(&params.delay, "DELAY"), (&params.delay_depth, "DELAY DEPTH"), (&params.width, "WIDTH"), (&params.output, "OUTPUT")],
     ];
-    let cell = rect.width() / 4.0;
+    let cell = rect.width() / 5.0;
     for (row, knobs) in rows.into_iter().enumerate() {
         for (i, (param, label)) in knobs.into_iter().enumerate() {
             let area = Rect::from_min_size(
@@ -217,6 +217,18 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &ExpanderParams) {
             Knob::new(param, label).beside().show(ui, setter, &THEME, area);
         }
     }
+
+    // The last column takes the lows out of the side, whichever knobs put them there.
+    let left = rect.left() + cell * 4.0;
+    ui.painter()
+        .line_segment([Pos2::new(left, rect.top() + 10.0), Pos2::new(left, rect.bottom() - 10.0)], Stroke::new(1.0_f32, THEME.grid));
+    let switch = Rect::from_min_size(Pos2::new(left + 10.0, rect.top() + 20.0), Vec2::new(cell - 20.0, 22.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(switch));
+    let hover = "Makes the lows mono, for a sound that is already stereo. The mono fold-down stays the same. Lows that are out of phase between left and right disappear";
+    toggle(&mut child, setter, &THEME, &params.mono_lows, "MONO LOWS", hover, THEME.accent);
+    let area = Rect::from_min_size(Pos2::new(left + 10.0, rect.top() + row_height + 7.0), Vec2::new(cell - 20.0, 48.0));
+    let hover = "The frequency the lows are mono below. The side fades out under it, by 14 dB an octave down";
+    Knob::new(&params.mono_lows_freq, "BELOW").hover(hover).beside().active(params.mono_lows.value()).show(ui, setter, &THEME, area);
 }
 
 /// The band the new side is built from, and its level, over frequency. Drag the edges to move
@@ -255,12 +267,23 @@ fn band_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Expa
     let q = resonance_to_q(params.resonance.value());
     let depth = params.depth.value();
 
+    // Where the lows are mono, whichever side they came from.
+    let mono_hz = params.mono_lows.value().then(|| params.mono_lows_freq.value());
+    if let Some(hz) = mono_hz {
+        let lows = Rect::from_min_max(plot.min, Pos2::new(x_for(hz), plot.bottom()));
+        painter.rect_filled(lows, 4.0, THEME.accent.gamma_multiply(0.14));
+        painter.line_segment([lows.right_top(), lows.right_bottom()], Stroke::new(1.0_f32, THEME.accent));
+        small(lows.left_top() + Vec2::new(6.0, 5.0), Align2::LEFT_TOP, "mono");
+    }
+
     // The new side's level: the band's gain times the depth, relative to the mid.
     let steps = (plot.width() as usize).max(2);
     let curve: Vec<Pos2> = (0..=steps)
         .map(|i| {
             let x = plot.left() + plot.width() * i as f32 / steps as f32;
-            let db = util::gain_to_db(depth * band_gain(hz_at(x), high_pass, low_pass, q));
+            let hz = hz_at(x);
+            let left = mono_hz.map_or(1.0, |mono_hz| mono_lows_gain(hz, mono_hz));
+            let db = util::gain_to_db(depth * band_gain(hz, high_pass, low_pass, q) * left);
             Pos2::new(x, y_for(db.clamp(GRAPH_BOTTOM_DB - 6.0, GRAPH_TOP_DB)).min(plot.bottom()))
         })
         .collect();
@@ -469,15 +492,40 @@ mod tests {
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
         for (size, picture) in [(MIN_SIZE, "stereo-expander-smallest"), (WINDOW_SIZE, "stereo-expander")] {
             let plugin = crate::ExpanderPlugin::default();
-            let mut editor = ExpanderEditor::new(plugin.params.clone(), plugin.shared.clone());
+            let (params, shared) = (plugin.params.clone(), plugin.shared.clone());
+            let mut editor = ExpanderEditor::new(params.clone(), shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             editor.gui = Some(window.gui());
             window.frame(vec![], |ui| editor.draw(ui));
-            window.frame(vec![], |ui| editor.draw(ui));
+            // A mono sound that comes out wide.
+            for (peak, db) in shared.peaks_in.iter().chain(&shared.peaks_out).zip([-5.0, -5.0, -7.4, -2.5]) {
+                peak.store(util::db_to_gain(db), Ordering::Relaxed);
+            }
+            shared.width_out.store(0.22, Ordering::Relaxed);
+            for _ in 0..60 {
+                window.frame(vec![], |ui| editor.draw(ui));
+            }
             window.picture(picture);
+            assert!(window.crowded().is_empty(), "{picture}: {}", window.crowded().join(", "));
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { params.mono_lows.as_ptr()._internal_set_normalized_value(1.0) };
+            window.frame(vec![], |ui| editor.draw(ui));
+            window.picture(&format!("{picture}-mono-lows"));
+            assert!(window.crowded().is_empty(), "{picture}: {}", window.crowded().join(", "));
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["DEPTH: ", "HIGH PASS: ", "LOW PASS: ", "RESONANCE: ", "DELAY: ", "DELAY DEPTH: ", "WIDTH: ", "OUTPUT: "] {
+            for control in [
+                "DEPTH: ",
+                "HIGH PASS: ",
+                "LOW PASS: ",
+                "RESONANCE: ",
+                "DELAY: ",
+                "DELAY DEPTH: ",
+                "WIDTH: ",
+                "OUTPUT: ",
+                "MONO LOWS",
+                "BELOW: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
