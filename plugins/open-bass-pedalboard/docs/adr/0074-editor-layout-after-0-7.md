@@ -1,9 +1,9 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 # The editor's header and pedal layout after 0.7
 
-The 0.7 features were built on parallel branches and each added a piece to the editor: the scene bar and the A/B compare (ADR 0061, ADR 0066), the MIDI button (ADR 0059), the update menu (ADR 0051), four switches in the Output column (ADR 0064, ADR 0065) and four pedals. Looked at as a whole on `next-0.7`, before the release, the editor had three problems that its parts didn't show on their own. The small fixes for them are built on the review branch (`docs/screenshots/v0-7-review/`). This ADR records what they don't fix, and proposes the next step for each.
+The 0.7 features were built on parallel branches and each added a piece to the editor: the scene bar and the A/B compare (ADR 0061, ADR 0066), the MIDI button (ADR 0059), the update menu (ADR 0051), four switches in the Output column (ADR 0064, ADR 0065) and four pedals. Looked at as a whole on `next-0.7`, before the release, the editor had three problems that its parts didn't show on their own. The small fixes for them are built on the review branch (`docs/screenshots/v0-7-review/`). This ADR records what they don't fix, and the next step for each: what was built is under "Decision".
 
 ## What the review found
 
@@ -17,7 +17,19 @@ The 0.7 features were built on parallel branches and each added a piece to the e
 - RESET moved to the right end of the scene bar; the header's lights only show when they fit.
 - The compare buttons are labelled COMPARE.
 
-## Proposed
+## Decision
+
+Built, with nothing changed but what's drawn:
+
+- **A pedal reserves only the rows of footer switches it has.** Every pedal used to leave room for two rows, and most have one or none. `footer_rows` counts them with each switch at its longest, so a screen keeps its height when a switch is clicked, and `footer_layout` draws the switches tighter where that saves a row. Screens are 18 to 36 pixels taller, at every size.
+- **The tone knobs of Amp Drive and DI Preamp stay in their screen** (`tone_knobs`). On a split board's page at 900 x 600 there's no room for a value under each knob, so it takes the name's place while the knob is pointed at, turned or focused. This replaces option A of section 3.
+- **One strip for the overview and the tabs,** option B of section 3 (ADR 0024).
+- **The compare states are one switch with two sides,** section 2. They keep the names A and B: 1st and 2nd would sit beside scenes 1 to 8.
+- **The seven lights show at 900 pixels,** closer together and without the count, which is their hover text.
+
+Not built: the settings menu, section 1. The lights fit without it, the update menu is the same in every plugin (root ADR 0017), and MIDI Learn would be one click further away until ADR 0075.
+
+## What was proposed
 
 ### 1. One settings menu for MIDI and Updates
 
@@ -40,5 +52,6 @@ The compact pedal gives a split board's page at 900 x 600 a 27-pixel display. Th
 
 ## Consequences
 
+- `no_text_is_crowded_on_any_board` draws every effect and each page of a split board at both sizes, and `footer_switches_fit_the_two_rows_there_are_at_any_width` holds the footers.
 - None of this changes the sound, a saved identity or a parameter. The page (`board-page`), the order and the widths are saved as before.
 - The screenshots in `docs/screenshots/v0-7-review/` are the before and after of the built part.

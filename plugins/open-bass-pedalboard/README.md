@@ -141,7 +141,7 @@ The amp drive and fuzz clippers use anti-aliasing with no added latency
 
 Click **LOAD** to choose a file, or the arrows to step through the folder. Files are saved with the session.
 
-<img src="docs/screenshots/nam-cab.png" alt="A board with the tuner, compressor, NAM Amp playing a capture called Tube Bass Head, Cab IR showing an 8x10 cabinet's frequency response, and the graphic EQ, chorus and delay">
+<img src="docs/screenshots/nam-cab.png" alt="A board with the compressor, NAM Amp playing a capture called Tube Bass Head and Cab IR showing the built-in cabinet's frequency response on, and the graphic EQ, chorus, delay and reverb off">
 
 ### Tuner
 
@@ -174,12 +174,12 @@ path A or B. The **A/B** switch on each one moves it to the other path.
   FLIP cuts a deep notch at the crossover, since the two bands then cancel there ([ADR 0046](docs/adr/0046-split-and-merge-crossover-and-phase-for-bass.md)).
 
 With a Split, the board shows one page at a time: MAIN, PATH A or PATH B. An overview strip of the whole chain
-sits on top. Click a tile to go to its page, or its light to turn that effect on or off
+sits on top, grouped by page. Click a group to show its page, or an effect's number to turn that effect on or off
 ([ADR 0024](docs/adr/0024-board-pages-with-an-overview-strip.md)).
 
-<img src="docs/screenshots/board-pages.png" alt="A split board on its main page: an overview strip of the effects on top, with MAIN, PATH A and PATH B tabs under it. The compressor, Split, Merge and delay are on the first row and the graphic EQ on the second, and a cable runs from the Split to the Merge under a PATH A + B label">
+<img src="docs/screenshots/board-pages.png" alt="A split board on its main page: an overview strip of the effects on top, in groups named MAIN, PATH A, PATH B and MAIN. The compressor, Split, Merge and delay are on the first row and the graphic EQ on the second, and a cable runs from the Split to the Merge under a PATH A + B label">
 
-<img src="docs/screenshots/board-pages-path-a.png" alt="The same board on its path A page: the overview strip with the amp drive highlighted on path A, and the amp drive drawn full width underneath">
+<img src="docs/screenshots/board-pages-path-a.png" alt="The same board on its path A page: the overview strip with the PATH A group lit, and the amp drive drawn full width underneath">
 
 A split board holds up to five effects, since Split and Merge take two slots. Each effect appears once on the
 board, on either path. Sessions saved before paths existed load as one path.
@@ -243,7 +243,7 @@ boosts more slowly (6 dB a second at most), so it catches up within a few second
 ([ADR 0050](docs/adr/0050-auto-gain-measure-and-speed-for-bass.md)). It holds while you're not playing, and it never boosts a tuner mute or a
 tail. The switch shows the gain it's applying. Output still sets the final level.
 
-<img src="docs/screenshots/auto-gain.png" alt="The board with the AUTO switch under the Output level lit green and showing -7.8 dB, the gain it's applying">
+<img src="docs/screenshots/auto-gain.png" alt="The board with the AUTO switch under the Output level lit green and showing -13.9 dB, the gain it's applying">
 
 ## Input level and listening tools
 
