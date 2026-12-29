@@ -103,6 +103,13 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
 - [ ] An AUv3 for the 21 released plugins without one (ADR 0015). Done: open-key-detector and open-limiter, whose first release with it needs a check in a host. Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
+- [ ] A curve you draw in Open Saturator: a seventh choice beside its six, made by dragging points on the transfer curve its window already shows. The six keep their IDs and sound (ADR 0010). Decide first how the points are saved, how the curve keeps unity gain for quiet signals as the others do, and what Drive and Bias do to it.
+- [ ] Characters for Open Compressor: a choice of ways to compress, in the manner of the classic kinds (optical, FET, VCA and valve), beside today's clean one.
+  - Each has its own attack and release behaviour, knee and saturation. An amount of saturation is a control of its own.
+  - One Compression knob turns up how much it compresses while the loudness stays about the same.
+  - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
+  - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
+- [ ] A phase control in Open Phase Alignment, beside its delay and polarity: all-pass filters that turn the phase of B around a frequency you choose. A delay moves every frequency by the same time, so it can't line up a DI and an amp whose phase differs only in the lows. Best before its first release, while its parameters can still change.
 
 ## New plugins
 
@@ -113,3 +120,19 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - Each effect has a curve of its own, drawn in the window over the sound it's shaping. It follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An envelope follower can move the effect too.
   - Each effect can work on three bands, with a curve for each.
   - Start with an ADR: the name, which effects the first version has, how the curves are saved, and what comes from the shared crates (`crates/crossover`, `crates/crusher` and `crates/lfo` look closest) or from plugins already here, such as open-trance-gate, open-stutter and open-auto-filter.
+- [ ] A level rider: it turns a voice, a bass or a solo up and down as a hand on the fader would, so it stays on top of the mix without the sound of heavy compression.
+  - It holds the track at a level you set or, with the rest of the mix sent to its sidechain, at a set distance above the mix.
+  - It has a range, a speed, and a hold in silence so breaths and noise aren't turned up. The window shows the gain it's applying over time.
+  - open-auto-gain is the closest here, but does another job: it undoes the level change of the effects before it. Its rules for silence and falling notes are a start.
+- [ ] A drum enhancer: it follows a recorded drum track and adds a layer of its own under each hit, such as a low boom under a kick or noise over a snare.
+  - The layer follows the level of the drum as it's played rather than triggering at a fixed volume, so soft hits stay soft and there's no latency.
+  - The layer has a tuning, a length, a tone and a level. It can be heard alone.
+  - open-drum-synth plays only from MIDI and open-transient-shaper only reshapes what's there. Look at both, and at `crates/sample-voice`, for parts.
+  - Decide first whether the layers are synthesised, loaded from your own samples, or both.
+- [ ] A matcher: it measures a reference and the track, then gives the track the reference's tone, loudness and stereo width.
+  - The reference is an audio file or the sidechain. No library of commercial songs.
+  - Tone is an EQ curve you see before you use it, with an amount, a smoothing and a frequency range. Loudness and width each have a switch.
+  - The first version measures once and keeps a fixed curve, saved in the project. Whether it can also follow the sound over time is for later.
+  - Look first at open-spectrum-analyzer's spectrum, open-loudness-meter, open-ab-comparator's level match and `crates/convolution`.
+- [ ] A spectral panner: you draw where each frequency sits between left and right, as an EQ curve for pan, to keep two instruments apart or widen a mono sound. Decide first between a few bands without latency and an FFT with it, and check what the result does in mono.
+- [ ] An oscilloscope: the waveform over a few milliseconds or a few beats, held still by the pitch, by a level or by the song's tempo, with the sidechain drawn over the track to compare two signals. It passes the sound through untouched. The scrolling waveforms in open-gate and open-transient-shaper show seconds of level, not the shape of the wave. `trace` in `crates/look` and `crates/pitch-detect` look closest.
