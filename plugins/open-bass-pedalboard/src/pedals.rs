@@ -2,7 +2,7 @@
 //! compressor, octaver, overdrive, envelope filter, chorus, delay, EQ (ADR 0003).
 
 pub use crate::amp::*;
-use crate::analogue::{tape_saturate, BucketBrigade, TapeWobble, BBD_TONE_HZ};
+use crate::analogue::{tape_saturate, TapeWobble, BBD_BUCKETS, BBD_TONE_HZ};
 use crate::auto_gain::{AutoGain, Heard};
 use crate::bass_overdrive::{BassOverdrive, BassOverdriveSettings};
 use crate::chain::{Layout, Order, Pedal};
@@ -16,7 +16,9 @@ pub use crate::pitch_shift::PitchSettings;
 use crate::pitch_shift::PitchShifter;
 use di_preamp::DiPreamp;
 pub use di_preamp::Settings as DiSettings;
-use pedal_blocks::{db_to_gain, drive_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, NoteTracker, Svf, Trail};
+use pedal_blocks::{
+    db_to_gain, drive_gain, flush, ln_cosh, one_pole, Biquad, BucketBrigade, Coeffs, DelayLine, Fade, NoteTracker, Svf, Trail,
+};
 use std::f32::consts::TAU;
 use std::sync::Arc;
 
@@ -846,7 +848,7 @@ impl Chorus {
         Self {
             fade: Fade::new(false, sr),
             sr,
-            brigade: std::array::from_fn(|_| BucketBrigade::new(sr)),
+            brigade: std::array::from_fn(|_| BucketBrigade::new(sr, BBD_BUCKETS)),
             highpass: [[hp; 2]; MAX_CHANNELS],
             phase: 0.0,
             rate_hz: 0.8,
@@ -2853,7 +2855,7 @@ mod tests {
     fn the_brigade_delay_follows_the_clock() {
         // The brigade is 512 buckets on its clock, so the delay is the clock's period times 512:
         // a 14 ms delay runs the clock at about 36.6 kHz.
-        let mut b = BucketBrigade::new(SR);
+        let mut b = BucketBrigade::new(SR, BBD_BUCKETS);
         let mut peak = (0usize, 0.0f32);
         for i in 0..1_000 {
             let x = if i == 0 { 1.0 } else { 0.0 };

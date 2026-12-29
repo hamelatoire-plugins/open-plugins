@@ -8,6 +8,7 @@ pub mod filters;
 pub mod movement;
 pub mod noise;
 pub mod oversampling;
+pub mod radio;
 pub mod record;
 pub mod saturate;
 pub mod space;

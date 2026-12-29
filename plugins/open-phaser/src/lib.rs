@@ -8,7 +8,7 @@ pub mod phaser;
 pub mod presets;
 
 use lfo::{Division, Rate, Shape};
-use phaser::{BlockSettings, Phaser, SampleSettings, MAX_CENTER_HZ, MAX_CHANNELS, MAX_FEEDBACK, MIN_CENTER_HZ};
+use phaser::{BlockSettings, Character, Phaser, SampleSettings, MAX_CENTER_HZ, MAX_CHANNELS, MAX_FEEDBACK, MIN_CENTER_HZ};
 
 /// The meters' floor, in dB.
 pub const FLOOR_DB: f32 = -120.0;
@@ -103,6 +103,25 @@ impl ShapeParam {
         match self {
             Self::Sine => Shape::Sine,
             Self::Triangle => Shape::Triangle,
+        }
+    }
+}
+
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharacterParam {
+    #[id = "clean"]
+    #[name = "Clean"]
+    Clean,
+    #[id = "jfet"]
+    #[name = "JFET"]
+    Jfet,
+}
+
+impl CharacterParam {
+    pub fn character(self) -> Character {
+        match self {
+            Self::Clean => Character::Clean,
+            Self::Jfet => Character::Jfet,
         }
     }
 }
@@ -223,6 +242,9 @@ pub struct PhaserParams {
     pub mix: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// What the stages are made of (ADR 0016).
+    #[id = "character"]
+    pub character: EnumParam<CharacterParam>,
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0014).
     #[persist = "user-preset"]
@@ -283,6 +305,7 @@ impl Default for PhaserParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            character: EnumParam::new("Character", CharacterParam::Clean),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -303,6 +326,7 @@ impl PhaserParams {
             rate: self.lfo_rate(),
             shape: self.shape.value().shape(),
             stereo_phase: self.stereo.value() / 360.0,
+            character: self.character.value().character(),
         }
     }
 
@@ -519,6 +543,18 @@ mod tests {
         loaded.deserialize_fields(&saved);
         assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
         assert!(!loaded.serialize_fields().contains_key("advanced_view"));
+    }
+
+    #[test]
+    fn the_presets_from_before_the_jfet_stages_are_clean() {
+        // Sessions and user presets are too: an ID they don't hold keeps its default.
+        assert_eq!(PhaserParams::default().block_settings().character, Character::Clean);
+        let params = PhaserParams::default();
+        for preset in &presets::PRESETS[..10] {
+            set_plain(&params.character, CharacterParam::Jfet);
+            load_preset(&params, preset);
+            assert_eq!(params.character.value(), CharacterParam::Clean, "{}", preset.name);
+        }
     }
 
     #[test]

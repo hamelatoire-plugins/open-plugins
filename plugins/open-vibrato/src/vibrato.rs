@@ -1,9 +1,11 @@
 //! The vibrato engine: one delay line per channel, read at a delay the LFO sweeps up and
 //! down. A delay that moves changes the pitch, and a wet-only signal is what makes it a
-//! vibrato (ADRs 0004 and 0006).
+//! vibrato (ADRs 0004 and 0006). The Bucket brigade character reads a chip's delay instead
+//! (ADR 0016).
 
 use crate::delay::{flush, DelayLine};
 use lfo::{shape_value, Lfo, Rate, Shape, Transport};
+use pedal_blocks::BucketBrigade;
 
 pub const MAX_CHANNELS: usize = 2;
 /// The deepest vibrato, as the peak pitch change upwards, in cents.
@@ -19,6 +21,10 @@ pub const MAX_SWEEP_MS: f32 = 40.0;
 pub const BASE_DELAY_MS: f32 = 0.5;
 /// How fast the sweep follows a change in depth or rate.
 const SWEEP_SMOOTHING_MS: f32 = 30.0;
+/// The brigade's buckets: a 2048-stage chip. At the longest delay its clock is still above 25 kHz.
+const BUCKETS: usize = 1024;
+/// How long a change of character crossfades.
+const CHARACTER_FADE_MS: f32 = 30.0;
 
 /// The LFO's shape (ADR 0006).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +52,16 @@ impl VibratoShape {
     }
 }
 
+/// What the delay is made of (ADR 0016).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Character {
+    /// The interpolated delay line, with the whole top end.
+    #[default]
+    Clean,
+    /// A bucket-brigade chip, whose filters take the top off.
+    BucketBrigade,
+}
+
 /// The size of the delay's sweep, in ms, that gives a peak pitch change of `cents` upwards
 /// with the LFO at `hz`: the pitch changes by the speed the delay moves at.
 pub fn sweep_ms(shape: VibratoShape, cents: f32, hz: f32) -> f32 {
@@ -60,11 +76,12 @@ pub struct BlockSettings {
     pub rate: Rate,
     /// How far ahead the right channel's LFO runs of the left's, 0 to 0.5 of a cycle.
     pub spread: f32,
+    pub character: Character,
 }
 
 impl Default for BlockSettings {
     fn default() -> Self {
-        Self { shape: VibratoShape::Sine, rate: Rate::Hz(5.0), spread: 0.0 }
+        Self { shape: VibratoShape::Sine, rate: Rate::Hz(5.0), spread: 0.0, character: Character::Clean }
     }
 }
 
@@ -101,6 +118,10 @@ pub struct Vibrato {
     hz: f32,
     lfo: Lfo,
     lines: [DelayLine; MAX_CHANNELS],
+    brigades: [BucketBrigade; MAX_CHANNELS],
+    /// How far the character has faded to the bucket brigade, 0 to 1. At 0 the brigades don't run.
+    brigade_mix: f32,
+    brigade_step: f32,
     /// The sweep now, in ms, following its target.
     sweep: f32,
     sweep_coef: f32,
@@ -119,6 +140,9 @@ impl Vibrato {
             hz: 5.0,
             lfo: Lfo::default(),
             lines: [DelayLine::new(max_delay), DelayLine::new(max_delay)],
+            brigades: std::array::from_fn(|_| BucketBrigade::new(sample_rate, BUCKETS)),
+            brigade_mix: 0.0,
+            brigade_step: 1.0 / (CHARACTER_FADE_MS * 0.001 * sample_rate),
             sweep: 0.0,
             sweep_coef: 1.0 - (-1.0 / (SWEEP_SMOOTHING_MS * 0.001 * sample_rate)).exp(),
             previous: [0.0; MAX_CHANNELS],
@@ -145,6 +169,9 @@ impl Vibrato {
         for line in &mut self.lines {
             line.reset();
         }
+        for brigade in &mut self.brigades {
+            brigade.reset();
+        }
         self.settle = true;
     }
 
@@ -167,12 +194,20 @@ impl Vibrato {
         } else {
             self.sweep += self.sweep_coef * (target - self.sweep);
         }
+        let brigade_target = if block.character == Character::BucketBrigade { 1.0 } else { 0.0 };
+        let brigade_starts = self.brigade_mix == 0.0 && brigade_target > 0.0 && !settle;
+        if settle {
+            self.brigade_mix = brigade_target;
+        } else {
+            self.brigade_mix += (brigade_target - self.brigade_mix).clamp(-self.brigade_step, self.brigade_step);
+        }
         let gain = if s.output_gain.is_finite() { s.output_gain } else { 1.0 };
 
         let mut frame = Frame { phase: phase as f32, ..Frame::default() };
         for c in 0..channels {
             let x = if input[c].is_finite() { input[c] } else { 0.0 };
-            self.lines[c].push(flush(x));
+            let line = &mut self.lines[c];
+            line.push(flush(x));
             let p = phase + c as f64 * block.spread as f64;
             let ms = BASE_DELAY_MS + self.sweep * 0.5 * (shape_value(block.shape.shape(), p) + 1.0);
             let delay = ms * self.sample_rate / 1000.0;
@@ -184,7 +219,21 @@ impl Vibrato {
             self.previous[c] = delay;
             frame.delay_ms[c] = ms;
             frame.cents[c] = 1200.0 * ratio.log2();
-            output[c] = flush(self.lines[c].read(delay)) * gain;
+            // The line is always written, so it has the recent past for either character to start from.
+            let mut y = 0.0;
+            if self.brigade_mix < 1.0 {
+                y = line.read(delay);
+            }
+            if self.brigade_mix > 0.0 {
+                let brigade = &mut self.brigades[c];
+                if brigade_starts {
+                    // From the sample before this one, which goes in next.
+                    let line = &*line;
+                    brigade.prime(ms, |ago_ms| line.read(1.0 + ago_ms * self.sample_rate / 1000.0));
+                }
+                y += (brigade.process_smooth(flush(x), ms) - y) * self.brigade_mix;
+            }
+            output[c] = flush(y) * gain;
         }
         frame
     }
@@ -231,7 +280,7 @@ mod tests {
     fn depth_zero_is_a_pure_delayed_copy() {
         let input = noise(10_000, 9);
         for shape in [VibratoShape::Sine, VibratoShape::Triangle] {
-            let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(3.0), spread: 0.25 });
+            let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(3.0), spread: 0.25, ..Default::default() });
             let (l, r) = run(&mut v, &SampleSettings::default(), &input, None);
             // 0.5 ms at 48 kHz is 24 samples.
             for i in 0..input.len() {
@@ -246,7 +295,7 @@ mod tests {
     fn the_peak_pitch_change_is_the_depth_whatever_the_rate() {
         for shape in [VibratoShape::Sine, VibratoShape::Triangle] {
             for hz in [2.0, 5.0, 12.0] {
-                let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(hz), spread: 0.0 });
+                let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(hz), spread: 0.0, ..Default::default() });
                 let s = SampleSettings { depth_cents: 40.0, ..Default::default() };
                 let (mut lo, mut hi) = (f32::MAX, f32::MIN);
                 for i in 0..SR as usize * 2 {
@@ -267,7 +316,7 @@ mod tests {
     fn a_sine_comes_out_at_the_shifted_pitch() {
         // A 5 kHz tone at the steepest point of a 5 Hz sweep, where the pitch is highest
         // (the delay falling fastest, at half a cycle: 100 ms).
-        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(5.0), spread: 0.0 });
+        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(5.0), spread: 0.0, ..Default::default() });
         let s = SampleSettings { depth_cents: 50.0, ..Default::default() };
         let freq = 5_000.0;
         let input: Vec<f32> = (0..SR as usize / 4).map(|i| (std::f32::consts::TAU * freq * i as f32 / SR).sin()).collect();
@@ -289,7 +338,7 @@ mod tests {
     fn the_sweep_is_capped_so_a_slow_deep_vibrato_is_shallower() {
         assert_eq!(sweep_ms(VibratoShape::Sine, MAX_DEPTH_CENTS, 0.01), MAX_SWEEP_MS);
         assert!(sweep_ms(VibratoShape::Sine, 50.0, 5.0) < 3.0);
-        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(MIN_RATE_HZ), spread: 0.0 });
+        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(MIN_RATE_HZ), spread: 0.0, ..Default::default() });
         let s = SampleSettings { depth_cents: MAX_DEPTH_CENTS, ..Default::default() };
         let mut longest = 0.0f32;
         for _ in 0..SR as usize * 3 {
@@ -300,7 +349,7 @@ mod tests {
 
     #[test]
     fn spread_offsets_the_right_channel() {
-        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(1.0), spread: 0.5 });
+        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(1.0), spread: 0.5, ..Default::default() });
         let s = SampleSettings { depth_cents: 50.0, ..Default::default() };
         let mid = BASE_DELAY_MS + sweep_ms(VibratoShape::Sine, 50.0, 1.0) * 0.5;
         for _ in 0..10_000 {
@@ -316,7 +365,7 @@ mod tests {
             for &(depth_cents, hz) in
                 &[(MAX_DEPTH_CENTS, MAX_RATE_HZ), (MAX_DEPTH_CENTS, MIN_RATE_HZ), (0.0, 1.0), (f32::NAN, f32::NAN), (f32::INFINITY, 0.0)]
             {
-                let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(hz), spread: 0.5 });
+                let mut v = vibrato(BlockSettings { shape, rate: Rate::Hz(hz), spread: 0.5, ..Default::default() });
                 let s = SampleSettings { depth_cents, output_gain: 1.0 };
                 let mut input = noise(24_000, 5);
                 input[100] = f32::NAN;
@@ -371,10 +420,13 @@ mod tests {
 
     #[test]
     fn changing_the_depth_or_rate_doesnt_click() {
-        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(5.0), spread: 0.0 });
+        let mut v = vibrato(BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(5.0), spread: 0.0, ..Default::default() });
         let dc = vec![0.5; 4_800];
         run(&mut v, &SampleSettings { depth_cents: 10.0, ..Default::default() }, &dc, None);
-        v.set_block(&BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(1.0), spread: 0.0 }, &Transport::default());
+        v.set_block(
+            &BlockSettings { shape: VibratoShape::Sine, rate: Rate::Hz(1.0), spread: 0.0, ..Default::default() },
+            &Transport::default(),
+        );
         let (l, _) = run(&mut v, &SampleSettings { depth_cents: 100.0, ..Default::default() }, &dc, None);
         let biggest_step = l.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
         assert!(biggest_step < 0.01, "{biggest_step}");
@@ -386,7 +438,12 @@ mod tests {
         nice_assert_no_alloc::assert_no_alloc(|| {
             for i in 0..20_000 {
                 if i % 512 == 0 {
-                    let block = BlockSettings { shape: VibratoShape::Triangle, rate: Rate::Sync(Division::Half), spread: 0.3 };
+                    let block = BlockSettings {
+                        shape: VibratoShape::Triangle,
+                        rate: Rate::Sync(Division::Half),
+                        spread: 0.3,
+                        ..Default::default()
+                    };
                     v.set_block(&block, &Transport { playing: true, tempo: Some(128.0), pos_beats: Some(i as f64 / 1000.0) });
                 }
                 let s = SampleSettings { depth_cents: 40.0, output_gain: 0.9 };
@@ -394,5 +451,148 @@ mod tests {
                 v.process(&s, &[x, x], &mut [0.0; 2]);
             }
         });
+    }
+
+    /// The engine as it was before the characters, to compare Clean with.
+    fn old_engine(block: &BlockSettings, s: impl Fn(usize) -> SampleSettings, input: &[f32]) -> Vec<[f32; 2]> {
+        let Rate::Hz(hz) = block.rate else { panic!("free rates only") };
+        let mut lfo = Lfo::default();
+        lfo.begin_block(block.rate, &Transport::default(), true, SR);
+        let mut lines = [DelayLine::new(2_000), DelayLine::new(2_000)];
+        let coef = 1.0 - (-1.0 / (SWEEP_SMOOTHING_MS * 0.001 * SR)).exp();
+        let mut sweep = sweep_ms(block.shape, s(0).depth_cents, hz);
+        let mut out = Vec::new();
+        for (i, &x) in input.iter().enumerate() {
+            let phase = lfo.advance();
+            if i > 0 {
+                sweep += coef * (sweep_ms(block.shape, s(i).depth_cents, hz) - sweep);
+            }
+            out.push(std::array::from_fn(|c| {
+                lines[c].push(flush(x));
+                let p = phase + c as f64 * block.spread as f64;
+                let ms = BASE_DELAY_MS + sweep * 0.5 * (shape_value(block.shape.shape(), p) + 1.0);
+                flush(lines[c].read(ms * SR / 1000.0)) * s(i).output_gain
+            }));
+        }
+        out
+    }
+
+    #[test]
+    fn clean_is_bit_for_bit_the_sound_from_before_the_bucket_brigade() {
+        let input = noise(30_000, 3);
+        let settings = |i: usize| SampleSettings { depth_cents: if i < 15_000 { 80.0 } else { 20.0 }, output_gain: 0.8 };
+        for shape in [VibratoShape::Sine, VibratoShape::Triangle] {
+            for hz in [0.5, 6.0, 14.0] {
+                let block = BlockSettings { shape, rate: Rate::Hz(hz), spread: 0.3, ..Default::default() };
+                let old = old_engine(&block, settings, &input);
+                let mut v = vibrato(block);
+                for (i, &x) in input.iter().enumerate() {
+                    let mut y = [0.0; 2];
+                    v.process(&settings(i), &[x, x], &mut y);
+                    assert_eq!(y.map(f32::to_bits), old[i].map(f32::to_bits), "{shape:?} {hz} Hz, sample {i}");
+                }
+            }
+        }
+    }
+
+    fn brigade(hz: f32) -> BlockSettings {
+        BlockSettings { rate: Rate::Hz(hz), character: Character::BucketBrigade, ..Default::default() }
+    }
+
+    fn sine(hz: f32, len: usize) -> Vec<f32> {
+        (0..len).map(|i| (std::f64::consts::TAU * hz as f64 * i as f64 / SR as f64).sin() as f32).collect()
+    }
+
+    #[test]
+    fn the_brigade_takes_the_top_off_and_leaves_the_lows() {
+        let level = |hz| {
+            let (y, _) = run(&mut vibrato(brigade(5.0)), &SampleSettings::default(), &sine(hz, 24_000), None);
+            let rms = (y[4_800..].iter().map(|y| y * y).sum::<f32>() / (y.len() - 4_800) as f32).sqrt();
+            20.0 * (rms * std::f32::consts::SQRT_2).log10()
+        };
+        assert!(level(100.0).abs() < 0.1, "{}", level(100.0));
+        assert!(level(1_000.0).abs() < 0.1, "{}", level(1_000.0));
+        assert!((-20.0..-8.0).contains(&level(10_000.0)), "{}", level(10_000.0));
+    }
+
+    /// The highest and lowest pitch of a 1 kHz tone through the vibrato, in cents, from the time
+    /// ten cycles take.
+    fn pitch_range(block: BlockSettings, depth_cents: f32) -> (f32, f32) {
+        let (y, _) =
+            run(&mut vibrato(block), &SampleSettings { depth_cents, ..Default::default() }, &sine(1_000.0, SR as usize * 5 / 2), None);
+        let crossings: Vec<f64> = (SR as usize / 4..y.len() - 1)
+            .filter(|&i| y[i] < 0.0 && y[i + 1] >= 0.0)
+            .map(|i| i as f64 + (-y[i] / (y[i + 1] - y[i])) as f64)
+            .collect();
+        crossings.windows(11).fold((f32::MAX, f32::MIN), |(lo, hi), w| {
+            let cents = (1200.0 * (10.0 * SR as f64 / (w[10] - w[0]) / 1_000.0).log2()) as f32;
+            (lo.min(cents), hi.max(cents))
+        })
+    }
+
+    #[test]
+    fn the_brigade_bends_the_pitch_as_far_as_the_clean_delay() {
+        for (hz, depth) in [(5.0, 30.0), (7.0, 60.0), (0.5, 100.0)] {
+            let clean = pitch_range(BlockSettings { rate: Rate::Hz(hz), ..Default::default() }, depth);
+            let bbd = pitch_range(brigade(hz), depth);
+            assert!((clean.0 - bbd.0).abs() < 4.0 && (clean.1 - bbd.1).abs() < 4.0, "{hz} Hz, {depth} cents: {clean:?} and {bbd:?}");
+        }
+    }
+
+    #[test]
+    fn changing_the_character_crossfades_without_a_click_or_a_gap() {
+        let clean = BlockSettings { rate: Rate::Hz(0.5), ..Default::default() };
+        let s = SampleSettings { depth_cents: 60.0, ..Default::default() };
+        let tone = sine(200.0, 24_000);
+        for (from, to) in [(clean, brigade(0.5)), (brigade(0.5), clean)] {
+            let mut v = vibrato(from);
+            let (before, _) = run(&mut v, &s, &tone[..12_000], None);
+            v.set_block(&to, &Transport::default());
+            let (after, _) = run(&mut v, &s, &tone[12_000..], None);
+            let y: Vec<f32> = before.into_iter().chain(after).collect();
+            let step = y[4_800..].windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
+            // The tone itself moves by 0.026 a sample.
+            assert!(step < 0.03, "{step}");
+            // Every cycle still reaches its height.
+            for (i, cycle) in y[11_000..16_000].chunks(250).enumerate() {
+                assert!(cycle.iter().fold(0.0f32, |m, y| m.max(y.abs())) > 0.95, "cycle {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_brigade_is_finite_silent_after_the_sound_and_never_allocates() {
+        for sample_rate in [44_100.0, 192_000.0] {
+            let mut v = Vibrato::new(sample_rate);
+            let mut last = [1.0; 2];
+            nice_assert_no_alloc::assert_no_alloc(|| {
+                for i in 0..100_000usize {
+                    if i % 512 == 0 {
+                        // Changes character while the sound plays, and ends on the brigade.
+                        let character = if (i / 2_048) % 3 == 1 && i < 50_000 { Character::Clean } else { Character::BucketBrigade };
+                        v.set_block(&BlockSettings { spread: 0.5, character, ..brigade(0.5) }, &Transport::default());
+                    }
+                    let x = match i {
+                        100 => f32::NAN,
+                        200 => f32::INFINITY,
+                        300 => 1e30,
+                        _ if i < 50_000 => (i as f32 * 0.05).sin(),
+                        _ => 0.0,
+                    };
+                    v.process(&SampleSettings { depth_cents: MAX_DEPTH_CENTS, output_gain: 1.0 }, &[x, -x], &mut last);
+                    assert!(last.iter().all(|y| y.is_finite() && (*y == 0.0 || y.abs() >= f32::MIN_POSITIVE)));
+                }
+            });
+            assert_eq!(last, [0.0; 2]);
+        }
+    }
+
+    #[test]
+    fn a_reset_empties_the_brigade() {
+        let mut v = vibrato(brigade(5.0));
+        run(&mut v, &SampleSettings::default(), &noise(5_000, 2), None);
+        v.reset();
+        let (l, r) = run(&mut v, &SampleSettings::default(), &[0.0; 5_000], None);
+        assert!(l.iter().chain(&r).all(|y| *y == 0.0));
     }
 }

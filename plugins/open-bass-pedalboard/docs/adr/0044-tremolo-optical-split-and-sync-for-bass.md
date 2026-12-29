@@ -162,7 +162,7 @@ Parameter ids and the saved shape numbers are permanent: new choices go at the e
 The prototype in `src/tremolo_research.rs` is removed; its useful tests moved into `src/effects.rs`. The pedal now has:
 
 - **Lows** (`trem_lows`): Pulse, Steady or Opposite, **Steady by default**. Steady and Opposite use a Linkwitz-Riley 4th-order split at 250 Hz; Pulse is the full band with no filter.
-- **Shape** (`trem_shape`): Sine (default), Square and Optical, appended as the ADR proposed. The optical model is an LED with a 10 ms rise and 150 ms fall, with the dip recalibrated to the light's swing over each half cycle, so the full depth is reached at slow rates. **The attack and fall times are a model and are not yet checked by ear on a bass.**
+- **Shape** (`trem_shape`): Sine (default), Square and Optical, appended as the ADR proposed. The optical model is an LED with a 10 ms rise and 150 ms fall, with the dip recalibrated to the light's swing over each half cycle, so the full depth is reached at slow rates. It is `Photocell` in `crates/pedal-blocks`, shared with Open Tremolo. **The attack and fall times are a model and are not yet checked by ear on a bass.**
 - **Stereo** (`trem_stereo`): Same (default) or Opposite (auto-pan, keeps the mono sum steady).
 - **Tempo sync** (`trem_sync`): Free (default, uses the rate knob), or 1/1, 1/2, 1/4, 1/4 dotted, 1/8, 1/8 triplet, 1/16 from the host's tempo. The LFO phase is in f64. The synced rate is held to the rate range, 0.25 to 16 Hz, which the rate knob now also uses (it was 0.5 to 15 Hz).
 - **Replaced control:** the old `square` switch keeps its id as a hidden, unused parameter (`trem_square`), so old sessions load. Old sessions with it on load as Sine; the new Shape choice replaces it.

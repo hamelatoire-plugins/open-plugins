@@ -148,10 +148,16 @@ Click **LOAD** to choose a file, or the arrows to step through the folder. Files
 The tuner isn't a slot effect. It's built into the Input column and always hears the bass first, before any
 pedal ([ADR 0026](docs/adr/0026-the-tuner-is-built-in-first.md)). It shows the note, octave and a needle from −50
 to +50 cents, and reads down to 25 Hz, below a five-string's low B. After the note has held for 0.4 s, a number
-to 0.1 cent sits in the corner. It reads a stiff string true, not sharp ([ADR 0049](docs/adr/0049-tuner-stiffness-and-tracking.md)).
+to 0.1 cent shows under it. It reads a stiff string true, not sharp ([ADR 0049](docs/adr/0049-tuner-stiffness-and-tracking.md)).
 The number and the needle are green within ±0.5 cent, amber within 5 and red beyond. The A4 reference is 440 Hz
 by default and sets from 430 to 450 Hz under MUTE. TUNE turns it on. MUTE silences the board
 while you tune, so delay and reverb tails still ring out. THRU lets the bass through.
+
+Click the tuner's screen to open it large over the pedals, to read from a few steps away, with TUNE and MUTE
+under it. It also says in words whether to tune up or down. Opening it turns the tuner on. Click it again or
+press Escape to close it: the tuner goes back off if opening it turned it on, so a muted board plays again.
+
+<img src="docs/screenshots/large-tuner/after-open.png" alt="The large tuner over the pedals: a low E in amber, +1.2 cents, SHARP: TUNE DOWN, a wide needle from -50 to +50 cents, and the TUNE and MUTE switches, with the same reading on the small screen in the Input column">
 
 A board saved with the old Tuner pedal in a slot loads with that slot empty.
 

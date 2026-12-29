@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Factory presets set every parameter but the output, through the host
 
-A blank vibrato asks a lot of someone who just wants a gentle shimmer on a vocal or a slow tape wobble, so the editor's header has a **Preset** menu with eight factory presets covering both shapes (ADR 0006): Gentle Vocal, Rotary Wobble, Surf Warble, Tape Wow, Wide Shimmer, Eighth Pulse, Slow Drunk and Seasick. They live in `src/presets.rs` as lists of parameter values by ID, in plain units, and follow the same design as the other plugins in the family:
+A blank vibrato asks a lot of someone who just wants a gentle shimmer on a vocal or a slow tape wobble, so the editor's header has a **Preset** menu with nine factory presets covering both shapes (ADR 0006): Gentle Vocal, Rotary Wobble, Surf Warble, Tape Wow, Wide Shimmer, Eighth Pulse, Slow Drunk, Seasick and Old Pedal (the bucket brigade, ADR 0016). They live in `src/presets.rs` as lists of parameter values by ID, in plain units, and follow the same design as the other plugins in the family:
 
 - **A preset sets every parameter except the kept ones.** One it doesn't list goes back to its default, so a preset always lands on the same sound whatever came before. The only kept parameter is **Output**: the level is about the track, not the sound.
 - **Presets go through the host.** Applying one begins, sets and ends a gesture on each parameter through the `GuiContext`, exactly like turning the knobs, so the host records it for undo and automation and saves it with the session.

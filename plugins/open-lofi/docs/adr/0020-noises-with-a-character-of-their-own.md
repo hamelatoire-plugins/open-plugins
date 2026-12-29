@@ -1,5 +1,5 @@
 ---
-status: accepted (Duck and Record built)
+status: accepted (Duck, Record and Radio built)
 ---
 
 # The noises get kinds, starting with a record, and stay synthesised
@@ -12,7 +12,7 @@ The noise is still made on the fly, as [ADR 0006](0006-noise-sources-and-follow.
 | --- | --- | --- | --- |
 | **Original**, the default | as today, bit for bit | as today | now |
 | **Record** | dust: many tiny ticks, a few big ones, more on the dirty parts of the turn | the groove's surface noise | now |
-| **Radio** | static crashes: lightning, in strokes | hiss in a receiver's narrow band, swelling slowly as reception fades | second |
+| **Radio** | static crashes: lightning, in strokes | hiss in a receiver's narrow band, swelling slowly as reception fades | now |
 | **Tape** | sparse, dull ticks | tape hiss, brighter than white | third, if it earns its place |
 
 **Three new knobs** work in every kind, and are 0% by default:
@@ -21,7 +21,7 @@ The noise is still made on the fly, as [ADR 0006](0006-noise-sources-and-follow.
 - **Scratches:** marks that come round once per turn, every 1.8 s at 33⅓ rpm.
 - **Duck:** turns the noise down under the input, by up to 24 dB.
 
-Hum stays as it is.
+Hum stays as it is, but for a mix of its own in Radio.
 
 ## How the record is made
 
@@ -48,7 +48,7 @@ Rumble and Scratches come from the same code in every kind. Turned to zero, the 
 
 ## How the others are made
 
-Both are prototyped too. **Guess** means no source was found: the number was picked, not measured from a real tape or radio.
+Both are prototyped too, and the Radio is built (`src/dsp/radio.rs`). **Guess** means no source was found: the number was picked, not measured from a real tape or radio.
 
 | Tape | Published | Guess |
 | --- | --- | --- |
@@ -64,6 +64,8 @@ Both are prototyped too. **Guess** means no source was found: the number was pic
 | Hum | the second harmonic, 100 or 120 Hz, is usually the strongest from a supply [9] | how strong the others are |
 
 The Radio's noise is the same on both channels, as from one speaker. Its hum has a mix of its own, with 100 or 120 Hz on top. Today's is strongest at 50 or 60 Hz, which stays for the other kinds, since changing it would change saved projects. Stations are 9 or 10 kHz apart [12], so the whistle between two of them falls above what these receivers play. It's left out.
+
+Built, the Radio measures within 1 dB of the prototype in every band, over five minutes at the calm, the stormy and the fullest settings, and takes 0.6 to 0.8% of one core. It shares the record's ceiling, which only the fullest settings reach. Its swell starts from the middle after every reset. The factory Old Radio preset set to Radio is 4 dB quieter than it is today, A-weighted before its Tone, because the Radio has nothing above its band.
 
 The old sampler gets no kind. Its dust comes from the records it sampled, so it uses Record with Follow on.
 
@@ -103,7 +105,7 @@ Duck uses the follower that's there now (5 ms attack, 250 ms release, full at -1
 | `scratches` | Scratches | 0 to 100% | 0% |
 | `noise_duck` | Noise duck | 0 to 100% | 0% |
 
-They are permanent (root ADR 0010). Projects and presets saved before them have no value for them, so they get the defaults, which change no sample. Nothing about `density`, `crackle`, `hiss`, `hum`, `mains` or `follow` changes. A kind is added to the list only when it's built, at the end.
+They are permanent (root ADR 0010). Projects and presets saved before them have no value for them, so they get the defaults, which change no sample. Nothing about `density`, `crackle`, `hiss`, `hum`, `mains` or `follow` changes. A kind is added to the list only when it's built, at the end, so Radio comes before Tape there.
 
 The new parts have random sources of their own, from fixed seeds, so Original draws the same numbers as today. Changing the kind fades over 50 ms.
 
@@ -142,7 +144,8 @@ The licences are what each page showed on 28 December 2026. None has been downlo
 - With Original the module costs what it does now.
 - The noise still comes after Degrade ([ADR 0003](0003-module-chain-and-fixed-latency.md)), so a dusty sampler's crackle isn't crushed with the music.
 - The Drift knob from the roadmap's step 2 moves the density, hiss and hum of every kind. It doesn't move the new knobs.
-- The Noise panel is wider than the others in its row, which give up a little width. The window keeps its size. The kinds are buttons beside the module's switch, and a third or a fourth needs a menu there.
+- The Noise panel is wider than the others in its row, which give up a little width. The window keeps its size. The kinds are buttons beside the module's switch. Three fill the header, so a fourth needs a menu there.
+- **A kind added after a release moves the others in VST3 automation.** A project saves the choice by its ID, but VST3 automation holds it as a position from 0 to 1, and with a fourth kind Record moves from a half to a third. Record and Radio aren't released yet, so nothing has moved so far. Settle Tape before the release that has them, or accept that.
 
 ## Order of work
 
@@ -151,7 +154,8 @@ After the movement step has merged, each a pull request:
 1. Done: the owner heard the prototypes and answered the questions below.
 2. Done: **Duck,** in every kind.
 3. Done: **Record,** with Rumble and Scratches and the new panel.
-4. **Radio,** then **Tape** if it's wanted.
+4. Done: **Radio.**
+5. **Tape,** if it's wanted.
 
 The factory presets use the new noises in the roadmap's step 5.
 

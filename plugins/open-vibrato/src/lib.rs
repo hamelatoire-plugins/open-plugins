@@ -9,7 +9,7 @@ pub mod presets;
 pub mod vibrato;
 
 use lfo::{Division, Rate};
-use vibrato::{BlockSettings, SampleSettings, Vibrato, VibratoShape, MAX_CHANNELS, MAX_DEPTH_CENTS, MAX_RATE_HZ, MIN_RATE_HZ};
+use vibrato::{BlockSettings, Character, SampleSettings, Vibrato, VibratoShape, MAX_CHANNELS, MAX_DEPTH_CENTS, MAX_RATE_HZ, MIN_RATE_HZ};
 
 /// The meters' floor, in dB.
 pub const FLOOR_DB: f32 = -120.0;
@@ -78,6 +78,25 @@ impl ShapeParam {
         match self {
             Self::Sine => VibratoShape::Sine,
             Self::Triangle => VibratoShape::Triangle,
+        }
+    }
+}
+
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharacterParam {
+    #[id = "clean"]
+    #[name = "Clean"]
+    Clean,
+    #[id = "bbd"]
+    #[name = "Bucket brigade"]
+    BucketBrigade,
+}
+
+impl CharacterParam {
+    pub fn character(self) -> Character {
+        match self {
+            Self::Clean => Character::Clean,
+            Self::BucketBrigade => Character::BucketBrigade,
         }
     }
 }
@@ -193,6 +212,9 @@ pub struct VibratoParams {
     pub spread: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// What the delay is made of (ADR 0016).
+    #[id = "character"]
+    pub character: EnumParam<CharacterParam>,
 }
 
 impl Default for VibratoParams {
@@ -220,6 +242,7 @@ impl Default for VibratoParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            character: EnumParam::new("Character", CharacterParam::Clean),
         }
     }
 }
@@ -234,7 +257,12 @@ impl VibratoParams {
     }
 
     pub fn block_settings(&self) -> BlockSettings {
-        BlockSettings { shape: self.shape.value().shape(), rate: self.lfo_rate(), spread: self.spread.value() / 360.0 }
+        BlockSettings {
+            shape: self.shape.value().shape(),
+            rate: self.lfo_rate(),
+            spread: self.spread.value() / 360.0,
+            character: self.character.value().character(),
+        }
     }
 
     /// The smoothed settings for the next sample, advancing every smoother by one.
@@ -430,6 +458,18 @@ mod tests {
         loaded.deserialize_fields(&saved);
         assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
         assert!(!loaded.serialize_fields().contains_key("advanced_view"));
+    }
+
+    #[test]
+    fn the_presets_from_before_the_bucket_brigade_are_clean() {
+        // Sessions and user presets are too: an ID they don't hold keeps its default.
+        assert_eq!(VibratoParams::default().block_settings().character, Character::Clean);
+        let params = VibratoParams::default();
+        for preset in &presets::PRESETS[..8] {
+            set_plain(&params.character, CharacterParam::BucketBrigade);
+            load_preset(&params, preset);
+            assert_eq!(params.character.value(), CharacterParam::Clean, "{}", preset.name);
+        }
     }
 
     #[test]

@@ -33,6 +33,8 @@ base64 = "0.22"
 update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
+# Choosing the rows' files, and stepping through a folder's.
+file_picker = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }

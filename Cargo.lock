@@ -3508,6 +3508,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -4337,6 +4338,7 @@ dependencies = [
  "base64 0.22.1",
  "conformance",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4834,6 +4836,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -5039,6 +5042,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]

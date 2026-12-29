@@ -242,10 +242,6 @@ pub struct FlangerParams {
     pub mix: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
-    /// Which view the editor shows. Not a parameter: hosts don't automate it, and it's saved
-    /// with the session (ADR 0012).
-    #[persist = "advanced_view"]
-    pub advanced_view: Arc<AtomicBool>,
     /// The user preset the menu last loaded or saved, by name (ADR 0013). Not a parameter.
     #[persist = "user-preset"]
     pub user_preset: Arc<RwLock<String>>,
@@ -302,31 +298,12 @@ impl Default for FlangerParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
-            advanced_view: Arc::new(AtomicBool::new(false)),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
 }
 
 impl FlangerParams {
-    /// The names of the controls only the advanced view shows that are away from their
-    /// defaults, so the simple view can say that something it hides is shaping the sound.
-    pub fn hidden_changes(&self) -> Vec<&'static str> {
-        fn changed<P: Param>(param: &P) -> bool {
-            param.unmodulated_normalized_value() != param.default_normalized_value()
-        }
-        [
-            ("Shape", changed(&self.shape)),
-            ("Sweep", changed(&self.sweep)),
-            ("Manual", changed(&self.manual)),
-            ("Stereo phase", changed(&self.stereo_phase)),
-            ("Invert", changed(&self.invert)),
-        ]
-        .into_iter()
-        .filter_map(|(name, changed)| changed.then_some(name))
-        .collect()
-    }
-
     pub fn lfo_rate(&self) -> Rate {
         if self.sync.value() {
             Rate::Sync(self.division.value().division())
@@ -521,36 +498,16 @@ mod tests {
         assert_eq!(params.output.value(), 0.0);
     }
 
-    /// Sets a parameter the way a host does.
-    fn set_plain<P: Param>(param: &P, value: P::Plain) {
-        // SAFETY: the parameter outlives the call, and nothing else reads it meanwhile.
-        unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
-    }
-
     #[test]
-    fn simple_view_flags_hidden_controls_that_shape_the_sound() {
-        let params = FlangerParams::default();
-        assert!(params.hidden_changes().is_empty());
-        set_plain(&params.manual, 2.0);
-        set_plain(&params.invert, true);
-        assert_eq!(params.hidden_changes(), ["Manual", "Invert"]);
-        set_plain(&params.shape, ShapeParam::Sine);
-        assert_eq!(params.hidden_changes(), ["Shape", "Manual", "Invert"]);
-        // Controls the simple view shows don't count.
-        set_plain(&params.depth, 5.0);
-        set_plain(&params.feedback, 0.7);
-        assert_eq!(params.hidden_changes().len(), 3);
-    }
-
-    #[test]
-    fn the_view_is_saved_with_the_session() {
-        let params = FlangerParams::default();
-        params.advanced_view.store(true, Ordering::Relaxed);
-        let saved = params.serialize_fields();
+    fn a_session_saved_with_the_old_view_setting_still_opens() {
+        let saved_params = FlangerParams::default();
+        *saved_params.user_preset.write().unwrap() = "Mine".into();
+        let mut saved = saved_params.serialize_fields();
+        saved.insert("advanced_view".into(), "true".into());
         let loaded = FlangerParams::default();
-        assert!(!loaded.advanced_view.load(Ordering::Relaxed));
         loaded.deserialize_fields(&saved);
-        assert!(loaded.advanced_view.load(Ordering::Relaxed));
+        assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+        assert!(!loaded.serialize_fields().contains_key("advanced_view"));
     }
 
     #[test]

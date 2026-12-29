@@ -11,7 +11,7 @@ use user_presets::Preset;
 // The choices by index. Mode: 0 tremolo, 1 auto-pan. Shape: 0 sine, 1 triangle, 2 square,
 // 3 saw up, 4 saw down, 5 random. Sync rate: 2 = 2 bars, 3 = 1 bar, 8 = 1/4, 10 = 1/8 dotted,
 // 11 = 1/8, 12 = 1/8 triplet, 14 = 1/16.
-pub const PRESETS: [Preset; 12] = [
+pub const PRESETS: [Preset; 14] = [
     Preset {
         name: "Gentle Sway",
         description: "A slow, shallow sine tremolo that just keeps a sustained part moving",
@@ -71,6 +71,25 @@ pub const PRESETS: [Preset; 12] = [
         name: "Ping-Pong Pan",
         description: "A synced auto-pan that jumps between the sides on every beat",
         values: &[("mode", 1.0), ("shape", 2.0), ("sync", 1.0), ("division", 8.0), ("depth", 0.85), ("smooth", 0.3)],
+    },
+    Preset {
+        name: "Opto Pulse",
+        description: "A lamp and a photocell, as in an old amp: quick dips and slow swells",
+        values: &[("mode", 0.0), ("shape", 0.0), ("sync", 0.0), ("rate", 4.0), ("depth", 0.7), ("optical", 1.0)],
+    },
+    Preset {
+        name: "Steady Bass",
+        description: "The top throbs while everything under 250 Hz holds still, so a bass line stays solid",
+        values: &[
+            ("mode", 0.0),
+            ("shape", 0.0),
+            ("sync", 0.0),
+            ("rate", 4.0),
+            ("depth", 0.6),
+            ("optical", 1.0),
+            ("steady_lows", 1.0),
+            ("crossover", 250.0),
+        ],
     },
 ];
 
@@ -141,6 +160,18 @@ mod tests {
         match params.lfo_rate() {
             Rate::Hz(hz) => assert!((hz - 4.5).abs() < 1e-3, "rate {hz}"),
             rate => panic!("expected a free rate, got {rate:?}"),
+        }
+    }
+
+    #[test]
+    fn the_presets_from_before_the_optical_response_and_steady_lows_leave_them_off() {
+        // Sessions and user presets do too: an ID they don't hold keeps its default, which `defaults` checks.
+        let params = TremoloParams::default();
+        for preset in &PRESETS[..12] {
+            set_plain(&params.optical, true);
+            set_plain(&params.steady_lows, true);
+            load(&params, preset);
+            assert!(!params.optical.value() && !params.steady_lows.value(), "{}", preset.name);
         }
     }
 
