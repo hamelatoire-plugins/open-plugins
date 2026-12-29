@@ -1,23 +1,53 @@
-//! Open Shimmer Reverb: a skeleton. The parameters are the design's (see
-//! `docs/adr/0001-shimmer-reverb-design.md`), and the engine is a placeholder that passes the
-//! input through, so mix 0 is bit-transparent and nothing else is audible yet.
+//! Open Shimmer Reverb: the parameters and the plugin. The engine is in `shimmer.rs`, and its
+//! pitch shifter in `grain.rs` (ADR 0001, ADR 0002).
 
 use nice_plug::prelude::*;
 use std::sync::Arc;
 
+pub mod grain;
+#[cfg(test)]
+mod measure;
 pub mod shimmer;
 
-use shimmer::Shimmer;
+use shimmer::{Settings, Shimmer, MAX_CHANNELS};
+
+/// How far up each round of the shimmer goes. The ids are saved in sessions.
+#[derive(Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Interval {
+    #[id = "octave"]
+    #[name = "Octave"]
+    Octave,
+    #[id = "octave_fifth"]
+    #[name = "Octave + fifth"]
+    OctaveAndFifth,
+    #[id = "two_octaves"]
+    #[name = "Two octaves"]
+    TwoOctaves,
+}
+
+impl Interval {
+    /// The interval as a frequency ratio.
+    pub fn ratio(self) -> f32 {
+        match self {
+            Interval::Octave => 2.0,
+            Interval::OctaveAndFifth => 2f32.powf(19.0 / 12.0),
+            Interval::TwoOctaves => 4.0,
+        }
+    }
+}
 
 #[derive(Params)]
 pub struct ShimmerParams {
     /// Dry/wet mix. 0 is bit-transparent.
     #[id = "mix"]
     pub mix: FloatParam,
-    /// How much of the wet tail is fed back, pitched up, into the reverb (0 to 1). Kept below 1
-    /// so the shimmer always decays.
+    /// How much of the wet tail is fed back, pitched up, into the reverb. Kept below 1 so the
+    /// shimmer always decays.
     #[id = "shimmer"]
     pub shimmer: FloatParam,
+    /// How far up each round goes (ADR 0002).
+    #[id = "interval"]
+    pub interval: EnumParam<Interval>,
     /// RT60 of the reverb, in seconds.
     #[id = "decay"]
     pub decay: FloatParam,
@@ -36,14 +66,18 @@ impl Default for ShimmerParams {
     fn default() -> Self {
         Self {
             mix: FloatParam::new("Mix", 0.3, FloatRange::Linear { min: 0.0, max: 1.0 })
+                .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
             shimmer: FloatParam::new("Shimmer", 0.4, FloatRange::Linear { min: 0.0, max: 0.9 })
+                .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" %")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
+            interval: EnumParam::new("Interval", Interval::Octave),
             decay: FloatParam::new("Decay", 3.0, FloatRange::Skewed { min: 0.2, max: 20.0, factor: FloatRange::skew_factor(-1.0) })
+                .with_smoother(SmoothingStyle::Logarithmic(50.0))
                 .with_unit(" s")
                 .with_value_to_string(formatters::v2s_f32_rounded(2)),
             low_cut: FloatParam::new(
@@ -51,6 +85,7 @@ impl Default for ShimmerParams {
                 200.0,
                 FloatRange::Skewed { min: 25.0, max: 1_000.0, factor: FloatRange::skew_factor(-1.0) },
             )
+            .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_unit(" Hz")
             .with_value_to_string(formatters::v2s_f32_rounded(0)),
             high_cut: FloatParam::new(
@@ -58,9 +93,11 @@ impl Default for ShimmerParams {
                 9_000.0,
                 FloatRange::Skewed { min: 1_000.0, max: 20_000.0, factor: FloatRange::skew_factor(-1.0) },
             )
+            .with_smoother(SmoothingStyle::Logarithmic(30.0))
             .with_unit(" Hz")
             .with_value_to_string(formatters::v2s_f32_rounded(0)),
             output: FloatParam::new("Output", 0.0, FloatRange::Linear { min: -24.0, max: 12.0 })
+                .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
@@ -129,13 +166,29 @@ impl Plugin for OpenShimmerReverb {
         let Some(engine) = self.engine.as_mut() else {
             return ProcessStatus::Normal;
         };
-        let mix = self.params.mix.smoothed.next();
-        let output_gain = util::db_to_gain(self.params.output.value());
-        for channel_samples in buffer.iter_samples() {
-            for sample in channel_samples {
-                *sample = engine.process(*sample, mix) * output_gain;
+        let params = &*self.params;
+        let ratio = params.interval.value().ratio();
+        for mut channels in buffer.iter_samples() {
+            let settings = Settings {
+                mix: params.mix.smoothed.next(),
+                shimmer: params.shimmer.smoothed.next(),
+                ratio,
+                decay_s: params.decay.smoothed.next(),
+                low_cut_hz: params.low_cut.smoothed.next(),
+                high_cut_hz: params.high_cut.smoothed.next(),
+                output_gain: util::db_to_gain(params.output.smoothed.next()),
+            };
+            let count = channels.len().min(MAX_CHANNELS);
+            let mut frame = [0.0; MAX_CHANNELS];
+            for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
+                *x = *sample;
+            }
+            engine.process(&settings, &mut frame[..count]);
+            for (x, sample) in frame.iter().zip(channels) {
+                *sample = *x;
             }
         }
+        // A tail goes on after the input stops, so never report silence.
         ProcessStatus::KeepAlive
     }
 }
@@ -165,18 +218,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mix_zero_is_bit_transparent() {
-        let mut engine = Shimmer::new(48_000.0);
-        for i in 0..4_800 {
-            let x = (i as f32 * 0.05).sin() * 0.5;
-            assert_eq!(engine.process(x, 0.0), x);
-        }
+    fn the_parameters_start_where_the_engine_does() {
+        let params = ShimmerParams::default();
+        let from_params = Settings {
+            mix: params.mix.value(),
+            shimmer: params.shimmer.value(),
+            ratio: params.interval.value().ratio(),
+            decay_s: params.decay.value(),
+            low_cut_hz: params.low_cut.value(),
+            high_cut_hz: params.high_cut.value(),
+            output_gain: util::db_to_gain(params.output.value()),
+        };
+        assert_eq!(from_params, Settings::default());
     }
 
     #[test]
-    fn defaults_keep_the_shimmer_decaying() {
+    fn the_saved_ids_never_change() {
         let params = ShimmerParams::default();
-        assert!(params.shimmer.value() < 1.0);
-        assert!(params.low_cut.value() >= 25.0);
+        let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
+        assert_eq!(ids, ["mix", "shimmer", "interval", "decay", "low_cut", "high_cut", "output"]);
+        assert_eq!(Interval::ids(), Some(&["octave", "octave_fifth", "two_octaves"][..]));
     }
 }
