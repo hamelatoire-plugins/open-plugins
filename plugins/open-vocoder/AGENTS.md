@@ -1,26 +1,29 @@
 # Open Vocoder
 
-A bass vocoder plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. It is at the skeleton stage: the engine is a placeholder that applies output gain only. Read the ADR in `docs/adr/` before changing what it covers; a `proposed` one isn't built; ADR 0001 (the design) is still proposed.
+A bass vocoder plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug. It has no window yet, and it's unreleased. Read ADR 0001 (the design) in `docs/adr/` before changing what it covers.
 
 ## Commands
 
 ```sh
-cargo test -p vocoder --lib           # parameter and skeleton tests
-cargo xtask bundle vocoder --release  # target/bundled/OpenVocoder.vst3 and .clap
+cargo test -p vocoder --lib           # parameter and engine tests
+cargo xtask bundle -p vocoder --release  # target/bundled/OpenVocoder.vst3 and .clap
 cargo run --release --bin vocoder-standalone -- --input-device ""
 ```
 
-Check changes to the editor in a host or the standalone. Listen to changes on a real bass too: the tests check levels, latency and stability, not how it sounds.
+Listen to changes on a real bass and a voice: the tests check levels, latency and stability, not how it sounds.
 
 ## Where things are
 
-- `src/lib.rs`: parameters and the plugin. The processing is a placeholder until ADR 0001 is built; the mix and output gain are wired already.
+- `src/lib.rs`: the parameters and the plugin.
+- `src/vocoder.rs`: the engine: the envelopes, the clean lows and the mix. Its tests are in `src/vocoder/tests.rs`.
+- `src/vocoder/bank.rs`: the 16 band-pass filters, for the input and the carrier alike.
+- `src/vocoder/carrier.rs`: the saw and the noise, and the gains that make their bands level.
 - `src/main.rs`: the standalone entry point.
-- `docs/adr/0001-bass-vocoder-design.md`: the design, proposed.
+- `docs/adr/0001-bass-vocoder-design.md`: the design.
 
 ## Rules the code depends on
 
-- **Real-time safe `process`:** allocate nothing in `process` and never lock on the audio thread. Build the banks in `initialize()`.
-- **Mix 0 is bit-transparent and there's no latency** (ADR 0001).
-- **Every effect is voiced for bass:** keep the low end solid (the clean-lows crossover) and track down to 25 Hz.
+- **Real-time safe `process`:** allocate nothing in `process` and never lock on the audio thread. Build the banks in `activate` (`processing_never_allocates`).
+- **Mix 0 is bit-transparent and there's no latency** (ADR 0001; `mix_zero_is_bit_transparent`, `a_click_comes_out_at_once`).
+- **Every effect is voiced for bass:** the input's own lows stay in below the crossover, down to 25 Hz and at every mix (`the_lows_are_the_inputs_own`, `the_lows_stay_full_at_every_mix`).
 - **Saved identities are permanent:** parameter `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID` and the AU codes, once released. Rename nothing after a release; add new ones beside the old.
