@@ -235,14 +235,27 @@ fn a_row_is_added_named_and_removed_from_the_window() {
 
 #[test]
 fn seven_rows_fit_in_the_smallest_window_and_a_new_one_scrolls_into_view() {
-    let plugin = kit();
-    let mut window = Window::smallest(&plugin);
-    let last = window.editor.rows.cells[6];
-    window.press("+ Add row", Key::Enter);
-    // The list scrolls smoothly.
-    (0..60).for_each(|_| window.draw(vec![]));
-    let added = window.editor.rows.cells[7];
-    assert!(added.height() == ROW_HEIGHT && added.bottom() <= last.bottom() + 6.0, "{added:?} is below the list, after {last:?}");
+    // The note about Logic takes some of the list's height.
+    for macos in [true, false] {
+        let plugin = kit();
+        let mut window = Window::smallest(&plugin);
+        window.editor.rows.macos = macos;
+        window.draw(vec![]);
+        let inside = |window: &Window, row: usize| {
+            let (cells, view) = (window.editor.rows.cells[row], window.editor.rows.view);
+            assert_eq!(cells.height(), ROW_HEIGHT);
+            assert!(
+                view.y_range().contains(cells.top()) && cells.bottom() <= view.bottom(),
+                "row {row} at {cells:?} isn't inside {view:?}"
+            );
+        };
+        inside(&window, 0);
+        inside(&window, 6);
+        window.press("+ Add row", Key::Enter);
+        // The list scrolls smoothly.
+        (0..60).for_each(|_| window.draw(vec![]));
+        inside(&window, 7);
+    }
 }
 
 #[test]

@@ -72,6 +72,11 @@ pub struct RowsView {
     last_path: String,
     /// The rows whose files are being read.
     loading: Arc<[AtomicBool; ROWS]>,
+    /// Whether to say what happens in Logic. A field, so the tests draw both on any system.
+    macos: bool,
+    /// Where the rows scroll, for the tests.
+    #[cfg(test)]
+    view: Rect,
     /// Where each row's steps were last drawn, for the tests to click on.
     #[cfg(test)]
     cells: [Rect; ROWS],
@@ -86,6 +91,9 @@ impl Default for RowsView {
             picker: FilePicker::default(),
             last_path: String::new(),
             loading: Arc::new(std::array::from_fn(|_| AtomicBool::new(false))),
+            macos: cfg!(target_os = "macos"),
+            #[cfg(test)]
+            view: Rect::NOTHING,
             #[cfg(test)]
             cells: [Rect::NOTHING; ROWS],
         }
@@ -186,7 +194,7 @@ impl RowsView {
             self.selected = (0..ROWS).find(|&row| rows.exists(row)).unwrap_or(0);
         }
 
-        let notes = notes(shared.audible.load(Ordering::Relaxed), cfg!(target_os = "macos"));
+        let notes = notes(shared.audible.load(Ordering::Relaxed), self.macos);
         let notes_top = area.bottom() - notes.len() as f32 * 16.0;
         let bar = Rect::from_min_size(area.min, Vec2::new(area.width(), 38.0));
         let details = Rect::from_min_max(Pos2::new(area.left(), notes_top - 86.0), Pos2::new(area.right(), notes_top - 4.0));
@@ -265,6 +273,10 @@ impl RowsView {
         let now = shared.step.load(Ordering::Relaxed);
         let heard = rows.heard();
         let view = Rect::from_min_max(area.min + Vec2::new(0.0, 16.0), area.max);
+        #[cfg(test)]
+        {
+            self.view = view;
+        }
         let mut child = ui.new_child(UiBuilder::new().id_salt("rows list").max_rect(view));
         ScrollArea::vertical().auto_shrink(false).show(&mut child, |ui| {
             ui.spacing_mut().item_spacing.y = GAP;
