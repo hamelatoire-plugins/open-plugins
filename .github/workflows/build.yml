@@ -11,6 +11,9 @@ run-name: ${{ inputs.plugins && format('Unreleased installers of {0}', inputs.pl
 # A pull request only runs the tests, on Linux. One that changes packaging or the build itself, or has
 # the build:all label, also builds and packages Linux, ARM64 Linux and macOS (ADR 0009).
 #
+# A push to main that releases nothing also only runs the tests, on Linux. Every night the plugins
+# affected since the last night that passed are built on every platform (ADR 0009).
+#
 # A manual run that names plugins makes their installers and Linux packages to try, from any branch,
 # and releases nothing (ADR 0009). They are the run's unreleased-installers-* downloads:
 #   gh workflow run build.yml --ref <branch> -f plugins="open-limiter" [-f macos=true]
@@ -31,9 +34,12 @@ on:
         description: With plugins named, build macOS too. It can wait hours for a Mac.
         type: boolean
         default: false
-  # Every plugin, every week, so one nothing has touched still builds on the current toolchain.
   schedule:
+    # Every plugin, every week, so one nothing has touched still builds on the current toolchain.
+    # The `affected` step compares with this string: change both together.
     - cron: '0 4 * * 1'
+    # On the other nights, what has changed since the last scheduled run that passed.
+    - cron: '0 4 * * 0,2-6'
 
 defaults:
   run:
@@ -44,9 +50,10 @@ defaults:
 # `cancel-in-progress: true`, and doesn't say whether an expression counts, so nothing here has both.
 # A pull request's runs each get a group of their own here, and its jobs have one per job instead,
 # where a newer run's job cancels the older run's. On other runs those groups are unique. A manual run
-# that names plugins releases nothing, so it doesn't wait in main's queue either.
+# that names plugins and a scheduled run release nothing, so they don't wait in main's queue, and a
+# release doesn't wait for them.
 concurrency:
-  group: build-${{ (github.event_name == 'pull_request' || inputs.plugins) && github.run_id || github.ref }}
+  group: build-${{ (github.event_name == 'pull_request' || github.event_name == 'schedule' || inputs.plugins) && github.run_id || github.ref }}
   queue: max
 
 jobs:
@@ -57,6 +64,8 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-22.04
     permissions:
+      # To find the last scheduled run that passed.
+      actions: read
       contents: read
       pull-requests: read
     outputs:
@@ -66,6 +75,7 @@ jobs:
       plugins: ${{ steps.packaged.outputs.plugins }}
       packaged: ${{ steps.packaged.outputs.packaged }}
       test_args: ${{ steps.affected.outputs.test_args }}
+      windows: ${{ steps.runners.outputs.windows }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
       arm64: ${{ steps.runners.outputs.arm64 }}
       arm64_runner: ${{ steps.runners.outputs.arm64_runner }}
@@ -100,16 +110,24 @@ jobs:
           fi
 
       # A pull request compares with its base (the checkout is the pull request merged into it, so
-      # HEAD^1 is the base), a push with the commit before it. The weekly run, a manual run, the
-      # build:all label and a push with no commit before it build everything. A manual run that names
-      # plugins builds those.
+      # HEAD^1 is the base), a push with the commit before it, and a nightly run with the commit of
+      # the last scheduled run that passed, so what a failed night left unbuilt is tried again. The
+      # weekly run, a manual run, the build:all label and a push or a night with nothing to compare
+      # with build everything. A manual run that names plugins builds those.
       - id: affected
         env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
           BEFORE: ${{ github.event.before }}
           BUILD_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'build:all') }}
           RELEASES: ${{ steps.plan.outputs.releases }}
           NAMED: ${{ inputs.plugins }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$SCHEDULE" != '0 4 * * 1' ]]; then
+            BEFORE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?event=schedule&branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')
+            echo "Last scheduled run that passed: ${BEFORE:-none}"
+          fi
           if [[ -n "$NAMED" ]]; then
             scripts/affected.py --plugins "$NAMED" --github-output
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -119,27 +137,46 @@ jobs:
             echo "Tag: $crates"
           elif [[ "$GITHUB_EVENT_NAME" == pull_request && "$BUILD_ALL" != true ]]; then
             scripts/affected.py --base HEAD^1 --github-output
-          elif [[ "$GITHUB_EVENT_NAME" == push && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+          elif [[ ("$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == schedule) && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             scripts/affected.py --base "$BEFORE" --github-output
           else
             scripts/affected.py --all --github-output
           fi
 
+      # Whether this run only runs the tests, on Linux: a pull request that doesn't change packaging or
+      # the build (affected.py's `mac`), and a push that releases nothing (ADR 0009).
+      - id: scope
+        env:
+          NEEDS_MAC: ${{ steps.affected.outputs.mac }}
+          RELEASE: ${{ steps.plan.outputs.any }}
+        run: |
+          tests_only=false
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$NEEDS_MAC" != true ]]; then
+            tests_only=true
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$RELEASE" != true ]]; then
+            tests_only=true
+          fi
+          echo "tests_only=$tests_only" >> "$GITHUB_OUTPUT"
+          echo "Only the tests: $tests_only"
+
       # The plugins that are bundled, and those whose Audio Units, installers and Linux packages are
-      # built (ADR 0015): on a push or a tag the released ones, otherwise the affected ones. A pull
-      # request does neither, only the tests, unless it changes packaging or the build
-      # (affected.py's `mac`), so that it tries the scripts a release will run (ADR 0009).
+      # built (ADR 0015): on a push or a tag the released ones, on a nightly run none, otherwise the
+      # affected ones. A run that only runs the tests does neither. A pull request that changes
+      # packaging or the build does both, so that it tries the scripts a release will run (ADR 0009).
       - id: packaged
         env:
           PLUGINS: ${{ steps.affected.outputs.plugins }}
           RELEASES: ${{ steps.plan.outputs.releases }}
-          NEEDS_MAC: ${{ steps.affected.outputs.mac }}
+          SCHEDULE: ${{ github.event.schedule }}
+          TESTS_ONLY: ${{ steps.scope.outputs.tests_only }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$NEEDS_MAC" != true ]]; then
+          if [[ "$TESTS_ONLY" == true ]]; then
             PLUGINS=
           fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             packaged=$(python3 -c 'import json, os; print(" ".join("-p " + r["crate"] for r in json.loads(os.environ["RELEASES"])))')
+          elif [[ "$GITHUB_EVENT_NAME" == schedule && "$SCHEDULE" != '0 4 * * 1' ]]; then
+            packaged=
           else
             packaged=$PLUGINS
           fi
@@ -147,41 +184,43 @@ jobs:
           echo "Bundled: ${PLUGINS:-nothing}"
           echo "Packaged: ${packaged:-nothing}"
 
-      # Where the Windows, ARM64 and macOS builds run. A pull request doesn't build Windows, and
-      # builds ARM64 and macOS only if it changes what a Mac checks (affected.py) or has the
-      # build:all label (ADR 0009). A manual run that names plugins builds macOS only if asked.
-      # Otherwise their checks pass on ubuntu-latest.
+      # Where the Windows, ARM64 and macOS builds run. A pull request doesn't build Windows, and a run
+      # that only runs the tests builds none of the three (ADR 0009). A manual run that names plugins
+      # builds macOS only if asked. Otherwise their checks pass on ubuntu-latest.
       - id: runners
         env:
-          NEEDS_MAC: ${{ steps.affected.outputs.mac }}
+          TESTS_ONLY: ${{ steps.scope.outputs.tests_only }}
           NAMED: ${{ inputs.plugins }}
           MACOS: ${{ inputs.macos }}
         run: |
-          windows='"windows-latest"'
+          windows=true
+          windows_runner='"windows-latest"'
           arm64=true
           arm64_runner='"ubuntu-22.04-arm"'
           mac=true
           mac_runner='"macos-26"'
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            windows='"ubuntu-latest"'
-            if [[ "$NEEDS_MAC" != true ]]; then
-              arm64=false
-              arm64_runner='"ubuntu-latest"'
-              mac=false
-              mac_runner='"ubuntu-latest"'
-            fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$TESTS_ONLY" == true ]]; then
+            windows=false
+            windows_runner='"ubuntu-latest"'
+          fi
+          if [[ "$TESTS_ONLY" == true ]]; then
+            arm64=false
+            arm64_runner='"ubuntu-latest"'
+            mac=false
+            mac_runner='"ubuntu-latest"'
           elif [[ -n "$NAMED" && "$MACOS" != true ]]; then
             mac=false
             mac_runner='"ubuntu-latest"'
           fi
           {
-            echo "windows_runner=$windows"
+            echo "windows=$windows"
+            echo "windows_runner=$windows_runner"
             echo "arm64=$arm64"
             echo "arm64_runner=$arm64_runner"
             echo "mac=$mac"
             echo "mac_runner=$mac_runner"
           } >> "$GITHUB_OUTPUT"
-          echo "Windows on $windows, ARM64 on $arm64_runner, macOS on $mac_runner"
+          echo "Windows on $windows_runner, ARM64 on $arm64_runner, macOS on $mac_runner"
 
   # One job per platform builds every affected plugin in one cargo invocation, so the shared
   # dependencies compile once per job (ADR 0009). With nothing affected, every step is skipped and
@@ -202,7 +241,7 @@ jobs:
       cancel-in-progress: true
     runs-on: ${{ fromJSON(matrix.name == 'macos-universal' && needs.affected.outputs.mac_runner || matrix.name == 'windows' && needs.affected.outputs.windows_runner || matrix.name == 'linux-arm64' && needs.affected.outputs.arm64_runner || '"ubuntu-22.04"') }}
     env:
-      RUN: ${{ needs.affected.outputs.any == 'true' && (github.event_name != 'pull_request' || matrix.name != 'windows') && (matrix.name != 'linux-arm64' || needs.affected.outputs.arm64 == 'true') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
+      RUN: ${{ needs.affected.outputs.any == 'true' && (matrix.name != 'windows' || needs.affected.outputs.windows == 'true') && (matrix.name != 'linux-arm64' || needs.affected.outputs.arm64 == 'true') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
@@ -239,6 +278,9 @@ jobs:
         if: env.RUN == 'true'
         with:
           key: ${{ matrix.name }}
+          # A saved cache isn't replaced until Cargo.lock changes, so one from a push that only ran
+          # the tests would leave the release builds without theirs.
+          save-if: ${{ github.event_name != 'push' || env.PLUGINS != '' }}
 
       # The plugins report CARGO_PKG_VERSION to the host, so each released plugin is stamped with
       # its release version first. The others keep the version in their Cargo.toml.

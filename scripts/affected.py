@@ -57,7 +57,7 @@ IGNORED = [
 
 # What only a Mac can check: the Audio Units, the macOS packages and the desktop app, and the build
 # itself. A pull request that changes one of these builds and packages Linux, ARM64 and macOS; any
-# other only runs the tests on Linux and leaves the builds to main.
+# other only runs the tests on Linux and leaves the builds to the nightly run.
 NEEDS_MAC = [
     re.compile(r"^plugins/[^/]+/installer/app/"),
     re.compile(r"^plugins/[^/]+/packaging\.toml$"),
