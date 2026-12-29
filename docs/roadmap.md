@@ -98,7 +98,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Next, judge open-de-esser on screen. Keep both views only if one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
-- [ ] An AUv3 for the 23 released plugins without one (ADR 0015). Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
+- [ ] An AUv3 for the 21 released plugins without one (ADR 0015). Done: open-key-detector and open-limiter, whose first release with it needs a check in a host. Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
 
 ## New plugins
 
