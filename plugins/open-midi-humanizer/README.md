@@ -8,9 +8,9 @@ no window yet, so the host shows its generic controls.
 
 ## What it does
 
-It moves the velocity of each note by a random amount, so a programmed part sounds less like a
-machine. Note-offs and controllers pass through untouched. Changing the timing and the length of the
-notes is planned, not built.
+It moves the velocity of each note by a random amount, starts it a little late and holds it a little
+longer, so a programmed part sounds less like a machine. Controllers, pitch bend and program changes
+pass through untouched.
 
 The plugin makes MIDI, not sound: send its output to a synth or a sampler. Its audio output is
 silent, or absent in hosts that accept that.
@@ -20,15 +20,24 @@ silent, or absent in hosts that accept that.
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
 | **Velocity** | 0 to 40 steps | 8 steps | The furthest a note's velocity can move, up or down, out of 127 |
+| **Timing** | 0 to 50 ms | 10 ms | The latest a note can start. It ends as much later, so its length stays the same |
+| **Length** | 0 to 100 ms | 20 ms | The most a note can be lengthened |
 | **Seed** | 0 to 9999 | 1 | Picks the series of random amounts |
 | **Bypass** | On or off | Off | Passes the MIDI through untouched |
 
 ## Good to know
 
 - A note never drops to velocity 0, which would silence it.
+- **Notes are only ever late, never early,** so the plugin adds no latency. Playing live through it
+  feels late: set Timing to 0 for that.
+- **A lengthened note stops where the next one on the same key starts,** so repeated notes stay
+  separate. Different notes can overlap, which a mono synth may play as a slide.
+- When you stop the song or turn on Bypass, the notes still waiting are sent at once. None hangs.
 - **The amounts follow the count of notes since playback started.** The same seed gives the same
   result each time you play from the same place, and each time round a loop. Starting from another
   place gives other amounts.
+- If your DAW doesn't tell plugins where its loop is, the first note of each round can get other
+  amounts.
 
 ## Building
 

@@ -20,6 +20,14 @@ pub fn offset(seed: u32, note: u8, count: u32, purpose: u32) -> f32 {
 
 /// Purpose tags for [`offset`].
 pub const PURPOSE_VELOCITY: u32 = 1;
+pub const PURPOSE_TIMING: u32 = 2;
+pub const PURPOSE_LENGTH: u32 = 3;
+
+/// The same as [`offset`] but in `0.0..=1.0`, for what can only be added: a delay or a longer note
+/// (ADR 0003).
+pub fn amount(seed: u32, note: u8, count: u32, purpose: u32) -> f32 {
+    (offset(seed, note, count, purpose) + 1.0) * 0.5
+}
 
 #[cfg(test)]
 mod tests {
@@ -45,6 +53,26 @@ mod tests {
         }
         assert!((sum / n as f64).abs() < 0.02, "mean {}", sum / n as f64);
         assert!(min < -0.9 && max > 0.9, "does not span the range: {min}..{max}");
+    }
+
+    #[test]
+    fn velocity_timing_and_length_do_not_move_together() {
+        let n = 20_000u32;
+        let purposes = [PURPOSE_VELOCITY, PURPOSE_TIMING, PURPOSE_LENGTH];
+        for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+            let of = |i: usize, count| offset(1, 60, count, purposes[i]) as f64;
+            // The offsets spread evenly over -1 to 1, so their variance is a third.
+            let correlation = (0..n).map(|count| of(a, count) * of(b, count)).sum::<f64>() / n as f64 * 3.0;
+            assert!(correlation.abs() < 0.03, "{} and {} correlate by {correlation}", purposes[a], purposes[b]);
+        }
+    }
+
+    #[test]
+    fn amounts_are_never_negative() {
+        for count in 0..20_000 {
+            let v = amount(1, 60, count, PURPOSE_TIMING);
+            assert!((0.0..=1.0).contains(&v), "{v} out of range");
+        }
     }
 
     #[test]

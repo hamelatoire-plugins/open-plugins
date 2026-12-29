@@ -1,33 +1,42 @@
 ---
-status: proposed
+status: accepted (built, except the clean lows)
 ---
 
 # A tempo-synced trance gate for bass
 
 Open Trance Gate chops the level of a bass line into a rhythm that follows the song's tempo: a
-16-step pattern per bar, each step open or closed, with the edges smoothed so the gate chops
-rather than clicks. It's a new effect, so this note records the design and the open questions
-before the DSP is built out. The skeleton in this repository builds and tests the core pattern
-and smoothing; the editor and the slicer are not built yet.
+pattern of steps, each open or closed, with the edges smoothed so the gate chops rather than
+clicks. The gate, its patterns and the slicer (ADR 0002) are built. The clean lows and an editor
+are not.
 
 ## Scope of v1
 
-- **Pattern gate:** 16 steps per bar at a fixed 1/16 grid, locked to the host's transport (the
-  step is `floor(bar_position * 16) mod 16`, so it lines up with the bar on every playback, the
-  same way the tremolo's synced LFO does, see the Open Tremolo ADR 0004).
-- **Step on/off** from a built-in pattern (one factory pattern to start), with a **depth** from
+- **Pattern gate:** a row of steps that repeats from the start of every bar, locked to the host's
+  transport, so it lines up with the bar on every playback, the same way the tremolo's synced LFO
+  does (see the Open Tremolo ADR 0004). The bar line and the bar's length are the host's, so a
+  pattern is cut short in 3/4.
+- **Six built-in patterns** (`Pattern` in `src/gate.rs`): Straight, Dotted, Triplet, Swing, Offbeat
+  and Gallop. Each has its own grid, 4, 6 or 8 steps a beat, because a triplet and a swing don't fall
+  on sixteenths. Steps the user can edit need a window, so they wait for the editor.
+- **Step on/off** from the pattern, with a **depth** from
   0% (bit-exact bypass) to 100% (the closed steps go to silence).
 - **Edge smoothing:** each gain change slews over a fixed time so no step clicks. Default 3 ms
   attack and 3 ms release; the same slew used by Open Tremolo's gains (1.5 ms) is too short for
   a bass, where a 25 Hz cycle is 40 ms.
 - **Zero latency**, mono or stereo, no allocation on the audio thread.
 
-## The slicer (later, not v1)
+## Following the host
 
-A slicer reorders the audio into slices and plays them in a new order. That needs a buffer of
-the last bar and a re-timing step, which adds latency or a buffer that drops out on tempo changes.
-It is a separate ADR when it's designed. v1 ships the gate only, so the first release has
-no latency and no buffer.
+`src/song.rs` works out every sample's place in the bar from the host's position at the block's start,
+so the block size changes nothing. A loop that goes round inside a block is followed on its own sample,
+from the loop's range. After a jump the gate is where the new position says, through the same smooth
+edge. Without a tempo it uses 120 BPM, without a time signature 4/4, and without a position it counts
+from where playback started. Stopped, the gate is open.
+
+## The slicer
+
+It reorders the bar's eighth notes, before the gate, and adds no latency because it only looks back.
+ADR 0002 has its design.
 
 ## Keeping the low end solid
 
@@ -55,4 +64,4 @@ distortion, not a gate, so the design has three rules:
 
 - Is 3 ms the right default edge on a real bass, or is the lowest-note cycle the better minimum?
 - Does the clean-low blend belong in v1 or in the first follow-up?
-- Factory patterns: a straight 1/16, a dotted, a triplet, and a swing. Which to ship?
+- Do the six patterns sound right on a real bass, Swing's and Offbeat's lengths above all?

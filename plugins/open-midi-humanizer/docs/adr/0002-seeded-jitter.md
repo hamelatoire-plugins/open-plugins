@@ -15,5 +15,9 @@ when playback starts or the song position goes back, and when the host resets th
 replay from the same place and each time round a loop play the same way. Playback from another
 place counts from there, so its notes get other offsets.
 
+Many hosts go round a loop in the middle of a block and only give the position at its start, so
+`follow` works out the sample from the loop's range. A host that gives no range is only seen to go
+back at the next block: a note between the two gets the count from before the loop.
+
 The seed is a saved parameter. Changing it picks a different but equally repeatable pattern of
 offsets.

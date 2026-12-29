@@ -3,13 +3,22 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 
 pub mod gate;
+pub mod slicer;
+pub mod song;
 
-use gate::{step_at, Gate, STRAIGHT};
+use gate::{Gate, Pattern};
+use slicer::{Order, Slicer};
+use song::{Block, Song};
 
-/// The parameters. `depth` is how far the closed steps drop (0 is a bit-exact bypass) and
-/// `edge` the time the gain takes to move between steps.
+/// The parameters. `depth` is how far the closed steps drop (0 leaves the level alone, bit for bit)
+/// and `edge` the time the gain takes to move between steps.
 #[derive(Params)]
 pub struct TranceGateParams {
+    #[id = "pattern"]
+    pub pattern: EnumParam<Pattern>,
+    /// The order the bar's eighth notes play in, before the gate (ADR 0002).
+    #[id = "slicer"]
+    pub slicer: EnumParam<Order>,
     #[id = "depth"]
     pub depth: FloatParam,
     #[id = "edge"]
@@ -19,6 +28,8 @@ pub struct TranceGateParams {
 impl Default for TranceGateParams {
     fn default() -> Self {
         Self {
+            pattern: EnumParam::new("Pattern", Pattern::Straight),
+            slicer: EnumParam::new("Slicer", Order::Off),
             depth: FloatParam::new("Depth", 1.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
                 .with_unit("%")
@@ -31,13 +42,22 @@ impl Default for TranceGateParams {
 
 pub struct TranceGate {
     params: Arc<TranceGateParams>,
+    song: Song,
+    /// `None` until `activate` gives the sample rate its buffer is sized for.
+    slicer: Option<Slicer>,
     gates: [Gate; 2],
     sample_rate: f32,
 }
 
 impl Default for TranceGate {
     fn default() -> Self {
-        Self { params: Arc::new(TranceGateParams::default()), gates: [Gate::new(48_000.0, 3.0); 2], sample_rate: 48_000.0 }
+        Self {
+            params: Arc::new(TranceGateParams::default()),
+            song: Song::default(),
+            slicer: None,
+            gates: [Gate::new(48_000.0, 3.0); 2],
+            sample_rate: 48_000.0,
+        }
     }
 }
 
@@ -75,9 +95,11 @@ impl Plugin for TranceGate {
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
-        // Gains and one-pole smoothers only: nothing is delayed (ADR 0006 of Open Tremolo's family).
+        // The slicer only looks back (ADR 0002): nothing is delayed.
         context.set_latency_samples(0);
         self.sample_rate = buffer_config.sample_rate;
+        self.slicer = Some(Slicer::new(self.sample_rate));
+        self.song.reset();
         let edge = self.params.edge.value();
         for gate in &mut self.gates {
             gate.set_edge(self.sample_rate, edge);
@@ -87,32 +109,40 @@ impl Plugin for TranceGate {
     }
 
     fn reset(&mut self) {
+        self.song.reset();
+        if let Some(slicer) = &mut self.slicer {
+            slicer.reset();
+        }
         for gate in &mut self.gates {
             gate.reset();
         }
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let transport = context.transport();
-        let playing = transport.playing;
+        let Some(slicer) = &mut self.slicer else {
+            return ProcessStatus::Normal;
+        };
+        let block = Block::new(context.transport());
+        let (pattern, order) = (self.params.pattern.value(), self.params.slicer.value());
         let edge = self.params.edge.value();
         for gate in &mut self.gates {
             gate.set_edge(self.sample_rate, edge);
         }
-        let beats_per_sample = transport.tempo.unwrap_or(120.0) / 60.0 / self.sample_rate as f64;
-        let mut pos = transport.pos_beats().unwrap_or(0.0);
 
-        for mut samples in buffer.iter_samples() {
-            // The pattern follows the song only while the host plays; stopped, it runs from 0.
-            let open = STRAIGHT[step_at(if playing { pos } else { 0.0 })];
+        let mut frame = [0.0f32; 2];
+        for (i, mut samples) in buffer.iter_samples().enumerate() {
+            let place = self.song.next(&block, i);
+            // Stopped, there is no bar to follow, so the sound passes.
+            let open = place.is_none_or(|place| pattern.is_open(place.bar_beat));
             let depth = self.params.depth.smoothed.next();
-            for (sample, gate) in samples.iter_mut().zip(&mut self.gates) {
-                let gain = gate.next(open, depth);
+            let channels = samples.len().min(frame.len());
+            for (value, sample) in frame.iter_mut().zip(samples.iter_mut()) {
                 // Non-finite input is silence.
-                *sample = if sample.is_finite() { *sample * gain } else { 0.0 };
+                *value = if sample.is_finite() { *sample } else { 0.0 };
             }
-            if playing {
-                pos += beats_per_sample;
+            slicer.process(place, block.beats_per_sample(), order, &mut frame[..channels]);
+            for ((sample, value), gate) in samples.iter_mut().zip(&frame).zip(&mut self.gates) {
+                *sample = value * gate.next(open, depth);
             }
         }
         ProcessStatus::Normal
@@ -139,13 +169,4 @@ nice_export_vst3!(TranceGate);
 conformance::conforms!(TranceGate);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn defaults() {
-        let p = TranceGateParams::default();
-        assert_eq!(p.depth.default_plain_value(), 1.0);
-        assert_eq!(p.edge.default_plain_value(), 3.0);
-    }
-}
+mod tests;
