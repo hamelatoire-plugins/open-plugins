@@ -3,7 +3,7 @@
 #
 #   ./installer/linux/build.sh                          # latest release of every plugin, every format whose tool is installed
 #   ./installer/linux/build.sh --version 0.3.0          # stamp a version, as CI does
-#   ./installer/linux/build.sh --manifest pins.json     # exact tags, {"open-guitar-tuner": "v0.3.0", ...}
+#   ./installer/linux/build.sh --releases releases.json  # exact releases, a file from installer/find_releases.py
 #   ./installer/linux/build.sh --format deb             # one format; fails if its tool is missing
 #   ./installer/linux/build.sh --skip-packages          # download and stage only (needs bash, curl, jq and unzip)
 #   ./installer/linux/build.sh --arch aarch64           # the ARM64 packages; x86_64 by default
@@ -19,18 +19,18 @@
 #
 # The packages install the plugins system-wide, to /usr/lib/vst3 and /usr/lib/clap.
 # makepkg refuses to run as root, so the Arch package needs a normal user.
-# Set GH_TOKEN to avoid GitHub's anonymous rate limit.
+# Without --releases it needs python3 too, to look up the newest ones.
 set -euo pipefail
 
 version=0.0.0
-manifest=
+releases=
 formats=all
 skip_packages=false
 arch=x86_64
 while [[ $# -gt 0 ]]; do
     case $1 in
         --version) version=$2; shift 2 ;;
-        --manifest) manifest=$2; shift 2 ;;
+        --releases) releases=$2; shift 2 ;;
         --format) formats=$2; shift 2 ;;
         --skip-packages) skip_packages=true; shift ;;
         --arch) arch=$2; shift 2 ;;
@@ -46,7 +46,6 @@ case $arch in
 esac
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-org=hamelatoire-plugins
 name=open-plugins-bundle
 build=$root/build/linux
 downloads=$build/downloads
@@ -59,33 +58,26 @@ mkdir -p "$downloads" "$staging" "$stage/usr/lib/vst3" "$stage/usr/lib/clap" "$s
 for tool in curl jq unzip; do
     command -v "$tool" >/dev/null || { echo "$tool not found" >&2; exit 1; }
 done
-pins='{}'
-[[ -n $manifest ]] && pins=$(jq -c . "$manifest")
+releases_file=$build/releases.json
+if [[ -n $releases ]]; then
+    cp "$releases" "$releases_file"
+else
+    python3 "$root/installer/find_releases.py" "$releases_file"
+fi
 
-# A token lifts the API rate limit from 60 to 5000 requests an hour. CI sets GH_TOKEN.
-token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
-api() {
-    local args=(-sS -H 'Accept: application/vnd.github+json' -H 'User-Agent: open-plugins-bundle'
-        -w '%{http_code}' -o "$build/response.json")
-    [[ -n $token ]] && args+=(-H "Authorization: Bearer $token")
-    curl "${args[@]}" "https://api.github.com/$1"
-}
+# Prints the SHA-256 of a file: sha256sum on Linux, shasum on a Mac.
+sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1; }
 
 bundled='{}'
 while IFS=$'\t' read -r repo plugin; do
-    pin=$(jq -r --arg r "$repo" '.[$r] // empty' <<< "$pins")
-    path=latest
-    [[ -n $pin ]] && path=tags/$pin
-    status=$(api "repos/$org/$repo/releases/$path")
-    if [[ $status == 404 ]]; then
-        [[ -n $pin ]] && { echo "$repo has no release $pin" >&2; exit 1; }
+    release=$(jq -c --arg r "$repo" '.[$r] // empty' "$releases_file")
+    if [[ -z $release ]]; then
         echo "::warning::$repo has no release yet, so it isn't in the bundle."
         continue
     fi
-    [[ $status == 200 ]] || { echo "GitHub answered $status for $repo: $(cat "$build/response.json")" >&2; exit 1; }
-    tag=$(jq -r .tag_name "$build/response.json")
+    tag=v$(jq -r .version <<< "$release")
     zip_name=$repo-plugins-$zip_suffix.zip
-    url=$(jq -r --arg n "$zip_name" '.assets[] | select(.name == $n) | .browser_download_url' "$build/response.json")
+    url=$(jq -r --arg n "$zip_name" '.files[] | select(.name == $n) | .url' <<< "$release")
     if [[ -z $url && $arch == aarch64 ]]; then
         # Releases from before ADR 0012 have no ARM64 zip: the plugin joins with its next release.
         echo "::warning::$repo $tag has no $zip_name, so it isn't in the ARM64 packages."
@@ -95,6 +87,8 @@ while IFS=$'\t' read -r repo plugin; do
 
     echo "$plugin $tag"
     curl -sSfL -H 'User-Agent: open-plugins-bundle' -o "$downloads/$zip_name" "$url"
+    expected=$(jq -r --arg n "$zip_name" '.files[] | select(.name == $n) | .sha256' <<< "$release")
+    [[ $(sha256 "$downloads/$zip_name") == "$expected" ]] || { echo "$repo $tag: $zip_name doesn't match its checksum" >&2; exit 1; }
     dir=$staging/$repo
     mkdir -p "$dir"
     unzip -q "$downloads/$zip_name" -d "$dir"
