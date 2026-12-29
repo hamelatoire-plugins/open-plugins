@@ -10,7 +10,7 @@ Ported from Open Bass Pedalboard's ADR 0048, which measured the bitcrusher it co
 
 The anti-alias filter is a 4th-order Butterworth at 0.45 of the reduced rate (ADR 0005). The pedalboard measured a 4.7 kHz tone held at 6 kHz folding to 1.3 kHz at about -21 dB with it, and at about -61 dB with an extra 8th-order Butterworth at the same cutoff ahead of it. The cost is top end just under the cutoff, which is part of a crusher's character, so it is a choice, not a default.
 
-- A new switch, **Steep** (`steep-filter`, "Steep Anti-alias"), off by default, in the advanced view beside Anti-alias. It is only heard with Anti-alias on, so it is a modifier of that filter rather than a filter of its own. Saved sessions and the factory presets sound as before.
+- A new switch, **Steep** (`steep-filter`, "Steep Anti-alias"), off by default, beside Anti-alias. It is only heard with Anti-alias on, so it is a modifier of that filter rather than a filter of its own. Saved sessions and the factory presets sound as before.
 - `filter.rs` gains `SteepLowPass`, four of the same Simper SVF sections with the 8th-order Butterworth Qs, so its cutoff follows the rate knob every sample without zipper noise.
 - `crusher.rs` runs it ahead of the 4th-order filter, at the same cutoff, and fades it in and out like every switch (ADR 0007; it is in `switches_fade`). It always runs, so switching it on doesn't start from stale state. The dry path is untouched, so `no_mix_is_bit_exact_dry` still holds with it on.
 - `the_steep_filter_cuts_the_alias_further` measures the same 4.7 kHz case: it asks for at least 30 dB more than the anti-alias alone.

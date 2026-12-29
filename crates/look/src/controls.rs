@@ -1,7 +1,9 @@
 //! Titles, panels, switches and level bars.
 
 use crate::Theme;
-use egui::{Align, Align2, Button, Color32, FontId, Layout, Painter, Pos2, Rect, Response, RichText, TextWrapMode, Ui, Vec2};
+use egui::{
+    Align, Align2, Button, Color32, FontId, Layout, Painter, Pos2, Rect, Response, RichText, Stroke, StrokeKind, TextWrapMode, Ui, Vec2,
+};
 use nice_plug::prelude::*;
 use std::ops::RangeInclusive;
 
@@ -112,6 +114,14 @@ pub fn toggle(ui: &mut Ui, setter: &ParamSetter, theme: &Theme, param: &BoolPara
     response
 }
 
+/// Outlines a control the plugin draws itself while it has the keyboard focus, so Tab shows where
+/// it is. `rounding` is the corners' radius: half of `rect`'s width for a round control.
+pub fn focus_outline(ui: &Ui, response: &Response, rect: Rect, rounding: f32) {
+    if response.has_focus() {
+        ui.painter().rect_stroke(rect, rounding, Stroke::new(1.5, Color32::WHITE), StrokeKind::Inside);
+    }
+}
+
 /// A meter's bar, filled from the bottom up to `db` on a scale of `range` dB. The plugin decides
 /// how fast its level falls.
 pub fn level_bar(painter: &Painter, theme: &Theme, bar: Rect, range: RangeInclusive<f32>, db: f32) {
@@ -127,6 +137,22 @@ pub fn level_bar(painter: &Painter, theme: &Theme, bar: Rect, range: RangeInclus
 mod tests {
     use super::*;
     use crate::headless::Headless;
+    use egui::{Key, Modifiers, Sense};
+
+    #[test]
+    fn the_outline_shows_only_while_the_control_has_the_focus() {
+        let mut window = Headless::new(60.0, 40.0);
+        let mut draw = |ui: &mut Ui| {
+            let (rect, response) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+            focus_outline(ui, &response, rect, 4.0);
+        };
+        window.frame(vec![], &mut draw);
+        let without = window.png();
+        window.press(Key::Tab, Modifiers::NONE, &mut draw);
+        assert!(window.png() != without, "Tab showed nothing");
+        window.press(Key::Escape, Modifiers::NONE, &mut draw);
+        assert!(window.png() == without, "the outline stayed");
+    }
 
     #[test]
     fn controls_kept_together_go_to_the_next_row_whole() {

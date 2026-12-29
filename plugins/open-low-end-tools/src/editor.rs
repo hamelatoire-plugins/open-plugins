@@ -6,7 +6,7 @@ use crate::rumble::response_db;
 use crate::voice::HARMONICS;
 use crate::{LowEndParams, LowEndTools, Shared, Slope};
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2};
-use look::{choice, header, panel, set, title, toggle, Knob, Theme, KNOB_SIZE};
+use look::{choice, header, panel, set, title, toggle, Axis, HzLabels, Knob, Plot, Theme, KNOB_SIZE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -203,40 +203,31 @@ fn draw_panels(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &LowEndPar
 fn draw_graph(painter: &Painter, rect: Rect, s: &Settings, shared: &Shared) {
     panel(painter, rect, THEME.graph);
     let inner = Rect::from_min_max(rect.min + Vec2::new(34.0, 8.0), rect.max - Vec2::new(10.0, 22.0));
-    let octaves = (GRAPH_HZ.1 / GRAPH_HZ.0).ln();
-    let x_for = |hz: f32| inner.left() + (hz / GRAPH_HZ.0).ln() / octaves * inner.width();
-    let y_for = |db: f32| inner.bottom() - (db.clamp(GRAPH_DB.0, GRAPH_DB.1) - GRAPH_DB.0) / (GRAPH_DB.1 - GRAPH_DB.0) * inner.height();
-    let small = FontId::proportional(11.0);
+    let graph = Plot::new(inner, Axis::log(GRAPH_HZ.0, GRAPH_HZ.1), Axis::linear(GRAPH_DB.0, GRAPH_DB.1));
 
     if s.mono {
-        let mono = Rect::from_min_max(inner.min, Pos2::new(x_for(s.mono_hz), inner.bottom()));
+        let mono = Rect::from_min_max(inner.min, Pos2::new(graph.x_of(s.mono_hz), inner.bottom()));
         painter.rect_filled(mono, 0.0, THEME.accent.gamma_multiply(0.14));
         painter.line_segment([mono.right_top(), mono.right_bottom()], Stroke::new(1.0, THEME.accent));
-        painter.text(Pos2::new(mono.right() - 6.0, y_for(0.0) + 5.0), Align2::RIGHT_TOP, "mono", small.clone(), THEME.label);
+        painter.text(
+            Pos2::new(mono.right() - 6.0, graph.y_of(0.0) + 5.0),
+            Align2::RIGHT_TOP,
+            "mono",
+            FontId::proportional(11.0),
+            THEME.label,
+        );
     }
-    for db in [0.0, -12.0, -24.0, -36.0, -48.0] {
-        let color = if db == 0.0 { THEME.grid } else { THEME.faint };
-        painter.line_segment([Pos2::new(inner.left(), y_for(db)), Pos2::new(inner.right(), y_for(db))], Stroke::new(1.0, color));
-        painter.text(Pos2::new(inner.left() - 6.0, y_for(db)), Align2::RIGHT_CENTER, format!("{db:.0}"), small.clone(), THEME.dim);
-    }
-    for hz in [10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1_000.0] {
-        let x = x_for(hz);
-        painter.line_segment([Pos2::new(x, inner.top()), Pos2::new(x, inner.bottom())], Stroke::new(1.0, THEME.faint));
-        let (name, align) = match hz as u32 {
-            10 => ("10 Hz".to_owned(), Align2::LEFT_TOP),
-            1_000 => ("1 kHz".to_owned(), Align2::RIGHT_TOP),
-            hz => (hz.to_string(), Align2::CENTER_TOP),
-        };
-        painter.text(Pos2::new(x, inner.bottom() + 4.0), align, name, small.clone(), THEME.dim);
+    graph.y_lines(painter, &THEME, [0.0, -12.0, -24.0, -36.0, -48.0], Some(0.0), |db| format!("{db:.0}"));
+    graph.hz_lines(painter, &THEME, HzLabels::Every);
+    // The ends say the unit, and stay inside the graph.
+    for (at, align, name) in [(inner.left_bottom(), Align2::LEFT_TOP, "10 Hz"), (inner.right_bottom(), Align2::RIGHT_TOP, "1 kHz")] {
+        painter.text(at + Vec2::new(0.0, 4.0), align, name, FontId::proportional(10.0), THEME.dim);
     }
 
     if s.rumble {
         let sample_rate = shared.sample_rate.load(Ordering::Relaxed).max(8_000.0);
-        let curve = (0..=200).map(|i| {
-            let hz = GRAPH_HZ.0 * (octaves * i as f32 / 200.0).exp();
-            Pos2::new(x_for(hz), y_for(response_db(s.rumble_hz, s.rumble_steep, hz, sample_rate)))
-        });
-        painter.add(Shape::line(curve.collect(), Stroke::new(2.0, THEME.accent)));
+        let curve = graph.curve(200, |hz| response_db(s.rumble_hz, s.rumble_steep, hz, sample_rate));
+        painter.add(Shape::line(curve, Stroke::new(2.0, THEME.accent)));
     }
 
     let note_hz = shared.note_hz.load(Ordering::Relaxed);
@@ -246,7 +237,7 @@ fn draw_graph(painter: &Painter, rect: Rect, s: &Settings, shared: &Shared) {
     let note_db = shared.note_db.load(Ordering::Relaxed);
     let bar = |hz: f32, db: f32, color: Color32| {
         if (GRAPH_HZ.0..=GRAPH_HZ.1).contains(&hz) && db > GRAPH_DB.0 {
-            let (x, y) = (x_for(hz), y_for(db));
+            let (x, y) = (graph.x_of(hz), graph.y_of(db));
             painter.line_segment([Pos2::new(x, inner.bottom()), Pos2::new(x, y)], Stroke::new(3.0, color));
             painter.circle_filled(Pos2::new(x, y), 4.0, color);
         }

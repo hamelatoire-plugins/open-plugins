@@ -60,11 +60,11 @@ Done: `identities_are_unique`, with the identity registry, now `packaging/identi
 
 The goal: this repository is the only one with code, and the release homes are archived, read-only, never deleted (ADR 0013). Each step starts with one plugin.
 
-Done: every live website served from the hub at the same addresses (ADR 0016).
+Done: every live website served from the hub at the same addresses (ADR 0016); the 32 repositories of plugins that were never released, archived (ADR 0013).
 
 - [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Next: its step 2, the new update check, under way. Open De-Esser is released with it first, and checked before any other.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
-- [ ] Archive each release home, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
+- [ ] Archive the release home of each released plugin, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
 
 ## Plugin features
 
@@ -86,10 +86,17 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
   - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
-  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-chorus, open-flanger, open-delay and open-reverb. open-correlation-meter has no window yet.
-- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Three plugins still have both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
-  - Done: the seven whose simple view left out only two to four settings, and open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-chorus, open-flanger, open-delay and open-reverb. In Delay and Reverb, whose 15 and 16 controls were tight in one row, the less used ones sit in a slim second row.
-  - Next, judge the other three on screen: open-de-esser, open-bitcrusher and open-auto-filter. Keep both views only where one window would be crowded.
+  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay and open-reverb. open-correlation-meter has no window yet.
+- [ ] Use the new parts of `crates/look` in the windows that still draw their own copies (ADR 0018, `docs/new-plugin.md`). Do it when a plugin's window is changed anyway, and compare pictures before and after.
+  - `Plot` with its grids, and `fill_to`: open-auto-filter, open-channel-strip, open-chorus, open-compressor, open-flanger, open-multiband-compressor, open-phaser, open-reverb, open-ring-modulator, open-stereo-expander, open-vibrato.
+  - `waveform`: open-gate, open-transient-shaper. `trace`: open-auto-pitch, open-chorus.
+  - `choices`: open-bitcrusher, open-stereo-scope. `stepper`: open-step-sequencer.
+  - `knob_row`, which also takes knobs with their names beside them: open-auto-pitch, open-rotary-speaker, open-spectrum-analyzer, open-stereo-expander, open-stereo-scope.
+  - `focus_outline`: open-auto-filter, open-channel-strip, open-compressor, open-lofi, open-parametric-eq.
+  - Then share what waited for those windows, with its first two users: a graph's title line, the host tempo in a header, a round step for a time axis, and the analyzers' finer frequency grid and spectrum curve.
+- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Only open-de-esser still has both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
+  - Done: the seven whose simple view left out only two to four settings, and open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay and open-reverb. In Delay and Reverb, whose 15 and 16 controls were tight in one row, the less used ones sit in a slim second row.
+  - Next, judge open-de-esser on screen. Keep both views only if one window would be crowded.
   - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
 
 - [ ] Sound improvements from Open Bass Pedalboard that ten plugins still miss, in rough order of value. Everything else the pedalboard had, but the AUv3, they have.

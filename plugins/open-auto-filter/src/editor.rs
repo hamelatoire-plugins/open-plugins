@@ -4,7 +4,7 @@ use crate::lfo::{shape_value, Shape};
 use crate::presets::{KEPT, PRESETS};
 use crate::{AutoFilterParams, ModeParam, OpenAutoFilter, ShapeParam, Shared, SlopeParam, FLOOR_DB};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, Vec2};
-use look::{at_right, choice, header, in_out_meters, keep_arrows, panel, set, title, together, Knob, Theme, BLUE};
+use look::{at_right, choice, header, in_out_meters, keep_arrows, panel, panel_title, set, title, together, toggle, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -24,6 +24,9 @@ const RIGHT: Color32 = Color32::from_rgb(190, 120, 235);
 const PRODUCT: Product = Product { repo: "open-auto-filter", name: "OpenAutoFilter", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 620.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(960.0, 580.0);
+
+/// The knobs and the two rows of switches under them.
+const CONTROLS_HEIGHT: f32 = 172.0;
 
 const METER_MIN: f32 = -60.0;
 const METER_MAX: f32 = 6.0;
@@ -131,20 +134,17 @@ impl AutoFilterEditor {
         let (params, shared) = (&*self.params, &*self.shared);
         self.meters.update(shared);
         let meters = &self.meters;
-        let advanced = params.advanced_view.load(Ordering::Relaxed);
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, shared, &mut self.presets, &mut self.updates);
+                top_bar(ui, gui, params, shared, &mut self.presets, &mut self.updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                // The simple view has one row of knobs and a line under it, so the graphs get the rest.
-                let bottom_height = if advanced { 172.0 } else { 150.0 };
-                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - bottom_height), full.max);
+                let bottom = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - CONTROLS_HEIGHT), full.max);
                 let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
                 let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 120.0, top.top()), top.max);
                 let lfo_rect = Rect::from_min_max(
@@ -156,40 +156,24 @@ impl AutoFilterEditor {
                 response_graph(ui, setter, graph_rect, params, shared);
                 lfo_view(ui, lfo_rect, params, shared);
                 level_meters(ui, meters_rect, meters, shared);
-                if advanced {
-                    controls(ui, setter, bottom, params, shared);
-                } else {
-                    simple_controls(ui, setter, bottom, params);
-                }
+                controls(ui, setter, bottom, params, shared);
             });
         });
     }
 }
 
-/// Two rows: the title, the view, the preset and what the host is doing; then the filter's
-/// mode and, in the advanced view, its slope.
+/// The title, the preset and what the host is doing.
 fn top_bar(
     ui: &mut egui::Ui,
     gui: &GuiContext,
-    setter: &ParamSetter,
     params: &AutoFilterParams,
     shared: &Shared,
     presets: &mut PresetMenu,
     updates: &mut Updates,
 ) {
-    let advanced = params.advanced_view.load(Ordering::Relaxed);
     header(ui, |ui| {
         title(ui, &THEME, "OPEN AUTO FILTER");
         ui.add_space(16.0);
-        for (text, value, hover) in [
-            ("SIMPLE", false, "The main controls only. The hidden ones keep working as set"),
-            ("ADVANCED", true, "Every control: slope, drive, the LFO's shape, phase, stereo and retrigger, and the envelope follower"),
-        ] {
-            if choice(ui, advanced == value, text, hover, 76.0).clicked() {
-                params.advanced_view.store(value, Ordering::Relaxed);
-            }
-        }
-        ui.add_space(8.0);
         together(ui, "preset", |ui| {
             ui.label(RichText::new("PRESET").color(THEME.label));
             presets.ui(ui, params, gui, &PRESETS);
@@ -201,40 +185,7 @@ fn top_bar(
             let playing = shared.playing.load(Ordering::Relaxed);
             let text = if tempo > 0.0 { format!("{tempo:.1} BPM") } else { "no host tempo (120 BPM)".to_owned() };
             ui.label(RichText::new(text).color(if playing { THEME.accent } else { THEME.label }));
-            if params.env_sidechain.value() {
-                ui.add_space(16.0);
-                let (text, color) = if shared.sidechain_connected.load(Ordering::Relaxed) {
-                    ("Envelope: sidechain", THEME.negative)
-                } else {
-                    ("Envelope: sidechain (nothing routed yet)", THEME.clip)
-                };
-                ui.label(RichText::new(text).color(color)).on_hover_text("Route a track to this plugin's sidechain input in your host");
-            }
         });
-    });
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        let mode = params.mode.value();
-        for (m, text, hover) in [
-            (ModeParam::LowPass, "LOW-PASS", "Passes what's below the cutoff"),
-            (ModeParam::HighPass, "HIGH-PASS", "Passes what's above the cutoff"),
-            (ModeParam::BandPass, "BAND-PASS", "Passes a band around the cutoff. Resonance narrows it"),
-            (ModeParam::Notch, "NOTCH", "Cuts a band around the cutoff. Resonance narrows it"),
-        ] {
-            if choice(ui, mode == m, text, hover, 82.0).clicked() && mode != m {
-                set(setter, &params.mode, m);
-            }
-        }
-        // The slope is advanced only.
-        if advanced {
-            ui.add_space(12.0);
-        }
-        let slope = params.slope.value();
-        for (s, text) in [(SlopeParam::Db12, "12 dB"), (SlopeParam::Db24, "24 dB")].into_iter().filter(|_| advanced) {
-            if choice(ui, slope == s, text, "How steeply the filter cuts, per octave", 60.0).clicked() && slope != s {
-                set(setter, &params.slope, s);
-            }
-        }
     });
 }
 
@@ -253,7 +204,7 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     let painter = ui.painter_at(rect);
     panel(&painter, rect, THEME.graph);
     let plot = Rect::from_min_max(rect.min + Vec2::new(34.0, 30.0), rect.max - Vec2::new(12.0, 22.0));
-    let y_of = |db: f32| plot.bottom() - (db.clamp(DB_MIN, DB_MAX) - DB_MIN) / (DB_MAX - DB_MIN) * plot.height();
+    let y_of = |db: f32| plot.bottom() - (db - DB_MIN) / (DB_MAX - DB_MIN) * plot.height();
     let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
 
     for freq in [50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0] {
@@ -270,6 +221,8 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
         );
         painter.text(Pos2::new(plot.left() - 6.0, y), Align2::RIGHT_CENTER, format!("{db:.0}"), FontId::proportional(10.0), THEME.dim);
     }
+    painter.text(Pos2::new(plot.left() - 6.0, plot.top()), Align2::RIGHT_CENTER, "dB", FontId::proportional(10.0), THEME.dim);
+    painter.text(Pos2::new(plot.right(), plot.bottom() + 4.0), Align2::RIGHT_TOP, "Hz", FontId::proportional(10.0), THEME.dim);
 
     let base = params.cutoff.value();
     let depth = params.lfo_depth.value();
@@ -291,22 +244,24 @@ fn response_graph(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
             .map(|i| {
                 let x = plot.left() + plot.width() * i as f32 / count as f32;
                 let freq = freq_of_x(plot, x).min(sample_rate * 0.4999);
-                Pos2::new(x, y_of(filter::response_db(stages, freq, sample_rate)))
+                // A little past the plot's floor, where it's cut off, so a deep cut doesn't draw a line there.
+                Pos2::new(x, y_of(filter::response_db(stages, freq, sample_rate).clamp(DB_MIN - 12.0, DB_MAX)))
             })
             .collect()
     };
-    painter.add(Path::line(curve(base), Stroke::new(1.5, THEME.label.gamma_multiply(0.5))));
+    let in_plot = painter.with_clip_rect(plot);
+    in_plot.add(Path::line(curve(base), Stroke::new(1.5, THEME.label.gamma_multiply(0.5))));
 
     let left = shared.cutoff[0].load(Ordering::Relaxed);
     let right = shared.cutoff[1].load(Ordering::Relaxed);
     let stereo = shared.channels.load(Ordering::Relaxed) > 1 && (left / right - 1.0).abs() > 0.01;
     if stereo {
         // Dashed, so the two channels differ by more than colour (ADR 0020).
-        painter.extend(Path::dashed_line(&curve(right), Stroke::new(2.0, RIGHT), 6.0, 4.0));
+        in_plot.extend(Path::dashed_line(&curve(right), Stroke::new(2.0, RIGHT), 6.0, 4.0));
         let x = x_of_freq(plot, right);
         painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, RIGHT.gamma_multiply(0.4)));
     }
-    painter.add(Path::line(curve(left), Stroke::new(2.5, THEME.accent)));
+    in_plot.add(Path::line(curve(left), Stroke::new(2.5, THEME.accent)));
     let x = x_of_freq(plot, left);
     painter.line_segment([Pos2::new(x, plot.top()), Pos2::new(x, plot.bottom())], Stroke::new(1.0, THEME.accent.gamma_multiply(0.4)));
 
@@ -460,201 +415,166 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     in_out_meters(&painter, &THEME, bars, METER_MIN..=METER_MAX, &meters.input[..channels], &meters.output[..channels]);
 }
 
-/// The four sections of knobs and switches along the bottom.
+/// The four sections of knobs along the bottom, each with its switches in two rows under them.
 fn controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoFilterParams, shared: &Shared) {
     let gap = 10.0;
-    let cell = (rect.width() - 3.0 * gap) / 13.0;
+    let unit = (rect.width() - 3.0 * gap) / 13.0;
     let mut left = rect.left();
-    let mut section = |cells: f32| {
-        let r = Rect::from_min_max(Pos2::new(left, rect.top()), Pos2::new(left + cells * cell, rect.bottom()));
+    let mut section = |title: &str, units: f32| {
+        let r = Rect::from_min_max(Pos2::new(left, rect.top()), Pos2::new(left + units * unit, rect.bottom()));
         left = r.right() + gap;
+        panel(ui.painter(), r, THEME.panel);
+        panel_title(ui.painter(), &THEME, r, title);
         r
     };
-    let filter_rect = section(3.0);
-    let lfo_rect = section(5.0);
-    let env_rect = section(3.0);
-    let out_rect = section(2.0);
-    let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 26.0), Vec2::new(cell, 84.0));
-    let below = |r: Rect| Rect::from_min_max(Pos2::new(r.left() + 10.0, r.top() + 118.0), r.max - Vec2::new(10.0, 8.0));
+    // The filter and the LFO have the longest rows of switches.
+    let filter_rect = section("FILTER", 3.4);
+    let lfo_rect = section("LFO", 4.8);
+    let env_rect = section("ENVELOPE FOLLOWER", 2.9);
+    let out_rect = section("OUTPUT", 1.9);
+    // The `i`th of `n` knobs in a section.
+    let knob_area = |r: Rect, i: usize, n: usize| {
+        let cell = (r.width() - 8.0) / n as f32;
+        Rect::from_min_size(Pos2::new(r.left() + 4.0 + cell * i as f32, r.top() + 26.0), Vec2::new(cell, 84.0))
+    };
 
-    for (r, title) in [(filter_rect, "FILTER"), (lfo_rect, "LFO"), (env_rect, "ENVELOPE FOLLOWER"), (out_rect, "OUTPUT")] {
-        panel(ui.painter(), r, THEME.panel);
-        ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
-    }
+    let knob = knob_area(filter_rect, 0, 3);
+    Knob::new(&params.cutoff, "CUTOFF")
+        .hover("The filter's cutoff (or centre) frequency, before the LFO and envelope move it")
+        .show(ui, setter, &THEME, knob);
+    let knob = knob_area(filter_rect, 1, 3);
+    Knob::new(&params.resonance, "RESONANCE")
+        .hover("A peak at the cutoff. On band-pass and notch, it narrows the band")
+        .show(ui, setter, &THEME, knob);
+    let knob = knob_area(filter_rect, 2, 3);
+    Knob::new(&params.drive, "DRIVE").hover("Soft saturation before the filter. 0 dB is clean").show(ui, setter, &THEME, knob);
+    switch_row(ui, filter_rect, 0, |ui| {
+        let modes = [
+            (ModeParam::LowPass, "LOW", "Low-pass: passes what's below the cutoff"),
+            (ModeParam::HighPass, "HIGH", "High-pass: passes what's above the cutoff"),
+            (ModeParam::BandPass, "BAND", "Band-pass: passes a band around the cutoff. Resonance narrows it"),
+            (ModeParam::Notch, "NOTCH", "Notch: cuts a band around the cutoff. Resonance narrows it"),
+        ];
+        choices(ui, setter, &params.mode, &modes);
+    });
+    switch_row(ui, filter_rect, 1, |ui| {
+        let hover = "How steeply the filter cuts, per octave";
+        choices(ui, setter, &params.slope, &[(SlopeParam::Db12, "12 dB/oct", hover), (SlopeParam::Db24, "24 dB/oct", hover)]);
+    });
 
-    Knob::new(&params.cutoff, "CUTOFF").hover(CUTOFF_HOVER).show(ui, setter, &THEME, knob_area(filter_rect, 0));
-    Knob::new(&params.resonance, "RESONANCE").hover(RESONANCE_HOVER).show(ui, setter, &THEME, knob_area(filter_rect, 1));
-    Knob::new(&params.drive, "DRIVE").hover("Soft saturation before the filter. 0 dB is clean").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(filter_rect, 2),
-    );
-
-    rate_knob(ui, setter, params, knob_area(lfo_rect, 0));
-    Knob::new(&params.lfo_depth, "DEPTH").hover(DEPTH_HOVER).show(ui, setter, &THEME, knob_area(lfo_rect, 1));
-    Knob::new(&params.lfo_phase, "PHASE").hover("Where in its cycle the LFO starts, and where it sits on the beat when synced").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(lfo_rect, 2),
-    );
+    // Without any depth, the rest of the LFO does nothing.
+    let sweeping = params.lfo_depth.value() > 0.0;
+    rate_knob(ui, setter, params, sweeping, knob_area(lfo_rect, 0, 4));
+    let knob = knob_area(lfo_rect, 1, 4);
+    Knob::new(&params.lfo_depth, "DEPTH").hover("How far the LFO moves the cutoff each way, in octaves").show(ui, setter, &THEME, knob);
+    let knob = knob_area(lfo_rect, 2, 4);
+    Knob::new(&params.lfo_phase, "PHASE")
+        .hover("Where in its cycle the LFO starts, and where it sits on the beat when synced")
+        .active(sweeping)
+        .show(ui, setter, &THEME, knob);
+    let knob = knob_area(lfo_rect, 3, 4);
     Knob::new(&params.lfo_stereo, "STEREO")
         .hover("How far ahead the right channel's LFO runs of the left's. 180° moves them in opposite directions")
-        .active(shared.channels.load(Ordering::Relaxed) > 1)
-        .show(ui, setter, &THEME, knob_area(lfo_rect, 3));
-    {
-        let area = Rect::from_min_max(
-            Pos2::new(lfo_rect.left() + cell * 4.0, lfo_rect.top() + 26.0),
-            Pos2::new(lfo_rect.right() - 8.0, lfo_rect.top() + 110.0),
-        );
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        child.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
-        let w = area.width() - 4.0;
-        sync_buttons(&mut child, setter, params, w);
-        let retrigger = params.lfo_retrigger.value();
-        if choice(&mut child, retrigger, "RETRIG", "Restart the LFO from its phase when the transport starts", w).clicked() {
-            set(setter, &params.lfo_retrigger, !retrigger);
+        .active(sweeping && shared.channels.load(Ordering::Relaxed) > 1)
+        .show(ui, setter, &THEME, knob);
+    // Under the rate, which they change.
+    switch_row(ui, lfo_rect, 0, |ui| {
+        let sync = params.lfo_sync.value();
+        if choice(ui, !sync, "Hz", "A free rate in Hz", 0.0).clicked() && sync {
+            set(setter, &params.lfo_sync, false);
         }
-    }
-    {
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(below(lfo_rect)));
-        child.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        let current = params.lfo_shape.value();
-        let row = below(lfo_rect);
-        let w = (row.width() - 5.0 * 4.0) / 6.0;
-        for (i, (s, text, hover)) in [
+        let hover = "Lock the rate to the host's tempo, and the phase to the song position while it plays";
+        if choice(ui, sync, "SYNC", hover, 0.0).clicked() && !sync {
+            set(setter, &params.lfo_sync, true);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let hover = "Restart the LFO from its phase when the transport starts";
+            toggle(ui, setter, &THEME, &params.lfo_retrigger, "RETRIGGER", hover, THEME.accent);
+        });
+    });
+    switch_row(ui, lfo_rect, 1, |ui| {
+        let shapes = [
             (ShapeParam::Sine, "SINE", "A smooth sweep"),
             (ShapeParam::Triangle, "TRI", "A straight sweep up and down"),
             (ShapeParam::SawUp, "SAW UP", "Rises, then drops back"),
             (ShapeParam::SawDown, "SAW DN", "Drops, then jumps back up"),
             (ShapeParam::Square, "SQR", "Jumps between the top and bottom"),
             (ShapeParam::SampleAndHold, "S&H", "Sample & hold: a random cutoff each cycle"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let r = Rect::from_min_size(Pos2::new(row.left() + i as f32 * (w + 4.0), row.top()), Vec2::new(w, 26.0));
-            if child
-                .put(r, egui::Button::selectable(current == s, text).wrap_mode(egui::TextWrapMode::Extend))
-                .on_hover_text(hover)
-                .clicked()
-                && current != s
-            {
-                set(setter, &params.lfo_shape, s);
-            }
-        }
-    }
+        ];
+        choices(ui, setter, &params.lfo_shape, &shapes);
+    });
 
+    // Without any amount, nor does the rest of the envelope follower.
+    let following = params.env_amount.value() != 0.0;
+    let knob = knob_area(env_rect, 0, 3);
     Knob::new(&params.env_amount, "AMOUNT")
         .hover("How far the envelope moves the cutoff at full level, in octaves. Negative closes the filter as the level rises")
         .origin(0.0)
-        .show(ui, setter, &THEME, knob_area(env_rect, 0));
-    Knob::new(&params.env_attack, "ATTACK").hover("How fast the envelope follows a rise in level").show(
-        ui,
-        setter,
-        &THEME,
-        knob_area(env_rect, 1),
-    );
-    Knob::new(&params.env_release, "RELEASE").hover("How fast the envelope falls back").show(ui, setter, &THEME, knob_area(env_rect, 2));
-    {
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(below(env_rect)));
-        child.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-        let external = params.env_sidechain.value();
-        let w = (below(env_rect).width() - 4.0) / 2.0;
+        .show(ui, setter, &THEME, knob);
+    let knob = knob_area(env_rect, 1, 3);
+    Knob::new(&params.env_attack, "ATTACK")
+        .hover("How fast the envelope follows a rise in level")
+        .active(following)
+        .show(ui, setter, &THEME, knob);
+    let knob = knob_area(env_rect, 2, 3);
+    Knob::new(&params.env_release, "RELEASE").hover("How fast the envelope falls back").active(following).show(ui, setter, &THEME, knob);
+    let external = params.env_sidechain.value();
+    switch_row(ui, env_rect, 0, |ui| {
         let hover = "What the envelope follows: this track, or the sidechain input your host routes to it";
-        child.horizontal(|ui| {
-            if choice(ui, !external, "INPUT", hover, w).clicked() && external {
-                set(setter, &params.env_sidechain, false);
-            }
-            if choice(ui, external, "SIDECHAIN", hover, w).clicked() && !external {
-                set(setter, &params.env_sidechain, true);
-            }
+        if choice(ui, !external, "INPUT", hover, 0.0).clicked() && external {
+            set(setter, &params.env_sidechain, false);
+        }
+        if choice(ui, external, "SIDECHAIN", hover, 0.0).clicked() && !external {
+            set(setter, &params.env_sidechain, true);
+        }
+    });
+    if external && !shared.sidechain_connected.load(Ordering::Relaxed) {
+        switch_row(ui, env_rect, 1, |ui| {
+            ui.label(RichText::new("No sidechain signal yet").size(12.0).color(THEME.clip))
+                .on_hover_text("Route a track to this plugin's sidechain input in your host");
         });
     }
 
-    output_knobs(ui, setter, params, knob_area(out_rect, 0), knob_area(out_rect, 1));
+    let knob = knob_area(out_rect, 0, 2);
+    Knob::new(&params.mix, "MIX").hover("The filtered sound against the dry one").show(ui, setter, &THEME, knob);
+    let knob = knob_area(out_rect, 1, 2);
+    Knob::new(&params.output, "OUTPUT").hover("The level after the filter and mix").origin(0.0).show(ui, setter, &THEME, knob);
 }
 
-/// The simple view's controls: cutoff and resonance, the LFO's rate and depth, mix and output,
-/// and a warning under them when a control it hides is shaping the sound.
-fn simple_controls(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &AutoFilterParams) {
-    let gap = 10.0;
-    let panels = Rect::from_min_size(rect.min, Vec2::new(rect.width(), 118.0));
-    let cell = (panels.width() - 2.0 * gap) / 7.0;
-    let mut left = panels.left();
-    let mut section = |cells: f32| {
-        let r = Rect::from_min_max(Pos2::new(left, panels.top()), Pos2::new(left + cells * cell, panels.bottom()));
-        left = r.right() + gap;
-        r
-    };
-    let filter_rect = section(2.0);
-    let lfo_rect = section(3.0);
-    let out_rect = section(2.0);
-    let knob_area = |r: Rect, i: usize| Rect::from_min_size(Pos2::new(r.left() + cell * i as f32, r.top() + 26.0), Vec2::new(cell, 84.0));
+/// One of the two rows of switches under a section's knobs.
+fn switch_row(ui: &mut egui::Ui, section: Rect, row: usize, add: impl FnOnce(&mut egui::Ui)) {
+    let top = section.top() + 116.0 + 26.0 * row as f32;
+    let area = Rect::from_min_max(Pos2::new(section.left() + 10.0, top), Pos2::new(section.right() - 10.0, top + 22.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    child.spacing_mut().item_spacing.x = 4.0;
+    add(&mut child);
+}
 
-    for (r, title) in [(filter_rect, "FILTER"), (lfo_rect, "LFO"), (out_rect, "OUTPUT")] {
-        panel(ui.painter(), r, THEME.panel);
-        ui.painter().text(r.left_top() + Vec2::new(12.0, 8.0), Align2::LEFT_TOP, title, FontId::proportional(12.0), THEME.label);
-    }
-
-    Knob::new(&params.cutoff, "CUTOFF").hover(CUTOFF_HOVER).show(ui, setter, &THEME, knob_area(filter_rect, 0));
-    Knob::new(&params.resonance, "RESONANCE").hover(RESONANCE_HOVER).show(ui, setter, &THEME, knob_area(filter_rect, 1));
-    rate_knob(ui, setter, params, knob_area(lfo_rect, 0));
-    Knob::new(&params.lfo_depth, "DEPTH").hover(DEPTH_HOVER).show(ui, setter, &THEME, knob_area(lfo_rect, 1));
-    {
-        let column = knob_area(lfo_rect, 2);
-        let w = column.width().min(96.0);
-        let area = Rect::from_center_size(Pos2::new(column.center().x, column.top() + 26.0), Vec2::new(w, 52.0));
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(area));
-        child.spacing_mut().item_spacing = Vec2::new(4.0, 6.0);
-        sync_buttons(&mut child, setter, params, w);
-    }
-    output_knobs(ui, setter, params, knob_area(out_rect, 0), knob_area(out_rect, 1));
-
-    let hidden = params.hidden_changes();
-    if !hidden.is_empty() {
-        let line = Rect::from_min_max(Pos2::new(rect.left() + 4.0, panels.bottom() + 8.0), rect.max);
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(line));
-        let text = format!("Also set in Advanced: {}", hidden.join(", "));
-        let label = egui::Label::new(RichText::new(text).size(12.0).color(THEME.negative)).truncate().sense(Sense::click());
-        if child.add(label).on_hover_text("These controls are hidden here but still shape the sound. Click to show them").clicked() {
-            params.advanced_view.store(true, Ordering::Relaxed);
+/// A choice for each of `options`: its value, name and hover text.
+fn choices<E: Enum + PartialEq + Copy + 'static>(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    param: &EnumParam<E>,
+    options: &[(E, &str, &str)],
+) {
+    let current = param.value();
+    for &(option, text, hover) in options {
+        if choice(ui, current == option, text, hover, 0.0).clicked() && current != option {
+            set(setter, param, option);
         }
     }
 }
 
-const CUTOFF_HOVER: &str = "The filter's cutoff (or centre) frequency, before the LFO and envelope move it";
-const RESONANCE_HOVER: &str = "A peak at the cutoff. On band-pass and notch, it narrows the band";
-const DEPTH_HOVER: &str = "How far the LFO moves the cutoff each way, in octaves";
-
 /// The LFO's rate: a note length when synced, Hz otherwise.
-fn rate_knob(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, area: Rect) {
+fn rate_knob(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, active: bool, area: Rect) {
     if params.lfo_sync.value() {
         Knob::new(&params.lfo_division, "RATE")
             .hover("The LFO's cycle as a note length at the host's tempo. A bar is four beats")
+            .active(active)
             .show(ui, setter, &THEME, area);
     } else {
-        Knob::new(&params.lfo_rate, "RATE").hover("The LFO's speed in cycles per second").show(ui, setter, &THEME, area);
+        Knob::new(&params.lfo_rate, "RATE").hover("The LFO's speed in cycles per second").active(active).show(ui, setter, &THEME, area);
     }
-}
-
-/// The Hz and SYNC switches, one above the other, `width` wide.
-fn sync_buttons(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, width: f32) {
-    let sync = params.lfo_sync.value();
-    if choice(ui, !sync, "Hz", "A free rate in Hz", width).clicked() && sync {
-        set(setter, &params.lfo_sync, false);
-    }
-    if choice(ui, sync, "SYNC", "Lock the rate to the host's tempo, and the phase to the song position while it plays", width).clicked()
-        && !sync
-    {
-        set(setter, &params.lfo_sync, true);
-    }
-}
-
-fn output_knobs(ui: &mut egui::Ui, setter: &ParamSetter, params: &AutoFilterParams, mix: Rect, output: Rect) {
-    Knob::new(&params.mix, "MIX").hover("The filtered sound against the dry one").show(ui, setter, &THEME, mix);
-    Knob::new(&params.output, "OUTPUT").hover("The level after the filter and mix").origin(0.0).show(ui, setter, &THEME, output);
 }
 
 /// Where keyboard focus is: a ring in the text colour around the focused control (ADR 0020).
@@ -666,6 +586,7 @@ fn focus_ring(painter: &egui::Painter, centre: Pos2, radius: f32) {
 mod tests {
     use super::*;
     use crate::accessibility::{contrast, delta_e, linear, simulate};
+    use crate::tests::set_plain;
     use look::headless::Headless;
 
     fn rgb(c: Color32) -> [u8; 3] {
@@ -698,8 +619,8 @@ mod tests {
     }
 
     #[test]
-    fn the_hot_warning_reads_on_the_header() {
-        assert!(contrast(rgb(THEME.clip), rgb(THEME.background)) >= 4.5);
+    fn the_sidechain_warning_reads_on_its_panel() {
+        assert!(contrast(rgb(THEME.clip), rgb(THEME.panel)) >= 4.5);
     }
 
     /// The left and right channels are blue and purple, which a deuteranope barely tells apart.
@@ -716,26 +637,161 @@ mod tests {
         assert!(delta_e(linear(rgb(THEME.accent)), linear(rgb(RIGHT))) > 40.0);
     }
 
+    /// Plays a beat of drums through the plugin's engine and leaves what it shows in `shared`, as
+    /// `process` does, so a picture shows a filter at work.
+    fn play(params: &AutoFilterParams, shared: &Shared) {
+        let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
+        let transport = crate::lfo::Transport { playing: true, tempo: Some(120.0), pos_beats: Some(0.0) };
+        let mut engine = crate::auto_filter::AutoFilter::new(sample_rate);
+        engine.set_block(&params.block_settings(), &transport);
+        let mut settings = params.next_sample_settings();
+        settings.cutoff_hz = params.cutoff.value();
+        settings.resonance = params.resonance.value();
+        settings.drive_db = params.drive.value();
+        settings.lfo_depth = params.lfo_depth.value();
+        settings.env_amount = params.env_amount.value();
+        let (mut peaks, mut last) = ([[0.0_f32; 2]; 2], None);
+        for n in 0..(sample_rate * 0.07) as usize {
+            let t = n as f32 / sample_rate;
+            let hit = 0.7 * (-t / 0.12).exp() * (std::f32::consts::TAU * 110.0 * t).sin();
+            let (input, mut output) = ([hit, 0.9 * hit], [0.0; 2]);
+            last = Some(engine.process(&settings, &input, &input, &mut output));
+            for c in 0..2 {
+                peaks[0][c] = peaks[0][c].max(input[c].abs());
+                peaks[1][c] = peaks[1][c].max(output[c].abs());
+            }
+        }
+        let frame = last.expect("some samples were played");
+        for (c, phase) in engine.lfo_phases().into_iter().enumerate() {
+            shared.cutoff[c].store(frame.cutoff[c], Ordering::Relaxed);
+            shared.lfo_value[c].store(frame.lfo[c], Ordering::Relaxed);
+            shared.lfo_phase[c].store(phase as f32, Ordering::Relaxed);
+            shared.input_peak[c].store(crate::gain_to_db(peaks[0][c]), Ordering::Relaxed);
+            shared.output_peak[c].store(crate::gain_to_db(peaks[1][c]), Ordering::Relaxed);
+        }
+        shared.envelope.store(frame.envelope, Ordering::Relaxed);
+        shared.tempo.store(120.0, Ordering::Relaxed);
+        shared.playing.store(true, Ordering::Relaxed);
+    }
+
+    /// The window with `set_up` applied, after the two frames egui needs to settle its layout.
+    fn window(size: LogicalSize<f32>, set_up: impl FnOnce(&OpenAutoFilter)) -> (AutoFilterEditor, Headless) {
+        let plugin = OpenAutoFilter::default();
+        set_up(&plugin);
+        let mut editor = AutoFilterEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(size.width, size.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        (editor, window)
+    }
+
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, advanced, picture) in
-            [(MIN_SIZE, false, "auto-filter-simple"), (MIN_SIZE, true, "auto-filter-smallest"), (WINDOW_SIZE, true, "auto-filter")]
-        {
-            let plugin = crate::OpenAutoFilter::default();
-            plugin.params.advanced_view.store(advanced, Ordering::Relaxed);
-            let mut editor = AutoFilterEditor::new(plugin.params.clone(), plugin.shared.clone());
-            let mut window = Headless::new(size.width, size.height);
-            THEME.apply(window.ctx());
-            editor.gui = Some(window.gui());
-            window.frame(vec![], |ui| editor.draw(ui));
-            window.frame(vec![], |ui| editor.draw(ui));
+        for (size, picture) in [(MIN_SIZE, "auto-filter-smallest"), (WINDOW_SIZE, "auto-filter")] {
+            let (mut editor, mut window) = window(size, |_| ());
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            let hidden = ["DRIVE: ", "ATTACK: "].into_iter().filter(|_| advanced);
-            for control in ["Filter handle", "CUTOFF: ", "RESONANCE: ", "RATE: ", "DEPTH: ", "MIX: ", "OUTPUT: "].into_iter().chain(hidden)
-            {
+            for control in [
+                "Filter handle",
+                "CUTOFF: ",
+                "RESONANCE: ",
+                "DRIVE: ",
+                "LOW",
+                "HIGH",
+                "BAND",
+                "NOTCH",
+                "12 dB/oct",
+                "24 dB/oct",
+                "RATE: ",
+                "DEPTH: ",
+                "PHASE: ",
+                "STEREO: ",
+                "Hz",
+                "SYNC",
+                "RETRIGGER",
+                "SINE",
+                "TRI",
+                "SAW UP",
+                "SAW DN",
+                "SQR",
+                "S&H",
+                "AMOUNT: ",
+                "ATTACK: ",
+                "RELEASE: ",
+                "INPUT",
+                "SIDECHAIN",
+                "MIX: ",
+                "OUTPUT: ",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
+        }
+    }
+
+    /// The longest values, the two channels apart, and a sidechain with nothing in it. `picture`
+    /// fails if any texts overlap.
+    #[test]
+    fn the_smallest_window_has_room_for_the_longest_texts() {
+        let (_editor, window) = window(MIN_SIZE, |plugin| {
+            let params = &plugin.params;
+            set_plain(&params.cutoff, 12_345.0);
+            set_plain(&params.resonance, 1.0);
+            set_plain(&params.drive, crate::auto_filter::MAX_DRIVE_DB);
+            set_plain(&params.lfo_shape, ShapeParam::SampleAndHold);
+            set_plain(&params.lfo_sync, true);
+            set_plain(&params.lfo_division, crate::DivisionParam::ThirtySecondTriplet);
+            set_plain(&params.lfo_depth, 6.0);
+            set_plain(&params.lfo_phase, 360.0);
+            set_plain(&params.lfo_stereo, 180.0);
+            set_plain(&params.env_amount, -6.0);
+            set_plain(&params.env_attack, 500.0);
+            set_plain(&params.env_release, 5_000.0);
+            set_plain(&params.env_sidechain, true);
+            set_plain(&params.output, -24.0);
+            plugin.shared.cutoff[0].store(12_345.0, Ordering::Relaxed);
+            plugin.shared.cutoff[1].store(10_234.0, Ordering::Relaxed);
+        });
+        window.picture("auto-filter-longest");
+    }
+
+    /// The README's and the website's pictures: an envelope and a stereo LFO at work, and the
+    /// preset menu open.
+    #[test]
+    fn the_window_shows_a_filter_at_work() {
+        let (mut editor, mut window) = window(WINDOW_SIZE, |plugin| {
+            let params = &plugin.params;
+            set_plain(&params.slope, SlopeParam::Db24);
+            set_plain(&params.cutoff, 700.0);
+            set_plain(&params.resonance, 0.5);
+            set_plain(&params.drive, 4.0);
+            set_plain(&params.lfo_sync, true);
+            set_plain(&params.lfo_depth, 1.5);
+            set_plain(&params.lfo_stereo, 90.0);
+            set_plain(&params.env_amount, 1.0);
+            play(params, &plugin.shared);
+        });
+        window.picture("auto-filter-playing");
+
+        let at = Pos2::new(300.0, 21.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)]] {
+            window.frame(events, |ui| editor.draw(ui));
+        }
+        // Long enough for the menu to fade in, with the meters up.
+        for _ in 0..12 {
+            play(&editor.params, &editor.shared);
+            window.frame(vec![], |ui| editor.draw(ui));
+        }
+        // The menu covers the window's own texts, so this isn't checked for overlaps.
+        if let Some(folder) = std::env::var_os("LOOK_PICTURES") {
+            std::fs::write(std::path::Path::new(&folder).join("auto-filter-presets.png"), window.png()).unwrap();
         }
     }
 }

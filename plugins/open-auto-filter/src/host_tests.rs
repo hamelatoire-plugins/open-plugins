@@ -179,15 +179,12 @@ fn the_plugin_never_reports_a_latency() {
 fn the_session_state_round_trips() {
     use crate::AutoFilterParams;
     use nice_plug::prelude::*;
-    use std::sync::atomic::Ordering;
 
     let params = AutoFilterParams::default();
-    params.advanced_view.store(true, Ordering::Relaxed);
     *params.user_preset.write().unwrap() = "My Sweep".to_owned();
     let saved = params.serialize_fields();
     let restored = AutoFilterParams::default();
     restored.deserialize_fields(&saved);
-    assert!(restored.advanced_view.load(Ordering::Relaxed));
     assert_eq!(*restored.user_preset.read().unwrap(), "My Sweep");
     // Every parameter id is unique, so the host can't confuse two of them.
     let map = params.param_map();
