@@ -82,6 +82,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   3. A choice of noises with a character of their own, starting with vinyl: louder and more varied crackle, the rumble the Vinyl preset's description already promises, and scratches that come round once per turn. Noise can also duck under the input, not only follow it. The design is in [its ADR 0020](../plugins/open-lofi/docs/adr/0020-noises-with-a-character-of-their-own.md) (accepted): it stays synthesised, in kinds. Done: Duck, Record with Rumble and Scratches, and Radio. Left: whether to add Tape, which the owner decides by ear, best before the next release.
   4. Done: more kinds of distortion in Saturate, a broken speaker and a cassette four-track (its ADR 0021).
   5. Done: 20 more factory presets, five for each target (its ADR 0010). Left: the owner's listening check of them, and a default sound that shows what the plugin does.
+  6. The sound of the record itself, not only its noise: what cutting and playing one does to the music. One control moves the needle from the outer edge to the centre, and the highs dull and distort more on the way in. A choice of cartridge, from clean to a worn DJ one, changes the tone. Decide first whether it's a fourth kind in Saturate or a control of its own: a kind added after the next release would move saved VST3 automation (its ADR 0020 explains why).
+  7. Squash: a heavy, coloured compressor that pulls loud sounds down and quiet ones up, as cheap recorders with automatic level did. Nothing in the plugin does this yet. Decide first whether it's a module of its own, since the window has little room for an eighth (its ADR 0021).
 
   Projects and presets saved before each step sound the same after it: new settings are new parameters whose defaults change nothing, and the ones there now keep their IDs, ranges and defaults (ADR 0010). So the new default sound has to come from a preset, not from changed defaults. No echo, codec effect or better reverb for now.
 - [ ] Refine the window of every plugin, one group of similar plugins at a time, each judged on screen with before and after screenshots.
@@ -111,6 +113,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
 - [ ] A phase control in Open Phase Alignment, beside its delay and polarity: all-pass filters that turn the phase of B around a frequency you choose. A delay moves every frequency by the same time, so it can't line up a DI and an amp whose phase differs only in the lows. Best before its first release, while its parameters can still change.
 - [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, 808s and a full mix.
+  - The harmonics have a tone of their own: rich, for speakers with no bass, or tight, for ones that have some. A low cut and an expander on them keep the attack of each note clear.
   - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
   - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
   - Best before its first release, while its parameters can still change.
@@ -138,7 +141,7 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - Tone is an EQ curve you see before you use it, with an amount, a smoothing and a frequency range. Loudness and width each have a switch.
   - The first version measures once and keeps a fixed curve, saved in the project. Whether it can also follow the sound over time is for later.
   - Look first at open-spectrum-analyzer's spectrum, open-loudness-meter, open-ab-comparator's level match and `crates/convolution`.
-- [ ] A spectral panner: you draw where each frequency sits between left and right, as an EQ curve for pan, to keep two instruments apart or widen a mono sound. Decide first between a few bands without latency and an FFT with it, and check what the result does in mono.
+- [ ] A spectral panner: you draw where each frequency sits between left and right, as an EQ curve for pan, to keep two instruments apart or widen a mono sound. It can also spread a mono sound by itself, sending neighbouring bands to opposite sides and leaving the lows in the middle, which avoids the hollow sound of open-stereo-expander's delay. Decide first between a few bands without latency and an FFT with it, and check what the result does in mono.
 - [ ] An oscilloscope: the waveform over a few milliseconds or a few beats, held still by the pitch, by a level or by the song's tempo, with the sidechain drawn over the track to compare two signals. It passes the sound through untouched. The scrolling waveforms in open-gate and open-transient-shaper show seconds of level, not the shape of the wave. `trace` in `crates/look` and `crates/pitch-detect` look closest.
 - [ ] An FM synth, played from MIDI: several sine oscillators that bend each other's pitch, for electric pianos, bells and hard basses that open-polysynth's one filtered oscillator can't make.
   - Six operators, each with its own tuning ratio, level, envelope and velocity response. A grid sets how much each one modulates every other, itself included.
@@ -150,3 +153,12 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - The voices share a low and a high cut. The dry sound stays in the middle with no added latency.
   - open-chorus sweeps its voices with an LFO and can't detune one steadily, open-pitch-shifter makes one copy, and open-formant-shifter's two voices have no delay.
   - Look first at open-pitch-shifter's grains for the detune, and check what the result does in mono.
+- [ ] A restoration plugin for old and damaged recordings, starting with crackle and clicks from records. It's the opposite of the noise open-lofi adds.
+  - It finds each click, by a threshold, and rebuilds the few samples under it from the sound on both sides, so the rest of the recording is untouched.
+  - You can listen to only what it takes out, to hear when it starts taking music, and the window shows where it's working.
+  - Hiss and hum come later, each with its own switch. open-gate's hum notches clean only what the gate hears, not the sound.
+  - Start with an ADR: how a click is told from a drum hit, and how much latency the repair needs. open-lofi's record noise, mixed into clean music, is a test with a known answer.
+- [ ] A Doppler effect: a sound that passes the listener, for fly-bys in sound design and movement on a hi-hat or a synth.
+  - You draw the path in the window. The distance along it sets the pitch, the level, the pan and how dull the sound gets, so they always agree. The pitch change can be turned off, to keep a rhythmic part in tune.
+  - A pass starts by hand, on a hit or in time with the song, once or in a loop.
+  - open-rotary-speaker already bends the pitch of a turning source. Look there first, and at `crates/reverb-blocks` for the reflections around the path.
