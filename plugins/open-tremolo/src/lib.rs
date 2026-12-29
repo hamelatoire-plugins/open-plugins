@@ -32,8 +32,8 @@ pub struct Shared {
     pub position: AtomicU64,
     /// The gains as applied at the end of the last block, `[band][channel]`.
     pub gain: [[AtomicF32; 2]; 2],
-    /// How far the harmonic mode is faded in.
-    pub harmonic: AtomicF32,
+    /// How far the band split (the harmonic mode or the steady lows) is faded in.
+    pub split: AtomicF32,
     pub channels: AtomicUsize,
     /// The host's tempo, or 0 when it gives none.
     pub tempo: AtomicF32,
@@ -47,7 +47,7 @@ impl Default for Shared {
             output_peak: std::array::from_fn(|_| AtomicF32::new(FLOOR_DB)),
             position: AtomicU64::new(0.0f64.to_bits()),
             gain: std::array::from_fn(|_| std::array::from_fn(|_| AtomicF32::new(1.0))),
-            harmonic: AtomicF32::new(0.0),
+            split: AtomicF32::new(0.0),
             channels: AtomicUsize::new(2),
             tempo: AtomicF32::new(0.0),
             playing: AtomicBool::new(false),
@@ -241,6 +241,13 @@ pub struct TremoloParams {
     pub crossover: FloatParam,
     #[id = "output"]
     pub output: FloatParam,
+    /// The LFO drives a lamp and a photocell, so the dips are quick and the swells slow. Beside
+    /// the shapes, not one of them: a seventh shape would move old VST3 automation (ADR 0016).
+    #[id = "optical"]
+    pub optical: BoolParam,
+    /// Hold the band below the crossover still (ADR 0016).
+    #[id = "steady_lows"]
+    pub steady_lows: BoolParam,
 }
 
 pub fn hz_to_string(v: f32) -> String {
@@ -298,6 +305,8 @@ impl Default for TremoloParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            optical: BoolParam::new("Optical", false),
+            steady_lows: BoolParam::new("Steady lows", false),
         }
     }
 }
@@ -317,6 +326,8 @@ impl TremoloParams {
             shape: self.shape.value().shape(),
             rate: self.lfo_rate(),
             harmonic: self.harmonic.value(),
+            optical: self.optical.value(),
+            steady_lows: self.steady_lows.value(),
         }
     }
 
@@ -462,7 +473,7 @@ impl Plugin for OpenTremolo {
                     shared.gain[b][c].store(frame.gain[b][c], Ordering::Relaxed);
                 }
             }
-            shared.harmonic.store(frame.harmonic, Ordering::Relaxed);
+            shared.split.store(frame.split, Ordering::Relaxed);
         }
         ProcessStatus::Normal
     }
@@ -523,7 +534,7 @@ mod tests {
         let block = params.block_settings();
         assert_eq!(block.mode, Mode::Tremolo);
         assert_eq!(block.shape, Shape::Sine);
-        assert!(!block.harmonic);
+        assert!(!block.harmonic && !block.optical && !block.steady_lows);
         let s = params.sample_settings();
         assert_eq!(s.offset, 0.0);
         assert_eq!(s.output_gain, 1.0);
