@@ -1,6 +1,6 @@
 # Open Key Detector
 
-A plugin that listens to a track or a mix and names its key and scale (VST3 and CLAP, plus an Audio Unit on macOS), in Rust, built with nice-plug and egui. Read the ADR in `docs/adr/` before changing what it covers; a `proposed` one isn't built.
+A plugin that listens to a track or a mix and names its key and scale (VST3 and CLAP, plus an Audio Unit and an AUv3 on macOS), in Rust, built with nice-plug and egui. Read the ADR in `docs/adr/` before changing what it covers; a `proposed` one isn't built.
 
 ## How it works
 
@@ -9,7 +9,7 @@ A plugin that listens to a track or a mix and names its key and scale (VST3 and 
 - `src/editor.rs` draws the key, the runners-up, the notes heard and a circle of fifths.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
-- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0011) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0012) from (root ADR 0015).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the AUv3 (ADR 0013), the Windows wizard (ADR 0009), the macOS package (ADR 0011) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0012) from (root ADR 0015).
 
 ## Commands
 
@@ -25,4 +25,4 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - **Real-time safe `process`:** the FFT runs on the audio thread and keeps running with the editor closed (ADR 0006). Allocate every buffer when the sample rate is set, and only ever `try_lock` the shared chroma there.
 - **Only Reset forgets:** hosts call `Plugin::reset()` whenever playback restarts, so it must not clear what was heard (ADR 0006).
-- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Profile` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's codes and identifier (ADR 0010), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0011) and the Linux package name (ADR 0012).
+- **Saved identities are permanent:** hosts save the parameter `#[id]`s, the `Profile` variant `#[id]`s, `CLAP_ID`, `VST3_CLASS_ID`, and in `packaging.toml` the AU's and AUv3's codes and identifiers (ADR 0010, ADR 0013), the installer's `AppId` (ADR 0009), the macOS package identifier (ADR 0011) and the Linux package name (ADR 0012).

@@ -8,6 +8,11 @@ description = "A brickwall limiter for mixes and masters: lookahead, true-peak d
 au_type = "aufx"
 au_subtype = "Limt"
 au_identifier = "com.hamelatoire.limiter"
+auv3_subtype = "Lmt3"
+auv3_identifier = "com.hamelatoire.limiter-auv3"
 windows_app_id = "E3AA8F5D-B56E-4928-917F-B1F88C9EBEBD"
 macos_package = "com.hamelatoire.open-limiter"
 linux_package = "open-limiter"
+
+# Whether the AUv3 may open and save files the user picks.
+auv3_file_access = "no"
