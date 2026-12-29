@@ -1,11 +1,13 @@
 //! The phaser engine: per channel, a chain of first-order all-pass stages swept by the LFO, with
 //! zero-delay feedback around the chain, then the dry/wet mix, the feedback's level
-//! compensation and the output gain (ADRs 0003, 0004 and 0006).
+//! compensation and the output gain (ADRs 0003, 0004 and 0006). The stages are ideal or JFETs
+//! (ADR 0016).
 //!
 //! The dry signal is never delayed or filtered, so there's no latency and mix 0 is the input
 //! bit for bit.
 
 use lfo::{shape_value, Lfo, Rate, Shape, Transport};
+use pedal_blocks::{one_pole, Jfet};
 
 pub const MAX_CHANNELS: usize = 2;
 pub const MIN_STAGES: usize = 2;
@@ -18,7 +20,9 @@ pub const MAX_CENTER_HZ: f32 = 5_000.0;
 /// The swept frequency stays between this and `MAX_SWEEP_FRACTION` of the sample rate.
 pub const MIN_SWEEP_HZ: f32 = 20.0;
 pub const MAX_SWEEP_FRACTION: f32 = 0.45;
-/// How long a change of stage count crossfades between the old and new chains.
+/// Below this the JFET stages' slowly moving offset is taken off, in Hz (ADR 0016).
+const JFET_OFFSET_HZ: f32 = 3.0;
+/// How long a change of stage count or character crossfades between the old and new chains.
 const CROSSFADE_MS: f32 = 20.0;
 
 #[inline]
@@ -30,6 +34,15 @@ fn flush(x: f32) -> f32 {
     }
 }
 
+/// What the all-pass stages are made of (ADR 0016).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Character {
+    /// Ideal stages, which only turn the phase.
+    Clean,
+    /// JFET stages, which add some grit to a loud signal and round off the feedback.
+    Jfet,
+}
+
 /// The settings that change once per block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BlockSettings {
@@ -39,11 +52,18 @@ pub struct BlockSettings {
     pub shape: Shape,
     /// How far ahead the right channel's LFO runs, in cycles (0 to 0.5).
     pub stereo_phase: f32,
+    pub character: Character,
 }
 
 impl Default for BlockSettings {
     fn default() -> Self {
-        Self { stages: 4, rate: Rate::Hz(0.5), shape: Shape::Sine, stereo_phase: 0.0 }
+        Self { stages: 4, rate: Rate::Hz(0.5), shape: Shape::Sine, stereo_phase: 0.0, character: Character::Clean }
+    }
+}
+
+impl BlockSettings {
+    fn kind(&self) -> Kind {
+        Kind { stages: self.stages, character: self.character }
     }
 }
 
@@ -138,6 +158,8 @@ pub fn response(hz: f32, corner_hz: f32, stages: usize, feedback: f32, mix: f32,
 #[derive(Clone, Copy, Debug, Default)]
 struct Chain {
     state: [f32; MAX_STAGES],
+    /// The JFET stages' offset, from their lopsided curve.
+    offset: f32,
 }
 
 impl Chain {
@@ -145,14 +167,7 @@ impl Chain {
     /// sample of delay. `big_g` is `g / (1 + g)` for `g = tan(pi f / fs)`.
     #[inline]
     fn process(&mut self, x: f32, big_g: f32, stages: usize, feedback: f32) -> f32 {
-        let a = 2.0 * big_g - 1.0;
-        let b = 2.0 * (1.0 - big_g);
-        // Each stage's output is `a * in + b * state`, so the chain's is `gain * in + offset`.
-        let (mut gain, mut offset) = (1.0f32, 0.0f32);
-        for &s in &self.state[..stages] {
-            gain *= a;
-            offset = a * offset + b * s;
-        }
+        let (gain, offset) = self.ahead(big_g, stages);
         // in = x + feedback * out, solved for in. |feedback * gain| < 1, so this never divides by 0.
         let mut v = (x + feedback * offset) / (1.0 - feedback * gain);
         for s in &mut self.state[..stages] {
@@ -163,6 +178,42 @@ impl Chain {
         }
         v
     }
+
+    /// The chain's output as `gain * in + offset`, from the stages' states: each stage's is
+    /// `a * in + b * state`.
+    #[inline]
+    fn ahead(&self, big_g: f32, stages: usize) -> (f32, f32) {
+        let a = 2.0 * big_g - 1.0;
+        let b = 2.0 * (1.0 - big_g);
+        let (mut gain, mut offset) = (1.0f32, 0.0f32);
+        for &s in &self.state[..stages] {
+            gain *= a;
+            offset = a * offset + b * s;
+        }
+        (gain, offset)
+    }
+
+    /// As `process`, through JFET stages (ADR 0016). The feedback is worked out as the ideal
+    /// stages would give it and then rounded off, so quiet sounds get the same notches and peaks
+    /// and loud ones can't build up. `offset_step` is how fast the stages' offset is followed.
+    #[inline]
+    fn process_jfet(&mut self, jfet: &Jfet, x: f32, big_g: f32, stages: usize, feedback: f32, offset_step: f32) -> f32 {
+        let (gain, offset) = self.ahead(big_g, stages);
+        let out = (gain * x + offset - self.offset) / (1.0 - feedback * gain);
+        let mut v = x + feedback * Jfet::feedback(out);
+        for s in &mut self.state[..stages] {
+            v = jfet.all_pass(v, s, big_g);
+        }
+        self.offset = flush(self.offset + offset_step * (v - self.offset));
+        v - self.offset
+    }
+}
+
+/// What one of the two chains of each channel is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Kind {
+    stages: usize,
+    character: Character,
 }
 
 /// What the editor shows of the last sample processed.
@@ -178,10 +229,12 @@ pub struct Phaser {
     sample_rate: f32,
     lfo: Lfo,
     block: BlockSettings,
-    /// Two chains per channel, so a change of stage count can crossfade between them.
+    /// Two chains per channel, so a change of stage count or character can crossfade between them.
     chains: [[Chain; 2]; MAX_CHANNELS],
-    /// Each chain slot's stage count.
-    stages: [usize; 2],
+    /// What each chain slot is.
+    kinds: [Kind; 2],
+    jfet: Jfet,
+    offset_step: f32,
     active: usize,
     /// 0 when not crossfading, else how far the crossfade to the other slot has gone (0 to 1).
     fade: f32,
@@ -201,7 +254,9 @@ impl Phaser {
             lfo: Lfo::default(),
             block,
             chains: [[Chain::default(); 2]; MAX_CHANNELS],
-            stages: [block.stages; 2],
+            kinds: [block.kind(); 2],
+            jfet: Jfet::default(),
+            offset_step: one_pole(sample_rate, 1.0 / (std::f32::consts::TAU * JFET_OFFSET_HZ)),
             active: 0,
             fade: 0.0,
             fade_step: 1.0 / (CROSSFADE_MS * 0.001 * sample_rate).max(1.0),
@@ -211,26 +266,26 @@ impl Phaser {
     pub fn reset(&mut self) {
         self.lfo.reset();
         self.chains = [[Chain::default(); 2]; MAX_CHANNELS];
-        self.stages = [self.block.stages; 2];
+        self.kinds = [self.block.kind(); 2];
         self.fade = 0.0;
     }
 
-    /// Takes the block's settings. A new stage count starts a crossfade, unless one is running;
+    /// Takes the block's settings. A new stage count or character starts a crossfade, unless one is running;
     /// then it waits for that one to end.
     pub fn set_block(&mut self, block: &BlockSettings, transport: &Transport) {
         self.block = BlockSettings { stages: valid_stages(block.stages), stereo_phase: block.stereo_phase.clamp(0.0, 0.5), ..*block };
         self.lfo.begin_block(self.block.rate, transport, false, self.sample_rate);
-        self.follow_stages();
+        self.follow_kind();
     }
 
-    /// Starts a crossfade to the wanted stage count, unless it's there or one is running.
-    fn follow_stages(&mut self) {
-        if self.fade == 0.0 && self.block.stages != self.stages[self.active] {
+    /// Starts a crossfade to the wanted stages, unless it's there or one is running.
+    fn follow_kind(&mut self) {
+        if self.fade == 0.0 && self.block.kind() != self.kinds[self.active] {
             let (from, to) = (self.active, 1 - self.active);
             for chains in &mut self.chains {
                 chains[to] = chains[from];
             }
-            self.stages[to] = self.block.stages;
+            self.kinds[to] = self.block.kind();
             self.fade = f32::MIN_POSITIVE;
         }
     }
@@ -254,10 +309,16 @@ impl Phaser {
             // Non-finite input is treated as silence.
             let x = if x.is_finite() { x } else { 0.0 };
             let chains = &mut self.chains[c];
-            let mut wet = chains[self.active].process(x, big_g, self.stages[self.active], feedback);
+            let mut play = |slot: usize| {
+                let Kind { stages, character } = self.kinds[slot];
+                match character {
+                    Character::Clean => chains[slot].process(x, big_g, stages, feedback),
+                    Character::Jfet => chains[slot].process_jfet(&self.jfet, x, big_g, stages, feedback, self.offset_step),
+                }
+            };
+            let mut wet = play(self.active);
             if fading {
-                let other = 1 - self.active;
-                let next = chains[other].process(x, big_g, self.stages[other], feedback);
+                let next = play(1 - self.active);
                 wet += (next - wet) * t;
             }
             // Scaling the wet by 1 + feedback keeps the notches at mix 50% complete (ADR 0003).
@@ -270,7 +331,7 @@ impl Phaser {
                 self.active = 1 - self.active;
                 self.fade = 0.0;
                 // A change that waited starts here, not at the next block, so the block size changes nothing.
-                self.follow_stages();
+                self.follow_kind();
             }
         }
         frame
@@ -450,7 +511,7 @@ mod tests {
         }
         // A 220 Hz sine at 0.5 moves at most about 0.015 per sample; a click would be far more.
         assert!(biggest_step < 0.05, "{biggest_step}");
-        assert_eq!(p.stages[p.active], 12);
+        assert_eq!(p.kinds[p.active].stages, 12);
     }
 
     #[test]
@@ -462,9 +523,9 @@ mod tests {
 
     #[test]
     fn stable_at_max_feedback() {
-        for feedback in [MAX_FEEDBACK, -MAX_FEEDBACK] {
+        for (feedback, character) in [MAX_FEEDBACK, -MAX_FEEDBACK].into_iter().flat_map(|f| [(f, Character::Clean), (f, Character::Jfet)]) {
             let mut p = Phaser::new(SR);
-            p.set_block(&BlockSettings { stages: 12, rate: Rate::Hz(5.0), ..Default::default() }, &Transport::default());
+            p.set_block(&BlockSettings { stages: 12, rate: Rate::Hz(5.0), character, ..Default::default() }, &Transport::default());
             let s = SampleSettings { feedback, depth: 1.0, mix: 1.0, center_hz: 3_000.0, ..Default::default() };
             let mut out = [0.0];
             let mut peak = 0.0f32;
@@ -472,28 +533,30 @@ mod tests {
                 p.process(&s, &[x * 0.5], &mut out);
                 peak = peak.max(out[0].abs());
             }
-            assert!(peak.is_finite() && peak < 20.0, "{feedback}: {peak}");
+            assert!(peak.is_finite() && peak < 20.0, "{character:?} {feedback}: {peak}");
         }
     }
 
     #[test]
     fn no_nans_or_denormals_at_extreme_settings() {
-        let mut p = Phaser::new(SR);
-        p.set_block(&BlockSettings { stages: 12, rate: Rate::Hz(10.0), ..Default::default() }, &Transport::default());
-        let s = SampleSettings { feedback: MAX_FEEDBACK, depth: 1.0, mix: 1.0, center_hz: MAX_CENTER_HZ, ..Default::default() };
-        let mut out = [0.0; 2];
-        p.process(&s, &[f32::NAN, f32::INFINITY], &mut out);
-        p.process(&s, &[1.0, -1.0], &mut out);
-        for _ in 0..SR as usize * 10 {
-            p.process(&s, &[0.0, 0.0], &mut out);
-            assert!(out.iter().all(|v| v.is_finite()));
-        }
-        for chains in &p.chains {
-            for chain in chains {
-                assert!(chain.state.iter().all(|v| *v == 0.0 || v.is_normal()), "{:?}", chain.state);
+        for character in [Character::Clean, Character::Jfet] {
+            let mut p = Phaser::new(SR);
+            p.set_block(&BlockSettings { stages: 12, rate: Rate::Hz(10.0), character, ..Default::default() }, &Transport::default());
+            let s = SampleSettings { feedback: MAX_FEEDBACK, depth: 1.0, mix: 1.0, center_hz: MAX_CENTER_HZ, ..Default::default() };
+            let mut out = [0.0; 2];
+            p.process(&s, &[f32::NAN, f32::INFINITY], &mut out);
+            p.process(&s, &[1.0, -1.0], &mut out);
+            for _ in 0..SR as usize * 5 {
+                p.process(&s, &[0.0, 0.0], &mut out);
+                assert!(out.iter().all(|v| v.is_finite()));
             }
+            for chains in &p.chains {
+                for chain in chains {
+                    assert!(chain.state.iter().all(|v| *v == 0.0 || v.is_normal()), "{:?}", chain.state);
+                }
+            }
+            assert!(out.iter().all(|v| *v == 0.0 || v.is_normal()));
         }
-        assert!(out.iter().all(|v| *v == 0.0 || v.is_normal()));
     }
 
     #[test]
@@ -515,6 +578,157 @@ mod tests {
         assert!((frame.phase - 0.5).abs() < 1e-6, "{}", frame.phase);
     }
 
+    /// The engine as it was before the JFET stages (ADR 0016), at a fixed stage count.
+    fn before(chain: &mut Chain, lfo: f32, s: &SampleSettings, stages: usize, x: f32) -> f32 {
+        let g = (std::f32::consts::PI * swept_hz(s.center_hz, s.depth, lfo, SR) / SR).tan();
+        let big_g = g / (1.0 + g);
+        let (a, b) = (2.0 * big_g - 1.0, 2.0 * (1.0 - big_g));
+        let (mut gain, mut offset) = (1.0f32, 0.0f32);
+        for &state in &chain.state[..stages] {
+            gain *= a;
+            offset = a * offset + b * state;
+        }
+        let mut v = (x + s.feedback * offset) / (1.0 - s.feedback * gain);
+        for state in &mut chain.state[..stages] {
+            let hp = (v - *state) * big_g;
+            let lp = hp + *state;
+            *state = flush(lp + hp);
+            v = 2.0 * lp - v;
+        }
+        ((1.0 - s.mix) * x + s.mix * (v * (1.0 + s.feedback))) * (compensation(s.feedback, s.mix) * s.output_gain)
+    }
+
+    #[test]
+    fn clean_is_bit_for_bit_the_sound_from_before_the_jfet_stages() {
+        for shape in [Shape::Sine, Shape::Triangle] {
+            for feedback in [-0.9, 0.0, 0.6] {
+                let block = BlockSettings { rate: Rate::Hz(2.0), shape, stereo_phase: 0.25, ..Default::default() };
+                let mut p = Phaser::new(SR);
+                let (mut chains, mut lfo) = ([Chain::default(); 2], Lfo::default());
+                let s = SampleSettings { depth: 0.8, feedback, mix: 0.6, output_gain: 0.9, ..Default::default() };
+                for (i, x) in noise(48_000, 9).into_iter().enumerate() {
+                    if i % 256 == 0 {
+                        p.set_block(&block, &Transport::default());
+                        lfo.begin_block(block.rate, &Transport::default(), false, SR);
+                    }
+                    let phase = lfo.advance();
+                    let mut y = [0.0; 2];
+                    p.process(&s, &[x, 0.5 * x], &mut y);
+                    let want = [
+                        before(&mut chains[0], shape_value(shape, phase), &s, 4, x),
+                        before(&mut chains[1], shape_value(shape, phase + 0.25), &s, 4, 0.5 * x),
+                    ];
+                    assert_eq!(y, want, "{shape:?}, feedback {feedback}, sample {i}");
+                }
+            }
+        }
+    }
+
+    fn still_jfet(stages: usize) -> Phaser {
+        let mut p = Phaser::new(SR);
+        p.block = BlockSettings { stages, rate: Rate::Hz(0.0), character: Character::Jfet, ..Default::default() };
+        p.reset();
+        p.set_block(&p.block.clone(), &Transport::default());
+        p
+    }
+
+    /// One second of a sine through the phaser, after a second to settle.
+    fn sine_through(p: &mut Phaser, s: &SampleSettings, hz: f32, level: f32) -> Vec<f32> {
+        let mut out = [0.0];
+        let n = SR as usize;
+        let all: Vec<f32> = (0..2 * n)
+            .map(|i| {
+                p.process(s, &[level * (std::f64::consts::TAU * hz as f64 * i as f64 / SR as f64).sin() as f32], &mut out);
+                out[0]
+            })
+            .collect();
+        all[n..].to_vec()
+    }
+
+    /// The level of a whole number of Hz in one second of signal.
+    fn level_at(x: &[f32], hz: f32) -> f32 {
+        let (mut re, mut im) = (0.0f64, 0.0f64);
+        for (i, &v) in x.iter().enumerate() {
+            let (sin, cos) = (std::f64::consts::TAU * hz as f64 * i as f64 / SR as f64).sin_cos();
+            re += v as f64 * cos;
+            im += v as f64 * sin;
+        }
+        (2.0 * re.hypot(im) / x.len() as f64) as f32
+    }
+
+    #[test]
+    fn quiet_sounds_get_the_drawn_response_from_the_jfet_stages_too() {
+        for (stages, feedback, mix) in [(4, 0.0, 0.5), (6, 0.7, 0.5), (8, -0.5, 0.8), (12, 0.85, 0.3)] {
+            for hz in [60.0, 300.0, 1_234.0, 5_000.0, 15_000.0] {
+                let out = sine_through(&mut still_jfet(stages), &held(900.0, feedback, mix), hz, 1e-3);
+                let measured = level_at(&out, hz) / 1e-3;
+                let predicted = response(hz, 900.0, stages, feedback, mix, SR);
+                // Looser than for the clean stages: following the offset turns the lows' phase a little.
+                assert!(
+                    (measured - predicted).abs() < 0.07 * predicted.max(0.1),
+                    "{stages}/{feedback}/{mix} at {hz}: {measured} vs {predicted}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_jfet_stages_add_harmonics_that_grow_with_the_level() {
+        let harmonics = |p: &mut Phaser, level: f32| {
+            let out = sine_through(p, &held(500.0, 0.0, 1.0), 165.0, level);
+            [2.0, 3.0].map(|k| 20.0 * (level_at(&out, 165.0 * k) / level_at(&out, 165.0)).max(1e-9).log10())
+        };
+        // The pedalboard's ADR 0033 measured H2 near -25 dBc and H3 near -47 dBc at -12 dBFS.
+        let [h2, h3] = harmonics(&mut still_jfet(4), 0.25);
+        assert!((-32.0..-18.0).contains(&h2) && (-60.0..-35.0).contains(&h3), "at -12 dBFS: {h2} and {h3} dBc");
+        let [quiet, _] = harmonics(&mut still_jfet(4), 0.025);
+        assert!(quiet < h2 - 15.0, "at -32 dBFS: {quiet} dBc");
+        let [clean, _] = harmonics(&mut still(4), 0.25);
+        assert!(clean < -80.0, "clean: {clean} dBc");
+    }
+
+    #[test]
+    fn the_jfet_stages_leave_no_offset() {
+        for (stages, feedback) in [(4, 0.0), (12, 0.0), (12, 0.9), (12, -0.9)] {
+            let out = sine_through(&mut still_jfet(stages), &held(500.0, feedback, 1.0), 200.0, 0.5);
+            let mean = out.iter().sum::<f32>() / out.len() as f32;
+            assert!(mean.abs() < 0.005, "{stages} stages, feedback {feedback}: {mean}");
+        }
+    }
+
+    #[test]
+    fn the_jfet_stages_tame_the_resonance_of_a_loud_note() {
+        let peak = |p: &mut Phaser| {
+            let s = SampleSettings { feedback: 0.9, mix: 1.0, depth: 1.0, center_hz: 600.0, output_gain: 1.0 };
+            sine_through(p, &s, 165.0, 0.5).iter().fold(0.0f32, |m, v| m.max(v.abs()))
+        };
+        let moving = |mut p: Phaser| {
+            p.set_block(&BlockSettings { rate: Rate::Hz(1.0), ..p.block }, &Transport::default());
+            p
+        };
+        let (clean, jfet) = (peak(&mut moving(still(4))), peak(&mut moving(still_jfet(4))));
+        assert!(jfet < 0.8 * clean, "clean {clean}, JFET {jfet}");
+    }
+
+    #[test]
+    fn changing_the_character_crossfades_instead_of_clicking() {
+        let mut p = still(4);
+        let (mut out, mut previous, mut biggest_step) = ([0.0], 0.0, 0.0f32);
+        for i in 0..48_000 {
+            if i % 12_000 == 0 {
+                let character = if i % 24_000 == 0 { Character::Clean } else { Character::Jfet };
+                p.set_block(&BlockSettings { rate: Rate::Hz(0.0), character, ..Default::default() }, &Transport::default());
+            }
+            p.process(&held(500.0, 0.5, 0.5), &[(std::f32::consts::TAU * 220.0 * i as f32 / SR).sin() * 0.5], &mut out);
+            if i > 1_000 {
+                biggest_step = biggest_step.max((out[0] - previous).abs());
+            }
+            previous = out[0];
+        }
+        // As for the stage count above.
+        assert!(biggest_step < 0.05, "{biggest_step}");
+    }
+
     #[test]
     fn processing_never_allocates() {
         let mut p = Phaser::new(96_000.0);
@@ -526,6 +740,7 @@ mod tests {
                         rate: Rate::Sync(Division::Half),
                         shape: if i % 1024 == 0 { Shape::Sine } else { Shape::Triangle },
                         stereo_phase: 0.25,
+                        character: if i % 1536 == 0 { Character::Jfet } else { Character::Clean },
                     };
                     p.set_block(&block, &Transport { playing: true, tempo: Some(128.0), pos_beats: Some(i as f64 / 1000.0) });
                 }

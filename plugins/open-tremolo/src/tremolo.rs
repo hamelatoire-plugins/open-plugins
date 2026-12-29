@@ -1,8 +1,10 @@
 //! The engine: the LFO turned into gains for the tremolo or the auto-pan (ADR 0003), the
-//! optional band split for the harmonic tremolo (ADR 0005), and the slews that keep every
-//! change click-free with no latency (ADR 0006).
+//! optional band split for the harmonic tremolo and the steady lows (ADRs 0005 and 0016), the
+//! optical response (ADR 0016), and the slews that keep every change click-free with no latency
+//! (ADR 0006).
 
 use crate::lfo::{shape_value, Lfo, Rate, Shape, Transport};
+use pedal_blocks::Photocell;
 use std::f32::consts::{FRAC_PI_2, PI, SQRT_2};
 
 pub const MAX_CHANNELS: usize = 2;
@@ -11,8 +13,8 @@ pub const MAX_CROSSOVER_HZ: f32 = 5_000.0;
 /// How long the gains take to follow the LFO: short enough not to blunt a fast square, long
 /// enough that a hard edge, a new shape or a new mode doesn't click.
 pub const GAIN_SLEW_MS: f32 = 1.5;
-/// How long switching the harmonic mode on or off crossfades for.
-pub const HARMONIC_FADE_MS: f32 = 20.0;
+/// How long switching the band split (the harmonic mode or the steady lows) on or off crossfades for.
+pub const SPLIT_FADE_MS: f32 = 20.0;
 
 /// Flushes values that would decay into denormals.
 #[inline]
@@ -39,11 +41,22 @@ pub struct BlockSettings {
     pub shape: Shape,
     pub rate: Rate,
     pub harmonic: bool,
+    /// The LFO drives a lamp and a photocell instead of the gain itself (ADR 0016).
+    pub optical: bool,
+    /// The low band holds still and only the high band moves (ADR 0016).
+    pub steady_lows: bool,
+}
+
+impl BlockSettings {
+    /// Whether the sound is split in two bands.
+    pub fn splits(&self) -> bool {
+        self.harmonic || self.steady_lows
+    }
 }
 
 impl Default for BlockSettings {
     fn default() -> Self {
-        Self { mode: Mode::Tremolo, shape: Shape::Sine, rate: Rate::Hz(4.0), harmonic: false }
+        Self { mode: Mode::Tremolo, shape: Shape::Sine, rate: Rate::Hz(4.0), harmonic: false, optical: false, steady_lows: false }
     }
 }
 
@@ -81,25 +94,83 @@ pub fn pan_gains(position: f32) -> [f32; 2] {
     [(position.max(0.0) * FRAC_PI_2).cos(), ((-position).max(0.0) * FRAC_PI_2).cos()]
 }
 
-/// The gains each band and channel aim for at an LFO position, `[band][channel]`: band 0 is
-/// the low band, or the whole signal when the harmonic mode is off, band 1 the high band.
-pub fn target_gains(block: &BlockSettings, s: &SampleSettings, position: f64, channels: usize) -> [[f32; 2]; 2] {
+/// The gains the LFO asks for at one sample.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Gains {
+    /// Each channel's gain when the sound isn't split.
+    whole: [f32; 2],
+    /// Each band's, `[band][channel]`: band 0 is the low band, band 1 the high band.
+    bands: [[f32; 2]; 2],
+}
+
+/// The gains to aim for at the LFO's value (-1 to 1) on each channel.
+fn target_gains(block: &BlockSettings, s: &SampleSettings, values: [f32; 2], channels: usize) -> Gains {
     let depth = s.depth.clamp(0.0, 1.0);
-    let smooth = s.smooth.clamp(0.0, 1.0);
+    let [mut whole, mut against] = [[1.0; 2]; 2];
     if block.mode == Mode::Pan && channels >= 2 {
-        let p = depth * shape_value(block.shape, position, smooth);
-        // The high band moves the other way.
-        return [pan_gains(p), pan_gains(-p)];
+        let p = depth * values[0];
+        (whole, against) = (pan_gains(p), pan_gains(-p));
+    } else {
+        // A tremolo, and an auto-pan on a mono track, which has nowhere to pan to.
+        for c in 0..channels.min(MAX_CHANNELS) {
+            whole[c] = tremolo_gain(values[c], depth);
+            against[c] = tremolo_gain(-values[c], depth);
+        }
     }
-    // A tremolo, and an auto-pan on a mono track, which has nowhere to pan to.
-    let [mut low, mut high] = [[1.0; 2]; 2];
-    for (c, (low, high)) in low.iter_mut().zip(&mut high).enumerate().take(channels) {
-        let v = shape_value(block.shape, position + (s.offset as f64) * c as f64, smooth);
-        *low = tremolo_gain(v, depth);
-        // The high band goes down while the low band goes up.
-        *high = tremolo_gain(-v, depth);
+    // In the harmonic mode the high band goes down while the low band goes up.
+    let low = if block.steady_lows { [1.0; 2] } else { whole };
+    let high = if block.steady_lows && !block.harmonic { whole } else { against };
+    Gains { whole, bands: [low, high] }
+}
+
+/// How many steps a cycle takes when the optical response is worked out ahead of time.
+const SETTLE_STEPS: f64 = 96.0;
+/// How long the photocell takes to forget where it started, in seconds: five of its slow falls.
+const SETTLE_S: f64 = 0.75;
+
+/// The optical response on one channel (ADR 0016): the LFO drives a lamp, and a photocell that
+/// sees it turns the sound down. The cell answers light fast and darkness slowly, so the dips
+/// are quick and the swells slow.
+#[derive(Clone, Copy, Debug)]
+pub struct Optical {
+    cell: Photocell,
+    /// Where in its cycle the LFO was at the last sample, 0 to 1.
+    phase: f64,
+}
+
+impl Optical {
+    /// The response as if the LFO had been running at `hz` for a while when it reaches
+    /// `position`, so it starts at its full swing. `sample_rate` is how often `value` is then called.
+    pub fn settled(shape: Shape, position: f64, smooth: f32, hz: f64, sample_rate: f32) -> Self {
+        let hz = hz.max(1e-3);
+        let cycles = (SETTLE_S * hz).ceil().max(2.0);
+        let mut optical = Self { cell: Photocell::new((hz * SETTLE_STEPS) as f32), phase: 0.0 };
+        let steps = (cycles * SETTLE_STEPS).min(8_192.0) as usize;
+        for i in (1..=steps).rev() {
+            optical.value(shape, position - i as f64 / SETTLE_STEPS, smooth);
+        }
+        optical.cell.set_sample_rate(sample_rate);
+        optical
     }
-    [low, high]
+
+    /// The LFO's value (-1 to 1) at a position (in cycles), as the photocell passes it on.
+    #[inline]
+    pub fn value(&mut self, shape: Shape, position: f64, smooth: f32) -> f32 {
+        // The lamp is brightest where the level is lowest.
+        let lamp = 0.5 - 0.5 * shape_value(shape, position, smooth);
+        let phase = position.rem_euclid(1.0);
+        // Only a step back of more than half a cycle is a new cycle: a synced LFO is set from the
+        // song's position at each block, which can put it back by a rounding error.
+        let new_cycle = phase + 0.5 < self.phase;
+        self.phase = phase;
+        let dip = if shape == Shape::Random {
+            // Each cycle has its own level, so its swing isn't brought back up to the full depth.
+            self.cell.follow(lamp)
+        } else {
+            self.cell.dip(lamp, new_cycle)
+        };
+        1.0 - 2.0 * dip
+    }
 }
 
 /// A state-variable filter's coefficients (the trapezoidal form, so the crossover can move
@@ -164,9 +235,12 @@ pub struct Frame {
     pub position: f64,
     /// The gains as applied, `[band][channel]`.
     pub gain: [[f32; 2]; 2],
-    /// How far the harmonic mode is faded in, 0 to 1.
-    pub harmonic: f32,
+    /// How far the band split (the harmonic mode or the steady lows) is faded in, 0 to 1.
+    pub split: f32,
 }
+
+/// The gains at rest.
+const UNITY: Gains = Gains { whole: [1.0; 2], bands: [[1.0; 2]; 2] };
 
 pub struct Tremolo {
     sample_rate: f32,
@@ -175,11 +249,16 @@ pub struct Tremolo {
     crossovers: [Crossover; MAX_CHANNELS],
     coeffs: SvfCoeffs,
     coeffs_hz: f32,
-    /// The gains as applied, `[band][channel]`, slewing towards the LFO's.
-    gain: [[f32; 2]; 2],
+    /// The LFO's rate for the block, in Hz.
+    hz: f64,
+    /// Each channel's photocell while the optical response is on. `None` until the first sample
+    /// that needs it, which starts it settled.
+    optical: Option<[Optical; MAX_CHANNELS]>,
+    /// The gains as applied, slewing towards the LFO's.
+    gain: Gains,
     slew: f32,
-    harmonic: f32,
-    harmonic_step: f32,
+    split: f32,
+    split_step: f32,
 }
 
 impl Tremolo {
@@ -193,23 +272,30 @@ impl Tremolo {
             crossovers: [Crossover::default(); MAX_CHANNELS],
             coeffs: SvfCoeffs::butterworth(hz, sample_rate),
             coeffs_hz: hz,
-            gain: [[1.0; 2]; 2],
+            hz: 0.0,
+            optical: None,
+            gain: UNITY,
             slew: 1.0 - (-1000.0 / (GAIN_SLEW_MS * sample_rate)).exp(),
-            harmonic: 0.0,
-            harmonic_step: 1000.0 / (HARMONIC_FADE_MS * sample_rate),
+            split: 0.0,
+            split_step: 1000.0 / (SPLIT_FADE_MS * sample_rate),
         }
     }
 
     pub fn reset(&mut self) {
         self.lfo.reset();
         self.crossovers = [Crossover::default(); MAX_CHANNELS];
-        self.gain = [[1.0; 2]; 2];
-        self.harmonic = if self.block.harmonic { 1.0 } else { 0.0 };
+        self.optical = None;
+        self.gain = UNITY;
+        self.split = if self.block.splits() { 1.0 } else { 0.0 };
     }
 
     pub fn set_block(&mut self, block: &BlockSettings, transport: &Transport) {
         self.block = *block;
+        self.hz = block.rate.hz(transport.tempo());
         self.lfo.begin_block(block.rate, transport, self.sample_rate);
+        if !block.optical {
+            self.optical = None;
+        }
     }
 
     pub fn lfo_position(&self) -> f64 {
@@ -220,21 +306,22 @@ impl Tremolo {
     pub fn process(&mut self, s: &SampleSettings, input: &[f32], output: &mut [f32]) -> Frame {
         let channels = input.len().min(output.len()).min(MAX_CHANNELS);
         let position = self.lfo.advance();
-        let target = target_gains(&self.block, s, position, channels);
-        for (gains, targets) in self.gain.iter_mut().zip(&target) {
-            for (g, t) in gains.iter_mut().zip(targets) {
-                let d = t - *g;
-                // Snap the last step, so the gain lands exactly on its target (unity at depth 0).
-                *g = if d.abs() < 1e-6 { *t } else { *g + self.slew * d };
+        let values = self.lfo_values(s, position, channels);
+        let target = target_gains(&self.block, s, values, channels);
+        let slew = |g: &mut f32, t: f32| {
+            let d = t - *g;
+            // Snap the last step, so the gain lands exactly on its target (unity at depth 0).
+            *g = if d.abs() < 1e-6 { t } else { *g + self.slew * d };
+        };
+        for c in 0..MAX_CHANNELS {
+            slew(&mut self.gain.whole[c], target.whole[c]);
+            for band in 0..2 {
+                slew(&mut self.gain.bands[band][c], target.bands[band][c]);
             }
         }
 
-        let goal = if self.block.harmonic { 1.0 } else { 0.0 };
-        self.harmonic = if self.harmonic < goal {
-            (self.harmonic + self.harmonic_step).min(goal)
-        } else {
-            (self.harmonic - self.harmonic_step).max(goal)
-        };
+        let goal = if self.block.splits() { 1.0 } else { 0.0 };
+        self.split = if self.split < goal { (self.split + self.split_step).min(goal) } else { (self.split - self.split_step).max(goal) };
         let hz = if s.crossover_hz.is_finite() { s.crossover_hz.clamp(MIN_CROSSOVER_HZ, MAX_CROSSOVER_HZ) } else { 800.0 };
         if hz != self.coeffs_hz {
             self.coeffs = SvfCoeffs::butterworth(hz, self.sample_rate);
@@ -244,18 +331,39 @@ impl Tremolo {
 
         for c in 0..channels {
             let x = if input[c].is_finite() { input[c] } else { 0.0 };
-            // The crossover always runs, so its state is ready when the harmonic mode fades in.
+            // The crossover always runs, so its state is ready when the split fades in.
             let (low, high) = self.crossovers[c].split(x, &self.coeffs);
-            let plain = x * self.gain[0][c];
-            let y = if self.harmonic == 0.0 {
+            let plain = x * self.gain.whole[c];
+            let y = if self.split == 0.0 {
                 plain
             } else {
-                let split = low * self.gain[0][c] + high * self.gain[1][c];
-                plain + self.harmonic * (split - plain)
+                let split = low * self.gain.bands[0][c] + high * self.gain.bands[1][c];
+                plain + self.split * (split - plain)
             };
             output[c] = flush(y * gain_out);
         }
-        Frame { position, gain: self.gain, harmonic: self.harmonic }
+        Frame { position, gain: self.gain.bands, split: self.split }
+    }
+
+    /// The LFO's value for each channel, through its photocell when the response is optical.
+    fn lfo_values(&mut self, s: &SampleSettings, position: f64, channels: usize) -> [f32; 2] {
+        let smooth = s.smooth.clamp(0.0, 1.0);
+        let shape = self.block.shape;
+        let at = |c: usize| position + (s.offset as f64) * c as f64;
+        let mut values = [0.0; 2];
+        if self.block.optical {
+            let (hz, sample_rate) = (self.hz, self.sample_rate);
+            let cells =
+                self.optical.get_or_insert_with(|| std::array::from_fn(|c| Optical::settled(shape, at(c), smooth, hz, sample_rate)));
+            for (c, cell) in cells.iter_mut().enumerate() {
+                values[c] = cell.value(shape, at(c), smooth);
+            }
+        } else {
+            for (c, value) in values.iter_mut().enumerate().take(channels) {
+                *value = shape_value(shape, at(c), smooth);
+            }
+        }
+        values
     }
 }
 
@@ -315,7 +423,7 @@ mod tests {
     fn depth_zero_is_bit_transparent() {
         for mode in [Mode::Tremolo, Mode::Pan] {
             for shape in Shape::ALL {
-                let mut t = engine(BlockSettings { mode, shape, rate: Rate::Hz(7.0), harmonic: false });
+                let mut t = engine(BlockSettings { mode, shape, rate: Rate::Hz(7.0), harmonic: false, ..Default::default() });
                 let s = SampleSettings { depth: 0.0, offset: 0.5, ..Default::default() };
                 let (left, right) = (noise(4_000, 1), noise(4_000, 2));
                 let (l, r) = run(&mut t, &s, &left, Some(&right));
@@ -429,7 +537,10 @@ mod tests {
         let biggest_step = l.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
         assert!(biggest_step < 0.02, "{biggest_step}");
         // Switching to the auto-pan mid-cycle slews too.
-        t.set_block(&BlockSettings { mode: Mode::Pan, shape: Shape::SawUp, rate: Rate::Hz(5.0), harmonic: false }, &Transport::default());
+        t.set_block(
+            &BlockSettings { mode: Mode::Pan, shape: Shape::SawUp, rate: Rate::Hz(5.0), ..Default::default() },
+            &Transport::default(),
+        );
         let (l, r) = run(&mut t, &s, &dc[..4_800], Some(&dc[..4_800]));
         for ch in [&l, &r] {
             let biggest_step = ch.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
@@ -456,9 +567,10 @@ mod tests {
 
     #[test]
     fn no_nans_or_denormals() {
-        for harmonic in [false, true] {
+        for (harmonic, optical) in [(false, false), (true, false), (false, true), (true, true)] {
             for mode in [Mode::Tremolo, Mode::Pan] {
-                let mut t = engine(BlockSettings { mode, shape: Shape::Random, rate: Rate::Hz(30.0), harmonic });
+                let shape = if optical { Shape::Square } else { Shape::Random };
+                let mut t = engine(BlockSettings { mode, shape, rate: Rate::Hz(30.0), harmonic, optical, steady_lows: optical });
                 let s = SampleSettings { depth: 1.0, smooth: 0.0, offset: 0.25, crossover_hz: MIN_CROSSOVER_HZ, output_gain: 4.0 };
                 let mut input = noise(4_800, 3);
                 input[100] = f32::NAN;
@@ -485,6 +597,201 @@ mod tests {
         assert!(l[0] > 0.5);
     }
 
+    /// The engine as it was before the optical response and the steady lows (ADR 0016).
+    struct Before {
+        lfo: Lfo,
+        crossovers: [Crossover; MAX_CHANNELS],
+        gain: [[f32; 2]; 2],
+        harmonic: f32,
+    }
+
+    impl Before {
+        fn process(&mut self, block: &BlockSettings, s: &SampleSettings, input: &[f32; 2]) -> [f32; 2] {
+            let position = self.lfo.advance();
+            let mut target = [[1.0; 2]; 2];
+            if block.mode == Mode::Pan {
+                let p = s.depth * shape_value(block.shape, position, s.smooth);
+                target = [pan_gains(p), pan_gains(-p)];
+            } else {
+                for c in 0..2 {
+                    let v = shape_value(block.shape, position + (s.offset as f64) * c as f64, s.smooth);
+                    target[0][c] = tremolo_gain(v, s.depth);
+                    target[1][c] = tremolo_gain(-v, s.depth);
+                }
+            }
+            let slew = 1.0 - (-1000.0 / (GAIN_SLEW_MS * SR)).exp();
+            for (g, t) in self.gain.iter_mut().flatten().zip(target.iter().flatten()) {
+                let d = t - *g;
+                *g = if d.abs() < 1e-6 { *t } else { *g + slew * d };
+            }
+            let step = 1000.0 / (SPLIT_FADE_MS * SR);
+            self.harmonic = if block.harmonic { (self.harmonic + step).min(1.0) } else { (self.harmonic - step).max(0.0) };
+            let k = SvfCoeffs::butterworth(s.crossover_hz, SR);
+            std::array::from_fn(|c| {
+                let (low, high) = self.crossovers[c].split(input[c], &k);
+                let plain = input[c] * self.gain[0][c];
+                let split = low * self.gain[0][c] + high * self.gain[1][c];
+                let y = if self.harmonic == 0.0 { plain } else { plain + self.harmonic * (split - plain) };
+                flush(y * s.output_gain)
+            })
+        }
+    }
+
+    #[test]
+    fn with_the_new_controls_off_the_sound_is_bit_for_bit_the_old_one() {
+        for mode in [Mode::Tremolo, Mode::Pan] {
+            for (i, shape) in Shape::ALL.into_iter().enumerate() {
+                let mut t = engine(BlockSettings::default());
+                let mut before =
+                    Before { lfo: Lfo::default(), crossovers: [Crossover::default(); MAX_CHANNELS], gain: [[1.0; 2]; 2], harmonic: 0.0 };
+                let input = noise(24_000, 5 + i as u32);
+                for (n, x) in input.iter().enumerate() {
+                    // The harmonic mode goes on and off along the way.
+                    let block = BlockSettings { mode, shape, rate: Rate::Hz(6.0), harmonic: (n / 5_000) % 2 == 1, ..Default::default() };
+                    if n % 256 == 0 {
+                        t.set_block(&block, &Transport::default());
+                        before.lfo.begin_block(block.rate, &Transport::default(), SR);
+                    }
+                    let block = t.block;
+                    let s = SampleSettings { depth: 0.8, smooth: 0.2, offset: 0.25, crossover_hz: 700.0, output_gain: 0.9 };
+                    let mut y = [0.0; 2];
+                    t.process(&s, &[*x, x * 0.5], &mut y);
+                    assert_eq!(y, before.process(&block, &s, &[*x, x * 0.5]), "{mode:?} {shape:?} sample {n}");
+                }
+            }
+        }
+    }
+
+    /// The gain the engine applies over `seconds`, read off a constant input.
+    fn gains(block: BlockSettings, depth: f32, seconds: f32) -> Vec<f32> {
+        run(&mut engine(block), &SampleSettings { depth, ..Default::default() }, &vec![1.0; (SR * seconds) as usize], None).0
+    }
+
+    fn span(x: &[f32]) -> (f32, f32) {
+        x.iter().fold((f32::MAX, f32::MIN), |(lo, hi), &v| (lo.min(v), hi.max(v)))
+    }
+
+    fn optical(hz: f32) -> BlockSettings {
+        BlockSettings { rate: Rate::Hz(hz), optical: true, ..Default::default() }
+    }
+
+    #[test]
+    fn the_optical_response_dips_quickly_and_swells_slowly() {
+        for hz in [1.0, 4.0] {
+            let g = gains(optical(hz), 0.6, 4.0);
+            let cycle = (SR / hz) as usize;
+            let last = &g[g.len() - cycle..];
+            let (lo, hi) = span(last);
+            // It still reaches the depth it's set to: 1.0 down to 0.4.
+            assert!((lo - 0.4).abs() < 0.02 && (hi - 1.0).abs() < 0.02, "{hz} Hz: {lo} to {hi}");
+            let at = |v: f32| last.iter().position(|&y| y == v).unwrap();
+            let dip = (at(lo) + cycle - at(hi)) % cycle;
+            assert!((cycle - dip) as f32 > 1.1 * dip as f32, "{hz} Hz: dips in {dip} of {cycle} samples");
+        }
+        // Too fast for the cell to follow, so it moves less.
+        let g = gains(optical(30.0), 0.6, 4.0);
+        let (lo, hi) = span(&g[g.len() - 4_800..]);
+        assert!(hi - lo < 0.5, "30 Hz: {lo} to {hi}");
+    }
+
+    #[test]
+    fn the_optical_response_starts_at_its_full_swing() {
+        // The first cycle and the eighth are the same, but for the gain's slew from rest and the
+        // coarser steps the start is worked out in.
+        for hz in [0.5, 4.0, 15.0] {
+            let g = gains(optical(hz), 1.0, 8.0 / hz);
+            let cycle = (SR / hz) as usize;
+            for i in 1_000..cycle {
+                assert!((g[i] - g[7 * cycle + i]).abs() < 0.05, "{hz} Hz, sample {i}: {} then {}", g[i], g[7 * cycle + i]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_synced_optical_response_does_not_depend_on_the_block_size() {
+        // The LFO is set from the song at every block, so its phase can step back by a rounding error.
+        let render = |size: usize| {
+            let mut t = Tremolo::new(SR);
+            let block = BlockSettings { rate: Rate::Sync(Division::Eighth), optical: true, ..Default::default() };
+            let s = SampleSettings { depth: 1.0, ..Default::default() };
+            let mut out = Vec::new();
+            for i in 0..96_000usize {
+                if i % size == 0 {
+                    let pos = i as f64 / SR as f64 * 117.0 / 60.0;
+                    t.set_block(&block, &Transport { playing: true, tempo: Some(117.0), pos_beats: Some(pos) });
+                }
+                let mut y = [0.0];
+                t.process(&s, &[1.0], &mut y);
+                out.push(y[0]);
+            }
+            out
+        };
+        for (i, (a, b)) in render(16).iter().zip(render(1_024)).enumerate() {
+            assert!((a - b).abs() < 1e-4, "sample {i}: {a} and {b}");
+        }
+    }
+
+    #[test]
+    fn the_curve_the_editor_draws_is_what_plays() {
+        for (shape, hz) in [(Shape::Sine, 4.0), (Shape::Square, 2.0), (Shape::SawUp, 6.0)] {
+            let g = gains(BlockSettings { shape, ..optical(hz) }, 1.0, 10.0 / hz);
+            let cycle = (SR / hz) as usize;
+            let mut drawn = Optical::settled(shape, 0.0, 0.1, hz as f64, hz * 400.0);
+            // The gain follows its target 1.5 ms behind.
+            let lag = (GAIN_SLEW_MS * 0.001 * SR) as usize;
+            for i in 0..390 {
+                let curve = tremolo_gain(drawn.value(shape, i as f64 / 400.0, 0.1), 1.0);
+                let played = g[9 * cycle + i * cycle / 400 + lag];
+                assert!((curve - played).abs() < 0.06, "{shape:?} step {i}: drawn {curve}, played {played}");
+            }
+        }
+    }
+
+    /// How far a tone's level moves at 4 Hz and 60% depth, in dB.
+    fn swing_db(block: BlockSettings, crossover_hz: f32, hz: f32) -> f32 {
+        let s = SampleSettings { depth: 0.6, crossover_hz, ..Default::default() };
+        // Quadrature: the envelope is the sum of squares of the outputs of a sine and a cosine.
+        let n = 96_000;
+        let phase = |i: usize| std::f64::consts::TAU * hz as f64 * i as f64 / SR as f64;
+        let sin: Vec<f32> = (0..n).map(|i| phase(i).sin() as f32).collect();
+        let cos: Vec<f32> = (0..n).map(|i| phase(i).cos() as f32).collect();
+        let (a, _) = run(&mut engine(block), &s, &sin, None);
+        let (b, _) = run(&mut engine(block), &s, &cos, None);
+        let (lo, hi) = span(&a[48_000..].iter().zip(&b[48_000..]).map(|(a, b)| a.hypot(*b)).collect::<Vec<_>>());
+        20.0 * (lo / hi).log10()
+    }
+
+    #[test]
+    fn steady_lows_hold_the_bass_and_move_the_top() {
+        for optical in [false, true] {
+            let block = BlockSettings { steady_lows: true, optical, ..Default::default() };
+            // The pedalboard's split, at 250 Hz: its ADR 0044 measured the same.
+            for hz in [41.2, 82.4] {
+                let db = swing_db(block, 250.0, hz);
+                assert!(db.abs() < 0.15, "{hz} Hz moves by {db} dB");
+            }
+            let db = swing_db(block, 250.0, 2_000.0);
+            assert!((db + 7.96).abs() < 0.3, "2 kHz moves by {db} dB");
+        }
+        // Without them the bass moves as much as the top.
+        assert!((swing_db(BlockSettings::default(), 250.0, 41.2) + 7.96).abs() < 0.1);
+    }
+
+    #[test]
+    fn switching_the_new_controls_does_not_click() {
+        let s = SampleSettings { depth: 1.0, crossover_hz: 250.0, ..Default::default() };
+        let x = sine(100.0, 9_600);
+        let mut t = engine(BlockSettings::default());
+        let mut out = Vec::new();
+        for (steady_lows, optical) in [(false, false), (true, false), (true, true), (false, true), (false, false)] {
+            t.set_block(&BlockSettings { steady_lows, optical, ..Default::default() }, &Transport::default());
+            out.extend(run(&mut t, &s, &x, None).0);
+        }
+        // A 100 Hz sine moves at most 0.0131 a sample, and the 1.5 ms gain slew adds up to 0.0139.
+        let biggest_step = out.windows(2).fold(0.0f32, |m, w| m.max((w[1] - w[0]).abs()));
+        assert!(biggest_step < 0.027, "{biggest_step}");
+    }
+
     #[test]
     fn processing_never_allocates() {
         let mut t = Tremolo::new(96_000.0);
@@ -496,6 +803,8 @@ mod tests {
                         shape: Shape::ALL[(i / 512) % Shape::ALL.len()],
                         rate: Rate::Sync(Division::EighthTriplet),
                         harmonic: (i / 1024) % 2 == 0,
+                        optical: (i / 1024) % 3 == 1,
+                        steady_lows: (i / 512) % 5 == 2,
                     };
                     t.set_block(&block, &Transport { playing: true, tempo: Some(128.0), pos_beats: Some(i as f64 / 1000.0) });
                 }

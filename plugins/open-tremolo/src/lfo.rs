@@ -176,6 +176,16 @@ pub enum Rate {
     Sync(Division),
 }
 
+impl Rate {
+    /// The rate in Hz at a tempo in beats per minute.
+    pub fn hz(self, tempo: f64) -> f64 {
+        match self {
+            Rate::Hz(hz) => hz as f64,
+            Rate::Sync(division) => division.hz(tempo),
+        }
+    }
+}
+
 /// What the host's transport says at the start of a block.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Transport {
@@ -208,10 +218,7 @@ impl Lfo {
     /// known position, locks the LFO to the song position, so it lands on the same part of its
     /// cycle (and the same random values) at the same place in the song on every playback.
     pub fn begin_block(&mut self, rate: Rate, transport: &Transport, sample_rate: f32) {
-        let hz = match rate {
-            Rate::Hz(hz) => hz as f64,
-            Rate::Sync(division) => division.hz(transport.tempo()),
-        };
+        let hz = rate.hz(transport.tempo());
         self.step = if hz.is_finite() { hz.max(0.0) / sample_rate as f64 } else { 0.0 };
         if let (Rate::Sync(division), true, Some(pos)) = (rate, transport.playing, transport.pos_beats) {
             if pos.is_finite() {

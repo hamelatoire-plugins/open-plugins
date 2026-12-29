@@ -1,10 +1,10 @@
 ---
-status: proposed
+status: accepted (built)
 ---
 
 # Shimmer reverb: a reverb whose repeats climb an octave, with the lows kept out of the loop
 
-Shimmer is a reverb where each repeat of the tail is pitched up, so the tail rises into air and sparkles. The usual form (Eventide's, and the one most people mean) is a **shimmer send**: the reverb's wet output is pitch-shifted up and fed back into the reverb's input, so every pass through the loop goes up another interval. This ADR sets the design and the build order. Nothing here is built on `main` beyond the skeleton.
+Shimmer is a reverb where each repeat of the tail is pitched up, so the tail rises into air and sparkles. The usual form (Eventide's, and the one most people mean) is a **shimmer send**: the reverb's wet output is pitch-shifted up and fed back into the reverb's input, so every pass through the loop goes up another interval. This ADR sets the design. [ADR 0002](0002-a-send-that-keeps-its-energy.md) says how the loop, its level and the shifter are built.
 
 ## Context
 
@@ -26,29 +26,15 @@ Bass is the hard part. A pitch shifter in a loop that repeats forever has to be 
 - **Loop gain:** the shimmer gain is capped at 0.9, and the reverb's own RT60 (**Decay**, default 3 s) sets the loop's decay as in `open-reverb`. Every loop stays below 1, so the shimmer always decays. Freeze is not in this version.
 - **Latency:** none reported (`set_latency_samples(0)`). The shifter's grains add smear inside the loop, which is part of the sound. Mix 0 is bit-transparent, so the dry path is never touched.
 
-**Pitch shifter:** a granular shifter, two overlapping Hann-windowed grains of about 50 ms, read at the shifted rate. The grains give a fast, cheap pitch change with a known, bounded smear, and they are allocated in `activate`. The alternative, a phase vocoder, sounds cleaner on sustained tones but adds a window of latency inside the loop and costs more CPU per line. **Open question** (see below): whether the granular shifter is clean enough on a bass tail, or whether to borrow the pedalboard's shifter instead.
+**Pitch shifter:** granular, two overlapping grains with a raised-cosine window, allocated in `activate`. A phase vocoder is cleaner on some sounds, but adds a window of delay to each round and costs more. The pedalboard's shifter follows one note at a time, and a reverb's tail is many at once.
 
-**Controls (`ShimmerParams`):** Mix, Shimmer, Interval (semitones: 12, 19, 24), Decay, Low cut, High cut, Output. Every parameter has an id that is saved in sessions, so the ids are fixed from this first release.
+**Controls (`ShimmerParams`):** Mix, Shimmer, Interval (semitones: 12, 19, 24), Decay, Low cut, High cut, Output. Every parameter has an id that is saved in sessions, so the ids are fixed from the first release.
 
-**Architecture:** a single crate, the same layout as `open-reverb`: `src/lib.rs` (parameters, the plugin, the host wiring), `src/shimmer.rs` (the engine), later `src/loop.rs` (the network and the shimmer send) and `src/grain.rs` (the shifter). The editor comes later and follows `open-reverb`'s advanced/simple views (its ADR 0017). The installers, the AU through clap-wrapper and the CI come from `open-reverb` once the sound is settled, so that this repository's first PR is the design and skeleton only.
+**Freeze is left out.** A frozen loop with the shimmer on would climb for ever.
 
 ## Consequences
 
-- The shimmer has a fixed low-end rule, testable: no energy below the send's high-pass climbs in the loop (`the_lows_never_climb`, to be written with the loop).
-- Its decay is bounded by construction: loop gain stays below 1 at every setting (`shimmer_always_decays`, to be written).
-- Mix 0 is bit-transparent (`mix_zero_is_bit_transparent`, already in the skeleton), with no latency reported.
+- The shimmer has a fixed low-end rule, testable: no energy below the send's high-pass climbs in the loop (`the_lows_never_climb`).
+- Its decay is bounded by construction: loop gain stays below 1 at every setting (`the_shimmer_always_decays`).
+- Mix 0 is bit-transparent (`mix_zero_is_bit_transparent`), with no latency reported.
 - The shifter's grains are the only thing that can sound worse than `open-reverb`. Listen on a real bass before calling it done, as the pedalboard's rules require: the tests check levels, decay and stability, not whether the shimmer sounds right.
-
-## Plan
-
-1. **This PR:** the design note, the plugin skeleton (parameters, a placeholder engine, both plugin formats, the standalone binary), and the tests that the skeleton can pass. It builds, and it does nothing audible yet.
-2. **Loop:** the 16-line network from `open-reverb` (copied with its licence intact; a fix there goes there too), with the low cut and the high cut on the wet and the input.
-3. **Shimmer send:** the granular shifter, the high-passes either side of it, the gain cap, and the tests named above.
-4. **Editor:** the advanced/simple views, the shimmer display (a bar for the interval, a line for the decay).
-5. **Release:** installers, the AU, CI and the `site/` page, copied from `open-reverb`.
-
-## Open questions
-
-- Is the granular shifter clean enough on a bass tail? Decide by listening, not by the tests, before step 3 is accepted.
-- Should Interval also offer a fifth below for the fullness? Not in this ADR: a shifter down would put sub energy back in the loop.
-- Freeze with a shimmer: a frozen loop with the shimmer on would climb forever, so freeze would have to turn the shimmer off. Left for step 2.

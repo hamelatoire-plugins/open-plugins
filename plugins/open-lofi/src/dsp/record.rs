@@ -29,7 +29,7 @@ const SECTORS: usize = 24;
 const MARKS: usize = 8;
 /// How many scratches the knob brings at full.
 const MARKS_AT_FULL: f32 = 7.0;
-/// The loudest the record can be.
+/// The loudest the record can be, and the radio.
 pub const CEILING: f32 = 0.9;
 /// Up to here the ceiling changes nothing.
 const CEILING_KNEE: f32 = 0.6;
@@ -53,30 +53,36 @@ pub struct RecordSettings {
     pub scratches: f32,
 }
 
-/// Random numbers in the shapes the record needs.
+/// Random numbers in the shapes the record and the radio need.
 #[derive(Debug, Clone)]
-struct Random(Noise);
+pub(super) struct Random(Noise);
 
 impl Random {
-    fn new(seed: u32) -> Self {
+    pub(super) fn new(seed: u32) -> Self {
         Self(Noise::new(seed))
     }
 
     /// Even over 0 to 1.
     #[inline]
-    fn unit(&mut self) -> f32 {
+    pub(super) fn unit(&mut self) -> f32 {
         self.0.uniform() as f32 + 0.5
     }
 
     /// Between `low` and `high`, as likely to fall in any octave.
-    fn log(&mut self, low: f32, high: f32) -> f32 {
+    pub(super) fn log(&mut self, low: f32, high: f32) -> f32 {
         low * (high / low).powf(self.unit())
     }
 
     /// White noise at an RMS level of 1.
     #[inline]
-    fn white(&mut self) -> f32 {
+    pub(super) fn white(&mut self) -> f32 {
         self.0.uniform() as f32 * 3.46
+    }
+
+    /// Noise at an RMS level of 1 whose peaks are rare, as real noise's are: up to about 4.2.
+    #[inline]
+    pub(super) fn normal(&mut self) -> f32 {
+        (0..6).map(|_| self.0.uniform() as f32).sum::<f32>() * std::f32::consts::SQRT_2
     }
 }
 
@@ -214,7 +220,7 @@ fn wrap(phase: f32) -> f32 {
 
 /// Leaves `x` alone up to the knee, then bends it so it never passes the ceiling.
 #[inline]
-fn under_the_ceiling(x: f32) -> f32 {
+pub(super) fn under_the_ceiling(x: f32) -> f32 {
     let level = x.abs();
     if level <= CEILING_KNEE {
         return x;

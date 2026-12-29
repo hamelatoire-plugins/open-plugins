@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Factory presets
 
-A PRESET menu in the top bar, in both the simple and the advanced view, offers seven starting points: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub Feedback, Ambient Wash and Short Doubler. They live in `src/presets.rs` as lists of parameter values by ID, in plain units (switches 0 or 1, the mode and note lengths by their index).
+A PRESET menu in the top bar offers seven starting points: Slapback, Dotted Eighth, Ping-Pong, Tape Echo, Dub Feedback, Ambient Wash and Short Doubler. They live in `src/presets.rs` as lists of parameter values by ID, in plain units (switches 0 or 1, the mode and note lengths by their index).
 
 - **A preset sets every parameter but the kept ones.** A parameter a preset leaves out goes back to its default, so a preset always lands on the same sound whatever was set before. Mix and Output are kept (`KEPT`): the same delay sits on an insert at 25% or on a send at 100%, and a preset that moved the mix would undo that every time.
 - **Presets go through the host.** Picking one sets each parameter with a begin, set and end gesture, like a knob move, so the host records it, can undo it and can automate it.

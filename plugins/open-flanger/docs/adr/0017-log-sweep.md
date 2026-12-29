@@ -6,7 +6,7 @@ status: accepted (built)
 
 Open Bass Pedalboard's ADR 0038 researched what analogue flangers do. Open Flanger already had most of it: 4-point Hermite reads (ADR 0003), a filtered and softly clipped feedback loop and negative feedback, which is the inverted regen (ADR 0004), and through-zero (ADR 0006). The one gap was the sweep's law.
 
-A new **Sweep** choice, LINEAR or LOG, in the advanced view. LOG moves the delay evenly in octaves between the same two ends: `manual × (1 + depth / manual)^((lfo + 1) / 2)`. A linear sweep rushes the notches at the short end and crawls at the long end; a log one moves them at an even pace in pitch. ADR 0004 turned an exponential sweep down as the *only* law; as a choice it keeps Manual and Depth reading directly in ms, and they still set the ends.
+A new **Sweep** choice, LINEAR or LOG, beside the LFO's shape. LOG moves the delay evenly in octaves between the same two ends: `manual × (1 + depth / manual)^((lfo + 1) / 2)`. A linear sweep rushes the notches at the short end and crawls at the long end; a log one moves them at an even pace in pitch. ADR 0004 turned an exponential sweep down as the *only* law; as a choice it keeps Manual and Depth reading directly in ms, and they still set the ends.
 
 - The parameter is `sweep` with variant ids `linear` and `log`. **Linear is the default**, so saved sessions and factory presets sound as they did.
 - The through-zero reference tap sits where the chosen sweep is halfway, so the swept tap still passes it twice per cycle.

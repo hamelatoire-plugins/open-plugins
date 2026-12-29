@@ -8,7 +8,7 @@ use crate::pedals::{Frame, MAX_CHANNELS};
 use crate::stretch_fit::StretchFit;
 use crusher::{period_for_hz, Crusher, Settings as CrusherSettings};
 use nice_plug::prelude::Enum;
-use pedal_blocks::{db_to_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, Svf, Svf2, Trail};
+use pedal_blocks::{db_to_gain, flush, ln_cosh, one_pole, Biquad, Coeffs, DelayLine, Fade, Jfet, Photocell, Svf, Svf2, Trail};
 use pitch_detect::Analyzer;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -1065,12 +1065,6 @@ pub struct PhaserSettings {
 }
 
 const PHASER_STAGES: usize = 4;
-/// The JFET stage: tanh drive and a small bias, so its distortion is mostly third harmonic at
-/// bass levels (ADR 0033 measured H2 about -25 dBc and H3 about -47 dBc at -12 dBFS).
-const PHASER_JFET_DRIVE: f32 = 2.0;
-const PHASER_JFET_BIAS: f32 = 0.1;
-/// The drive of the feedback path with the JFET stage.
-const PHASER_JFET_FB: f32 = 2.0;
 /// The phaser works above this; the lows pass under it untouched, so the bass stays solid.
 pub const PHASER_CROSSOVER_HZ: f32 = 120.0;
 pub const PHASER_MIN_HZ: f32 = 150.0;
@@ -1080,16 +1074,11 @@ pub fn phaser_hz(lfo: f32, depth: f32) -> f32 {
     PHASER_MIN_HZ * (1.0 + depth * 15.0).powf(lfo)
 }
 
-/// The JFET stage's saturation of a stage's input, normalised so its slope at zero is 1, so
-/// small signals pass as they do through the ideal stage. `tb` and `den` are `tanh(drive * bias)`
-/// and `drive * (1 - tb^2)`, worked out once per block.
-fn jfet_sat(u: f32, tb: f32, den: f32) -> f32 {
-    ((PHASER_JFET_DRIVE * (u + PHASER_JFET_BIAS)).tanh() - tb) / den
-}
-
 pub struct Phaser {
     pub(crate) fade: Fade,
     sr: f32,
+    /// The curve of the stages (ADR 0033 measured H2 about -25 dBc and H3 about -47 dBc at -12 dBFS).
+    jfet: Jfet,
     /// Trapezoidal (TPT) integrator state of each one-pole all-pass, per channel and stage.
     state: [[f32; PHASER_STAGES]; MAX_CHANNELS],
     last: [f32; MAX_CHANNELS],
@@ -1105,6 +1094,7 @@ impl Phaser {
         Self {
             fade: Fade::new(false, sr),
             sr,
+            jfet: Jfet::default(),
             state: [[0.0; PHASER_STAGES]; MAX_CHANNELS],
             last: [0.0; MAX_CHANNELS],
             lows: [[Biquad::new(Coeffs::lowpass(sr, PHASER_CROSSOVER_HZ, 0.707)); 2]; MAX_CHANNELS],
@@ -1129,9 +1119,6 @@ impl Phaser {
             return;
         }
         advance(&mut self.phase, self.s.rate_hz, self.sr);
-        // The JFET's saturation constants, once per frame (they depend on nothing per sample).
-        let k_tb = (PHASER_JFET_DRIVE * PHASER_JFET_BIAS).tanh();
-        let k_den = PHASER_JFET_DRIVE * (1.0 - k_tb * k_tb);
         for (c, x) in frame[..n].iter_mut().enumerate() {
             // The right channel's sweep runs a quarter cycle ahead.
             let lfo = 0.5 + 0.5 * ((self.phase + 0.25 * c as f32) * TAU).sin();
@@ -1145,16 +1132,10 @@ impl Phaser {
             // The JFET stage saturates the feedback too, which keeps the resonance bounded (ADR
             // 0033): a loud note in the loop would otherwise run the stages out of their linear
             // range and the peak would climb.
-            let fb = (PHASER_JFET_FB * self.last[c]).tanh() / PHASER_JFET_FB;
+            let fb = Jfet::feedback(self.last[c]);
             let mut y = highs + fb * self.s.feedback.clamp(0.0, 0.9);
             for z in &mut self.state[c] {
-                // A first-order all-pass as a trapezoidal integrator, with the JFET stage's
-                // saturated input (ADR 0033).
-                let input = jfet_sat(y - *z, k_tb, k_den);
-                let v = gg * input;
-                let lp = v + *z;
-                *z = flush(lp + v);
-                y = flush(2.0 * lp - y);
+                y = self.jfet.all_pass(y, z, gg);
             }
             self.last[c] = flush(y);
             let out = lows + highs * (1.0 - 0.5 * self.s.mix) + y * 0.5 * self.s.mix;
@@ -1396,25 +1377,14 @@ pub struct Tremolo {
     s: TremoloSettings,
     /// The host's tempo in beats per minute, when it reports one.
     tempo: Option<f64>,
-    /// Optical shape: the LED light per channel, and the light's lowest and highest in the last
-    /// half cycle and the current one (a window that starts at the sine's trough).
-    light: [f32; MAX_CHANNELS],
+    /// Optical shape: each channel's photocell, and how far its LFO was through the window the
+    /// cell's swing is measured over, which starts half a cycle in.
+    cells: [Photocell; MAX_CHANNELS],
     window_phase: [f64; MAX_CHANNELS],
-    lo: [f32; MAX_CHANNELS],
-    hi: [f32; MAX_CHANNELS],
-    cur_lo: [f32; MAX_CHANNELS],
-    cur_hi: [f32; MAX_CHANNELS],
-    attack: f32,
-    release: f32,
     /// The Linkwitz-Riley 4th-order crossover per channel: two low-pass and two high-pass sections.
     low: [[Biquad; 2]; MAX_CHANNELS],
     high: [[Biquad; 2]; MAX_CHANNELS],
 }
-
-/// The optical shape's LED: how fast the light rises and falls back (ADR 0044). These are a model;
-/// check them by ear on a real bass.
-const OPTICAL_ATTACK_S: f32 = 0.010;
-const OPTICAL_RELEASE_S: f32 = 0.150;
 
 impl Tremolo {
     pub fn new(sr: f32) -> Self {
@@ -1434,14 +1404,8 @@ impl Tremolo {
                 sync: TremoloSync::Free,
             },
             tempo: None,
-            light: [0.5; MAX_CHANNELS],
+            cells: [Photocell::new(sr); MAX_CHANNELS],
             window_phase: [0.0; MAX_CHANNELS],
-            lo: [0.0; MAX_CHANNELS],
-            hi: [1.0; MAX_CHANNELS],
-            cur_lo: [0.5; MAX_CHANNELS],
-            cur_hi: [0.5; MAX_CHANNELS],
-            attack: one_pole(sr, OPTICAL_ATTACK_S),
-            release: one_pole(sr, OPTICAL_RELEASE_S),
             low: [[lp; 2]; MAX_CHANNELS],
             high: [[hp; 2]; MAX_CHANNELS],
         }
@@ -1482,26 +1446,13 @@ impl Tremolo {
         }
     }
 
-    /// The LDR model. The light follows the LED with a fast rise and a slow fall. The dip is
-    /// recalibrated to the light's own swing over the last half cycle, so the full depth is
-    /// reached at slow rates and the dip shrinks at fast ones, as an LDR's does.
+    /// The photocell (`pedal_blocks::Photocell`): the light follows the LFO with a fast rise and a
+    /// slow fall, and its own swing over the last cycle is the full depth.
     fn optical(&mut self, c: usize, p: f64, drive: f32) -> f32 {
-        let target = 0.5 + 0.5 * drive;
-        let k = if target > self.light[c] { self.attack } else { self.release };
-        self.light[c] += k * (target - self.light[c]);
-        let light = self.light[c];
         let w = (p + 0.5).fract();
-        if w < self.window_phase[c] {
-            self.lo[c] = self.cur_lo[c];
-            self.hi[c] = self.cur_hi[c];
-            self.cur_lo[c] = light;
-            self.cur_hi[c] = light;
-        }
+        let new_cycle = w < self.window_phase[c];
         self.window_phase[c] = w;
-        self.cur_lo[c] = self.cur_lo[c].min(light);
-        self.cur_hi[c] = self.cur_hi[c].max(light);
-        let range = (self.hi[c] - self.lo[c]).max(0.25);
-        ((light - self.lo[c]) / range).clamp(0.0, 1.0)
+        self.cells[c].dip(0.5 + 0.5 * drive, new_cycle)
     }
 
     pub fn process(&mut self, frame: &mut Frame, n: usize) {
@@ -1550,12 +1501,10 @@ impl Tremolo {
 
     pub fn reset(&mut self) {
         self.reset_filters();
-        self.light = [0.5; MAX_CHANNELS];
+        for cell in &mut self.cells {
+            cell.reset();
+        }
         self.window_phase = [0.0; MAX_CHANNELS];
-        self.lo = [0.0; MAX_CHANNELS];
-        self.hi = [1.0; MAX_CHANNELS];
-        self.cur_lo = [0.5; MAX_CHANNELS];
-        self.cur_hi = [0.5; MAX_CHANNELS];
     }
 }
 

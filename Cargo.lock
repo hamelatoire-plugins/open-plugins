@@ -3508,6 +3508,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]
@@ -3833,6 +3834,13 @@ dependencies = [
  "nice-plug-egui",
  "update_notice",
  "user_presets",
+]
+
+[[package]]
+name = "reverb-blocks"
+version = "0.1.0"
+dependencies = [
+ "nice-assert-no-alloc",
 ]
 
 [[package]]
@@ -4190,6 +4198,7 @@ dependencies = [
  "conformance",
  "nice-assert-no-alloc",
  "nice-plug",
+ "reverb-blocks",
 ]
 
 [[package]]
@@ -4328,6 +4337,7 @@ dependencies = [
  "base64 0.22.1",
  "conformance",
  "egui",
+ "file_picker",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -4825,6 +4835,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "update_notice",
  "user_presets",
 ]

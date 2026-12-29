@@ -12,6 +12,7 @@ use nice_plug::prelude::Plugin;
 use sample_voice::DECLICK_MS;
 use samples::Sample;
 use std::f32::consts::TAU;
+use std::sync::atomic::Ordering;
 
 const RATE: f32 = 48_000.0;
 const STEP: usize = 6000;
@@ -392,4 +393,41 @@ fn extreme_settings_and_broken_files_stay_finite() {
         host.transport.pos_beats = Some(from as f64 * 5000.0 / 60.0 / RATE as f64);
     });
     assert!(played.left.iter().chain(&played.right).all(|x| x.is_finite() && !x.is_subnormal()));
+}
+
+#[test]
+fn an_audition_is_heard_while_stopped_or_muted_and_sends_no_midi() {
+    for (stopped, muted) in [(true, false), (true, true), (false, true)] {
+        let mut plugin = plugin(vec![constant("one", 1.0, 2000)]);
+        set(&plugin.params.rows, 0, |s| s.mute = muted);
+        let played = play_with(&mut plugin, 4000, |from, plugin, host| {
+            host.transport.playing = !stopped;
+            if from == 1000 {
+                plugin.shared.audition.store(1, Ordering::Relaxed);
+            }
+        });
+        let gain = (AUDITION_VELOCITY as f32 / 127.0).powi(2);
+        assert!(played.left[..1000].iter().all(|x| *x == 0.0));
+        assert!(played.left[1000..2900].iter().all(|x| close(*x, gain)), "stopped {stopped}, muted {muted}");
+        assert!(played.left[3000..].iter().all(|x| *x == 0.0));
+        assert_eq!(on_channel(&played.events, DRUM_CHANNEL).len(), 0);
+    }
+}
+
+#[test]
+fn bypassing_or_removing_the_row_ends_an_audition() {
+    for remove in [false, true] {
+        let mut plugin = plugin(vec![constant("one", 1.0, 48_000)]);
+        let played = play_with(&mut plugin, 4000, |from, plugin, host| {
+            host.transport.playing = false;
+            match from {
+                0 => plugin.shared.audition.store(1, Ordering::Relaxed),
+                2000 if remove => plugin.params.rows.remove(0),
+                2000 => set_bypass(plugin, true),
+                _ => {}
+            }
+        });
+        assert!(played.left[1999] > 0.5);
+        assert!(played.left[2000 + FADE..].iter().all(|x| *x == 0.0), "removed: {remove}");
+    }
 }
