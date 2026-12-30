@@ -38,6 +38,7 @@ LINTED_PLUGINS = [
     "open-correlation-meter",
     "open-de-esser",
     "open-delay",
+    "open-doubler",
     "open-drum-synth",
     "open-dynamic-eq",
     "open-exciter",

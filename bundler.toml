@@ -158,3 +158,5 @@ name = "OpenTestTone"
 name = "OpenLevelRider"
 [oscilloscope]
 name = "OpenOscilloscope"
+[doubler]
+name = "OpenDoubler"

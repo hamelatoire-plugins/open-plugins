@@ -1,0 +1,35 @@
+[package]
+name = "doubler"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A doubler: up to four late, detuned and panned copies of one take (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "doubler-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# The low and high cut's filters.
+pedal-blocks = { workspace = true }
+# User presets: JSON files in a per-user folder.
+user_presets = { workspace = true }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
+update_notice = { workspace = true }
+
+[dev-dependencies]
+conformance = { workspace = true }
+# Test signals, and the level and the pitch of the output.
+reverb-blocks = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
