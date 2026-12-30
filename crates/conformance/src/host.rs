@@ -8,6 +8,7 @@ use nice_plug::prelude::*;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// The longest block the plugin is told to expect, in samples.
 pub const MAX_BLOCK: usize = 512;
@@ -106,6 +107,8 @@ pub struct Host<P: Plugin> {
     pub restarted: bool,
     /// Every output sample, frame by frame, while [`Host::record`] plays.
     recording: Option<Vec<f32>>,
+    /// How long each block took, while [`Host::time`] plays.
+    times: Option<Vec<Duration>>,
 }
 
 impl<P: Plugin> Host<P> {
@@ -143,6 +146,7 @@ impl<P: Plugin> Host<P> {
             position: 0,
             restarted: false,
             recording: None,
+            times: None,
         }
     }
 
@@ -271,6 +275,14 @@ impl<P: Plugin> Host<P> {
         self.recording.take().unwrap_or_default()
     }
 
+    /// Plays as [`Host::play`] does, from the first of its block sizes, and returns how long each block took to process.
+    pub fn time(&mut self, signal: Signal, samples: usize) -> Vec<Duration> {
+        self.block = 0;
+        self.times = Some(Vec::with_capacity(samples));
+        self.play(signal, samples);
+        self.times.take().unwrap_or_default()
+    }
+
     /// The latency the plugin reported from `process` since the last call, if it did.
     pub fn take_latency_from_process(&mut self) -> Option<u32> {
         self.context.latency_from_process.take()
@@ -328,6 +340,10 @@ impl<P: Plugin> Host<P> {
         let mut outputs = buffers(&mut self.aux_outputs, samples);
         let mut aux = AuxiliaryBuffers { inputs: &mut inputs, outputs: &mut outputs };
         let (plugin, context) = (&mut self.plugin, &mut self.context);
+        let started = self.times.is_some().then(Instant::now);
         crate::alloc::forbid(|| plugin.process(&mut main, &mut aux, context));
+        if let (Some(times), Some(started)) = (&mut self.times, started) {
+            times.push(started.elapsed());
+        }
     }
 }

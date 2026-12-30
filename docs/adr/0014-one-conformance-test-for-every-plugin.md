@@ -24,6 +24,8 @@ The rules every plugin keeps are checked by one shared crate, `crates/conformanc
 - **A plugin's own copy of a rule's test goes** once the plugin conforms. Tests of what is particular to a plugin stay.
 - **`NoAllocation` runs in a child process,** the same test binary started again, because `assert_no_alloc` aborts on a violation. Its `warn_debug` feature would count instead, but Cargo would turn that on for every plugin in the build, and their own allocation tests would stop failing.
 
+**Beside it, an ignored test prints what the plugin costs,** `takes_this_long` (`src/timing.rs` in the crate): the share of a core at the defaults, in small blocks, at 192 kHz and at the costliest settings, and the worst single block. It judges nothing, because a time depends on the machine. Compare two builds on one machine, with nothing else running. It has no file loaded, so an amp model or a room isn't in it.
+
 ## Considered Options
 
 - **Make clap-validator a required check instead:** it tests the built plugin, wrapper included, and stays for that. But it runs only on packaged plugins, and on a pull request only if that changes packaging or the build (ADR 0009), on Linux, and it can't check a rule of our own.

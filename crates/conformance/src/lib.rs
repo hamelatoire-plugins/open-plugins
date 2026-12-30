@@ -10,12 +10,20 @@
 //! ```
 //!
 //! An exception whose rule holds fails the test, so the exceptions can only shrink.
+//!
+//! It also makes an ignored test that prints what the plugin costs, without judging it:
+//!
+//! ```sh
+//! cargo test --release -p <crate> --lib takes_this_long -- --ignored --nocapture
+//! ```
+//!
 //! Test-only: a plugin has this as a dev-dependency.
 
 mod alloc;
 mod host;
 mod signal;
 pub mod sound;
+pub mod timing;
 
 pub use host::Host;
 use nice_plug::prelude::*;
@@ -340,7 +348,7 @@ pub fn check<P: Plugin>(test: &str, except: &[(Rule, &str)]) -> Result<(), Strin
     }
 }
 
-/// Adds the test `conforms_to_the_family_rules` for a plugin type. Use it at the crate's root, under
+/// Adds the test `conforms_to_the_family_rules` for a plugin type, and the ignored `takes_this_long`. Use it at the crate's root, under
 /// `#[cfg(test)]`. After `except:`, a list of the rules it may break, each with the reason.
 #[macro_export]
 macro_rules! conforms {
@@ -355,6 +363,13 @@ macro_rules! conforms {
             if let Err(report) = $crate::check::<$plugin>("conforms_to_the_family_rules", &[$(($rule, $reason)),*]) {
                 panic!("{report}");
             }
+        }
+
+        /// Prints the plugin's cost. Needs `--release`.
+        #[test]
+        #[ignore]
+        fn takes_this_long() {
+            $crate::timing::print::<$plugin>();
         }
     };
 }
