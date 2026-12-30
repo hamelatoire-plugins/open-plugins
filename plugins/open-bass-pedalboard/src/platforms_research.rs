@@ -1,6 +1,7 @@
 //! Test-only measurements for ADR 0071 (other platforms). Nothing here ships: the module is
 //! `#[cfg(test)]` in `lib.rs`, and the tests print numbers rather than assert on speed, since
-//! wall-clock timings are not stable enough to gate a build on.
+//! wall-clock timings are not stable enough to gate a build on. So they're ignored, and run with
+//! `cargo test --release --lib platforms_research -- --ignored --nocapture`.
 //!
 //! What's measured: the real-time factor of the board on this machine, one effect at a time
 //! and with the seven heaviest on at once. That is the CPU proxy the ADR uses for the Raspberry
@@ -109,6 +110,7 @@ fn one_effect_order(pedal: Pedal) -> [Pedal; SLOTS] {
 }
 
 #[test]
+#[ignore = "a measurement, not a check"]
 fn per_effect_realtime_factor() {
     println!("effect,realtime_factor");
     for pedal in EFFECTS {
@@ -120,6 +122,7 @@ fn per_effect_realtime_factor() {
 }
 
 #[test]
+#[ignore = "a measurement, not a check"]
 fn worst_case_seven_heaviest_realtime_factor() {
     // Seven effects that each do the most work per sample: a reverb, a freeze, a synth, a
     // delay, a chorus, a flanger and a gate with the envelope filter after them.
@@ -135,6 +138,7 @@ fn worst_case_seven_heaviest_realtime_factor() {
 }
 
 #[test]
+#[ignore = "a measurement, not a check"]
 fn every_effect_on_in_seven_slots_realtime_factor() {
     // Each effect in its own slot would need 17 slots, so this runs the seven heaviest in
     // turn and reports the worst. The other three measurements are in the table above.

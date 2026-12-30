@@ -477,33 +477,40 @@ mod tests {
         out
     }
 
+    /// Plays every signal through every setting with this detection mode, each signal on its own
+    /// thread, and checks the output's sample peak. In true-peak mode it checks the true peak too.
+    fn assert_never_over(true_peak_mode: bool) {
+        std::thread::scope(|threads| {
+            for (name, signal) in signals() {
+                threads.spawn(move || {
+                    for (settings, lookahead, tp) in all_settings() {
+                        if tp != true_peak_mode {
+                            continue;
+                        }
+                        let mut limiter = Limiter::new(RATE, 2);
+                        limiter.configure(lookahead, tp);
+                        let out = run_through(&mut limiter, &settings, &signal);
+                        let peak = db(sample_peak(&out));
+                        assert!(peak <= settings.ceiling_db + 1e-4, "{name}, {settings:?}, {lookahead} ms, tp {tp}: sample peak {peak} dB");
+                        if tp {
+                            let peak = db(true_peak(&out));
+                            assert!(peak <= settings.ceiling_db + 1e-4, "{name}, {settings:?}, {lookahead} ms: true peak {peak} dBTP");
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /// With sample-peak detection. The test below checks the sample peaks of true-peak mode.
     #[test]
     fn sample_peaks_never_pass_the_ceiling() {
-        for (name, signal) in signals() {
-            for (settings, lookahead, tp) in all_settings() {
-                let mut limiter = Limiter::new(RATE, 2);
-                limiter.configure(lookahead, tp);
-                let out = run_through(&mut limiter, &settings, &signal);
-                let peak = db(sample_peak(&out));
-                assert!(peak <= settings.ceiling_db + 1e-4, "{name}, {settings:?}, {lookahead} ms, tp {tp}: sample peak {peak} dB");
-            }
-        }
+        assert_never_over(false);
     }
 
     #[test]
     fn true_peak_never_passes_the_ceiling() {
-        for (name, signal) in signals() {
-            for (settings, lookahead, tp) in all_settings() {
-                if !tp {
-                    continue;
-                }
-                let mut limiter = Limiter::new(RATE, 2);
-                limiter.configure(lookahead, true);
-                let out = run_through(&mut limiter, &settings, &signal);
-                let peak = db(true_peak(&out));
-                assert!(peak <= settings.ceiling_db + 1e-4, "{name}, {settings:?}, {lookahead} ms: true peak {peak} dBTP");
-            }
-        }
+        assert_never_over(true);
     }
 
     #[test]

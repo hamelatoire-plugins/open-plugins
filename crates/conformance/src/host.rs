@@ -196,9 +196,18 @@ impl<P: Plugin> Host<P> {
 
     /// Plays `samples` of `signal` and says what came out. Restarts the plugin when it asks.
     pub fn play(&mut self, signal: Signal, samples: usize) -> Output {
+        self.play_until(signal, samples, |_| false)
+    }
+
+    /// Whether playing `samples` of `signal` makes a sound. Stops at the first block that does.
+    pub fn sounds_within(&mut self, signal: Signal, samples: usize) -> bool {
+        self.play_until(signal, samples, |output| output.sound).sound
+    }
+
+    fn play_until(&mut self, signal: Signal, samples: usize, stop: impl Fn(&Output) -> bool) -> Output {
         let mut output = Output::default();
         let mut done = 0;
-        while done < samples {
+        while done < samples && !stop(&output) {
             let n = self.blocks[self.block % self.blocks.len()].min(samples - done);
             self.block += 1;
             self.fill(signal, n);

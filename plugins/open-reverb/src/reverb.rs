@@ -721,6 +721,21 @@ mod tests {
         r
     }
 
+    /// Runs `test` on every space, a few at a time, for the tests that play minutes of audio.
+    fn for_every_space(test: impl Fn(Space) + Sync) {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let spaces: Vec<Space> = Space::all().collect();
+        std::thread::scope(|threads| {
+            for _ in 0..4 {
+                threads.spawn(|| {
+                    while let Some(&space) = spaces.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        test(space);
+                    }
+                });
+            }
+        });
+    }
+
     fn rms(x: &[f32]) -> f32 {
         (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
     }
@@ -830,7 +845,10 @@ mod tests {
         // the air absorption some modes add, only shorten the highs. So the measurement is
         // below 1 kHz. The impulse is loud so the lo-fi modes' rounding doesn't cut the tail
         // short, and the gated mode has no exponential decay to measure.
-        for space in Space::all().filter(|m| m.engine() != Engine::Gated) {
+        for_every_space(|space| {
+            if space.engine() == Engine::Gated {
+                return;
+            }
             for decay_s in [0.5, 2.0, 6.0] {
                 let block = BlockSettings { space, decay_s, damping: 0.0, mod_depth: 0.0, predelay_ms: 0.0, ..Default::default() };
                 let mut r = reverb(SR, block);
@@ -842,7 +860,7 @@ mod tests {
                 let rt = measured_rt60(&l, &rr, SR);
                 assert!((rt / decay_s - 1.0).abs() < 0.15, "{space:?} {decay_s}: measured {rt}");
             }
-        }
+        });
     }
 
     #[test]
@@ -894,7 +912,7 @@ mod tests {
 
     #[test]
     fn freeze_stays_bounded_with_loud_input_and_every_setting() {
-        for space in Space::all() {
+        for_every_space(|space| {
             let block = BlockSettings {
                 space,
                 size: 1.0,
@@ -912,12 +930,12 @@ mod tests {
             let (l, rr) = run(&mut r, &s, &vec![0.0; SR as usize * 20]);
             let peak = l.iter().chain(&rr).fold(0.0f32, |m, y| m.max(y.abs()));
             assert!(peak.is_finite() && peak < LIMIT * LATE_GAIN * 4.0, "{space:?} {peak}");
-        }
+        });
     }
 
     #[test]
     fn output_is_bounded_at_max_size_and_decay() {
-        for space in Space::all() {
+        for_every_space(|space| {
             for size in [0.0, 1.0] {
                 let block =
                     BlockSettings { space, size, decay_s: MAX_DECAY_S, damping: 0.0, mod_depth: 1.0, diffusion: 1.0, ..Default::default() };
@@ -931,7 +949,7 @@ mod tests {
                 // A 20 s reverb builds up, but stays within a fixed bound (about +24 dB).
                 assert!(peak.is_finite() && peak < 16.0, "{space:?} {size}: {peak}");
             }
-        }
+        });
     }
 
     #[test]
