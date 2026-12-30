@@ -11,7 +11,7 @@ A plugin's site describes the plugin and links to the downloads of its latest re
 
 ## 1. List what changed for a visitor
 
-The release is in the plugin's own repository, tagged `vX.Y.Z`. The source is here, tagged `<repo>/vX.Y.Z`. A plugin listed as `here` in `RELEASED`, in `scripts/update_files.py`, has its releases here too: use `-R hamelatoire-plugins/open-plugins` and the tag `<repo>/vX.Y.Z`. Use the newest release unless the user names one.
+The release is in the plugin's own repository, tagged `vX.Y.Z`. The source is here, tagged `<repo>/vX.Y.Z`. A plugin listed as `here` or `archived` in `RELEASED`, in `scripts/update_files.py`, has its new releases here: use `-R hamelatoire-plugins/open-plugins` and the tag `<repo>/vX.Y.Z`. Use the newest release unless the user names one.
 
 ```sh
 gh release list -R hamelatoire-plugins/<repo> -L 2

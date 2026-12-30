@@ -125,7 +125,7 @@ Without `AAX_SDK_URL`, the AAX steps are skipped.
 ### Installing on Windows with the wizard
 
 Download `open-loudness-meter-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-loudness-meter/releases/latest) and run it. It asks for administrator rights, then has a
+[latest release](https://hamelatoire-plugins.github.io/open-loudness-meter/#download) and run it. It asks for administrator rights, then has a
 checkbox for each format: VST3 goes to `C:\Program Files\Common Files\VST3` and CLAP to
 `C:\Program Files\Common Files\CLAP`. An installer built with a signed AAX also has an AAX
 checkbox. Run it again to update. A host with the plugin loaded
@@ -148,7 +148,7 @@ It writes the installer to `target/installers/open-loudness-meter/`.
 ### Installing on macOS with the installer
 
 Download `open-loudness-meter-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-loudness-meter/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-loudness-meter/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
 so the installer asks for an administrator password. Open a newer one to update.
@@ -179,7 +179,7 @@ the package to `target/installers/open-loudness-meter/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-loudness-meter/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-loudness-meter/#download):
 
 - Debian and Ubuntu: `open-loudness-meter-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-loudness-meter-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -212,7 +212,7 @@ between its crests.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-loudness-meter/releases), add a label to
+To publish a [release](https://hamelatoire-plugins.github.io/open-loudness-meter/patch-notes.html), add a label to
 the pull request before merging it:
 
 | Label           | Example         |

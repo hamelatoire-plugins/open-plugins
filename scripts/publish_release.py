@@ -31,7 +31,7 @@ from pathlib import Path
 
 from check_assets import main as check_assets
 from release_plan import VERSION, built_from, releases_in, run, source_line
-from update_files import READS, RELEASED
+from update_files import PUBLISHES, RELEASED
 
 NOTES_LIMIT = 50
 
@@ -162,7 +162,7 @@ def assets(args):
 
 def places(repo):
     """Where `repo` is published: "home", "here" or both."""
-    return READS[RELEASED.get(repo, "home")]
+    return PUBLISHES[RELEASED.get(repo, "home")]
 
 
 def publish(args):

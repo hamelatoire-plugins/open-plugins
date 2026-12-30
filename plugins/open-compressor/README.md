@@ -110,7 +110,7 @@ latency or restart itself, so it runs without lookahead, and its CPAL backends h
 ### Installing on Windows with the wizard
 
 Download `open-compressor-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-compressor/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-compressor/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -129,7 +129,7 @@ It writes the installer to `target/installers/open-compressor/`.
 ### Installing on macOS with the installer
 
 Download `open-compressor-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-compressor/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-compressor/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` `.../Components` (the Audio Unit), and the AUv3 app to `/Applications`,
 so the installer asks for an administrator password. Open a newer one to update.
@@ -159,7 +159,7 @@ the package to `target/installers/open-compressor/`. See
 ### Installing on Linux with a package
 
 Download the package for your distribution from the
-[latest release](https://github.com/hamelatoire-plugins/open-compressor/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-compressor/#download):
 
 - Debian and Ubuntu: `open-compressor-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-compressor-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`

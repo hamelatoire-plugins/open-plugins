@@ -102,7 +102,7 @@ of the names to play through it, or to send the notes to it.
 ### Installing on Windows with the wizard
 
 Download `open-pitch-to-midi-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-pitch-to-midi/releases/latest) and run it.
+[latest release](https://hamelatoire-plugins.github.io/open-pitch-to-midi/#download) and run it.
 It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it again
 to update. A host with the plugin loaded locks its file, so close your DAW first or let the wizard
@@ -124,7 +124,7 @@ It writes the installer to `target/installers/open-pitch-to-midi/`.
 ### Installing on macOS with the installer
 
 Download `open-pitch-to-midi-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-pitch-to-midi/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-pitch-to-midi/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3` and `.../CLAP`,
 so the installer asks for an administrator password. Open a newer one to update.
@@ -157,7 +157,7 @@ to `target/installers/open-pitch-to-midi/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-pitch-to-midi/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-pitch-to-midi/#download):
 
 - Debian and Ubuntu: `open-pitch-to-midi-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-pitch-to-midi-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -190,7 +190,7 @@ converting audio never allocates.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-pitch-to-midi/releases), add a label to
+To publish a [release](https://hamelatoire-plugins.github.io/open-pitch-to-midi/patch-notes.html), add a label to
 the pull request before merging it:
 
 | Label           | Example       |

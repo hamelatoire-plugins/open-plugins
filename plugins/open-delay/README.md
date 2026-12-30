@@ -108,7 +108,7 @@ so synced times are measured at 120 BPM.
 ### Installing on Windows with the wizard
 
 Download `open-delay-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-delay/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-delay/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -127,7 +127,7 @@ It writes the installer to `target/installers/open-delay/`.
 ### Installing on macOS with the installer
 
 Download `open-delay-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-delay/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-delay/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and the
 AUv3 app to `/Applications`,
@@ -158,7 +158,7 @@ the package to `target/installers/open-delay/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-delay/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-delay/#download):
 
 - Debian and Ubuntu: `open-delay-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-delay-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -196,7 +196,7 @@ Hermite interpolation and filters, and that processing never allocates.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-delay/releases), add a
+To publish a [release](https://hamelatoire-plugins.github.io/open-delay/patch-notes.html), add a
 label to the pull request before merging it:
 
 | Label           | Example         |
