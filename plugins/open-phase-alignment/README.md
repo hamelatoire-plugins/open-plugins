@@ -12,6 +12,9 @@ Two recordings of one source that don't line up can cancel the low end. Put the 
 channel (A) and the second on the right (B). Then hold B back, or flip its polarity, until they add
 up. **Auto** finds both for you.
 
+An amp and its cabinet also shift the phase of the lows and hardly touch the rest, which no delay can
+undo. **Phase** turns the lows back into step and leaves the highs where they are.
+
 Stereo only, and the two channels stay apart. The latency is always 10 ms, and the host is told.
 
 ## Controls
@@ -20,7 +23,9 @@ Stereo only, and the two channels stay apart. The latency is always 10 ms, and t
 | --- | --- | --- | --- |
 | **Delay** | 0 to 10 ms | 0 ms | How far B is held back behind A, to the nearest sample |
 | **Invert B** | On or off | Off | Flips B's polarity |
-| **Auto** | On or off | Off | Listens to one second of sound, then lines the channels up. Replaces the two above while it's on |
+| **Phase** | -180 to 180° | 0° | Turns B's phase at **Phase Frequency**, ahead of A or, below 0, behind it. At 0 it changes nothing |
+| **Phase Frequency** | 20 Hz to 1 kHz | 100 Hz | Where the turn is exactly **Phase**. It grows below, up to 180°, and fades out above |
+| **Auto** | On or off | Off | Listens to one second of sound, then lines the channels up. Replaces **Delay** and **Invert B** while it's on |
 
 ## Good to know
 
@@ -28,6 +33,12 @@ Stereo only, and the two channels stay apart. The latency is always 10 ms, and t
   which the session saves. To search again, turn it off and on.
 - **Auto** changes nothing until it's sure: both channels need sound, from the same source.
 - **Delay** can only hold B back. If B is the late one, use **Auto** or swap the channels.
+- **Phase** is yours to set, with **Auto** on or off. Line up the time first, then sum the channels to mono
+  and turn **Phase** until the lows are at their fullest. An amp's lows are usually ahead of a DI's, so if
+  B is the amp, try below 0.
+- On a sound that's nearly all lows, **Auto** can pick the wrong delay for a DI and an amp. If **Phase**
+  can't bring the lows back after it, set **Delay** and **Invert B** by hand.
+- **Phase** never changes the level of either channel. Below 0 it's A that the filter turns.
 - The plugin doesn't mix the channels. To hear them add up, sum them to mono after it.
 
 ## Building
@@ -54,7 +65,8 @@ cargo test -p phase_alignment --lib
 ```
 
 The design, and what's still planned, is in [`docs/design.md`](docs/design.md). How **Auto** works is in
-[ADR 0001](docs/adr/0001-auto-finds-the-delay-and-the-polarity.md).
+[ADR 0001](docs/adr/0001-auto-finds-the-delay-and-the-polarity.md), and how **Phase** works in
+[ADR 0002](docs/adr/0002-a-first-order-all-pass-turns-the-lows.md).
 
 ## Releases
 

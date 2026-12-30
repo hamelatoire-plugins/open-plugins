@@ -1,7 +1,12 @@
-//! The loop engine (ADR 0001): records whole bars of the input, plays them round and overdubs.
+//! The loop engine (ADR 0001): records whole bars of the input, plays them round and overdubs, and
+//! undoes the last overdub (ADR 0002).
 //!
 //! [`Looper::new`] allocates the longest loop, and nothing after it allocates. Every decision is made
 //! per sample, from the song's position at that sample, so the host's block size changes nothing.
+
+mod layers;
+
+use layers::Layers;
 
 /// The longest loop, in seconds.
 pub const MAX_SECONDS: f32 = 60.0;
@@ -26,6 +31,10 @@ pub struct Controls {
     pub play: bool,
     /// Turning this on throws the loop away.
     pub clear: bool,
+    /// Turning this on takes the last overdub out.
+    pub undo: bool,
+    /// Turning this on puts it back.
+    pub redo: bool,
     /// The most bars a new loop records.
     pub bars: u32,
     /// Quarter notes per minute.
@@ -114,9 +123,21 @@ impl Head {
     }
 }
 
+/// The last overdub, which lasts from Record on to Record off.
+#[derive(Debug, Clone, Copy, Default)]
+struct Overdub {
+    /// Whether there has been one since the loop was recorded.
+    exists: bool,
+    /// It's still going on, or fading out.
+    open: bool,
+    undone: bool,
+    /// How far it's faded out of what is heard, 0 to 1.
+    out: f32,
+}
+
 pub struct Looper {
     /// The loop's audio.
-    memory: Vec<Frame>,
+    memory: Layers,
     /// The input just before the recording, which the end of the loop fades into. As long as a fade.
     before: Vec<Frame>,
     before_next: usize,
@@ -126,6 +147,7 @@ pub struct Looper {
     head: Option<Head>,
     /// The place just left, while it fades out.
     leaving: Option<Head>,
+    overdub: Overdub,
     controls: Controls,
     /// Record is ignored until it has been off, so a session saved with it on doesn't start recording.
     record_held: bool,
@@ -153,14 +175,11 @@ fn clean(x: f32) -> f32 {
 
 impl Looper {
     /// Allocates the longest loop at this sample rate. `controls` are the switches as they stand:
-    /// Record and Clear only act once they are turned on from here.
+    /// Record, Clear, Undo and Redo only act once they are turned on from here.
     pub fn new(sample_rate: f32, controls: Controls) -> Self {
         let fade = ((sample_rate * FADE_SECONDS) as usize).max(1);
-        // Not zero: the system only hands over zeroed memory page by page, when it's first
-        // touched, and that would be in `process`. Nothing is read before it's recorded.
-        let memory = vec![[f32::MIN_POSITIVE; 2]; ((sample_rate * MAX_SECONDS) as usize).max(2 * fade)];
         Self {
-            memory,
+            memory: Layers::new(((sample_rate * MAX_SECONDS) as usize).max(2 * fade)),
             before: vec![[0.0; 2]; fade],
             before_next: 0,
             sample_rate: sample_rate as f64,
@@ -168,6 +187,7 @@ impl Looper {
             phase: Phase::Empty,
             head: None,
             leaving: None,
+            overdub: Overdub::default(),
             controls,
             record_held: controls.record,
             clearing: false,
@@ -196,6 +216,8 @@ impl Looper {
             self.clearing = true;
             self.record_held = true;
         }
+        let pressed = (controls.undo && !self.controls.undo, controls.redo && !self.controls.redo);
+        self.undo_or_redo(pressed);
         self.record_held &= controls.record;
         self.controls = controls;
 
@@ -230,6 +252,20 @@ impl Looper {
         }
         let dry = 1.0 + (gains.dry - 1.0) * level.min(1.0);
         [0, 1].map(|c| clean(input[c] * dry + looped[c] * gains.wet))
+    }
+
+    /// Neither does anything without an overdub to take out or put back, and neither waits for one.
+    fn undo_or_redo(&mut self, (undo, redo): (bool, bool)) {
+        if self.clearing || !matches!(self.phase, Phase::Looping(_)) || !self.overdub.exists {
+            return;
+        }
+        if undo && !self.overdub.undone {
+            self.overdub.undone = true;
+            // An overdub undone while it's being played ends there, or the rest of it would be a new one.
+            self.record_held |= self.overdub.open && self.recording_wanted();
+        } else if redo {
+            self.overdub.undone = false;
+        }
     }
 
     fn recording_wanted(&self) -> bool {
@@ -287,7 +323,7 @@ impl Looper {
 
     fn start_take(&mut self, origin: f64) {
         let beat_samples = 60.0 / self.controls.tempo_bpm * self.sample_rate;
-        let longest = self.memory.len() as f64;
+        let longest = self.memory.frames() as f64;
         // Room for the fade at each end, and never more than the memory.
         let bar_samples = (self.controls.beats_per_bar * beat_samples).clamp(2.0 * self.before.len() as f64, longest);
         let max_bars = self.controls.bars.clamp(1, (longest / bar_samples) as u32);
@@ -303,6 +339,7 @@ impl Looper {
             play: 0.0,
         };
         take.end = take.samples(max_bars);
+        self.overdub = Overdub::default();
         self.phase = Phase::Recording(take);
     }
 
@@ -321,7 +358,7 @@ impl Looper {
     }
 
     fn record_frame(&mut self, mut take: Take, input: Frame) -> (Frame, f32) {
-        self.memory[take.recorded] = input;
+        *self.memory.newest(take.recorded) = input;
         let left = take.end - take.recorded;
         let mut looped = [0.0; 2];
         if left <= self.before.len() {
@@ -347,13 +384,23 @@ impl Looper {
     /// loop's first note keeps its attack.
     fn finish(&mut self, take: Take, head: Head) {
         let fade = self.before.len();
+        let carries_on = head.dub > 0.0;
+        if carries_on {
+            self.start_overdub();
+        }
         for i in 0..fade {
             let t = (i + 1) as f32 * self.fade_step;
-            // An overdub that carries on from the recording goes on with the input at full level, so it isn't faded here.
-            let kept = if head.dub > 0.0 { 1.0 } else { 1.0 - t };
-            let before = self.before(i);
-            let end = &mut self.memory[take.end - fade + i];
-            *end = [0, 1].map(|c| clean(end[c] * kept + before[c] * t));
+            let (at, before) = (take.end - fade + i, self.before(i));
+            let end = *self.memory.newest(at);
+            let joined = |kept: f32| [0, 1].map(|c| clean(end[c] * kept + before[c] * t));
+            if carries_on {
+                // The overdub goes on with the input at full level, so the end isn't faded in it. Without
+                // the overdub it has to be, or undoing it would leave a click at the join.
+                *self.memory.overdub(at) = joined(1.0);
+                *self.memory.without_overdub(at) = joined(1.0 - t);
+            } else {
+                *self.memory.newest(at) = joined(1.0 - t);
+            }
         }
         let beats = (take.end as f64 / take.bar_samples).round() * take.beats_per_bar;
         self.phase = Phase::Looping(Loop { samples: take.end, beats, origin: take.origin });
@@ -396,10 +443,38 @@ impl Looper {
         }
     }
 
+    fn start_overdub(&mut self) {
+        self.memory.start_overdub(self.overdub.undone);
+        self.overdub = Overdub { exists: true, open: true, undone: false, out: 0.0 };
+    }
+
+    /// Whether the input goes into the loop at this sample. Starts and ends the overdub.
+    fn overdubbing(&mut self) -> bool {
+        let wanted = self.recording_wanted();
+        let fading = [self.leaving, self.head].into_iter().flatten().any(|h| h.dub > 0.0 || h.wear > 0.0);
+        // It ends once it has faded, so its fade is never cut in two between it and the next one.
+        if !fading && (!wanted || self.overdub.undone) {
+            self.overdub.open = false;
+        }
+        if !wanted || !self.playing_wanted() {
+            return false;
+        }
+        if self.overdub.open {
+            return !self.overdub.undone;
+        }
+        // The next one starts from the loop as it's heard, so an undo or redo finishes its fade first.
+        if self.overdub.out != if self.overdub.undone { 1.0 } else { 0.0 } {
+            return false;
+        }
+        self.start_overdub();
+        true
+    }
+
     fn loop_frame(&mut self, this: Loop, input: Frame, feedback: f32) -> (Frame, f32) {
         self.follow(&this);
         let play = self.playing_wanted();
-        let dub = play && self.recording_wanted();
+        let dub = self.overdubbing();
+        glide(&mut self.overdub.out, self.overdub.undone, self.fade_step);
         let (mut looped, mut level) = ([0.0; 2], 0.0);
         for (head, play, dub) in [(&mut self.leaving, false, false), (&mut self.head, play, dub)] {
             let Some(h) = head else { continue };
@@ -411,14 +486,13 @@ impl Looper {
                 continue;
             }
             // The loop is heard as it was before this pass: the input is already in the dry sound.
-            let frame = &mut self.memory[h.position];
-            for (out, x) in looped.iter_mut().zip(frame.iter()) {
+            for (out, x) in looped.iter_mut().zip(self.memory.heard(h.position, self.overdub.out)) {
                 *out += x * h.play;
             }
             level += h.play;
             if h.dub > 0.0 || h.wear > 0.0 {
                 let kept = 1.0 + (feedback - 1.0) * h.wear;
-                for (x, new) in frame.iter_mut().zip(input) {
+                for (x, new) in self.memory.overdub(h.position).iter_mut().zip(input) {
                     *x = clean(*x * kept + new * h.dub);
                 }
             }
