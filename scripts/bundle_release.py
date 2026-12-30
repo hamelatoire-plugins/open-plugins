@@ -8,11 +8,13 @@ from the variables GitHub sets for the run:
 
 - A push to main releases if it changed the bundle's own files and its pull request has a
   release:patch, minor or major label. On another plugin's pull request the label is that plugin's.
-  Any other push builds nothing itself: bundle.yml starts a run with BUILD_ONLY set to "true".
+  Without one it builds nothing itself: bundle.yml starts a run with BUILD_ONLY set to "true".
 - The daily run, and a manual run on main, release a patch if the plugins' versions differ from
   the manifest.json of the newest bundle. updates.yml starts such a run after every plugin release,
   with ONLY_IF_CHANGED set to "true", so it builds nothing if they don't.
 - A pull request, a manual run on another branch, and any run with BUILD_ONLY only build.
+
+A run that releases nothing has the newest bundle's version, so the next release updates its installers.
 
 Nothing is released unless BUNDLE_RELEASES_HERE is "true", the repository variable the owner sets
 once open-plugins-bundle's own workflows are off, so two places never publish. Until the first
@@ -31,7 +33,7 @@ from release_plan import LEVELS, VERSION, merged_labels, releases_in, run
 
 BUNDLE = "open-plugins-bundle"
 OLD_HOME = f"hamelatoire-plugins/{BUNDLE}"
-# The files whose change can release the bundle. bundle.yml's pull_request paths are the same.
+# The files whose change can release the bundle. bundle.yml's push and pull_request paths are the same.
 BUNDLE_FILES = re.compile(r"bundle/(?!.*\.md$).+|scripts/bundle_release\.py|\.github/workflows/bundle\.yml")
 
 
@@ -69,7 +71,7 @@ def decide(event, ref, enabled, last, labels=(), changed=False, tagged=False,
     release = wanted and enabled
     if wanted and not enabled:
         print("::notice::This run would release the bundle, but BUNDLE_RELEASES_HERE isn't true (ADR 0011)", file=sys.stderr)
-    return {"version": bump(last, level or "patch"), "release": release,
+    return {"version": bump(last, level or "patch") if release else ".".join(map(str, last)), "release": release,
             "build": release or event == "pull_request" or (event == "workflow_dispatch" and (changed or not only_if_changed))}
 
 
