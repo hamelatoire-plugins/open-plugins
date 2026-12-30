@@ -97,11 +97,15 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Then share what waited for those windows, with its first two users: a graph's title line, the host tempo in a header, a round step for a time axis, and the analyzers' finer frequency grid and spectrum curve.
 - [ ] An AUv3 for the 21 released plugins without one (ADR 0015). Done: open-key-detector and open-limiter, whose first release with it needs a check in a host. Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
 - [ ] A curve you draw in Open Saturator: a seventh choice beside its six, made by dragging points on the transfer curve its window already shows. The six keep their IDs and sound (ADR 0010). Decide first how the points are saved, how the curve keeps unity gain for quiet signals as the others do, and what Drive and Bias do to it.
-- [ ] Characters for Open Compressor: a choice of ways to compress, in the manner of the classic kinds (optical, FET, VCA and valve), beside today's clean one.
-  - Each has its own attack and release behaviour, knee and saturation. An amount of saturation is a control of its own.
-  - One Compression knob turns up how much it compresses while the loudness stays about the same.
-  - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
-  - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
+- [ ] Characters for Open Compressor: optical, FET, VCA and valve beside the clean one, with Saturation and a Compression knob that holds the loudness. Built, off by default ([its ADR 0023](../plugins/open-compressor/docs/adr/0023-characters.md)). Left: the owner listens before its next release, while the numbers and the parameters can still change.
+  - Each character against Clean at the same settings, on a voice, a bass, drums and a mix. Are they different enough, and is each like its kind?
+  - Optical and valve after a long loud part: does the release linger well, or hold the next quiet part down too long?
+  - FET with an attack under 1 ms and a short release on a low bass: gritty, or too distorted?
+  - Saturation from 0 to 100% for each: the right amount at the top, and bright sounds such as cymbals clean of aliases.
+  - Compression turned slowly from 0 to 100% and back while a song plays: does the loudness hold, and can its movement be heard, above all where a quiet part meets a loud one?
+  - The four new presets: Optical Voice, FET Drums, VCA Punch and Valve Glue.
+  - The window in a host at its smallest size.
+  - Then the characters and saturation for Open Multiband Compressor, one choice for all its bands.
 - [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note: built, with all its controls ([its ADR 0003](../plugins/open-low-end-tools/docs/adr/0003-harmonics-from-the-whole-low-end.md)). Left: the owner compares both kinds by ear on a bass, a kick and a mix, before its first release, while its parameters can still change.
 - [ ] A voice's size and a fixed note in Open Pitch Shifter, for its Follow note mode. Today the formants go up with the pitch and stay put when it goes down, with no control over either.
   - A Formant control makes a voice or an instrument sound larger or smaller at the same pitch, and another sets how far the formants follow the shift. `crates/psola` already moves the two apart. Its ADR 0015 says what keeping them in place costs in level on the way up, so solve that first.

@@ -67,7 +67,7 @@ fn set_plain<P: Param>(param: &P, value: P::Plain) {
 
 pub(crate) fn activate(plugin: &mut OpenCompressor, host: &mut Host, sample_rate: f32) {
     let p = &plugin.params;
-    for smoothed in [&p.threshold, &p.makeup, &p.mix, &p.link] {
+    for smoothed in [&p.threshold, &p.makeup, &p.mix, &p.link, &p.saturation, &p.compression] {
         smoothed.smoothed.reset(smoothed.value());
     }
     let config = BufferConfig { sample_rate, min_buffer_size: None, max_buffer_size: 4096, process_mode: ProcessMode::Realtime };
@@ -120,6 +120,27 @@ fn the_host_block_size_does_not_change_the_output() {
         assert!(whole[0].iter().all(|x| x.is_finite()));
         for block in BLOCKS {
             assert_eq!(run(block), whole, "{sample_rate} Hz, blocks of {block}");
+        }
+    }
+}
+
+#[test]
+fn the_host_block_size_does_not_change_any_character() {
+    for character in [CharacterParam::Optical, CharacterParam::Fet, CharacterParam::Vca, CharacterParam::Valve] {
+        let run = |block: usize| {
+            let mut plugin = busy_plugin();
+            set_plain(&plugin.params.character, character);
+            set_plain(&plugin.params.saturation, 0.6);
+            set_plain(&plugin.params.compression, 0.5);
+            let mut host = Host::new(48_000.0);
+            activate(&mut plugin, &mut host, 48_000.0);
+            let mut audio = signal(24_000);
+            process(&mut plugin, &mut host, &mut audio, block);
+            audio
+        };
+        let whole = run(24_000);
+        for block in [1, 37, 512] {
+            assert_eq!(run(block), whole, "{character:?}, blocks of {block}");
         }
     }
 }
