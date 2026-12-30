@@ -14,12 +14,12 @@ With no response loaded the sound passes through, so none of the three does anyt
 
 ## Considered Options
 
-- **Decay above 100%:** making a response last longer also lifts the noise at its end, and the two-second limit (ADR 0003) would cut most of the gain off.
+- **Decay above 100%:** making a response last longer also lifts the noise at its end, and Length (ADR 0003) would cut the longest off.
 - **Decay in seconds:** clearer to read, but its range would depend on the file, and a parameter's range can't change.
-- **A Size that stretches the response:** it shifts the room's resonances and needs resampling on every turn of the knob. It can be added later.
+- **A Size that stretches the response:** it shifts the room's resonances and needs resampling on every turn of the knob. Added later, with Damping ([ADR 0013](0013-size-and-damping.md)).
 - **Pre-delay synced to the tempo,** as in Open Reverb: two more controls. It can be added later beside this one.
 
 ## Consequences
 
 - The filters now count their 16-sample steps across blocks, so the host's block size no longer changes the sound while a cutoff moves (`the_block_size_never_changes_the_sound`).
-- Decay is one slope for the whole band. Real rooms lose their highs sooner, which the response already has in it.
+- Decay is one slope for the whole band. Real rooms lose their highs sooner, which the response already has in it, and Damping adds to it.
