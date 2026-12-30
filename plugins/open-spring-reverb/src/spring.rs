@@ -5,12 +5,12 @@
 //!
 //! Every buffer is allocated in `new`.
 
-use reverb_blocks::{damping_pole, flush, loop_gain, mix_gains, Cut, DelayLine, SteepCut};
+use reverb_blocks::{damping_pole, flush, loop_gain, mix_gains, steep_cut_db, Cut, DelayLine, SteepCut};
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 pub const MAX_CHANNELS: usize = 2;
 /// The springs: the first two are heard on the left, the others on the right.
-const SPRINGS: usize = 4;
+pub const SPRINGS: usize = 4;
 /// One value per spring. They run side by side, which the processor does as fast as one.
 type Lanes = [f32; SPRINGS];
 /// How long sound takes there and back in each spring, in ms. It's heard at the far end, half way.
@@ -33,11 +33,11 @@ const HIGH_DECAY: f32 = 0.7;
 /// How far the springs' length wanders, in ms, as a hanging spring's does.
 const WANDER_MS: f32 = 0.08;
 /// The rattle: where the drip's push repeats, in ms, and how loud.
-const RATTLE: [(f32, f32); 4] = [(0.0, 1.0), (7.3, -0.7), (15.1, 0.55), (24.7, -0.4)];
+pub const RATTLE: [(f32, f32); 4] = [(0.0, 1.0), (7.3, -0.7), (15.1, 0.55), (24.7, -0.4)];
 /// The push's gain with the drip at full.
 const DRIP_GAIN: f32 = 5.0;
 /// The drip only pushes what is above this, in Hz: the part of the spring that chirps.
-const DRIP_HZ: f32 = 1_500.0;
+pub const DRIP_HZ: f32 = 1_500.0;
 /// Nothing goes into the springs past this (about +24 dBFS).
 const LIMIT: f32 = 16.0;
 /// How often the filters and gains follow the settings, in samples.
@@ -80,6 +80,44 @@ fn brightness(tension: f32) -> f32 {
 /// The wet sound's gain for a decay time, which takes back half of what a longer tail adds, in dB.
 fn wet_gain(decay_s: f32) -> f32 {
     0.51 * (2.0 / decay_s).powf(0.25)
+}
+
+/// The chain's whole-sample delay `k`, which sets the top of the springs' range.
+fn stretch(sample_rate: f32) -> usize {
+    (sample_rate / (2.0 * TOP_HZ)).round().max(1.0) as usize
+}
+
+/// The top of the springs' range, in Hz: the chain repeats itself above it.
+pub fn top_hz(sample_rate: f32) -> f32 {
+    sample_rate / (2 * stretch(sample_rate)) as f32
+}
+
+/// How long a chain of allpasses holds back sound at `hz`, in samples.
+fn chain_delay(stages: usize, stretch: usize, a: f32, hz: f32, sample_rate: f32) -> f32 {
+    let turn = TAU * hz / sample_rate * stretch as f32;
+    (stages * stretch) as f32 * (1.0 - a * a) / (1.0 + a * a + 2.0 * a * turn.cos())
+}
+
+/// When sound at `hz` comes out of a spring for the `echo`th time, from 0, in ms after it goes in. For
+/// the window, as is [`echo_db`].
+pub fn echo_ms(s: &Settings, spring: usize, echo: usize, hz: f32, sample_rate: f32) -> f32 {
+    let (k, a) = (stretch(sample_rate), coefficient(s.tension));
+    let bend = chain_delay(STAGES, k, a, hz, sample_rate) - chain_delay(STAGES, k, a, 0.0, sample_rate);
+    let trip = TRIP_MS[spring % SPRINGS];
+    // Heard at the far end, half a trip in, then once more each trip. Every trip bends it again.
+    trip * (echo as f32 + 0.5) + bend * (echo + 1) as f32 / sample_rate * 1000.0
+}
+
+/// How loud that echo is, in dB below a sound that nothing filters and that has made no trip.
+pub fn echo_db(s: &Settings, spring: usize, echo: usize, hz: f32, sample_rate: f32) -> f32 {
+    let trip = TRIP_MS[spring % SPRINGS] * 0.001 * sample_rate;
+    let gain = loop_gain(trip, s.decay_s, sample_rate);
+    let pole = damping_pole(loop_gain(trip, HIGH_DECAY * s.decay_s, sample_rate) / gain, DAMPING_HZ, sample_rate);
+    let damped = (1.0 - pole) / (1.0 - 2.0 * pole * (TAU * hz / sample_rate).cos() + pole * pole).sqrt();
+    steep_cut_db::<4>(top_hz(sample_rate) * brightness(s.tension), hz, sample_rate).0
+        + steep_cut_db::<1>(s.low_cut_hz, hz, sample_rate).1
+        + steep_cut_db::<1>(s.high_cut_hz, hz, sample_rate).0
+        + 20.0 * (gain * damped).log10() * echo as f32
 }
 
 /// A chain of allpasses, `(a + z^-k) / (1 + a z^-k)`, for the four springs at once. Each is built as
@@ -202,6 +240,8 @@ struct Drip {
     follow: f32,
     high_pass: Cut,
     push: DelayLine,
+    /// The hardest it has pushed, 0 to 1, for the window.
+    peak: f32,
     rattle: [(usize, f32); RATTLE.len()],
 }
 
@@ -219,6 +259,7 @@ impl Drip {
             follow: coef(40.0),
             high_pass,
             push: DelayLine::new(samples(RATTLE[RATTLE.len() - 1].0) + 1),
+            peak: 0.0,
             rattle: RATTLE.map(|(ms, gain)| (samples(ms), gain)),
         }
     }
@@ -239,6 +280,7 @@ impl Drip {
         // How far the level has jumped above what it was, 0 to 1: the same for a quiet note as for a
         // loud one, and 0 while a note is held.
         let jump = if self.fast > 1e-5 { (1.0 - 1.5 * self.slow / self.fast).max(0.0) } else { 0.0 };
+        self.peak = self.peak.max(jump);
         self.push.push(self.high_pass.high_pass(x) * jump);
         self.rattle.iter().map(|&(back, gain)| gain * self.push.tap(back)).sum::<f32>() * DRIP_GAIN
     }
@@ -273,6 +315,8 @@ pub struct Spring {
     wet_gain: f32,
     /// Samples until the filters and gains follow the settings again, counted across blocks.
     until_control: u32,
+    /// The wet sound's peak, for the window.
+    peak: f32,
     /// Set by `new` and `reset`: the next sample jumps straight to its settings.
     settle: bool,
 }
@@ -280,13 +324,13 @@ pub struct Spring {
 impl Spring {
     /// Allocates every buffer.
     pub fn new(sample_rate: f32) -> Self {
-        let stretch = (sample_rate / (2.0 * TOP_HZ)).round().max(1.0) as usize;
+        let stretch = stretch(sample_rate);
         let high_stretch = (sample_rate / 48_000.0).round().max(1.0) as usize;
         let wander_samples = WANDER_MS * 0.001 * sample_rate;
         let trips = TRIP_MS.map(|ms| ms * 0.001 * sample_rate);
         let mut engine = Self {
             sample_rate,
-            top_hz: sample_rate / (2 * stretch) as f32,
+            top_hz: top_hz(sample_rate),
             springs: Loops::new(Chain::new(STAGES, stretch), trips, wander_samples),
             // Sound above the range travels about twice as fast.
             high: Loops::new(Chain::new(HIGH_STAGES, high_stretch), trips.map(|trip| 0.5 * trip), wander_samples),
@@ -300,10 +344,18 @@ impl Spring {
             high_level: 0.0,
             wet_gain: 0.0,
             until_control: 0,
+            peak: 0.0,
             settle: true,
         };
         engine.reset();
         engine
+    }
+
+    /// The peak of the springs' sound, and how hard the drip has pushed (0 to 1, before the Drip
+    /// setting), since this was last called.
+    pub fn take_peaks(&mut self) -> (f32, f32) {
+        let push = self.drips.iter_mut().map(|drip| std::mem::take(&mut drip.peak)).fold(0.0, f32::max);
+        (std::mem::take(&mut self.peak), push)
     }
 
     /// Stills the springs, as if the input had always been silent.
@@ -388,6 +440,7 @@ impl Spring {
             let sum = |lanes: &Lanes| (lanes[2 * c] + lanes[2 * c + 1]) * FRAC_1_SQRT_2;
             let y = side.top.low_pass(sum(&springs)) + self.high_level * sum(&high);
             *wet = flush(side.high_cut.low_pass(side.low_cut.high_pass(y)) * self.wet_gain);
+            self.peak = self.peak.max(wet.abs());
         }
         if frame.len() == 1 {
             wet[0] = (wet[0] + wet[1]) * FRAC_1_SQRT_2;

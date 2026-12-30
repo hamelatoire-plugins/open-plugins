@@ -4,6 +4,7 @@
 
 use crate::damping::damp;
 use crate::decay::{self, faster_decay};
+use crate::rooms;
 use crate::{ConvolutionReverbParams, MAX_LENGTH_MS, SIZE_RANGE};
 use convolution::engine::{block_for, Engine, Mailbox};
 use convolution::ir::{self, Ir, MAX_START_MS};
@@ -14,6 +15,9 @@ use std::sync::{Arc, Mutex};
 
 /// The most of a response Start and Length can use, and a little more, so long files load quickly.
 const LONGEST_SECONDS: f32 = (MAX_START_MS + MAX_LENGTH_MS) / 1000.0 + 0.05;
+/// The session rate at which Normalize gives a response an energy of 1. At any other, the response
+/// is as loud as it is at this one.
+const NORMALIZE_RATE: f32 = 48_000.0;
 /// Points per second in the waveform display's peaks, enough to zoom into a short cabinet.
 const PEAKS_PER_SECOND: f32 = 10_000.0;
 /// The most points in the display's peaks, since the editor goes through them for every frame.
@@ -27,6 +31,8 @@ pub const RESPONSE_POINTS: usize = 240;
 pub struct Status {
     /// The file's name, or empty when none is loaded.
     pub name: String,
+    /// Whether it's a built-in room rather than a file.
+    pub built_in: bool,
     /// Why the last file couldn't be loaded.
     pub error: Option<String>,
     pub file_channels: usize,
@@ -53,6 +59,7 @@ struct Cached {
     /// As read, at the file's own rate.
     file: Ir,
     truncated: bool,
+    built_in: bool,
     /// The file at the size and the rate it was last played at.
     room: Room,
 }
@@ -70,8 +77,9 @@ impl Room {
     /// file with a higher rate keeps its highs when it's stretched.
     fn new(file: &Ir, size: f32, sample_rate: f32) -> Self {
         let keep = ((LONGEST_SECONDS / size * file.sample_rate) as usize).min(file.len());
-        // Twice as long is twice the energy, which would make it louder.
-        let gain = 1.0 / size.sqrt();
+        // Twice as long is twice the energy, which would make it louder. And at twice the rate twice as
+        // many samples add up, which would make it 6 dB louder than at the file's own.
+        let gain = file.sample_rate / sample_rate / size.sqrt();
         let stretch = |c: &Vec<f32>| {
             let mut out = ir::resample(&c[..keep], file.sample_rate / size, sample_rate);
             out.iter_mut().for_each(|v| *v *= gain);
@@ -172,12 +180,19 @@ impl Loader {
         let decayed = faster.as_ref().unwrap_or(&room.ir);
         let damped = damp(decayed, room.reverb_seconds * shape.decay, shape.start_ms, shape.damping);
         let whole = damped.as_ref().unwrap_or(decayed);
-        let shaped = ir::shape(whole, shape.start_ms, shape.length_ms, shape.normalize);
+        let mut shaped = ir::shape(whole, shape.start_ms, shape.length_ms, shape.normalize);
+        if shape.normalize {
+            // An energy of 1 is spread over more frequencies at a higher rate, but the response has
+            // nothing in the added ones, so what it has would come out louder.
+            let gain = (NORMALIZE_RATE / sample_rate).sqrt();
+            shaped.iter_mut().flatten().for_each(|v| *v *= gain);
+        }
         self.mailbox.post(Box::new(Engine::new(&shaped, bus_channels, block_for(sample_rate))));
 
         let peaks = (whole.seconds() * PEAKS_PER_SECOND).ceil().clamp(1.0, MAX_PEAKS) as usize;
         let status = Status {
             name: file_name(&path),
+            built_in: c.built_in,
             error: None,
             file_channels: c.file.channels.len(),
             file_sample_rate: c.file.sample_rate,
@@ -193,16 +208,26 @@ impl Loader {
     }
 }
 
+/// The file's name, or the built-in room's.
 fn file_name(path: &Path) -> String {
+    if let Some(room) = rooms::find(&path.to_string_lossy()) {
+        return room.name.to_owned();
+    }
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
+/// Reads the file, or works out the built-in room.
 fn read(path: &Path, size: f32, sample_rate: f32) -> Result<Cached, String> {
+    let text = path.to_string_lossy();
+    if rooms::is_built_in(&text) {
+        let file = rooms::find(&text).ok_or("this version doesn't have that built-in room")?.response();
+        return Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated: false, built_in: true });
+    }
     // The smallest Size needs the most of the file.
     let max_seconds = LONGEST_SECONDS / SIZE_RANGE.0;
     let mut file = ir::read_wav(path, max_seconds + 0.01)?;
     let truncated = file.seconds() > max_seconds;
     let keep = (max_seconds * file.sample_rate) as usize;
     file.channels.iter_mut().for_each(|c| c.truncate(keep));
-    Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated })
+    Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated, built_in: false })
 }

@@ -8,6 +8,8 @@ The plugin saves the chosen file's path in its state (`#[persist = "ir-path"]`),
 
 The editor picks the file with rfd's native dialog. On Windows and Linux the dialog runs on its own thread, so the host isn't blocked while it's open. macOS only allows dialogs on the main thread, which is where the editor runs there. The ◀ and ▶ buttons load the previous or next WAV file in the same folder, for auditioning responses quickly.
 
+For a built-in room, `ir-path` holds `built-in:` and the room's id instead ([ADR 0014](0014-built-in-rooms-made-by-the-plugin.md)).
+
 ## Considered Options
 
 - **Saving the samples in the state:** a session would open on any computer, but nice-plug saves state as JSON, so a two-second stereo response would add several megabytes to every session and preset.

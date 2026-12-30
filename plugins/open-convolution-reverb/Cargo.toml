@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["hamelatoire"]
 license = "GPL-3.0-or-later"
-description = "A convolution reverb that loads any WAV impulse response (VST3 and CLAP)"
+description = "A convolution reverb with built-in rooms, that also loads any WAV impulse response (VST3 and CLAP)"
 
 [lib]
 # `lib` is needed for the standalone binary and for the tests.

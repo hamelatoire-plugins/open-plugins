@@ -174,6 +174,22 @@ pub fn fill_to(painter: &Painter, points: &[Pos2], y: f32, color: Color32) {
     painter.add(Shape::mesh(mesh));
 }
 
+/// The names of what a graph shows, each after a dot of its colour, along the title line of the box
+/// `rect`. The first dot is `left` points in, past the title, and a name with no room is left out.
+pub fn legend<S: Into<String>>(painter: &Painter, theme: &Theme, rect: Rect, left: f32, names: impl IntoIterator<Item = (S, Color32)>) {
+    let mut x = rect.left() + left;
+    for (name, color) in names {
+        let text = painter.layout_no_wrap(name.into(), FontId::proportional(12.0), theme.label);
+        let width = text.size().x;
+        if x + 10.0 + width > rect.right() - 8.0 {
+            break;
+        }
+        painter.circle_filled(Pos2::new(x + 3.0, rect.top() + 15.0), 3.5, color);
+        painter.galley(Pos2::new(x + 10.0, rect.top() + 8.0), text, theme.label);
+        x += width + 22.0;
+    }
+}
+
 /// A line that can change colour and have gaps, such as a value over the last few seconds. `None`
 /// is a gap.
 pub fn trace(painter: &Painter, width: f32, points: impl IntoIterator<Item = Option<(Pos2, Color32)>>) {
@@ -287,6 +303,17 @@ mod tests {
                 plot.hz_lines(ui.painter(), &theme, labels);
             });
             assert_eq!(window.crowded(), Vec::<String>::new(), "{labels:?}");
+        }
+    }
+
+    #[test]
+    fn a_legend_leaves_out_what_has_no_room() {
+        for width in [300.0, 120.0] {
+            let mut window = Headless::new(width, 40.0);
+            window.frame(vec![], |ui| {
+                legend(ui.painter(), &Theme::new(BLUE), ui.max_rect(), 10.0, [("reverb", BLUE), ("goes up again", BLUE)]);
+            });
+            assert_eq!(window.crowded(), Vec::<String>::new(), "at {width} points");
         }
     }
 

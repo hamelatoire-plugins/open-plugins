@@ -164,6 +164,7 @@ impl IrLoaderEditor {
 
                 let row = FileRow {
                     load: ("Load IR…", "Choose a WAV file: a cabinet, a room or a short reverb"),
+                    step: "file in this folder",
                     clear: "Unload the response, so the sound passes through",
                     empty: ("No impulse response loaded", "Load one, or pick a built-in cabinet. Otherwise the sound passes through"),
                     path: &self.current_path(),

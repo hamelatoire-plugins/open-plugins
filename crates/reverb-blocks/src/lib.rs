@@ -250,6 +250,15 @@ impl<const N: usize> SteepCut<N> {
     }
 }
 
+/// How much a [`SteepCut`] of `N` cuts at `cutoff_hz` leaves of a steady sound at `hz`, in dB: as a
+/// low-pass, then as a high-pass. For drawing its curve.
+pub fn steep_cut_db<const N: usize>(cutoff_hz: f32, hz: f32, sample_rate: f32) -> (f32, f32) {
+    // The filters warp frequencies as `tan` does, and are Butterworths on that scale.
+    let warp = |hz: f32| (PI * hz.clamp(1.0, sample_rate * 0.499) / sample_rate).tan();
+    let ratio = (warp(hz) / warp(cutoff_hz.min(sample_rate * 0.45))).powi(4 * N as i32);
+    (-10.0 * (1.0 + ratio).log10(), -10.0 * (1.0 + 1.0 / ratio).log10())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -325,6 +334,24 @@ mod tests {
                 // Where it cuts, at least that much, down to what 32 bits can measure.
                 let ok = |got: f32, want: f32| if want < -20.0 { got < (want + 2.0).max(-100.0) } else { (got - want).abs() < 0.1 };
                 assert!(ok(l, low) && ok(h, high), "{N} at {hz} Hz: {l} and {h} dB");
+            }
+        }
+        check::<1>();
+        check::<2>();
+        check::<4>();
+    }
+
+    #[test]
+    fn the_drawn_curve_is_what_the_cuts_do() {
+        fn check<const N: usize>() {
+            for (cutoff, hz) in [(1_000.0, 500.0), (1_000.0, 1_000.0), (1_000.0, 1_500.0), (9_000.0, 14_000.0), (200.0, 150.0)] {
+                let mut cut = SteepCut::<N>::default();
+                cut.set(cutoff, SR);
+                let low = level_db(hz, |x| cut.low_pass(x));
+                cut.reset();
+                let high = level_db(hz, |x| cut.high_pass(x));
+                let drawn = steep_cut_db::<N>(cutoff, hz, SR);
+                assert!((drawn.0 - low).abs() < 0.2 && (drawn.1 - high).abs() < 0.2, "{cutoff} at {hz}: {drawn:?}, not {low}, {high}");
             }
         }
         check::<1>();

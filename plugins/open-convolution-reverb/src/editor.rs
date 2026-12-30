@@ -1,5 +1,6 @@
 use crate::filters::Coefficients;
 use crate::loader::{Loader, Status};
+use crate::rooms::{self, ROOMS};
 use crate::{ConvolutionReverb, ConvolutionReverbParams, Task};
 use convolution::ir::response_frequency;
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
@@ -70,9 +71,14 @@ impl ConvolutionReverbEditor {
     fn act(&self, action: FileAction) {
         let current = self.current_path();
         match action {
-            FileAction::Open => self.picker.open((), DIALOG, &current),
+            FileAction::Open => {
+                let folder = if rooms::is_built_in(&current) { "" } else { &current };
+                self.picker.open((), DIALOG, folder);
+            }
             FileAction::Step(direction) => {
-                if let Some(path) = neighbour(Path::new(&current), DIALOG.extensions, direction) {
+                if rooms::is_built_in(&current) {
+                    self.load(rooms::neighbour(&current, direction));
+                } else if let Some(path) = neighbour(Path::new(&current), DIALOG.extensions, direction) {
                     self.load(path.to_string_lossy().into_owned());
                 }
             }
@@ -146,18 +152,26 @@ impl ConvolutionReverbEditor {
                 let switch_rect = Rect::from_min_max(Pos2::new(bottom.right() - 140.0, bottom.top()), bottom.max);
                 let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
 
+                let current = self.current_path();
+                let room = rooms::find(&current);
+                let hover = room.map(|r| r.describe());
                 let row = FileRow {
                     load: ("Load IR…", "Choose a WAV file: a room, a plate or a hall, up to ten seconds of it"),
+                    step: if room.is_some() { "built-in room" } else { "file in this folder" },
                     clear: "Unload the response, so the sound passes through",
-                    empty: ("No impulse response loaded", "The sound passes through unchanged until you load one"),
-                    path: &self.current_path(),
+                    empty: ("No room loaded", "Pick a built-in room or load a WAV file. Until then the sound passes through"),
+                    path: hover.as_deref().unwrap_or(&current),
                     name: &status.name,
                     details: &details(&status),
                     error: status.error.as_deref(),
                     dialog_open: self.picker.is_open(),
                 };
-                if let Some(action) = row.show(ui, &THEME, file_rect, |_| (), |_| ()) {
+                let mut chosen = None;
+                if let Some(action) = row.show(ui, &THEME, file_rect, |ui| chosen = room_menu(ui, room), |_| ()) {
                     self.act(action);
+                }
+                if let Some(path) = chosen {
+                    self.load(path);
                 }
                 waveform(ui, wave_rect, &params, &status);
                 response(ui, response_rect, &params, &status, sample_rate);
@@ -168,13 +182,38 @@ impl ConvolutionReverbEditor {
     }
 }
 
+/// The menu of built-in rooms, under their headings. Gives the path of the one chosen.
+fn room_menu(ui: &mut egui::Ui, current: Option<&rooms::Room>) -> Option<String> {
+    let mut chosen = None;
+    let shown = current.map_or("Built-in rooms", |r| r.name);
+    ui.spacing_mut().interact_size.y = 30.0;
+    let menu = egui::ComboBox::from_id_salt("built-in-room").width(140.0).height(400.0).selected_text(shown).show_ui(ui, |ui| {
+        let mut heading = "";
+        for room in &ROOMS {
+            if room.kind.heading() != heading {
+                heading = room.kind.heading();
+                ui.label(RichText::new(heading).size(11.0).color(THEME.label));
+            }
+            let selected = current.is_some_and(|r| r.id == room.id);
+            if ui.selectable_label(selected, room.name).on_hover_text(room.describe()).clicked() {
+                chosen = Some(room.path());
+            }
+        }
+    });
+    menu.response.on_hover_text("Rooms, halls and plates that come with the plugin");
+    chosen
+}
+
 /// "Stereo · 44.1 kHz · 512 ms, using 200 ms".
 fn details(status: &Status) -> String {
+    let size = if (status.size - 1.0).abs() < 0.005 { String::new() } else { format!(" at {:.0}% size", status.size * 100.0) };
+    if status.built_in {
+        return format!("Built in · {}{size}, using {}", duration(status.file_seconds), duration(status.used_seconds));
+    }
     let channels = if status.file_channels > 1 { "Stereo" } else { "Mono" };
     let rate = status.file_sample_rate / 1000.0;
     let rate = if rate.fract() == 0.0 { format!("{rate:.0} kHz") } else { format!("{rate:.1} kHz") };
     let more = if status.file_truncated { "+" } else { "" };
-    let size = if (status.size - 1.0).abs() < 0.005 { String::new() } else { format!(" at {:.0}% size", status.size * 100.0) };
     format!("{channels} · {rate} · {}{more}{size}, using {}", duration(status.file_seconds), duration(status.used_seconds))
 }
 
@@ -347,7 +386,6 @@ mod tests {
         }
     }
 
-    /// Also draws the README's picture.
     #[test]
     fn nothing_overlaps_with_a_hall_loaded() {
         let folder = std::env::temp_dir().join(format!("convolution-reverb-window-{}", std::process::id()));
@@ -382,6 +420,59 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             assert_eq!(window.crowded(), Vec::<String>::new(), "at {size:?}");
+        }
+    }
+
+    /// Choosing a room in the menu loads it, and the arrows step from there. Also draws the README's picture.
+    #[test]
+    fn a_built_in_room_is_chosen_from_the_menu() {
+        let plugin = crate::ConvolutionReverb::default();
+        let params = plugin.params.clone();
+        for (param, value) in [(&params.predelay, 20.0), (&params.damping, 0.2), (&params.low_cut, 120.0), (&params.mix, 0.3)] {
+            // SAFETY: the parameter outlives the call, and nothing else uses it.
+            unsafe { param.as_ptr()._internal_set_normalized_value(param.preview_normalized(value)) };
+        }
+        for (size, picture) in [(MIN_SIZE, "convolution-reverb-room-smallest"), (WINDOW_SIZE, "convolution-reverb-room")] {
+            *params.ir_path.lock().unwrap() = String::new();
+            plugin.loader.build();
+            let executor = AsyncExecutor::new(Arc::new(|_| ()), Arc::new(|_| ()));
+            let mut editor = ConvolutionReverbEditor::new(params.clone(), plugin.loader.clone(), executor);
+            let mut window = Headless::new(size.width, size.height);
+            THEME.apply(window.ctx());
+            editor.gui = Some(window.gui());
+            window.frame(vec![], |ui| editor.draw(ui));
+            let click = |at: Pos2| {
+                let button = |pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                [vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![], vec![]]
+            };
+            let act = |window: &mut Headless, editor: &mut ConvolutionReverbEditor, at| {
+                for events in click(at) {
+                    window.frame(events, |ui| editor.draw(ui));
+                }
+                // Long enough for the menu to fade.
+                for _ in 0..20 {
+                    window.frame(vec![], |ui| editor.draw(ui));
+                }
+            };
+            act(&mut window, &mut editor, Pos2::new(90.0, 68.0));
+            // The menu covers the window's own texts, so this isn't checked for overlaps.
+            if let Some(folder) = std::env::var_os("LOOK_PICTURES") {
+                std::fs::write(Path::new(&folder).join(format!("{picture}-menu.png")), window.png()).unwrap();
+            }
+            act(&mut window, &mut editor, Pos2::new(60.0, 226.0));
+            assert_eq!(editor.current_path(), "built-in:concert-hall");
+            plugin.loader.build();
+            // Away from every control, so no hover text is drawn.
+            act(&mut window, &mut editor, Pos2::new(600.0, 5.0));
+            window.picture(picture);
+            assert_eq!(window.crowded(), Vec::<String>::new(), "at {size:?}");
+            editor.act(FileAction::Step(1));
+            assert_eq!(editor.current_path(), "built-in:cathedral");
         }
     }
 

@@ -3,8 +3,10 @@
 A freeze for bass that holds the note you're playing, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
-no window yet, so the host shows its generic controls.
+**Status: unreleased.** There's nothing to download yet, and the controls
+can still change.
+
+![The window: the held loop with its note, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -25,6 +27,12 @@ Mono or stereo. No latency.
 | **Freeze swell** | 10 ms to 2 s | 300 ms | How long the held sound takes to swell in |
 | **Freeze octave** | 0 to 100% | 0% | The level of the octave layer |
 | **Freeze octave up** | On or off | Off | Plays the layer an octave up instead of down |
+
+## The window
+
+While Freeze is off, the graph is the last quarter of a second it heard. While it's on, it's the loop,
+with the note it found and a line at each of its cycles. The white line is where the held sound is
+playing, and the amber one the octave layer.
 
 ## Building
 
