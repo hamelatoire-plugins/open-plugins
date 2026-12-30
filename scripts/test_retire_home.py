@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 import retire_home
-from retire_home import HISTORY, KEPT, OWNER, RETIRE, SITES, SOURCE
+from retire_home import DEPENDABOT, HISTORY, KEPT, OWNER, RETIRE, SITES, SOURCE
 
 REPO = "open-gate"
 PATH = f"repos/{OWNER}/{REPO}"
@@ -41,6 +41,13 @@ class GitHub:
                     f"{SITES}/{REPO}/": f'<a href="https://github.com/{OWNER}/{REPO}/blob/main/COPYING">', f"{SITES}/": "hub"}
         self.tagged, self.moved = BUILT, CODE[:7]
         self.changes, self.merged, self.stop_after = [], [], None
+        self.since_move = None
+
+    def commit_after_move(self, *files, commits=1, status="ahead"):
+        """Makes `main` differ from the commit that moved here, by these (path, status) files."""
+        self.moved = "0000000"
+        self.since_move = {"status": status, "ahead_by": commits, "files": [{"filename": f, "status": s} for f, s in files]}
+        return self
 
     @staticmethod
     def release(version, body):
@@ -70,6 +77,8 @@ class GitHub:
         if path.startswith("git/commits/"):
             tree, parents = self.commits[path.split("/")[-1]]
             return {"tree": {"sha": tree}, "parents": [{"sha": p} for p in parents]}
+        if path == f"compare/{self.moved}...{CODE}":
+            return self.since_move
         if path.startswith("compare/"):
             return {"ahead_by": self.ahead.get(path.split("...")[1], 0)}
         if path.startswith("pulls/"):
@@ -214,10 +223,50 @@ class Ready(Retire):
         self.refused("uses files that leave its main: docs/plugin.png")
 
     def test_commits_made_there_after_the_move_are_a_problem(self):
-        self.github.moved = "0000000"
+        self.github.commit_after_move(("src/lib.rs", "modified"))
         self.refused("compare/0000000...ccccccc")
         self.github.moved = None
         self.refused("nothing shows that all its code is here")
+
+    def test_a_commit_that_only_removes_dependabot_is_accepted(self):
+        self.github.commit_after_move((DEPENDABOT, "removed"))
+        code, out = self.run_it()
+        self.assertEqual((code, self.github.changes), (0, []))
+        self.assertIn(f"up to 0000000, moved here, and ccccccc after it only removes {DEPENDABOT}", out)
+        self.assertIn("Create the branch history at ccccccc", out)
+
+    def test_any_other_file_changed_after_the_move_is_a_problem(self):
+        for status in ("modified", "added", "removed", "renamed"):
+            for files in ([("src/lib.rs", status)], [(DEPENDABOT, "removed"), ("src/lib.rs", status)]):
+                with self.subTest(files=files):
+                    self.github.commit_after_move(*files)
+                    self.refused(f"is ccccccc, which changes src/lib.rs ({status}): bring")
+
+    def test_a_change_to_dependabots_file_that_isnt_its_removal_is_a_problem(self):
+        for status in ("modified", "added", "renamed"):
+            with self.subTest(status=status):
+                self.github.commit_after_move((DEPENDABOT, status))
+                self.refused(f"which changes {DEPENDABOT} ({status}): bring")
+
+    def test_a_file_of_the_same_name_elsewhere_is_a_problem(self):
+        self.github.commit_after_move(("docs/dependabot.yml", "removed"))
+        self.refused("which changes docs/dependabot.yml (removed)")
+
+    def test_more_than_the_one_commit_is_a_problem_even_if_the_files_add_up(self):
+        self.github.commit_after_move((DEPENDABOT, "removed"), commits=3)
+        self.refused("3 commits later")
+
+    def test_a_main_that_doesnt_come_after_the_move_is_a_problem(self):
+        for status in ("diverged", "behind"):
+            with self.subTest(status=status):
+                self.github.commit_after_move((DEPENDABOT, "removed"), status=status)
+                self.refused("which doesn't come after 0000000")
+        self.github.since_move = None  # GitHub doesn't know the commit.
+        self.refused("which doesn't come after 0000000")
+
+    def test_a_long_difference_is_cut_short(self):
+        self.github.commit_after_move(*((f"src/{n:02}.rs", "added") for n in range(12)))
+        self.refused("src/09.rs (added) and 2 more: bring")
 
     def test_an_open_pull_request_is_a_problem(self):
         self.github.pulls = [{"number": 4, "title": "Fix the hiss", "state": "open", "head": {"ref": "fix", "sha": "f" * 40}}]
@@ -269,11 +318,19 @@ class Apply(Retire):
         self.assertEqual(out.count("Already done"), 5)
 
     def test_stopping_after_any_change_leaves_main_whole_and_a_second_run_finishes(self):
-        self.run_it("--apply")
+        self.stop_after_each_change(GitHub)
+
+    def test_a_main_one_commit_past_the_move_is_retired_the_same_way(self):
+        self.stop_after_each_change(lambda: GitHub().commit_after_move((DEPENDABOT, "removed")))
+
+    def stop_after_each_change(self, release_home):
+        self.github = release_home()
+        self.assertEqual(self.run_it("--apply")[0], 0)
+        self.check_retired()
         total = len(self.github.changes)
         for stop in range(1, total + 1):
             with self.subTest(stopped_after=self.github.changes[stop - 1]):
-                changes, self.github = self.github.changes, GitHub()
+                changes, self.github = self.github.changes, release_home()
                 self.github.stop_after = stop
                 with self.assertRaises(Stopped):
                     self.run_it("--apply")
