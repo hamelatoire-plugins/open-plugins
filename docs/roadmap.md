@@ -114,8 +114,9 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
 
-Done: open-oscilloscope (its ADR 0001).
+Done: open-level-rider and open-oscilloscope (each one's ADR 0001).
 
+- [ ] open-level-rider, before its first release: a listening check in a host with a real voice, bass and solo, at a set level and above a mix with a break and an ending. Then its starting values, and how fast it turns down, are settled (its ADR 0001). The name can still change until then. It also needs a website with a download section, and its card on the hub (`docs/new-plugin.md`).
 - [ ] open-oscilloscope, before its first release: a look in a host with a real bass, a voice and drums, a sidechain, and a song that loops, jumps and stops, at the smallest window size too. Then its default time, its hysteresis and its two waits are settled (its ADR 0001). The name can still change until then. It also needs a website and its card on the hub (`docs/new-plugin.md`).
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
   - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
@@ -128,10 +129,6 @@ Done: open-oscilloscope (its ADR 0001).
   - The first version is one chain of a few effects with their curves: one window in place of a gate, a filter, a panner and a stutter. Splits, the pad and more effects come after it.
   - Last, instances on several tracks can be linked: one leads, and the others take its chain and settings, so a stack of voices is changed in one place while each track keeps its own processing. Check first that linked instances can reach each other in hosts that run each plugin in a process of its own, and that a project opens the same whichever track loads first.
   - Start with an ADR: the name, which effects the first version has, how the curves are saved, how a chain that changes is saved and automated when a plugin's parameters are fixed, and how latency adds up. Each effect's sound has to be in a shared crate before this can use it (ADR 0005): `crates/crossover`, `crates/crusher` and `crates/lfo` are there, and open-trance-gate, open-stutter and open-auto-filter have parts to share. open-bass-pedalboard is the closest thing here to a chain you can reorder.
-- [ ] A level rider: it turns a voice, a bass or a solo up and down as a hand on the fader would, so it stays on top of the mix without the sound of heavy compression.
-  - It holds the track at a level you set or, with the rest of the mix sent to its sidechain, at a set distance above the mix.
-  - It has a range, a speed, and a hold in silence so breaths and noise aren't turned up. The window shows the gain it's applying over time.
-  - open-auto-gain is the closest here, but does another job: it undoes the level change of the effects before it. Its rules for silence and falling notes are a start.
 - [ ] A drum enhancer: it follows a recorded drum track and adds a layer of its own under each hit, such as a low boom under a kick or noise over a snare.
   - The layer follows the level of the drum as it's played rather than triggering at a fixed volume, so soft hits stay soft and there's no latency.
   - The layer has a tuning, a length, a tone and a level. It can be heard alone.

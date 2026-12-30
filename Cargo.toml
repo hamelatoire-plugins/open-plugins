@@ -30,6 +30,7 @@ crusher = { path = "crates/crusher" }
 di-preamp = { path = "crates/di-preamp" }
 dynamics = { path = "crates/dynamics" }
 hilbert = { path = "crates/hilbert" }
+k-weighting = { path = "crates/k-weighting" }
 lfo = { path = "crates/lfo" }
 look = { path = "crates/look" }
 nam = { path = "crates/nam" }

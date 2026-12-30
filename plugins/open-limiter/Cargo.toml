@@ -25,6 +25,8 @@ user_presets = { workspace = true }
 update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).
 look = { workspace = true }
+# The loudness filter of BS.1770, shared with the other plugins that measure loudness.
+k-weighting = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }

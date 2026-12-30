@@ -122,12 +122,13 @@ mod tests {
     use super::*;
 
     /// Every accent an editor has today, on 26 December 2026.
-    const ACCENTS: [(u8, u8, u8); 13] = [
+    const ACCENTS: [(u8, u8, u8); 14] = [
         (72, 176, 235),
         (110, 200, 220),
         (120, 170, 255),
         (150, 140, 240),
         (200, 140, 245),
+        (240, 130, 165),
         (240, 150, 110),
         (232, 168, 92),
         (235, 150, 80),

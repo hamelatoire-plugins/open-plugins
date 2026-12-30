@@ -1,0 +1,11 @@
+[package]
+name = "k-weighting"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+description = "The K-weighting filter of ITU-R BS.1770 at any sample rate, and the loudness in LUFS of what comes out of it"
+
+[dev-dependencies]
+nice-assert-no-alloc = { workspace = true }

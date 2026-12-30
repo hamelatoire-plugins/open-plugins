@@ -51,6 +51,7 @@ LINTED_PLUGINS = [
     "open-guitar-tuner",
     "open-ir-loader",
     "open-key-detector",
+    "open-level-rider",
     "open-limiter",
     "open-lofi",
     "open-looper",

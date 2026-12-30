@@ -4,7 +4,7 @@
 //! audio thread.
 
 use crate::true_peak::{self, TruePeak};
-use std::f64::consts::PI;
+use k_weighting::{energy_to_lufs, KWeighting};
 
 /// Blocks quieter than this never count towards the integrated loudness or the range.
 pub const ABSOLUTE_GATE: f64 = -70.0;
@@ -22,86 +22,6 @@ const SHORT_TERM_STEPS: usize = 30; // 3 s
 const HIST_MIN: f64 = ABSOLUTE_GATE;
 const HIST_STEP: f64 = 0.01;
 const HIST_BINS: usize = 10_000;
-
-pub fn energy_to_lufs(energy: f64) -> f64 {
-    if energy > 0.0 {
-        -0.691 + 10.0 * energy.log10()
-    } else {
-        f64::NEG_INFINITY
-    }
-}
-
-/// A second-order filter in transposed direct form II.
-#[derive(Clone, Copy, Default)]
-struct Biquad {
-    b0: f64,
-    b1: f64,
-    b2: f64,
-    a1: f64,
-    a2: f64,
-    z1: f64,
-    z2: f64,
-}
-
-impl Biquad {
-    fn process(&mut self, x: f64) -> f64 {
-        let y = self.b0 * x + self.z1;
-        self.z1 = self.b1 * x - self.a1 * y + self.z2;
-        self.z2 = self.b2 * x - self.a2 * y;
-        y
-    }
-
-    fn reset(&mut self) {
-        self.z1 = 0.0;
-        self.z2 = 0.0;
-    }
-}
-
-/// The K-weighting filter: a high shelf for the head, then a high pass, recomputed for any
-/// sample rate so it matches the 48 kHz coefficients in BS.1770.
-#[derive(Clone, Copy)]
-struct KWeighting {
-    shelf: Biquad,
-    high_pass: Biquad,
-}
-
-impl KWeighting {
-    fn new(sample_rate: f64) -> Self {
-        let f0 = 1_681.974_450_955_533;
-        let gain_db = 3.999_843_853_973_347;
-        let q = 0.707_175_236_955_419_6;
-        let k = (PI * f0 / sample_rate).tan();
-        let vh = 10f64.powf(gain_db / 20.0);
-        let vb = vh.powf(0.499_666_774_154_541_6);
-        let a0 = 1.0 + k / q + k * k;
-        let shelf = Biquad {
-            b0: (vh + vb * k / q + k * k) / a0,
-            b1: 2.0 * (k * k - vh) / a0,
-            b2: (vh - vb * k / q + k * k) / a0,
-            a1: 2.0 * (k * k - 1.0) / a0,
-            a2: (1.0 - k / q + k * k) / a0,
-            ..Default::default()
-        };
-
-        let f0 = 38.135_470_876_024_44;
-        let q = 0.500_327_037_323_877_3;
-        let k = (PI * f0 / sample_rate).tan();
-        let a0 = 1.0 + k / q + k * k;
-        let high_pass =
-            Biquad { b0: 1.0, b1: -2.0, b2: 1.0, a1: 2.0 * (k * k - 1.0) / a0, a2: (1.0 - k / q + k * k) / a0, ..Default::default() };
-
-        Self { shelf, high_pass }
-    }
-
-    fn process(&mut self, x: f64) -> f64 {
-        self.high_pass.process(self.shelf.process(x))
-    }
-
-    fn reset(&mut self) {
-        self.shelf.reset();
-        self.high_pass.reset();
-    }
-}
 
 /// Counts gating blocks by loudness, with their summed energy, so the gated means never need
 /// the blocks themselves.
@@ -347,6 +267,7 @@ impl Meter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::PI;
 
     const RATE: f32 = 48_000.0;
 

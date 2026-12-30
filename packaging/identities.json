@@ -333,6 +333,17 @@
     "auv3_extension_identifier": "com.hamelatoire.key-detector-auv3.extension",
     "macos_package_auv3": "com.hamelatoire.open-key-detector.auv3"
   },
+  "open-level-rider": {
+    "clap_id": "com.hamelatoire.level-rider",
+    "vst3_class_id": "HamelatoireLvRdr",
+    "au_identifier": "com.hamelatoire.level-rider",
+    "windows_app_id": "7FBA1D6B-7A2D-437E-B2C3-A37ACA807521",
+    "linux_package": "open-level-rider",
+    "au_code": "aufx Hmlt LvRd",
+    "macos_package_vst3": "com.hamelatoire.open-level-rider.vst3",
+    "macos_package_clap": "com.hamelatoire.open-level-rider.clap",
+    "macos_package_au": "com.hamelatoire.open-level-rider.au"
+  },
   "open-limiter": {
     "clap_id": "com.hamelatoire.limiter",
     "vst3_class_id": "HamelatoireLimtr",
