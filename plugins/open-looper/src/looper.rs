@@ -209,6 +209,12 @@ impl Looper {
         self.song = None;
     }
 
+    /// A state was loaded with Record on: it waits until it's turned on again. Call it before
+    /// [`Looper::begin_block`]. A recording or overdub that is going on ends as if Record was turned off.
+    pub fn hold_record(&mut self) {
+        self.record_held = true;
+    }
+
     /// Takes the switches and the song's position for the samples that follow. `song` is `None`
     /// while the host is stopped.
     pub fn begin_block(&mut self, controls: Controls, song: Option<Song>) {

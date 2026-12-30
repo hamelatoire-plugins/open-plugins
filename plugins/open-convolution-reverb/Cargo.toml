@@ -18,6 +18,8 @@ path = "src/main.rs"
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 nice-plug-egui = { workspace = true }
 convolution = { workspace = true }
+# The FFTs of Damping, the version the convolution uses (MIT/Apache-2.0).
+realfft = "3"
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 

@@ -151,6 +151,8 @@ fn save(plugin: &OpenLooper) -> Vec<(String, f32)> {
     plugin.params.param_map().into_iter().map(|(id, ptr, _)| (id, unsafe { ptr.unmodulated_normalized_value() })).collect()
 }
 
+/// Loads it as nice-plug's CLAP and VST3 wrappers do: the parameters, then the other fields. Neither activates
+/// or resets the plugin afterwards.
 fn load(plugin: &OpenLooper, state: &[(String, f32)]) {
     for (id, ptr, _) in plugin.params.param_map() {
         if let Some((_, value)) = state.iter().find(|(saved, _)| *saved == id) {
@@ -161,6 +163,7 @@ fn load(plugin: &OpenLooper, state: &[(String, f32)]) {
             }
         }
     }
+    plugin.params().deserialize_fields(&Default::default());
 }
 
 /// Adds a click at 3,000 to the loop.
@@ -197,6 +200,63 @@ fn a_session_saved_with_undo_on_opens_without_a_loop_and_undoes_nothing_until_it
         set(&plugin.params.undo, true);
         assert_eq!(hits(&play(&mut plugin, &mut context, BAR, |_| 0.0)), [1_000]);
     }
+}
+
+/// The state of a session saved with Record on or off.
+fn saved_with_record(on: bool) -> Vec<(String, f32)> {
+    let (plugin, _) = ready();
+    set(&plugin.params.record, on);
+    save(&plugin)
+}
+
+#[test]
+fn a_session_saved_with_record_on_records_nothing_until_its_pressed() {
+    let saved = saved_with_record(true);
+    for (when, before, after, reset) in [
+        ("before activation", true, false, false),
+        ("before activation, then a reset", true, false, true),
+        ("after activation", false, true, false),
+        ("after activation, then a reset", false, true, true),
+        ("before and after activation", true, true, false),
+    ] {
+        let (mut plugin, mut context) = (OpenLooper::default(), Context(Transport::new(SR)));
+        if before {
+            load(&plugin, &saved);
+        }
+        activate(&mut plugin, &mut context, BLOCK as u32);
+        if after {
+            // The host may have played some audio by then.
+            play(&mut plugin, &mut context, BLOCK, |_| 0.0);
+            load(&plugin, &saved);
+        }
+        if reset {
+            plugin.reset();
+        }
+        assert!(plugin.params.record.value());
+        play(&mut plugin, &mut context, BAR, click);
+        set(&plugin.params.record, false);
+        assert_eq!(hits(&play(&mut plugin, &mut context, 2 * BAR, |_| 0.0)), [0usize; 0], "it recorded: loaded {when}");
+        record(&mut plugin, &mut context);
+        assert_eq!(hits(&play(&mut plugin, &mut context, BAR, |_| 0.0)), [1_000], "Record did nothing: loaded {when}");
+    }
+}
+
+#[test]
+fn loading_a_state_with_record_on_overdubs_nothing_into_a_playing_loop() {
+    let (mut plugin, mut context) = ready();
+    record(&mut plugin, &mut context);
+    load(&plugin, &saved_with_record(true));
+    play(&mut plugin, &mut context, BAR, |i| if i == 3_000 { 1.0 } else { 0.0 });
+    assert_eq!(hits(&play(&mut plugin, &mut context, BAR, |_| 0.0)), [1_000]);
+}
+
+#[test]
+fn record_pressed_right_after_a_state_is_loaded_with_it_off_records() {
+    let saved = saved_with_record(false);
+    let (mut plugin, mut context) = ready();
+    load(&plugin, &saved);
+    record(&mut plugin, &mut context);
+    assert_eq!(hits(&play(&mut plugin, &mut context, BAR, |_| 0.0)), [1_000]);
 }
 
 #[test]

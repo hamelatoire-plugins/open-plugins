@@ -1,0 +1,4 @@
+/* The accent of the plugin's window, in its editor's Theme (src/). */
+:root {
+  --accent: #48b0eb;
+}
