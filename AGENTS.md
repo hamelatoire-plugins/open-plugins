@@ -19,6 +19,7 @@ Run from the root. A crate's name is in its `Cargo.toml` and often differs from 
 ```sh
 cargo test -p <crate> --lib                      # one plugin's or shared crate's tests
 cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
+cargo test --release -p <crate> --lib takes_this_long -- --ignored --nocapture   # what a plugin costs
 python3 -m unittest discover -s scripts          # the scripts' tests, and that no identity is shared or changed
 actionlint .github/workflows/*.yml               # the workflows
 scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
