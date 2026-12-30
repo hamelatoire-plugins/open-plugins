@@ -1,16 +1,21 @@
 # Open Convolution Reverb
 
-A convolution reverb that loads any WAV impulse response, in VST3 and CLAP formats (plus an Audio
+A convolution reverb with rooms, halls and plates built in, that also loads any WAV impulse response, in VST3 and CLAP formats (plus an Audio
 Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-<img src="docs/screenshots/plugin.png" alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch" width="720">
+<img src="docs/screenshots/plugin.png" alt="Open Convolution Reverb with its built-in concert hall loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch" width="720">
 
 **Status: unreleased.** There's nothing to download yet, and the controls can still change.
 
+<img src="docs/screenshots/rooms-menu.png" alt="The menu of built-in rooms, open: Wooden room, Live room and Echo chamber under Rooms, Small hall, Concert hall and Cathedral under Halls, and Bright plate and Dark plate under Plates" width="720">
+
 ## What it does
 
+- Comes with eight **built-in rooms**: a wooden room, a live room, an echo chamber, a small hall, a concert
+  hall, a cathedral, and a bright and a dark plate. The plugin works them out itself, so they add nothing to
+  the download.
 - Loads a **WAV** impulse response (mono or stereo, 8 to 32-bit integer or 32-bit float, any sample
-  rate) with **Load IR…**, and steps through the other files in its folder with **◀** and **▶**.
+  rate) with **Load IR…**, and steps through the other files in its folder, or the built-in rooms, with **◀** and **▶**.
   It's resampled to the session's rate.
 - Shapes it as a reverb: **Pre-delay** before it, **Size** to stretch it, **Decay** to shorten it,
   **Damping** to darken it as it rings, and **Width** for its stereo image.
@@ -18,7 +23,7 @@ Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/
   with the filters applied.
 - A stereo response keeps its channels apart: left through left, right through right. A mono
   response serves both channels.
-- The session saves the file's path, not its audio, and loads it again when it opens.
+- The session saves which room it is, or the file's path and not its audio, and loads it again when it opens.
 
 Mono or stereo. No latency: the start of the response is convolved directly and the rest by FFT, so a
 ten-second hall costs little more than a short room. The window can be resized.
@@ -46,7 +51,8 @@ Loader](../open-ir-loader).
 ## Good to know
 
 - **Ten seconds is the most it plays,** enough for a cathedral. A longer response is cut there, with a short fade.
-- With no file loaded, the sound passes through. **Output** still changes its level.
+- The built-in rooms have no direct sound in them: that's the dry sound, from **Mix**.
+- With nothing loaded, the sound passes through. **Output** still changes its level.
 - **Decay** can only shorten a response. For a longer reverb, turn **Size** up or load a longer one.
 - **Size** takes a moment to follow on a long response, so it isn't made for automation.
 - On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops
