@@ -3,13 +3,17 @@
 //! parameters and the plugin.
 
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+mod editor;
 pub mod looper;
+mod view;
 
 use looper::{Controls, Gains, Looper, Song};
+use view::{Shared, Watch};
 
 /// The most bars a new loop records.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,6 +169,10 @@ unsafe impl Params for HostParams {
 pub struct OpenLooper {
     params: Arc<LooperParams>,
     host_params: Arc<HostParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
+    /// What the window has been told.
+    watch: Watch,
     engine: Option<Looper>,
 }
 
@@ -172,7 +180,14 @@ impl Default for OpenLooper {
     fn default() -> Self {
         let params = Arc::new(LooperParams::default());
         let host_params = Arc::new(HostParams { params: params.clone(), record_loaded: AtomicBool::new(false) });
-        Self { params, host_params, engine: None }
+        Self {
+            params,
+            host_params,
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            watch: Watch::default(),
+            engine: None,
+        }
     }
 }
 
@@ -191,13 +206,16 @@ impl Plugin for OpenLooper {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor window yet; the host shows its generic view.
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.host_params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
     }
 
     fn activate(
@@ -236,22 +254,30 @@ impl Plugin for OpenLooper {
         if self.host_params.record_loaded.swap(false, Ordering::Acquire) {
             engine.hold_record();
         }
-        engine.begin_block(self.params.controls(tempo, time_signature), song);
+        let controls = self.params.controls(tempo, time_signature);
+        engine.begin_block(controls, song);
 
+        let frames = buffer.samples();
+        let (mut input, mut output) = ([0.0f32; 2], [0.0f32; 2]);
         for mut samples in buffer.iter_samples() {
             let mut frame = [0.0f32; 2];
             for (value, sample) in frame.iter_mut().zip(samples.iter_mut()) {
                 // Non-finite input is silence.
                 *value = if sample.is_finite() { *sample } else { 0.0 };
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
             let mix = self.params.mix.smoothed.next();
             let gains =
                 Gains { dry: (2.0 - 2.0 * mix).min(1.0), wet: (2.0 * mix).min(1.0), feedback: self.params.feedback.smoothed.next() };
             let gain = util::db_to_gain_fast(self.params.gain.smoothed.next());
-            for (sample, value) in samples.iter_mut().zip(engine.process_frame(frame, &gains)) {
+            for ((sample, value), peak) in samples.iter_mut().zip(engine.process_frame(frame, &gains)).zip(&mut output) {
                 *sample = value * gain;
+                *peak = peak.max(sample.abs());
             }
         }
+        self.shared.levels.store(input, output);
+        self.shared.tell_controls(&controls, tempo.is_some());
+        self.watch.tell(&self.shared, engine, frames);
         ProcessStatus::Normal
     }
 }

@@ -1,4 +1,4 @@
-/* The family's blue. The plugin has no window of its own to take an accent from yet. */
+/* The accent of the plugin's window, in its editor's Theme (src/). */
 :root {
-  --accent: #48b0eb;
+  --accent: #c88cf5;
 }

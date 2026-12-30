@@ -4,7 +4,9 @@ A looper, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls
-can still change. It has no window yet, so the host shows its generic controls.
+can still change.
+
+![The window: an overdub on a loop of two bars, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -47,6 +49,15 @@ untouched.
 | **Mix** | 0 to 100% | 50% | The loop against the input while the loop plays. At 50% both are at full level |
 | **Gain** | −24 to +6 dB | 0 dB | The output level |
 
+## The window
+
+The graph is the loop, with its bars, its beats and a line where it's playing. What you last added is in
+amber, and stays there, darker, once Undo has taken it out. Above it is whether the looper is empty, waiting
+for the bar line, recording, playing, overdubbing or stopped.
+
+Under each switch is what pressing it does now. **Undo**, **Redo** and **Clear** go off by themselves when you
+press them in the window, so they're ready for the next time.
+
 ## Building
 
 From the root of the repository:
@@ -70,8 +81,9 @@ cargo test -p looper --lib
 ```
 
 The design is in
-[`docs/adr/0001-looper-design.md`](docs/adr/0001-looper-design.md), and undo in
-[`docs/adr/0002-undo.md`](docs/adr/0002-undo.md).
+[`docs/adr/0001-looper-design.md`](docs/adr/0001-looper-design.md), undo in
+[`docs/adr/0002-undo.md`](docs/adr/0002-undo.md), and the window in
+[`docs/adr/0003-the-window.md`](docs/adr/0003-the-window.md).
 
 ## Releases
 

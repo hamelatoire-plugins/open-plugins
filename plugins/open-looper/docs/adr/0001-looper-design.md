@@ -9,8 +9,9 @@ Built. The engine is `src/looper.rs`. Undo came later, in ADR 0002.
 ## Context
 
 Open Looper is a looper with tempo sync. Bass players use one to build a phrase over a bar count, so
-the loop has to land on the host's bars, not on wall-clock time. The plugin has no window yet, so
-every control also has to make sense as a switch in the host's generic view, and in automation.
+the loop has to land on the host's bars, not on wall-clock time. Hosts can
+show a plugin without its window, so every control also has to make sense as a switch in the host's
+generic view, and in automation.
 
 ## Decision
 
@@ -60,4 +61,4 @@ every control also has to make sense as a switch in the host's generic view, and
 - **A tempo change after recording doesn't stretch the loop.** It keeps its length, runs on its own, and
   goes back to following the song once the tempo is the loop's again.
 - Saving the audio would need its own ADR, for its size and format.
-- Whether an editor shows the loop as a waveform is open. It would need a copy made off the audio thread.
+- The window shows the loop as a waveform (ADR 0003).
