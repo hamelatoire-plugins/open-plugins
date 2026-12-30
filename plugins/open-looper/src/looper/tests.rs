@@ -6,8 +6,11 @@ const BAR: usize = 96_000;
 const FADE: usize = 240;
 const BEATS_PER_SAMPLE: f64 = 2.0 / 48_000.0;
 const GAINS: Gains = Gains { dry: 1.0, wet: 1.0, feedback: 1.0 };
-const OFF: Controls = Controls { record: false, play: true, clear: false, bars: 1, tempo_bpm: 120.0, beats_per_bar: 4.0 };
+const OFF: Controls =
+    Controls { record: false, play: true, clear: false, undo: false, redo: false, bars: 1, tempo_bpm: 120.0, beats_per_bar: 4.0 };
 const RECORD: Controls = Controls { record: true, ..OFF };
+const UNDO: Controls = Controls { undo: true, ..OFF };
+const REDO: Controls = Controls { redo: true, ..OFF };
 
 /// A looper in a host, which counts samples.
 struct Rig {
@@ -236,6 +239,14 @@ fn nothing_clicks_however_the_loop_is_joined_stopped_moved_or_cleared() {
     rig.song = Some(70_000);
     out.extend(rig.play(RECORD, 2 * BAR, sine));
     out.extend(rig.play(OFF, 2 * BAR, sine));
+    // An overdub undone while it's played, brought back, and undone and redone faster than the fade.
+    out.extend(rig.play(RECORD, BAR / 2, sine));
+    out.extend(rig.play(Controls { undo: true, ..RECORD }, BAR, sine));
+    out.extend(rig.play(REDO, BAR, sine));
+    for controls in [UNDO, REDO, UNDO, RECORD, UNDO] {
+        out.extend(rig.play(controls, 100, sine));
+    }
+    out.extend(rig.play(OFF, 2 * BAR, sine));
     out.extend(rig.play(clear, 3_000, sine));
     // A late stop, and one just before the bar, with longer loops.
     for released in [BAR + 3_000, 2 * BAR - 100] {
@@ -351,6 +362,10 @@ fn the_block_size_changes_nothing() {
             (RECORD, BAR),
             (Controls { play: false, ..OFF }, 6_000),
             (OFF, BAR),
+            (UNDO, 6_000),
+            (RECORD, 12_000),
+            (Controls { undo: true, ..RECORD }, 6_000),
+            (REDO, BAR),
             (Controls { clear: true, ..OFF }, 6_000),
             (Controls { bars: 4, ..RECORD }, 2 * BAR),
             (OFF, 2 * BAR),
@@ -376,4 +391,210 @@ fn overdubbing_at_the_loudest_level_stays_finite() {
     let short = Controls { tempo_bpm: 2_400.0, ..RECORD };
     let out = rig.play(short, 20 * BAR, |i| if i % 3 == 0 { f32::MAX / 2.0 } else { -f32::MAX / 2.0 });
     assert!(out.iter().all(|x| x.is_finite()));
+}
+
+/// A looper with one bar of `sine` in it, its fades over, at the top of a lap.
+fn one_bar() -> Rig {
+    let mut rig = Rig::new();
+    rig.play(RECORD, BAR - 1, sine);
+    rig.play(OFF, 1 + BAR, |i| if i < BAR { sine(i) } else { 0.0 });
+    rig
+}
+
+#[test]
+fn undo_takes_out_the_last_overdub_and_redo_puts_it_back() {
+    let mut rig = one_bar();
+    let overdub = |rig: &mut Rig, at: usize| {
+        let start = rig.time;
+        rig.play(RECORD, BAR / 2, |i| if i == start + at { 0.8 } else { 0.0 });
+        rig.listen(OFF, BAR / 2);
+        rig.listen(OFF, BAR)
+    };
+    let first = overdub(&mut rig, 10_000);
+    let second = overdub(&mut rig, 30_000);
+    assert!(first != second);
+    rig.listen(UNDO, BAR);
+    assert!(rig.listen(UNDO, BAR) == first, "undo left something of the second overdub, or took some of the first");
+    // One level: a second undo takes nothing more.
+    rig.listen(OFF, BAR);
+    rig.listen(UNDO, BAR);
+    assert!(rig.listen(OFF, BAR) == first, "a second undo changed the loop");
+    rig.listen(REDO, BAR);
+    assert!(rig.listen(REDO, BAR) == second, "redo didn't bring the overdub back");
+    rig.listen(UNDO, BAR);
+    assert!(rig.listen(OFF, BAR) == first, "it can't be undone again");
+}
+
+#[test]
+fn undo_while_overdubbing_ends_the_overdub_and_waits_for_record_to_be_pressed_again() {
+    let mut rig = one_bar();
+    let before = rig.listen(OFF, BAR);
+    // Well into the third lap of one overdub, which has worn the loop down as well.
+    rig.gains.feedback = 0.5;
+    rig.play(RECORD, 2 * BAR + BAR / 3, |_| 0.2);
+    let undo = Controls { undo: true, ..RECORD };
+    rig.play(undo, BAR - BAR / 3, |_| 0.2);
+    rig.play(undo, BAR, |_| 0.2);
+    assert!(rig.listen(undo, BAR) == before, "the loop isn't what it was before the overdub");
+    rig.listen(OFF, BAR);
+    rig.play(RECORD, BAR, |_| 0.2);
+    assert!(rig.listen(OFF, BAR) != before, "Record does nothing any more");
+}
+
+#[test]
+fn undo_does_nothing_without_an_overdub_and_doesnt_wait_for_one() {
+    let undo = Controls { undo: true, ..RECORD };
+    let play = |undoing: bool| {
+        let press = |on: Controls, off: Controls| if undoing { on } else { off };
+        let mut rig = Rig::new();
+        // Pressed on an empty looper, while the loop is recorded, and once it plays.
+        let mut out = rig.play(press(UNDO, OFF), 1_000, sine);
+        out.extend(rig.play(OFF, 1_000, sine));
+        out.extend(rig.play(RECORD, BAR / 2, sine));
+        out.extend(rig.play(press(undo, RECORD), BAR / 4, sine));
+        out.extend(rig.play(OFF, BAR, sine));
+        out.extend(rig.play(press(UNDO, OFF), BAR, sine));
+        out.extend(rig.play(press(REDO, OFF), BAR, sine));
+        // Still on from before the overdub.
+        out.extend(rig.play(press(UNDO, OFF), BAR, sine));
+        out.extend(rig.play(press(undo, RECORD), BAR / 2, sine));
+        out.extend(rig.play(press(UNDO, OFF), 2 * BAR, sine));
+        out
+    };
+    assert!(play(true) == play(false));
+}
+
+#[test]
+fn a_new_overdub_replaces_the_undone_one() {
+    let mut rig = one_bar();
+    let before = rig.listen(OFF, BAR);
+    rig.play(RECORD, BAR, |_| 0.2);
+    rig.listen(UNDO, BAR);
+    // Shorter than the first, so most of the loop is only reached by the one that was undone.
+    let start = rig.time;
+    rig.play(RECORD, BAR / 4, |i| if i == start + 5_000 { 0.8 } else { 0.0 });
+    rig.listen(OFF, BAR * 3 / 4);
+    let after = rig.listen(OFF, BAR);
+    let changed: Vec<_> = (0..BAR).filter(|&i| after[i] != before[i]).collect();
+    assert_eq!(changed, [5_000], "something else than the new overdub is in the loop");
+    rig.listen(REDO, BAR);
+    assert!(rig.listen(OFF, BAR) == after, "redo brought back an overdub that was replaced");
+    rig.listen(UNDO, BAR);
+    assert!(rig.listen(OFF, BAR) == before);
+}
+
+#[test]
+fn undoing_an_overdub_that_carried_on_from_the_recording_leaves_the_recording() {
+    let recorded = |record: usize| {
+        let mut rig = Rig::new();
+        rig.play(OFF, 1_000, sine);
+        rig.play(RECORD, record, sine);
+        rig.play(UNDO, 3 * BAR - record, sine);
+        rig.listen(OFF, 2 * BAR)
+    };
+    // Released just in time, and half a bar too late.
+    let (exact, late) = (recorded(BAR - 1), recorded(BAR + BAR / 2));
+    assert!(exact == late, "the loop isn't the one that was recorded");
+    assert!(steepest(&late) < smooth(1.0), "the join clicks: a step of {}", steepest(&late));
+}
+
+#[test]
+fn undo_works_on_a_stopped_loop() {
+    let mut rig = one_bar();
+    let before = rig.listen(OFF, BAR);
+    rig.play(RECORD, BAR, |_| 0.2);
+    let stopped = Controls { play: false, ..OFF };
+    rig.listen(stopped, BAR);
+    rig.listen(Controls { undo: true, ..stopped }, BAR);
+    assert!(rig.listen(OFF, BAR)[FADE..] == before[FADE..]);
+}
+
+#[test]
+fn undo_and_redo_dont_bring_back_a_cleared_loop_or_its_overdub() {
+    let mut rig = one_bar();
+    rig.play(RECORD, BAR, |_| 0.2);
+    rig.listen(Controls { clear: true, ..OFF }, BAR);
+    for controls in [UNDO, REDO] {
+        assert!(rig.listen(controls, BAR).iter().all(|x| *x == 0.0));
+    }
+    rig.play(RECORD, BAR - 1, sine);
+    rig.listen(OFF, 1 + BAR);
+    let new = rig.listen(OFF, BAR);
+    for controls in [UNDO, REDO] {
+        assert!(rig.listen(controls, BAR) == new, "the cleared loop's overdub changed the new loop");
+    }
+}
+
+#[test]
+fn a_looper_resumed_with_undo_on_keeps_the_loop_as_it_is_until_its_pressed() {
+    let mut rig = one_bar();
+    let before = rig.listen(OFF, BAR);
+    rig.play(RECORD, BAR, |_| 0.2);
+    let after = rig.listen(OFF, BAR);
+    rig.looper.resume(UNDO);
+    assert!(rig.listen(UNDO, BAR) == after, "resuming undid the overdub");
+    rig.listen(OFF, BAR);
+    rig.listen(UNDO, BAR);
+    assert!(rig.listen(UNDO, BAR) == before, "it can't be undone after resuming");
+    // The undone overdub outlives a resume too.
+    rig.looper.resume(OFF);
+    rig.listen(REDO, BAR);
+    assert!(rig.listen(OFF, BAR) == after, "it can't be redone after resuming");
+}
+
+/// A generator of random numbers below `n`.
+fn random(mut state: u64) -> impl FnMut(usize) -> usize {
+    move |n| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % n as u64) as usize
+    }
+}
+
+#[test]
+fn undo_is_exact_however_the_overdubs_overlap_and_the_song_jumps() {
+    // Four at once only because it's slow.
+    std::thread::scope(|threads| {
+        for seed in 1..=4 {
+            threads.spawn(move || overdub_and_undo_at_random(seed * 0x9E37_79B9));
+        }
+    });
+}
+
+fn overdub_and_undo_at_random(seed: u64) {
+    // Bars of 9,600 samples, which isn't a whole number of pages.
+    let tempo_bpm = 1_200.0;
+    let bar = BAR / 10;
+    let at = |controls: Controls| Controls { tempo_bpm, ..controls };
+    let mut below = random(seed);
+    let mut rig = Rig { block: 64, beats_per_sample: 10.0 * BEATS_PER_SAMPLE, ..Rig::playing_from(0) };
+    rig.play(at(RECORD), bar - 1, sine);
+    rig.play(at(OFF), 1, |_| 0.0);
+    // One lap from the top of the bar, once every fade is over.
+    let lap = |rig: &mut Rig| {
+        rig.song = Some(0);
+        rig.listen(at(OFF), bar);
+        rig.listen(at(OFF), bar)
+    };
+    let mut now = lap(&mut rig);
+    for round in 0..50 {
+        rig.gains.feedback = [1.0, 0.5, 0.0][below(3)];
+        let before = now;
+        for _ in 0..1 + below(3) {
+            rig.song = Some(below(bar));
+            let level = 0.1 + below(5) as f32 * 0.1;
+            rig.play(at(RECORD), 1 + below(bar), |i| level * sine(i));
+        }
+        let during = below(2) == 0;
+        let after = if during { None } else { Some(lap(&mut rig)) };
+        rig.listen(at(UNDO), 1 + below(1_000));
+        assert!(lap(&mut rig) == before, "seed {seed}, round {round}: the loop isn't what it was before the overdub");
+        now = before;
+        if below(2) == 0 {
+            rig.listen(at(REDO), 1 + below(1_000));
+            now = lap(&mut rig);
+            assert!(after.is_none_or(|after| after == now), "seed {seed}, round {round}: redo didn't bring the overdub back");
+        }
+    }
 }
