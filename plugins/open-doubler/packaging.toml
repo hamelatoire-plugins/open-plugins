@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Doubler"
+summary = "A doubler for voices and guitars (VST3 and CLAP)"
+description = "Adds up to four copies of a voice or a guitar, each a little late, a little out of tune and in its own place, so one take sounds like several."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Dblr"
+au_identifier = "com.hamelatoire.doubler"
+windows_app_id = "9270F638-1702-48A3-B84B-06EA7A300CA4"
+macos_package = "com.hamelatoire.open-doubler"
+linux_package = "open-doubler"

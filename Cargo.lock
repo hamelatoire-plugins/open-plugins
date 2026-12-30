@@ -1230,6 +1230,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "doubler"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "egui",
+ "look",
+ "nice-plug",
+ "nice-plug-egui",
+ "pedal-blocks",
+ "reverb-blocks",
+ "update_notice",
+ "user_presets",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

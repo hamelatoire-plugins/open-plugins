@@ -227,6 +227,17 @@
     "linux_package": "open-delay",
     "checked_release": "0.7.0"
   },
+  "open-doubler": {
+    "clap_id": "com.hamelatoire.doubler",
+    "vst3_class_id": "HamelatoireDoubl",
+    "au_identifier": "com.hamelatoire.doubler",
+    "windows_app_id": "9270F638-1702-48A3-B84B-06EA7A300CA4",
+    "linux_package": "open-doubler",
+    "au_code": "aufx Hmlt Dblr",
+    "macos_package_vst3": "com.hamelatoire.open-doubler.vst3",
+    "macos_package_clap": "com.hamelatoire.open-doubler.clap",
+    "macos_package_au": "com.hamelatoire.open-doubler.au"
+  },
   "open-drum-synth": {
     "clap_id": "com.hamelatoire.drum-synth",
     "vst3_class_id": "HamelatoireDrms_"

@@ -129,8 +129,9 @@ Less CPU for the same sound. From a look at the audio code on 30 December 2026, 
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
 
-Done: open-level-rider and open-oscilloscope (each one's ADR 0001).
+Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001).
 
+- [ ] open-doubler, before its first release: a listening check in a host with a real lead voice, a picked and a strummed guitar, in stereo and in mono. Listen for attacks heard twice, at 10 cents and at 50, and for whether the drift sounds like a second take. Then its starting sound, its presets and how fast it drifts are settled (its ADRs 0002 and 0004). Bounce the same bars twice, and try a mono take on a stereo track in each host. The name can still change until then. It also needs a website with a download section, and its card on the hub (`docs/new-plugin.md`).
 - [ ] open-level-rider, before its first release: a listening check in a host with a real voice, bass and solo, at a set level and above a mix with a break and an ending. Then its starting values, and how fast it turns down, are settled (its ADR 0001).
 - [ ] open-oscilloscope, before its first release: a look in a host with a real bass, a voice and drums, a sidechain, and a song that loops, jumps and stops, at the smallest window size too. Then its default time, its hysteresis and its two waits are settled (its ADR 0001).
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
@@ -160,11 +161,6 @@ Done: open-level-rider and open-oscilloscope (each one's ADR 0001).
   - A few large knobs for brightness, attack and decay come first, so a sound can be changed without knowing FM.
   - It answers pitch bend, the mod wheel and the sustain pedal, which open-polysynth ignores.
   - Start with an ADR: how many voices and operators, how aliasing is kept down, and whether it can load the sound files of older FM synths.
-- [ ] A doubler: up to four copies of a voice or a guitar, each a little late, a little out of tune and in its own place, so one take sounds like several.
-  - Each voice has a delay up to 100 ms, a detune up to a semitone either way, a level and a pan, dragged in one picture of the stereo field. Its timing and pitch can drift at random, as a second take would.
-  - The voices share a low and a high cut. The dry sound stays in the middle with no added latency.
-  - open-chorus sweeps its voices with an LFO and can't detune one steadily, open-pitch-shifter makes one copy, and open-formant-shifter's two voices have no delay.
-  - Look first at open-pitch-shifter's grains for the detune, and check what the result does in mono.
 - [ ] A restoration plugin for old and damaged recordings, starting with crackle and clicks from records. It's the opposite of the noise open-lofi adds.
   - It finds each click, by a threshold, and rebuilds the few samples under it from the sound on both sides, so the rest of the recording is untouched.
   - You can listen to only what it takes out, to hear when it starts taking music, and the window shows where it's working.
