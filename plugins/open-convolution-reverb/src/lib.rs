@@ -746,6 +746,35 @@ pub(crate) mod tests {
         left
     }
 
+    /// What a response does to a frequency is the same whatever the session's rate, and its file's.
+    #[test]
+    fn the_level_is_the_same_at_every_sample_rate() {
+        let path = std::env::temp_dir().join(format!("convolution-reverb-level-{}.wav", std::process::id()));
+        // A room, with little at the very top. Normalize counts what's there, and the lower rates cut it off.
+        write_wav(&path, &rooms::find("built-in:concert-hall").unwrap().response().channels);
+        for normalize in [false, true] {
+            let levels = [44_100.0, 48_000.0, 88_200.0, 96_000.0, 192_000.0].map(|rate: f32| {
+                let plugin = ConvolutionReverb::default();
+                *plugin.params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+                set(&plugin.params.normalize, normalize);
+                plugin.loader.sample_rate.store(rate, std::sync::atomic::Ordering::Relaxed);
+                plugin.loader.build();
+                let response = plugin.loader.status.lock().unwrap().response.clone();
+                // From 200 Hz to 10 kHz, which every rate has.
+                let points: Vec<f32> = (0..response.len())
+                    .filter(|&i| (200.0..10_000.0).contains(&convolution::ir::response_frequency(i, response.len())))
+                    .map(|i| response[i])
+                    .collect();
+                points.iter().sum::<f32>() / points.len() as f32
+            });
+            println!("Normalize {normalize}: {levels:.2?} dB");
+            for level in levels {
+                assert!((level - levels[1]).abs() < 0.1, "with Normalize {normalize}: {levels:.2?} dB");
+            }
+        }
+        std::fs::remove_file(&path).ok();
+    }
+
     #[test]
     fn a_session_opens_with_its_built_in_room() {
         let mut host = Host { plugin: ConvolutionReverb::default(), context: Context(Transport::new(SR)), blocks: BLOCKS };
