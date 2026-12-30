@@ -106,6 +106,15 @@ fn the_sound_passes_bit_for_bit_however_it_is_set() {
     }
 }
 
+/// The conformance test plays with the window closed, so it can't see this.
+#[test]
+fn handing_the_sound_to_an_open_window_never_allocates() {
+    // `Rig::play` runs the plugin inside `assert_no_alloc`.
+    let mut rig = Rig::new(48_000.0, BLOCKS[2]);
+    rig.play(&settings(Hold::Tempo), 0.1, conformance::sound::noise, conformance::sound::noise);
+    assert_eq!(rig.plugin.shared.ring.written(), 4_800);
+}
+
 #[test]
 fn what_is_not_a_number_is_silence() {
     let mut rig = Rig::new(48_000.0, BLOCKS[0]);
