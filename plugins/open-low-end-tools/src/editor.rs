@@ -1,12 +1,14 @@
-//! The window: a graph of the low end over one panel per tool, in the order they run.
+//! The window: a graph of the low end over one panel per tool, in the order they run. Harmonics from
+//! the whole low end get a row of their own between them.
 
 use crate::engine::{Settings, LOSS_FLOOR_DB};
 use crate::presets::{KEPT, PRESETS};
 use crate::rumble::response_db;
 use crate::voice::HARMONICS;
-use crate::{LowEndParams, LowEndTools, Shared, Slope};
+use crate::whole::{band_hz, harmonic_levels, original_db, BANDS};
+use crate::{HarmonicsFrom, LowEndParams, LowEndTools, Shared, Slope};
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2};
-use look::{choice, header, panel, set, title, toggle, Axis, HzLabels, Knob, Plot, Theme, KNOB_SIZE};
+use look::{choice, header, panel, panel_title, set, title, toggle, Axis, HzLabels, Knob, Plot, Theme, KNOB_SIZE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -18,9 +20,12 @@ use user_presets::PresetMenu;
 /// The family's look, in violet (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(150, 140, 240));
 
-const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(720.0, 440.0);
-const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(640.0, 380.0);
+const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(720.0, 540.0);
+const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(640.0, 480.0);
 const PANELS_HEIGHT: f32 = 156.0;
+/// The row for the harmonics from the whole low end, while they're on.
+const WHOLE_HEIGHT: f32 = 112.0;
+const GAP: f32 = 8.0;
 
 /// The graph's scales: Hz across, dB up.
 const GRAPH_HZ: (f32, f32) = (10.0, 1_000.0);
@@ -99,16 +104,68 @@ impl LowEndEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let panels = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - PANELS_HEIGHT), full.max);
-                let graph = Rect::from_min_max(full.min, Pos2::new(full.right(), panels.top() - 8.0));
-                draw_graph(ui.painter(), graph, &params.settings(), shared);
+                let mut graph = Rect::from_min_max(full.min, Pos2::new(full.right(), panels.top() - GAP));
+                let settings = params.settings();
+                if settings.whole_harmonics() {
+                    let row = Rect::from_min_max(Pos2::new(full.left(), graph.bottom() - WHOLE_HEIGHT), graph.max);
+                    graph.max.y = row.top() - GAP;
+                    draw_whole(ui, row, &gui.param_setter(), params, shared);
+                }
+                draw_graph(ui.painter(), graph, &settings, shared);
                 draw_panels(ui, panels, &gui.param_setter(), params, shared);
             });
         });
     }
 }
 
+/// The controls of the harmonics from the whole low end, in the order the sound meets them.
+fn draw_whole(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &LowEndParams, shared: &Shared) {
+    let cell = (area.width() - 2.0 * GAP) / 8.0;
+    let low: [(&FloatParam, &str, &str); 3] = [
+        (&params.harmonics_below, "FROM", "The harmonics are made from everything below this"),
+        (&params.low_end_limit, "LIMIT", "Holds the low end's peaks under this level, before the harmonics are made from it"),
+        (&params.low_end_level, "LOW END", "The level of the original low end, down to none"),
+    ];
+    let made: [(&FloatParam, &str, &str); 3] = [
+        (&params.harmonics_tone, "TONE", "Turn it down, to tight, for speakers with some bass, and up, to rich, for ones with none"),
+        (&params.harmonics_low_cut, "LOW CUT", "Takes the lowest of the harmonics out"),
+        (&params.harmonics_expand, "EXPAND", "Lets the harmonics fall faster than the note, so its attack stands out"),
+    ];
+    let last: [(&FloatParam, &str, &str); 1] =
+        [(&params.final_low_cut, "FINAL CUT", "A low cut over everything the plugin puts out. It takes the weight and leaves headroom")];
+
+    let limited = shared.limited_db.load(Ordering::Relaxed);
+    let expanded = shared.expanded_db.load(Ordering::Relaxed);
+    let mut left = area.left();
+    for (name, knobs, cells, change) in
+        [("Low end", &low[..], 3.0, limited), ("Its harmonics", &made[..], 4.0, expanded), ("Output", &last[..], 1.0, 0.0)]
+    {
+        let rect = Rect::from_min_size(Pos2::new(left, area.top()), Vec2::new(cells * cell, area.height()));
+        left = rect.right() + GAP;
+        panel(ui.painter(), rect, THEME.panel);
+        panel_title(ui.painter(), &THEME, rect, name);
+        if change < -0.05 {
+            let at = rect.right_top() + Vec2::new(-10.0, 8.0);
+            ui.painter().text(at, Align2::RIGHT_TOP, format!("{change:.1} dB"), FontId::proportional(12.0), THEME.warn);
+        }
+        for (i, (param, knob, hover)) in knobs.iter().enumerate() {
+            let at = Rect::from_min_size(rect.min + Vec2::new(i as f32 * cell, 26.0), Vec2::new(cell, area.height() - 26.0));
+            Knob::new(*param, knob).hover(hover).show(ui, setter, &THEME, at);
+        }
+        if cells == 4.0 {
+            let at = Rect::from_center_size(
+                Pos2::new(rect.right() - cell / 2.0, rect.top() + 26.0 + KNOB_SIZE / 2.0),
+                Vec2::new(cell - 14.0, 22.0),
+            );
+            let mut ui = ui.new_child(egui::UiBuilder::new().id_salt("invert").max_rect(at));
+            let hover = "Flips the polarity of the harmonics. Try it where they thin the low end they're added to";
+            ui.vertical_centered_justified(|ui| toggle(ui, setter, &THEME, &params.harmonics_invert, "Invert", hover, THEME.accent));
+        }
+    }
+}
+
 fn draw_panels(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &LowEndParams, shared: &Shared) {
-    let gap = 8.0;
+    let gap = GAP;
     let width = (area.width() - 3.0 * gap) / 4.0;
     let tools: [(&BoolParam, &str, &str, &FloatParam, &str, &str); 4] = [
         (
@@ -130,7 +187,7 @@ fn draw_panels(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &LowEndPar
         (
             &params.harmonics_on,
             "Harmonics",
-            "Adds harmonics 2, 3 and 4 of the note, so a small speaker carries the bass line",
+            "Adds harmonics of the note or of the whole low end, so a small speaker carries the bass line",
             &params.harmonics_level,
             "LEVEL",
             "Check it on a phone or a laptop. It also makes the sound louder",
@@ -168,22 +225,28 @@ fn draw_panels(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &LowEndPar
         }
     }
 
-    // What the sines follow, and what the mono sum costs.
+    // What the harmonics are made from.
+    let row = Rect::from_center_size(foot(2), Vec2::new(width - 12.0, 22.0));
+    let mut ui_from =
+        ui.new_child(egui::UiBuilder::new().id_salt("from").max_rect(row).layout(egui::Layout::left_to_right(egui::Align::Center)));
+    ui_from.spacing_mut().item_spacing.x = 4.0;
+    for (from, name, hover) in [
+        (HarmonicsFrom::Note, "Note", "Harmonics 2, 3 and 4 of the lowest note. For held notes, one at a time"),
+        (HarmonicsFrom::LowEnd, "Low End", "Harmonics of everything below a frequency. For fast lines, chords, kicks and mixes"),
+    ] {
+        if choice(&mut ui_from, params.harmonics_from.value() == from, name, hover, (row.width() - 4.0) / 2.0).clicked() {
+            set(setter, &params.harmonics_from, from);
+        }
+    }
+
+    // What the sub plays, and what the mono sum costs.
     let text = |at: Pos2, text: String, color: Color32| {
         ui.painter().text(at, Align2::CENTER_CENTER, text, FontId::proportional(12.0), color);
     };
     let note = shared.note_hz.load(Ordering::Relaxed);
-    for (i, on, ratio) in [(1, params.sub_on.value(), 0.5), (2, params.harmonics_on.value(), 1.0)] {
-        if on {
-            let said = if note == 0.0 {
-                "no note".to_owned()
-            } else if i == 1 {
-                format!("playing {:.1} Hz", note * ratio)
-            } else {
-                format!("of {note:.1} Hz")
-            };
-            text(foot(i), said, THEME.label);
-        }
+    if params.sub_on.value() {
+        let said = if note == 0.0 { "no note".to_owned() } else { format!("playing {:.1} Hz", note / 2.0) };
+        text(foot(1), said, THEME.label);
     }
     if params.mono_on.value() {
         let loss = shared.mono_loss_db.load(Ordering::Relaxed);
@@ -198,8 +261,8 @@ fn draw_panels(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &LowEndPar
     }
 }
 
-/// The rumble filter's curve, the part of the spectrum that's mono, and the note with what's added
-/// to it, each at its own frequency and level.
+/// The filters' curve, the part of the spectrum that's mono, and the notes with what's added to them,
+/// each at its own frequency and level.
 fn draw_graph(painter: &Painter, rect: Rect, s: &Settings, shared: &Shared) {
     panel(painter, rect, THEME.graph);
     let inner = Rect::from_min_max(rect.min + Vec2::new(34.0, 8.0), rect.max - Vec2::new(10.0, 22.0));
@@ -224,29 +287,59 @@ fn draw_graph(painter: &Painter, rect: Rect, s: &Settings, shared: &Shared) {
         painter.text(at + Vec2::new(0.0, 4.0), align, name, FontId::proportional(10.0), THEME.dim);
     }
 
-    if s.rumble {
+    let whole = s.whole_harmonics();
+    if s.rumble || whole {
         let sample_rate = shared.sample_rate.load(Ordering::Relaxed).max(8_000.0);
-        let curve = graph.curve(200, |hz| response_db(s.rumble_hz, s.rumble_steep, hz, sample_rate));
+        // Everything that filters the original sound.
+        let curve = graph.curve(200, |hz| {
+            let rumble = if s.rumble { response_db(s.rumble_hz, s.rumble_steep, hz, sample_rate) } else { 0.0 };
+            let cut = if whole && s.whole.final_cut() { response_db(s.whole.final_cut_hz, false, hz, sample_rate) } else { 0.0 };
+            rumble + cut + if whole { original_db(&s.whole, hz) } else { 0.0 }
+        });
         painter.add(Shape::line(curve, Stroke::new(2.0, THEME.accent)));
     }
 
-    let note_hz = shared.note_hz.load(Ordering::Relaxed);
-    if note_hz == 0.0 || !(s.sub || s.harmonics) {
-        return;
-    }
-    let note_db = shared.note_db.load(Ordering::Relaxed);
     let bar = |hz: f32, db: f32, color: Color32| {
         if (GRAPH_HZ.0..=GRAPH_HZ.1).contains(&hz) && db > GRAPH_DB.0 {
-            let (x, y) = (graph.x_of(hz), graph.y_of(db));
+            let (x, y) = (graph.x_of(hz), graph.y_of(db.min(GRAPH_DB.1)));
             painter.line_segment([Pos2::new(x, inner.bottom()), Pos2::new(x, y)], Stroke::new(3.0, color));
             painter.circle_filled(Pos2::new(x, y), 4.0, color);
         }
     };
+    if whole {
+        let below = graph.x_of(s.whole.below_hz);
+        let mark = Stroke::new(1.0, THEME.negative);
+        painter.extend(Shape::dashed_line(&[Pos2::new(below, inner.top()), Pos2::new(below, inner.bottom())], mark, 4.0, 4.0));
+        // Each band that stands out from the two beside it is a note.
+        let bands: [f32; BANDS] = std::array::from_fn(|b| shared.bands[b].load(Ordering::Relaxed));
+        let expanded = shared.expanded_db.load(Ordering::Relaxed);
+        for (b, &level) in bands.iter().enumerate() {
+            let beside = |b: Option<usize>| b.and_then(|b| bands.get(b)).copied().unwrap_or(0.0);
+            if level > 0.0 && level >= beside(b.checked_sub(1)) && level > beside(Some(b + 1)) {
+                let db = 20.0 * level.log10();
+                bar(band_hz(b), db, THEME.label);
+                for (n, harmonic) in harmonic_levels(s.whole.tone).into_iter().enumerate() {
+                    let hz = band_hz(b) * (n + 2) as f32;
+                    let cut = response_db(s.whole.cut_hz, true, hz, shared.sample_rate.load(Ordering::Relaxed).max(8_000.0));
+                    bar(hz, db + s.harmonics_db + expanded + cut + 20.0 * harmonic.log10(), THEME.negative);
+                }
+            }
+        }
+    }
+
+    let note_hz = shared.note_hz.load(Ordering::Relaxed);
+    let note_harmonics = s.harmonics && !whole;
+    if note_hz == 0.0 || !(s.sub || note_harmonics) {
+        return;
+    }
+    let note_db = shared.note_db.load(Ordering::Relaxed);
     bar(note_hz, note_db, THEME.label);
     if s.sub {
         bar(note_hz / 2.0, note_db + s.sub_db, THEME.level);
     }
-    if s.harmonics {
+    if note_harmonics {
+        let at = Pos2::new(graph.x_of(note_hz), graph.y_of(note_db.clamp(GRAPH_DB.0, GRAPH_DB.1)) - 6.0);
+        painter.text(at, Align2::CENTER_BOTTOM, format!("{note_hz:.1} Hz"), FontId::proportional(11.0), THEME.label);
         for (n, level) in HARMONICS {
             bar(note_hz * n, note_db + s.harmonics_db + 20.0 * level.log10(), THEME.negative);
         }
@@ -260,19 +353,48 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "low-end-tools-smallest"), (WINDOW_SIZE, "low-end-tools")] {
+        let tools = ["Rumble Filter", "CUTOFF: ", "12 dB", "24 dB", "Sub", "SUB LEVEL: ", "Harmonics", "LEVEL: ", "Note", "Low End"];
+        let whole = ["FROM: ", "LIMIT: ", "LOW END: ", "TONE: ", "LOW CUT: ", "EXPAND: ", "Invert", "FINAL CUT: "];
+        for (size, picture, from) in [
+            (MIN_SIZE, "low-end-tools-smallest", HarmonicsFrom::Note),
+            (WINDOW_SIZE, "low-end-tools", HarmonicsFrom::Note),
+            (MIN_SIZE, "whole-low-end-smallest", HarmonicsFrom::LowEnd),
+            (WINDOW_SIZE, "whole-low-end", HarmonicsFrom::LowEnd),
+        ] {
             let params = Arc::new(LowEndParams::default());
+            let from_whole = from == HarmonicsFrom::LowEnd;
+            // An E and the B over it, as the bands hear them.
+            let mut bands = [0.0; BANDS];
+            if from_whole {
+                (bands[2], bands[3], bands[5]) = (0.32, 0.02, 0.22);
+            }
             let shared = Arc::new(Shared {
                 sample_rate: AtomicF32::new(48_000.0),
-                note_hz: AtomicF32::new(55.0),
+                note_hz: AtomicF32::new(if from_whole { 0.0 } else { 55.0 }),
                 note_db: AtomicF32::new(-9.0),
+                bands: bands.map(AtomicF32::new),
+                limited_db: AtomicF32::new(if from_whole { -2.6 } else { 0.0 }),
+                expanded_db: AtomicF32::new(if from_whole { -1.8 } else { 0.0 }),
                 mono_loss_db: AtomicF32::new(-1.4),
             });
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
             let gui = window.gui();
+            let setter = gui.param_setter();
             for on in [&params.rumble_on, &params.sub_on, &params.harmonics_on, &params.mono_on] {
-                gui.param_setter().set_parameter(on, true);
+                setter.set_parameter(on, !(from_whole && std::ptr::eq(on, &params.sub_on)));
+            }
+            setter.set_parameter(&params.harmonics_from, from);
+            if from_whole {
+                for (param, value) in [
+                    (&params.low_end_level, -9.0),
+                    (&params.low_end_limit, -9.0),
+                    (&params.harmonics_expand, 0.3),
+                    (&params.harmonics_low_cut, 60.0),
+                    (&params.final_low_cut, 35.0),
+                ] {
+                    setter.set_parameter(param, value);
+                }
             }
             let mut editor =
                 LowEndEditor { presets: PresetMenu::with_store(None, &KEPT, params.user_preset.clone()), params, shared, gui: Some(gui) };
@@ -280,10 +402,12 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in
-                ["Rumble Filter", "CUTOFF: ", "12 dB", "24 dB", "Sub", "SUB LEVEL: ", "Harmonics", "LEVEL: ", "Mono Low End", "BELOW: "]
-            {
-                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+            let has = |control: &str| names.iter().any(|name| name.starts_with(control));
+            for control in tools.into_iter().chain(["Mono Low End", "BELOW: "]) {
+                assert!(has(control), "{control} isn't among {names:?}");
+            }
+            for control in whole {
+                assert_eq!(has(control), from_whole, "{control} with {from:?}: {names:?}");
             }
         }
     }
