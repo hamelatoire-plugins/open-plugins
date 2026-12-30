@@ -51,7 +51,7 @@ Done: `identities_are_unique`, with the identity registry, now `packaging/identi
 
 - [ ] Now that the packaging scripts are shared, as ADR 0015 settled: no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
 - [ ] Try Open Pitch Shifter's MIDI in Logic, and the main-thread patch on an AUv2 without an AUv3 (ADR 0015).
-- [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
+- [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults and baseview has one for the lost redraws on macOS, and archive the fork (ADR 0001). Its issue 110 is only one of the three.
 - [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. It accepts the commit that removed `dependabot.yml` from their `main` after the move. 31 of the 36 are retired (30 December 2026), with their releases, update addresses and websites as they were. Left: open-key-detector, open-limiter, open-bass-pedalboard, open-lofi and open-step-sequencer, which wait for their release from here ("What comes first"). Each when the owner decides. Then the `update-nice-plug` workflow goes too.
 
 ## 6. Archiving the release homes
