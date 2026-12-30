@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Bass DI Preamp"
+summary = "A bass DI preamp (VST3 and CLAP)"
+description = "Drive and tone for a bass recorded straight into the interface, with two voicings, a low cut before the drive, a sweepable mid and a clean blend that keeps the low end solid."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Bsdi"
+au_identifier = "com.hamelatoire.bass-di-preamp"
+windows_app_id = "A4366094-EF22-4350-826F-A544D9197EB0"
+macos_package = "com.hamelatoire.open-bass-di-preamp"
+linux_package = "open-bass-di-preamp"

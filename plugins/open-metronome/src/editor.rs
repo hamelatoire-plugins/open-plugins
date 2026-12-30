@@ -10,9 +10,13 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look (ADR 0018 at the root), in a green of this plugin's own.
 const THEME: Theme = Theme::new(Color32::from_rgb(120, 205, 150));
+
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-metronome", name: "OpenMetronome", version: env!("CARGO_PKG_VERSION") };
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(680.0, 420.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(620.0, 400.0);
@@ -29,7 +33,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<MetronomeParams>, 
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        MetronomeEditor { params, shared, gui: None },
+        MetronomeEditor { params, shared, gui: None, updates: Updates::new(PRODUCT) },
     )
 }
 
@@ -38,6 +42,8 @@ pub struct MetronomeEditor {
     shared: Arc<Shared>,
     /// Only set while the window is open.
     gui: Option<GuiContext>,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 impl NiceEguiApp for MetronomeEditor {
@@ -49,6 +55,8 @@ impl NiceEguiApp for MetronomeEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -69,11 +77,12 @@ impl MetronomeEditor {
         };
         let setter = &gui.param_setter();
         let (params, shared) = (&*self.params, &*self.shared);
+        let updates = &mut self.updates;
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, setter, params, shared);
+                top_bar(ui, setter, params, shared, updates);
                 ui.add_space(8.0);
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
@@ -86,7 +95,7 @@ impl MetronomeEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &MetronomeParams, shared: &Shared) {
+fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &MetronomeParams, shared: &Shared, updates: &mut Updates) {
     header(ui, |ui| {
         title(ui, &THEME, &Metronome::NAME.to_uppercase());
         ui.add_space(12.0);
@@ -96,6 +105,7 @@ fn top_bar(ui: &mut egui::Ui, setter: &ParamSetter, params: &MetronomeParams, sh
             .on_hover_text("The tempo, in quarter notes a minute, and the time signature it follows");
         at_right(ui, |ui| {
             toggle(ui, setter, &THEME, &params.on, "Click", "Turns the click on and off. The input isn't changed", THEME.accent);
+            updates.menu(ui);
         });
     });
 }
@@ -233,7 +243,12 @@ mod tests {
         let shared = Shared::default();
         shared.beats.store(beats, Ordering::Relaxed);
         shared.beat.store(1, Ordering::Relaxed);
-        let editor = MetronomeEditor { params: Arc::new(MetronomeParams::default()), shared: Arc::new(shared), gui: Some(window.gui()) };
+        let editor = MetronomeEditor {
+            params: Arc::new(MetronomeParams::default()),
+            shared: Arc::new(shared),
+            gui: Some(window.gui()),
+            updates: Updates::new(PRODUCT),
+        };
         (window, editor)
     }
 
@@ -251,6 +266,7 @@ mod tests {
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
             let mut controls: Vec<String> = [
+                "Update menu",
                 "Click",
                 "Host",
                 "Host, then own",

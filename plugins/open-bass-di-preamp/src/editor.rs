@@ -14,10 +14,14 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::PresetMenu;
 
 /// The family's look, in the green of the pedalboard's DI preamp (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(176, 196, 92));
+
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-bass-di-preamp", name: "OpenBassDIPreamp", version: env!("CARGO_PKG_VERSION") };
 
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(900.0, 520.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(820.0, 460.0);
@@ -56,6 +60,8 @@ pub struct PreampEditor {
     /// The meters as drawn, in dB: they jump up to a new peak and fall back slowly.
     input_db: [f32; MAX_CHANNELS],
     output_db: [f32; MAX_CHANNELS],
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 impl NiceEguiApp for PreampEditor {
@@ -68,6 +74,8 @@ impl NiceEguiApp for PreampEditor {
         THEME.apply(&ctx);
         self.gui = Some(gui);
         self.presets.refresh();
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -89,6 +97,7 @@ impl PreampEditor {
             gui: None,
             input_db: [METER_MIN; MAX_CHANNELS],
             output_db: [METER_MIN; MAX_CHANNELS],
+            updates: Updates::new(PRODUCT),
         }
     }
 
@@ -99,6 +108,7 @@ impl PreampEditor {
         };
         let setter = &gui.param_setter();
         let (params, shared, presets) = (&*self.params, &*self.shared, &mut self.presets);
+        let updates = &mut self.updates;
 
         // The meters move all the time, so draw every frame.
         ui.ctx().request_repaint();
@@ -113,7 +123,7 @@ impl PreampEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
-                top_bar(ui, gui, setter, params, presets);
+                top_bar(ui, gui, setter, params, presets, updates);
                 ui.add_space(6.0);
 
                 let full = ui.available_rect_before_wrap();
@@ -139,7 +149,14 @@ impl PreampEditor {
     }
 }
 
-fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &PreampParams, presets: &mut PresetMenu) {
+fn top_bar(
+    ui: &mut egui::Ui,
+    gui: &GuiContext,
+    setter: &ParamSetter,
+    params: &PreampParams,
+    presets: &mut PresetMenu,
+    updates: &mut Updates,
+) {
     header(ui, |ui| {
         title(ui, &THEME, "OPEN BASS DI PREAMP");
         ui.add_space(14.0);
@@ -147,6 +164,7 @@ fn top_bar(ui: &mut egui::Ui, gui: &GuiContext, setter: &ParamSetter, params: &P
             ui.label(RichText::new("PRESET").color(THEME.label));
             presets.ui(ui, params, gui, &PRESETS);
         });
+        updates.menu(ui);
         at_right(ui, |ui| {
             toggle(ui, setter, &THEME, &params.bypass, "BYPASS", "Passes the bass through untouched", THEME.warn);
         });
@@ -331,6 +349,7 @@ mod tests {
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
             for control in [
+                "Update menu",
                 "BYPASS",
                 "DRIVE: ",
                 "TIGHT",

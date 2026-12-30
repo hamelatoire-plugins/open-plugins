@@ -29,6 +29,8 @@ hilbert = { workspace = true }
 look = { workspace = true }
 # User presets: JSON files in a per-user folder.
 user_presets = { workspace = true }
+# The opt-in update notice (ADR 0017 at the root).
+update_notice = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }

@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Metronome"
+summary = "A metronome that follows the host (VST3 and CLAP)"
+description = "Clicks on every beat of the tempo, time signature and song position of the host, or at a tempo of its own, with an accent, normal, quiet or silent setting for each beat and four sounds."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Metr"
+au_identifier = "com.hamelatoire.metronome"
+windows_app_id = "8C03A4C2-D3CE-410D-AD02-C9E8E72A96DD"
+macos_package = "com.hamelatoire.open-metronome"
+linux_package = "open-metronome"

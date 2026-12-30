@@ -10,6 +10,11 @@ What hosts and preset files save. The owner approves these before the first rele
 |---|---|
 | CLAP ID | `com.hamelatoire.low-end-tools` |
 | VST3 class ID | `HamelatoireLowEn` |
+| Audio Unit code | `aufx` `Lend` `Hmlt` |
+| Audio Unit identifier | `com.hamelatoire.low-end-tools` |
+| Windows installer's `AppId` | `22CA66BC-66F1-4A53-AEC1-2B46616F0E39` |
+| macOS packages | `com.hamelatoire.open-low-end-tools.vst3`, `.clap`, `.au` |
+| Linux package | `open-low-end-tools` |
 | Bundle name | `OpenLowEndTools` |
 | Plugin name, which names the preset folder | `Open Low-End Tools` |
 | Persist key | `user-preset` |
@@ -37,11 +42,7 @@ What hosts and preset files save. The owner approves these before the first rele
 
 The ranges are saved too: a VST3 host keeps a parameter as a fraction of its range.
 
-## Not chosen yet
-
-The Audio Unit's codes, the installer's `AppId` and the package names. They come with a `packaging.toml`, before the first release (the root's ADR 0015).
-
 ## Consequences
 
-- `packaging/identities.json` holds the two plugin IDs, and `scripts/identities.py` checks that no other plugin has them.
+- `packaging/identities.json` holds the plugin IDs and the packaging identities, which come from `packaging.toml` (the root's ADR 0015), and `scripts/identities.py` checks that no other plugin has them.
 - A later choice, such as a sub two octaves down, gets a new parameter beside these.

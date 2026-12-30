@@ -1,7 +1,7 @@
 # Open Correlation Meter
 
-A stereo correlation and true-peak meter, in VST3 and CLAP formats, written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug).
+A stereo correlation and true-peak meter, in VST3 and CLAP formats (plus an Audio Unit on macOS),
+written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 <img src="docs/screenshots/plugin.png" alt="Open Correlation Meter with a bass playing: a correlation of +0.91 as a bar from the centre towards mono, and under it the true peaks of the left and right channels with their highest values" width="640">
 
@@ -30,6 +30,12 @@ too. The window can be resized.
 
 <img src="docs/screenshots/plugin-over.png" alt="The same window with a sound that is opposite on each channel: a negative correlation, marked Cancels in mono, and peaks marked Over −1 dBTP, all in red" width="640">
 
+## Updates
+
+The update check is off by default. Turn on **Check for updates** in the **Updates** menu, and at
+most once a day the plugin asks GitHub for the latest release, sending your IP address and the
+plugin's version. It only links to the release page.
+
 ## Building
 
 From the root of the repository:
@@ -46,6 +52,9 @@ cargo run -p correlation --release --bin correlation-standalone -- --input-devic
 ```
 
 An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+The shared scripts build the Audio Unit, the installers for Windows and macOS and the Linux packages:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
 
 ## Tests
 

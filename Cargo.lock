@@ -939,6 +939,7 @@ dependencies = [
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
 ]
 
 [[package]]
@@ -2443,6 +2444,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "pedal-blocks",
+ "update_notice",
  "user_presets",
 ]
 
@@ -2477,6 +2479,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "update_notice",
 ]
 
 [[package]]
@@ -3336,6 +3339,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "pedal-blocks",
+ "update_notice",
  "user_presets",
 ]
 

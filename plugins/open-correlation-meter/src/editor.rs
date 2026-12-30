@@ -1,17 +1,21 @@
 //! The window: the correlation over the true peaks of both channels.
 
 use crate::meter::Shared;
-use egui::{Align, Align2, Color32, FontId, Layout, Painter, Pos2, Rect, Sense, Stroke, Vec2};
-use look::{panel, title, Axis, Theme, BLUE};
+use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, Vec2};
+use look::{at_right, header, panel, title, Axis, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
+
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-correlation-meter", name: "OpenCorrelationMeter", version: env!("CARGO_PKG_VERSION") };
 
 /// True peaks above this many dBTP are flagged, after EBU R128's ceiling.
 const CEILING_DBTP: f32 = -1.0;
@@ -45,6 +49,8 @@ pub struct CorrelationEditor {
     shared: Arc<Shared>,
     /// The true-peak bars of left and right in dBTP, falling at [`PEAK_FALL_DB`].
     bars_db: [f32; 2],
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 /// What the window shows in one frame.
@@ -64,6 +70,8 @@ impl NiceEguiApp for CorrelationEditor {
         _frame: &mut nice_plug_egui::Frame,
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -74,7 +82,7 @@ impl NiceEguiApp for CorrelationEditor {
 
 impl CorrelationEditor {
     fn new(shared: Arc<Shared>) -> Self {
-        Self { shared, bars_db: [PEAK_FLOOR_DB; 2] }
+        Self { shared, bars_db: [PEAK_FLOOR_DB; 2], updates: Updates::new(PRODUCT) }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -85,12 +93,13 @@ impl CorrelationEditor {
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(12.0).show(ui, |ui| {
-                ui.horizontal(|ui| {
+                header(ui, |ui| {
                     title(ui, &THEME, "OPEN CORRELATION METER");
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    at_right(ui, |ui| {
                         if ui.button("Reset peaks").on_hover_text("Forgets the highest true peaks").clicked() {
                             self.shared.reset_max();
                         }
+                        self.updates.menu(ui);
                     });
                 });
                 ui.add_space(8.0);
@@ -266,7 +275,7 @@ mod tests {
                 }
                 window.picture(&format!("correlation-{signal}{name}"));
                 // The other one is the window's corner, which egui gives no name.
-                assert_eq!(window.tab_through(|ui| editor.draw(ui)), ["Reset peaks", ""]);
+                assert_eq!(window.tab_through(|ui| editor.draw(ui)), ["Reset peaks", "Update menu", ""]);
             }
         }
     }
