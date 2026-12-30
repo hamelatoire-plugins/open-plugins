@@ -43,6 +43,9 @@ every control also has to make sense as a switch in the host's generic view, and
     the block size changes or playback starts.
 11. **The audio isn't saved with the session,** only the parameters. A session saved with Record or
     Clear on does nothing until it's turned on again (`a_looper_made_or_resumed_with_record_on_waits_until_its_pressed`).
+    Hosts may load it after `activate`, and nothing is called on the plugin then, so `HostParams` notices the load
+    (`a_session_saved_with_record_on_records_nothing_until_its_pressed`). A state loaded with Record on while a
+    loop is recorded or overdubbed ends that, as turning Record off would.
 
 ## Considered Options
 
