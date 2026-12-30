@@ -2405,6 +2405,7 @@ dependencies = [
  "conformance",
  "crossover",
  "egui",
+ "hilbert",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",

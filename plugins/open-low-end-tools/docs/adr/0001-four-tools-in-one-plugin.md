@@ -12,7 +12,7 @@ They come from the research in Open Bass Pedalboard's [ADR 0064](../../../open-b
 
 1. **The rumble filter first,** so the sub follows the note and not the rumble, and the filter doesn't take away the sub that's just been added. With rumble at 8 Hz twice as loud as the note, the sub keeps to within 50 cents. The pedalboard filters last, to catch what its octaver makes. Here the sub's knob does that.
 2. **The sub and the harmonics,** both made from the middle of the two channels and added to both, so they are mono.
-3. **The mono sum last,** so it covers everything.
+3. **The mono sum last,** so it covers everything. Only ADR 0003's final low cut comes after it.
 
 ## The tools
 
@@ -29,7 +29,7 @@ They come from the research in Open Bass Pedalboard's [ADR 0064](../../../open-b
 
 The sub needs two cycles to be sure of a note: it's at half its level 46 ms after an E1 starts, and 39 ms after an A1. In a run of 16th notes at 120 BPM, about half its cycles are within 50 cents. It's for held notes.
 
-**Harmonics:** the pedalboard's, sines at 2, 3 and 4 times the note, at 0.5, 0.33 and 0.25 of its fundamental at 0 dB. Above 150 Hz, which stands for a small speaker, they add 12 dB to a pure 41 Hz tone but only 3 dB to a plucked E1, which has harmonics of its own. They are for a sub-heavy sound more than a bright one.
+**Harmonics:** the pedalboard's, sines at 2, 3 and 4 times the note, at 0.5, 0.33 and 0.25 of its fundamental at 0 dB. Above 150 Hz, which stands for a small speaker, they add 12 dB to a pure 41 Hz tone but only 3 dB to a plucked E1, which has harmonics of its own. They are for a sub-heavy sound more than a bright one. [ADR 0003](0003-harmonics-from-the-whole-low-end.md) adds a second kind, made from the whole low end.
 
 **Mono low end:** a Linkwitz-Riley split at 40 to 300 Hz, from `crates/crossover`. The low band becomes the mean of the channels and the high band is left alone. The bands sum flat to within 0.02 dB. The window shows how much of the low end the sum cancels, since out-of-phase channels lose it all.
 
