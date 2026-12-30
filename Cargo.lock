@@ -1915,8 +1915,11 @@ name = "granular_delay"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "reverb-blocks",
 ]
 
@@ -4888,8 +4891,11 @@ name = "trance-gate"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]
@@ -5153,8 +5159,11 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "crossover",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "reverb-blocks",
 ]
 

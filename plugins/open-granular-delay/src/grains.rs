@@ -20,7 +20,7 @@ pub const MAX_FEEDBACK: f32 = 0.9;
 pub const SPREAD_S: f32 = 0.5;
 
 /// Room for more grains than can sound at once: 40 a second of 400 ms each is 16.
-const MAX_GRAINS: usize = 24;
+pub const MAX_GRAINS: usize = 24;
 /// The shortest fade in or out of a grain, where the grains are too sparse to cross-fade.
 const MIN_FADE_S: f32 = 0.02;
 /// The high-pass on the wet signal.
@@ -74,6 +74,8 @@ impl Default for Settings {
 /// One playing grain. Times are in samples.
 #[derive(Clone, Copy, Debug, Default)]
 struct Grain {
+    /// Counts the grains, so the window can tell them apart.
+    number: u32,
     age: f64,
     length: f64,
     fade: f64,
@@ -94,6 +96,30 @@ impl Grain {
         } else {
             0.5 - 0.5 * (PI * x.max(0.0)).cos()
         }
+    }
+}
+
+/// A playing grain as the window draws it. Times are in seconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Playing {
+    pub number: u32,
+    pub age_s: f32,
+    pub length_s: f32,
+    /// How long it takes to fade in, and out.
+    pub fade_s: f32,
+    /// How far behind the input it reads now.
+    pub delay_s: f32,
+    /// How fast it reads: 1 is the pitch it was played at.
+    pub rate: f32,
+    /// -1 (right) to 1 (left).
+    pub pan: f32,
+}
+
+impl Playing {
+    /// Its level at an age, 0 to 1.
+    pub fn level(&self, age_s: f32) -> f32 {
+        let [age, length, fade] = [age_s, self.length_s, self.fade_s].map(f64::from);
+        Grain { age, length, fade, ..Grain::default() }.window()
     }
 }
 
@@ -253,6 +279,10 @@ pub struct GranularDelay {
     /// The power of the grains one by one, and of their sum.
     powers: (f32, f32),
     follow: f32,
+    /// How many grains have started.
+    started: u32,
+    /// The louder channel's input and feedback as last written to the buffer, linear.
+    written: [f32; 2],
 }
 
 impl GranularDelay {
@@ -279,6 +309,8 @@ impl GranularDelay {
             pan_cut,
             powers: (0.0, 0.0),
             follow: 1.0 - (-1.0 / (MAKE_UP_S * sample_rate)).exp(),
+            started: 0,
+            written: [0.0; 2],
         };
         new.reset();
         new
@@ -295,6 +327,26 @@ impl GranularDelay {
         self.dc_cuts.iter_mut().chain(&mut self.low_cuts).for_each(Cut::reset);
         self.pan_cut.reset();
         self.powers = (0.0, 0.0);
+        self.written = [0.0; 2];
+    }
+
+    /// The grains that are playing, the newest last.
+    pub fn playing(&self) -> impl Iterator<Item = Playing> + '_ {
+        let seconds = |samples: f64| (samples / self.sample_rate as f64) as f32;
+        self.grains[..self.playing].iter().map(move |grain| Playing {
+            number: grain.number,
+            age_s: seconds(grain.age),
+            length_s: seconds(grain.length),
+            fade_s: seconds(grain.fade),
+            delay_s: seconds(grain.delay),
+            rate: grain.rate as f32,
+            pan: grain.pan,
+        })
+    }
+
+    /// What the last sample put in the buffer: the input's and the feedback's level, linear.
+    pub fn written(&self) -> [f32; 2] {
+        self.written
     }
 
     /// From 0 to 1.
@@ -330,9 +382,17 @@ impl GranularDelay {
 
         // A whole number of samples, so an unpitched grain needs no interpolation, which dulls it.
         let delay = delay.round().max(newest.ceil());
-        self.grains[self.playing] =
-            Grain { age: late, length: length as f64, fade: fade as f64, delay, rate, pan: (2.0 * pan - 1.0) * spread };
+        self.grains[self.playing] = Grain {
+            number: self.started,
+            age: late,
+            length: length as f64,
+            fade: fade as f64,
+            delay,
+            rate,
+            pan: (2.0 * pan - 1.0) * spread,
+        };
         self.playing += 1;
+        self.started = self.started.wrapping_add(1);
     }
 
     /// Plays one sample of every channel, in place.
@@ -394,11 +454,13 @@ impl GranularDelay {
         let (dry_gain, wet_gain) = mix_gains(settings.mix);
         let feedback = settings.feedback.clamp(0.0, MAX_FEEDBACK);
         let mut written = 0.0;
+        self.written = [0.0; 2];
         for (channel, x) in frame.iter_mut().enumerate() {
             let y = self.dc_cuts[channel].high_pass(wet[channel]);
             self.low_cuts[channel].set(settings.low_cut_hz, FRAC_1_SQRT_2, self.sample_rate);
             let back = limit(feedback * self.low_cuts[channel].high_pass(y));
             self.lines[channel].push(*x + back);
+            self.written = [self.written[0].max(x.abs()), self.written[1].max(back.abs())];
             written += (*x + back) / channels as f32;
             // Untouched at a mix of 0: even adding a zero would change the sign of another.
             if wet_gain > 0.0 {

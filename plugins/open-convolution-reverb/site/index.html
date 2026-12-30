@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Convolution Reverb: a free convolution reverb plugin, not released yet</title>
-  <meta name="description" content="A free, open-source convolution reverb with rooms, halls and plates built in, that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
+  <title>Open Convolution Reverb: a free convolution reverb plugin, in development</title>
+  <meta name="description" content="A free, open-source convolution reverb with rooms, halls and plates built in, that loads any WAV impulse response of up to ten seconds, with zero latency. In development, with no release yet.">
   <meta property="og:title" content="Open Convolution Reverb">
-  <meta property="og:description" content="A free, open-source convolution reverb with rooms, halls and plates built in, that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
+  <meta property="og:description" content="A free, open-source convolution reverb with rooms, halls and plates built in, that loads any WAV impulse response of up to ten seconds, with zero latency. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin.png">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -17,6 +18,7 @@
       <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
       <a href="#features">Features</a>
       <a href="#formats">Formats</a>
+      <a href="#download" data-released hidden>Download</a>
       <a class="notes" href="patch-notes.html">Patch notes</a>
       <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb">GitHub</a>
     </nav>
@@ -26,13 +28,20 @@
     <div class="wrap hero">
       <div>
         <h1>Open Convolution Reverb</h1>
-        <p class="lede">A free convolution reverb for your DAW. Pick a built-in room, hall or plate,
-          or load your own from a WAV file, and play through it with zero latency.</p>
+        <p class="lede">A free convolution reverb. Pick a built-in room, hall or plate, or load your own from a WAV
+          file, and play through it with zero latency.</p>
         <ul class="tags">
-          <li>Not released yet</li>
+          <li data-unreleased>Not released yet</li>
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
           <li>Free and open source (GPL)</li>
         </ul>
         <div class="actions">
+          <a class="button primary" href="#download" data-released hidden>Download</a>
           <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb">Source on GitHub</a>
         </div>
       </div>
@@ -43,83 +52,111 @@
       </figure>
     </div>
 
+    <section id="status" data-unreleased>
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and it can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>What's left</h3>
+            <p>Listening to it, the built-in rooms above all: so far they've only been measured. How the rooms
+              sound can still change too.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can <a
+              href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb#building">build
+              the development version</a> yourself. It can still change, so don't rely on it in
+              a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need one today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-reverb/">Open Reverb</a> makes its own
+              rooms, halls and plates, and <a
+              href="https://hamelatoire-plugins.github.io/open-ir-loader/">Open IR Loader</a>
+              plays WAV impulse responses, such as speaker cabinets. Both are released.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="features">
       <div class="wrap">
-        <h2>What it does today</h2>
-        <p class="sub">What the source code does now, before any release. There's
-          nothing to download yet, started from
-          <a href="https://hamelatoire-plugins.github.io/open-ir-loader/">Open IR Loader</a>,
-          whose convolution, filters and editor it copied. The built-in rooms, Pre-delay, Size, Decay, Damping and Width are its own.
-          You can
-          <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb#building">build it from source</a>.</p>
+        <h2>What it does</h2>
         <div class="grid">
           <div class="card">
             <h3>Eight built-in rooms</h3>
-            <p>A wooden room, a live room, an echo chamber, two halls, a cathedral and two plates.
-              The plugin works them out itself, so they add nothing to the download.</p>
+            <p>A wooden room, a live room, an echo chamber, a small hall, a concert hall, a cathedral, and a
+              bright and a dark plate. The plugin works them out itself: they're models, not
+              recordings of real places.</p>
           </div>
           <div class="card">
             <h3>Any WAV response</h3>
-            <p>Mono or stereo, 8 to 32-bit, at any sample rate. It's resampled to your
-              session's rate when it loads.</p>
-          </div>
-          <div class="card">
-            <h3>Zero latency</h3>
-            <p>The start of the response is convolved directly and the rest by FFT, so nothing
-              you play through it is delayed.</p>
+            <p>Mono or stereo, 8 to 32-bit, at any sample rate. It's resampled to your session's rate when it
+              loads.</p>
           </div>
           <div class="card">
             <h3>Up to ten seconds</h3>
-            <p>Start skips up to 200&nbsp;ms, and Length keeps from 10&nbsp;ms to 10&nbsp;s of what
-              follows, enough for a cathedral. A longer response is cut there, with a short fade.</p>
+            <p>Enough for a cathedral. A longer response is cut there, with a short fade. Start and Length
+              choose the part you keep.</p>
           </div>
           <div class="card">
-            <h3>Pre-delay, Decay and Width</h3>
-            <p>Hold the reverb back by up to 250&nbsp;ms, shorten it to a tenth of its own
-              reverb time, and take it from mono to twice as wide.</p>
+            <h3>Size</h3>
+            <p>Stretches the room to twice its size or shrinks it to half. Larger is longer and darker.</p>
           </div>
           <div class="card">
-            <h3>Size and Damping</h3>
-            <p>Stretch the room to twice its size or shrink it to half, and make its highs die
-              away sooner than its lows, as soft walls do.</p>
+            <h3>Decay and Damping</h3>
+            <p>Shorten the reverb, down to a tenth of its own reverb time, and make its highs die away sooner
+              than its lows.</p>
           </div>
           <div class="card">
-            <h3>Step through a folder</h3>
-            <p>The arrow buttons load the previous or next WAV file in the same folder, or
-              the next built-in room.</p>
-          </div>
-          <div class="card">
-            <h3>Normalize</h3>
-            <p>Scales each response so noise comes out as loud as it went in, or plays the file
-              at its own level.</p>
+            <h3>Pre-delay and Width</h3>
+            <p>Hold the reverb back by up to 250&nbsp;ms, and take it from mono to twice as wide.</p>
           </div>
           <div class="card">
             <h3>Low cut and High cut</h3>
-            <p>12&nbsp;dB per octave filters on the convolved sound, with Mix and Output
-              after them.</p>
+            <p>Take lows and highs out of the reverb, 12&nbsp;dB per octave.</p>
+          </div>
+          <div class="card">
+            <h3>An even level</h3>
+            <p>Normalize makes each response about as loud as the sound going in. Off, a file plays at its own
+              level. Either way, your session's sample rate doesn't change it.</p>
+          </div>
+          <div class="card">
+            <h3>Zero latency</h3>
+            <p>Nothing you play through it is delayed, on mono and stereo tracks.</p>
           </div>
           <div class="card">
             <h3>See the response</h3>
-            <p>Its waveform as Size, Decay and Damping leave it, with what Start and Length keep, and its frequency response with
-              the filters applied.</p>
+            <p>Its waveform as Size, Decay and Damping leave it, with what Start and Length keep, and its
+              frequency response with the filters applied.</p>
+          </div>
+          <div class="card">
+            <h3>Step through them</h3>
+            <p>The arrow buttons load the next or previous built-in room, or WAV file in the same folder.</p>
           </div>
           <div class="card">
             <h3>Saved with your session</h3>
-            <p>The session keeps the built-in room, or the file's path, and loads it again when it
-              opens. A file has to stay where it was.</p>
+            <p>The session keeps the room, or the file's path, and loads it again when it opens. A file has to
+              stay where it was.</p>
           </div>
           <div class="card">
             <h3>Free, for good</h3>
             <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
           </div>
         </div>
+        <figure class="shot wide">
+          <img src="screenshots/rooms-menu.png" width="2000" height="1080"
+               alt="The menu of built-in rooms, open: Wooden room, Live room and Echo chamber under Rooms, Small hall, Concert hall and Cathedral under Halls, and Bright plate and Dark plate under Plates">
+          <figcaption>The built-in rooms</figcaption>
+        </figure>
       </div>
     </section>
 
     <section id="formats">
       <div class="wrap">
         <h2>Formats</h2>
-        <p class="sub">What the source builds, for Windows, macOS and Linux.</p>
+        <p class="sub">All three do the same. VST3 and CLAP are for Windows, macOS and Linux.</p>
         <div class="grid">
           <div class="card">
             <h3>VST3</h3>
@@ -131,8 +168,130 @@
           </div>
           <div class="card">
             <h3>Audio Unit</h3>
-            <p>For Logic Pro and GarageBand on macOS, which only load Audio Units.</p>
+            <p>For Logic Pro and GarageBand on macOS.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
+         what's marked data-unreleased, and points each link at its file. -->
+    <section id="download" data-released hidden>
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the plugin's
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">latest release on GitHub</a>.</p>
+
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-convolution-reverb-plugins-windows\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>VST3 and CLAP</strong><span>open-convolution-reverb-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-macos\.pkg$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Installer</strong><span>Installs the VST3, CLAP and Audio Unit plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-convolution-reverb-plugins-macos-universal\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-convolution-reverb-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-amd64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-convolution-reverb-plugins-linux\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>VST3 and CLAP</strong><span>open-convolution-reverb-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>ARM64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-arm64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-convolution-reverb-plugins-linux-arm64\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">
+                  <strong>VST3 and CLAP</strong><span>open-convolution-reverb-plugins-linux-arm64.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows and macOS, the installers put the plugins in the right folders for you. On Linux,
+            the packages install them system-wide: <code>sudo apt install ./<em>file</em>.deb</code>,
+            <code>sudo dnf install ./<em>file</em>.rpm</code> or <code>sudo pacman -U ./<em>file</em>.pkg.tar.zst</code>.
+            Otherwise, unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>/usr/lib/vst3</code> (packages) or <code>~/.vst3</code> (zip)</td><td><code>/usr/lib/clap</code> (packages) or <code>~/.clap</code> (zip)</td></tr>
+            </tbody>
+          </table>
+          <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+          <p>The macOS installer isn't signed yet either. On macOS 15 and later, open it once,
+            then choose Open Anyway under System Settings → Privacy &amp; Security. On earlier
+            versions, Control-click it and choose Open.</p>
         </div>
       </div>
     </section>
@@ -148,5 +307,7 @@
       VST is a trademark of Steinberg Media Technologies GmbH.
     </div>
   </footer>
+
+  <script src="download.js" defer></script>
 </body>
 </html>

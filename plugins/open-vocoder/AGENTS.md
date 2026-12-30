@@ -1,6 +1,6 @@
 # Open Vocoder
 
-A bass vocoder plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug. It has no window yet, and it's unreleased. Read ADR 0001 (the design) in `docs/adr/` before changing what it covers.
+A bass vocoder plugin (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug. It's unreleased. Read ADR 0001 (the design) in `docs/adr/` before changing what it covers.
 
 ## Commands
 
@@ -18,6 +18,8 @@ Listen to changes on a real bass and a voice: the tests check levels, latency an
 - `src/vocoder.rs`: the engine: the envelopes, the clean lows and the mix. Its tests are in `src/vocoder/tests.rs`.
 - `src/vocoder/bank.rs`: the 16 band-pass filters, for the input and the carrier alike.
 - `src/vocoder/carrier.rs`: the saw and the noise, and the gains that make their bands level.
+- `src/view.rs`: what the audio thread tells the window, through atomics only.
+- `src/editor.rs`: the window. `docs/screenshots/plugin.png` is the picture `vocoder` that `every_control_is_reached_from_the_keyboard_at_the_smallest_size` saves in the folder `LOOK_PICTURES` names.
 - `src/main.rs`: the standalone entry point.
 - `docs/adr/0001-bass-vocoder-design.md`: the design.
 
