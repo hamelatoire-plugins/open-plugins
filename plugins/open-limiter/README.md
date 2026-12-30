@@ -90,7 +90,7 @@ interface, such as `--sample-rate 44100 --period-size 1024`.
 ### Installing on Windows with the wizard
 
 Download `open-limiter-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-limiter/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-limiter/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -109,7 +109,7 @@ It writes the installer to `target/installers/open-limiter/`.
 ### Installing on macOS with the installer
 
 Download `open-limiter-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-limiter/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-limiter/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
 and the AUv3 app to `/Applications`, so the installer asks for an administrator password. Open a newer one to update.
@@ -139,7 +139,7 @@ the package to `target/installers/open-limiter/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-limiter/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-limiter/#download):
 
 - Debian and Ubuntu: `open-limiter-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-limiter-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -173,7 +173,7 @@ that processing never allocates, and that the loudness meter reads the EBU test 
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-limiter/releases), add a
+To publish a [release](https://hamelatoire-plugins.github.io/open-limiter/patch-notes.html), add a
 label to the pull request before merging it:
 
 | Label           | Example         |
