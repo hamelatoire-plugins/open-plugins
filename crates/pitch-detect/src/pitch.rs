@@ -22,6 +22,10 @@ pub const MAX_FREQ: f32 = 1500.0;
 const PEAK_THRESHOLD: f32 = 0.9;
 /// How many periods of the lowest note a frame holds. MPM needs a little over two.
 const PERIODS_PER_FRAME: f32 = 2.5;
+/// The FFT's length is a multiple of this. Lengths with many factors of two are the quickest, and of
+/// the steps from 2 to 256 this one was the quickest overall for the plugins' lowest notes, at
+/// 44.1 to 192 kHz.
+const FFT_STEP: usize = 128;
 /// The octave guard takes the octave below when the wave repeats this much better, as a share of its
 /// energy, after two periods than after one. A fundamental at 15% of the second harmonic passes it,
 /// and a string an octave below, still ringing 20 dB down, doesn't.
@@ -34,6 +38,33 @@ pub struct Pitch {
     pub freq: f32,
     /// How periodic the frame is, from 0 to 1. Clean notes score above 0.9.
     pub clarity: f32,
+}
+
+/// The longest lag looked at, in samples: one period of the lowest note.
+fn longest_lag(size: usize, sample_rate: f32, min_freq: f32) -> usize {
+    ((sample_rate / min_freq).ceil() as usize).min(size - 2)
+}
+
+/// The FFT's length for a frame of `size` samples. The zeros after the frame have to outlast the
+/// longest lag, and the one after it that the interpolation reads, or the end of the frame wraps
+/// round onto its start. Past that, it's the next multiple of [`FFT_STEP`] with no prime factor over
+/// 5: an FFT whose length has a large one takes several times as long.
+fn fft_length(size: usize, longest_lag: usize) -> usize {
+    let mut length = (size + longest_lag + 1).next_multiple_of(FFT_STEP);
+    while !is_fast(length) {
+        length += FFT_STEP;
+    }
+    length
+}
+
+/// Whether 2, 3 and 5 are the only prime factors of `length`.
+fn is_fast(mut length: usize) -> bool {
+    for factor in [2, 3, 5] {
+        while length.is_multiple_of(factor) {
+            length /= factor;
+        }
+    }
+    length == 1
 }
 
 /// Finds the pitch of a frame of samples. Its buffers are made in [`new()`][Self::new()].
@@ -66,9 +97,9 @@ impl PitchDetector {
 
     fn with_lowest(size: usize, sample_rate: f32, min_freq: f32) -> Self {
         let mut planner = RealFftPlanner::<f32>::new();
-        // Zero-padding to twice the frame size makes the FFT's circular correlation linear.
-        let fft = planner.plan_fft_forward(size * 2);
-        let ifft = planner.plan_fft_inverse(size * 2);
+        let length = fft_length(size, longest_lag(size, sample_rate, min_freq));
+        let fft = planner.plan_fft_forward(length);
+        let ifft = planner.plan_fft_inverse(length);
         let fft_scratch = fft.make_scratch_vec();
         let ifft_scratch = ifft.make_scratch_vec();
         Self {
@@ -141,7 +172,7 @@ impl PitchDetector {
         // `time` now holds r(tau) scaled by the FFT length; the scale cancels below.
 
         let min_tau = (self.sample_rate / MAX_FREQ).floor().max(1.0) as usize;
-        let max_tau = ((self.sample_rate / self.min_freq).ceil() as usize).min(n - 2);
+        let max_tau = longest_lag(n, self.sample_rate, self.min_freq);
 
         // NSDF: n(tau) = 2 r(tau) / m(tau), where m(tau) is the energy of both overlapping parts.
         let mut m = 2.0 * self.centered.iter().map(|x| x * x).sum::<f32>();
@@ -149,7 +180,7 @@ impl PitchDetector {
             return None;
         }
         // realfft doesn't normalize, so the round trip scales r by the FFT length.
-        let r_scale = 1.0 / (2 * n) as f32;
+        let r_scale = 1.0 / self.time.len() as f32;
         for tau in 0..=max_tau + 1 {
             if tau > 0 {
                 let a = self.centered[tau - 1];
@@ -393,6 +424,43 @@ mod tests {
             .collect();
         let clarity = detector.detect(&noise).map_or(0.0, |p| p.clarity);
         assert!(clarity < PitchTracker::MIN_CLARITY, "clarity {clarity}");
+    }
+
+    #[test]
+    fn the_fft_is_a_fast_length_that_holds_the_frame_and_the_longest_lag() {
+        for sample_rate in [44_100.0, 48_000.0, 88_200.0, 96_000.0, 192_000.0] {
+            for min_freq in [MIN_FREQ, 29.0, 35.0, 58.0, 70.0] {
+                let detector = PitchDetector::down_to(min_freq, sample_rate);
+                let (length, needed) = (detector.time.len(), detector.size() + longest_lag(detector.size(), sample_rate, min_freq) + 1);
+                assert!(is_fast(length) && length.is_multiple_of(FFT_STEP), "{length} for {min_freq} Hz at {sample_rate}");
+                assert!((needed..needed + needed / 5).contains(&length), "{length} for {needed}, {min_freq} Hz at {sample_rate}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_fft_gives_every_lag_as_a_direct_sum_does() {
+        for min_freq in [29.0, 35.0, 58.0, 70.0] {
+            let mut detector = PitchDetector::down_to(min_freq, 48_000.0);
+            let n = detector.size();
+            // Loudest at both ends, where a wrap round would show.
+            let mut frame = tone(1.3 * min_freq, 48_000.0, n, &[(1.0, 0.4), (2.0, 0.3), (5.0, 0.2)]);
+            for (i, x) in frame.iter_mut().enumerate() {
+                *x *= 1.0 + 4.0 * (2.0 * i as f32 / n as f32 - 1.0).powi(2);
+            }
+            detector.detect(&frame);
+            let mean = frame.iter().map(|&x| x as f64).sum::<f64>() / n as f64;
+            for tau in 0..=longest_lag(n, 48_000.0, min_freq) + 1 {
+                let (mut r, mut m) = (0.0, 0.0);
+                for (a, b) in frame.iter().zip(&frame[tau..]) {
+                    let (a, b) = (*a as f64 - mean, *b as f64 - mean);
+                    r += a * b;
+                    m += a * a + b * b;
+                }
+                let error = (detector.nsdf[tau] as f64 - 2.0 * r / m).abs();
+                assert!(error < 1e-4, "lag {tau} from {min_freq} Hz: off by {error}");
+            }
+        }
     }
 
     #[test]
