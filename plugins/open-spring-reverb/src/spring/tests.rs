@@ -74,6 +74,34 @@ fn the_tail_lasts_as_long_as_the_decay_says() {
 }
 
 #[test]
+fn a_chain_in_segments_is_one_in_a_single_piece_a_little_later() {
+    // The same stages, one after the other.
+    let one_piece = |held: &mut [Lanes], mut x: Lanes, a: f32| {
+        let c = (1.0 - a * a).sqrt();
+        for held in held {
+            for (x, held) in x.iter_mut().zip(held) {
+                let keep = c * *x - a * *held;
+                *x = a * *x + c * *held;
+                *held = if keep.abs() < 1e-20 { 0.0 } else { keep };
+            }
+        }
+        x
+    };
+    for (stages, stretch) in [(STAGES, 6), (HIGH_STAGES, 1), (STAGES, 1)] {
+        let mut chain = Chain::new(stages, stretch);
+        let mut held = vec![vec![[0.0; SPRINGS]; stages]; stretch];
+        let mut expected = std::collections::VecDeque::from(vec![[0.0; SPRINGS]; SEGMENTS_LATE]);
+        for (i, x) in noise(4_000, 5).into_iter().enumerate() {
+            let x = [x, -0.5 * x, 0.25 * x, x * x];
+            // As fast as Tension could ever move, and then some.
+            let a = 0.56 + 0.21 * (i as f32 * 0.1).sin();
+            expected.push_back(one_piece(&mut held[i % stretch], x, a));
+            assert_eq!(chain.process(x, a), expected.pop_front().unwrap(), "{stages} stages of {stretch}, sample {i}");
+        }
+    }
+}
+
+#[test]
 fn an_echo_is_a_chirp_that_rises() {
     let at = |from, to| arrival_ms(&WET, from, to);
     let (low, middle, high) = (at(300.0, 800.0), at(2_200.0, 2_600.0), at(3_200.0, 3_500.0));

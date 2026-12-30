@@ -21,6 +21,12 @@ const TOP_HZ: f32 = 4_300.0;
 /// The allpasses in each spring's chain, and in the chain for the sound above the range.
 const STAGES: usize = 80;
 const HIGH_STAGES: usize = 48;
+/// Each chain runs as this many segments side by side, each a sample behind the one before, so the
+/// processor needn't wait for one stage to finish before it starts another. It divides `STAGES` and
+/// `HIGH_STAGES`.
+const SEGMENTS: usize = 4;
+/// How many samples late that makes a chain. The loop's delay is shorter by as much.
+const SEGMENTS_LATE: usize = SEGMENTS - 1;
 /// The high chain's coefficient: it holds back its lowest sound the most.
 const HIGH_COEFFICIENT: f32 = -0.6;
 /// How loud the sound above the range is, at a tension of 0 and 1.
@@ -130,16 +136,30 @@ struct Chain {
     /// `k`, in samples.
     stretch: usize,
     at: usize,
+    /// What each segment passed on, for the next one's next sample. The last one's is the output.
+    passed: [Lanes; SEGMENTS],
+    /// Each segment's `a` and `sqrt(1 - a^2)`: those of the sample it's working on, so the output is
+    /// that of a chain in one piece, even while `a` moves.
+    turns: [(f32, f32); SEGMENTS],
 }
 
 impl Chain {
     fn new(stages: usize, stretch: usize) -> Self {
-        Self { held: vec![[0.0; SPRINGS]; stages * stretch], stages, stretch, at: 0 }
+        Self {
+            held: vec![[0.0; SPRINGS]; stages * stretch],
+            stages,
+            stretch,
+            at: 0,
+            passed: [[0.0; SPRINGS]; SEGMENTS],
+            turns: [(0.0, 1.0); SEGMENTS],
+        }
     }
 
     fn reset(&mut self) {
         self.held.fill([0.0; SPRINGS]);
         self.at = 0;
+        self.passed = [[0.0; SPRINGS]; SEGMENTS];
+        self.turns = [(0.0, 1.0); SEGMENTS];
     }
 
     /// How long the chain holds back the lowest sound, in samples.
@@ -147,22 +167,35 @@ impl Chain {
         (self.stages * self.stretch) as f32 * (1.0 - a) / (1.0 + a)
     }
 
+    /// One sample in, and the one from `SEGMENTS_LATE` samples ago out.
     #[inline]
-    fn process(&mut self, mut x: Lanes, a: f32) -> Lanes {
-        let c = (1.0 - a * a).max(0.0).sqrt();
-        let start = self.at * self.stages;
+    fn process(&mut self, x: Lanes, a: f32) -> Lanes {
+        // What each segment works on is what the one before it passed on a sample ago.
+        self.passed.rotate_right(1);
+        self.passed[0] = x;
+        self.turns.rotate_right(1);
+        self.turns[0] = (a, (1.0 - a * a).max(0.0).sqrt());
+        let (mut now, turns) = (self.passed, self.turns);
+
+        let (start, length) = (self.at * self.stages, self.stages / SEGMENTS);
         if let Some(stages) = self.held.get_mut(start..start + self.stages) {
-            for held in stages {
-                for (x, held) in x.iter_mut().zip(held) {
-                    let (sound, was) = (*x, *held);
-                    *x = a * sound + c * was;
-                    let keep = c * sound - a * was;
-                    *held = if keep.abs() < 1e-20 { 0.0 } else { keep };
+            let (one, rest) = stages.split_at_mut(length);
+            let (two, rest) = rest.split_at_mut(length);
+            let (three, four) = rest.split_at_mut(length);
+            for (((one, two), three), four) in one.iter_mut().zip(two).zip(three).zip(four) {
+                for ((x, held), (a, c)) in now.iter_mut().zip([one, two, three, four]).zip(turns) {
+                    for (x, held) in x.iter_mut().zip(held) {
+                        let (sound, was) = (*x, *held);
+                        *x = a * sound + c * was;
+                        let keep = c * sound - a * was;
+                        *held = if keep.abs() < 1e-20 { 0.0 } else { keep };
+                    }
                 }
             }
         }
         self.at = if self.at + 1 >= self.stretch { 0 } else { self.at + 1 };
-        x
+        self.passed = now;
+        now[SEGMENTS - 1]
     }
 }
 
@@ -209,7 +242,7 @@ impl Loops {
         let (mut heard, mut back) = ([0.0; SPRINGS], [0.0; SPRINGS]);
         for i in 0..SPRINGS {
             // Read before the push, so a length of D samples is D.
-            let rest = self.trips[i] - held_back - 1.0 + wander[i];
+            let rest = self.trips[i] - held_back - (1 + SEGMENTS_LATE) as f32 + wander[i];
             heard[i] = self.delays[i].read(rest - 0.5 * self.trips[i]);
             let end = self.delays[i].read(rest);
             self.damped[i] = flush(self.poles[i] * self.damped[i] + (1.0 - self.poles[i]) * end);
