@@ -3,8 +3,9 @@
 A trance gate for bass, in time with the host, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
-no window yet, so the host shows its generic controls.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+
+![The window: the gate over one bar, the slicer's eighths, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -46,6 +47,13 @@ Which of the bar's eighth notes plays in each place:
 | **Double** | 1 2 1 2 5 6 5 6 |
 | **Shuffle** | 1 2 2 1 3 5 4 6 |
 | **Turn back** | 1 2 3 4 4 3 2 1 |
+
+## The window
+
+The graph is one bar of the song: the pattern's open steps, the gate's level over them, and a line where the
+song is. Under it is which of the bar's eighths plays in each place, in amber where it's an earlier one. **live**
+is a place whose earlier eighth wasn't heard, so the sound passes there. Beside the knobs is the gate opening and
+closing, close enough to see its **Edge**.
 
 ## Good to know
 

@@ -8,7 +8,7 @@ use bank::{Bank, Shape};
 use carrier::Carrier;
 use crossover::TwoWay;
 
-pub use bank::BANDS;
+pub use bank::{centres_hz, BANDS};
 pub use carrier::Wave;
 
 pub const MAX_CHANNELS: usize = 2;
@@ -46,6 +46,10 @@ impl Default for Settings {
         Self { mix: 1.0, output_gain: 1.0, wave: Wave::Saw, pitch_hz: 110.0, attack_ms: 5.0, release_ms: 40.0, clean_lows_hz: 150.0 }
     }
 }
+
+/// How quickly the carrier's level in a band is followed, for the window: slower than a cycle of the
+/// lowest pitch, or the level would shake.
+const CARRIER_S: f32 = 0.05;
 
 /// What one channel remembers: the bank that listens to its input, and each band's envelope.
 #[derive(Clone, Copy, Debug, Default)]
@@ -102,6 +106,11 @@ pub struct Vocoder {
     wet_split: TwoWay<MAX_CHANNELS>,
     attack: Speed,
     release: Speed,
+    /// The carrier's power in each band, followed for the window alone.
+    carrier_powers: [f32; BANDS],
+    carrier_step: f32,
+    /// The loudest of the input's lows since the window was last told, linear.
+    lows_peak: f32,
     /// 1 while Mix is 0 and the input comes through untouched, 0 otherwise, and between the two
     /// for [`FADE_S`]. `None` until the first sample, which starts at its end of the fade.
     untouched: Option<f32>,
@@ -121,6 +130,9 @@ impl Vocoder {
             wet_split: TwoWay::new(sample_rate, lows),
             attack: Speed::UNSET,
             release: Speed::UNSET,
+            carrier_powers: [0.0; BANDS],
+            carrier_step: 1.0 - (-1.0 / (CARRIER_S * sample_rate)).exp(),
+            lows_peak: 0.0,
             untouched: None,
         }
     }
@@ -131,7 +143,24 @@ impl Vocoder {
         self.carrier.reset();
         self.input_split.reset();
         self.wet_split.reset();
+        self.carrier_powers = [0.0; BANDS];
+        self.lows_peak = 0.0;
         self.untouched = None;
+    }
+
+    /// The voice's level in each band, linear: the louder channel's envelope.
+    pub fn voice(&self) -> [f32; BANDS] {
+        std::array::from_fn(|b| self.listeners.iter().fold(0.0f32, |most, listener| most.max(listener.envelopes[b])))
+    }
+
+    /// The carrier's level in each band before the voice shapes it, linear: 1 for a sine at full scale.
+    pub fn carrier(&self) -> [f32; BANDS] {
+        self.carrier_powers.map(|power| (2.0 * power).sqrt())
+    }
+
+    /// The input's peak below the clean lows since this was last called, linear.
+    pub fn take_lows_peak(&mut self) -> f32 {
+        std::mem::take(&mut self.lows_peak)
     }
 
     /// Processes one sample of each channel, in place. Channels past [`MAX_CHANNELS`] are left alone.
@@ -148,11 +177,17 @@ impl Vocoder {
         self.untouched = Some(untouched);
 
         let voices = self.carrier.next(&self.shape, s.wave, s.pitch_hz);
+        for (power, voice) in self.carrier_powers.iter_mut().zip(voices) {
+            let next = *power + self.carrier_step * (voice * voice - *power);
+            // Below -120 dB is silence, so a band the carrier isn't in never gets to denormals.
+            *power = if next < 1e-12 { 0.0 } else { next };
+        }
         for (c, sample) in frame.iter_mut().enumerate().take(MAX_CHANNELS) {
             let x = if sample.is_finite() { sample.clamp(-LOUDEST, LOUDEST) } else { 0.0 };
             let envelopes = self.listeners[c].follow(&self.shape, x, attack, release);
             let vocoded: f32 = voices.iter().zip(envelopes).map(|(voice, envelope)| voice * envelope).sum();
             let [low, high] = self.input_split.split(c, x);
+            self.lows_peak = self.lows_peak.max(low.abs());
             let [_, vocoded] = self.wet_split.split(c, vocoded);
             // The lows are in at every mix. The split's two halves add up to a phase shift, so
             // mixing the input itself with them would thin the lows between 0 and 100%.

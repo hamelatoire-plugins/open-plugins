@@ -6,8 +6,8 @@ status: accepted (built, except the clean lows)
 
 Open Trance Gate chops the level of a bass line into a rhythm that follows the song's tempo: a
 pattern of steps, each open or closed, with the edges smoothed so the gate chops rather than
-clicks. The gate, its patterns and the slicer (ADR 0002) are built. The clean lows and an editor
-are not.
+clicks. The gate, its patterns, the slicer (ADR 0002) and the window (`src/editor.rs`) are built. The
+clean lows are not.
 
 ## Scope of v1
 
@@ -17,7 +17,7 @@ are not.
   pattern is cut short in 3/4.
 - **Six built-in patterns** (`Pattern` in `src/gate.rs`): Straight, Dotted, Triplet, Swing, Offbeat
   and Gallop. Each has its own grid, 4, 6 or 8 steps a beat, because a triplet and a swing don't fall
-  on sixteenths. Steps the user can edit need a window, so they wait for the editor.
+  on sixteenths. The window has a button for each, and no steps the user can edit yet.
 - **Step on/off** from the pattern, with a **depth** from
   0% (bit-exact bypass) to 100% (the closed steps go to silence).
 - **Edge smoothing:** each gain change slews over a fixed time so no step clicks. Default 3 ms

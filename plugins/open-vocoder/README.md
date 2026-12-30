@@ -4,7 +4,9 @@ A bass vocoder, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls
-can still change. It has no window yet, so the host shows its generic controls.
+can still change.
+
+![The window: a voice's bands shaping the carrier, the input's own lows, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -29,6 +31,15 @@ Mono or stereo. No latency: at a mix of 0% the sound passes through untouched.
 | **Attack** | 1 to 50 ms | 5 ms | How fast each band opens. Slower softens the start of a note |
 | **Release** | 5 to 500 ms | 40 ms | How fast each band closes. Shorter is clearer, longer runs the sounds together |
 | **Clean lows** | 80 to 250 Hz | 150 Hz | Below this you hear the input, not the carrier |
+
+## The window
+
+The graph has a column for each band above **Clean lows**. The white line is the voice's level there, the
+grey column the carrier alone, and the pink bar what the voice makes of the carrier. Where the bar stays
+well below the line, the carrier has little in that band: lower its pitch, or add noise. In blue, below the
+crossover, is the input's own low end, which stays. The bands are drawn before **Mix** and **Output**.
+
+Above the graph is whether a voice is arriving, only lows, or nothing.
 
 ## Building
 
