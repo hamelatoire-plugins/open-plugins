@@ -9,7 +9,8 @@ run-name: ${{ inputs.plugins && format('Unreleased installers of {0}', inputs.pl
 # lacks (scripts/check_assets.py).
 #
 # A pull request only runs the tests, on Linux. One that changes packaging or the build itself, or has
-# the build:all label, also builds and packages Linux, ARM64 Linux and macOS (ADR 0009).
+# the build:all label, also builds and packages Linux, ARM64 Linux and macOS, still testing only on
+# Linux (ADR 0009).
 #
 # A push to main that releases nothing also only runs the tests, on Linux. Every night the plugins
 # affected since the last night that passed are built on every platform (ADR 0009).
@@ -245,13 +246,14 @@ jobs:
       RUN: ${{ needs.affected.outputs.any == 'true' && (matrix.name != 'windows' || needs.affected.outputs.windows == 'true') && (matrix.name != 'linux-arm64' || needs.affected.outputs.arm64 == 'true') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
+      TEST: ${{ github.event_name != 'pull_request' || matrix.name == 'linux' }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
       RELEASES: ${{ needs.affected.outputs.releases }}
     steps:
       - name: What this job builds
         run: |
           echo "Build: $RUN"
-          echo "Test: ${TEST_ARGS:-nothing}"
+          if [[ "$TEST" == true ]]; then echo "Test: ${TEST_ARGS:-nothing}"; else echo "Test: on Linux only"; fi
           echo "Bundle: ${PLUGINS:-nothing}"
           echo "Audio Units and installers: ${PACKAGED:-nothing}"
 
@@ -294,8 +296,9 @@ jobs:
           py=$(command -v python3 || command -v python)
           "$py" scripts/set_version.py --releases "$RELEASES"
 
+      # A pull request's tests run on Linux only, even when it builds the other platforms (ADR 0009).
       - name: Test
-        if: env.RUN == 'true'
+        if: env.RUN == 'true' && env.TEST == 'true'
         run: |
           # TEST_ARGS is -p a -p b: split on purpose.
           # shellcheck disable=SC2086
