@@ -579,7 +579,7 @@ mod tests {
         let mut rider = Rider::new(RATE);
         let mut last = 0.0;
         for (i, &x) in track.iter().enumerate() {
-            rider.set(if (i / at(0.7)) % 2 == 0 { &loud } else { &quiet });
+            rider.set(if (i / at(0.7)).is_multiple_of(2) { &loud } else { &quiet });
             rider.process(&[x], &[x]);
             let moved = (rider.gain_db - last).abs();
             // 80 dB a second is under two thousandths of a dB a sample: no step to hear.
