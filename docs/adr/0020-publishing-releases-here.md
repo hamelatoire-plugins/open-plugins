@@ -158,7 +158,7 @@ Each step is one small pull request, or one for each batch of plugins.
 |---|---|---|---|
 | 1, done | `update_files.py`, its tests and `updates.yml`, with every plugin at `home`. The owner turns on this repository's Pages, source "GitHub Actions". | Every file matches its release home's latest release. Nothing reads them yet. | Turn Pages off |
 | 2, done | The new check in `crates/update-notice`. **Open De-Esser is released with it first,** and no other plugin until it's checked. | A build stamped with an older version shows the notice and opens the right page. An installed v0.7.1 is offered the release. | Revert, and release Open De-Esser again. Copies that have the new check keep working, because the file stays |
-| 3, released, two checks left | The release job can publish here too (`publish_release.py here`). Open De-Esser goes to `both`, for its next release. | Both releases have the same files. The notice opens the page here. Running the job again changes nothing. A trial withdrawal, and back. | Set it back to `home`. The file points to the release home again |
+| 3, released, one check left | The release job can publish here too (`publish_release.py here`). Open De-Esser goes to `both`, for its next release. | Both releases have the same files. The notice opens the page here. Running the job again changes nothing. A trial withdrawal, and back. | Set it back to `home`. The file points to the release home again |
 | 4, done | Open De-Esser's site reads the file, then the others in batches. | Every download button, with and without JavaScript. All 36 sites gave the same links as with the old script, on 29 December 2026 | Revert |
 | 5, built | The bundle (`installer/find_releases.py`) and the hub's cards (`scripts/hub_cards.py`, ADR 0016) read the files. | Before the switch, the new way gives the same `manifest.json` as the old. It did, for all 35 plugins, on 29 December 2026 | Revert |
 | 6, begun | Turn on immutable releases: done, on 30 December 2026. The other released plugins go to `both`, in batches. The first batch is Open Bass Pedalboard, Open Key Detector, Open Limiter, Open Lo-fi and Open Step Sequencer. | The next release of each | Set them back to `home` |
@@ -169,7 +169,7 @@ Step 2 is worth doing soon, before more of the 24 plugins are released with the 
 
 ### After the first release in both places
 
-The checks of step 3, for Open De-Esser. Set `v` to the version released, such as `v=0.8.0`. On 30 December 2026 v0.8.0 passed them all but 4 and 7, which are still to do.
+The checks of step 3, for Open De-Esser. Set `v` to the version released, such as `v=0.8.0`. On 30 December 2026 v0.8.0 passed them all but 4, which is still to do. For 7, the served file named v0.7.2 within a minute of the withdrawal, and v0.8.0 again within a minute of the restore. GitHub had no Mac for the bundle with v0.7.2, so none came out, and the next run found nothing to release.
 
 1. **Both releases have the same files.** This prints nothing:
 
