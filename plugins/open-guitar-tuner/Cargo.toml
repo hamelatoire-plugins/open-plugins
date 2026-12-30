@@ -20,7 +20,6 @@ nice-plug-egui = { workspace = true }
 pitch-detect = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
-realfft = "3"
 # The opt-in update notice, shared with the other plugins.
 update_notice = { workspace = true }
 # The family's colours and controls (ADR 0018).

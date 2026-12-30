@@ -40,7 +40,7 @@ The upper partials of a stiff string are sharp and pull the detector up, by abou
 | Low E on guitar (82.4 Hz) | +4.9 cents | +0.1 |
 
 - The correction starts at zero with each new note, and is measured again every 0.4 s while the pitch holds within 10 cents. Bends and vibrato keep the last one.
-- The fit moved from the pedalboard into `crates/pitch-detect`, unchanged. It listens at about 12 kHz here, which costs 70 µs each time instead of 300 at 48 kHz, at any sample rate.
+- The fit moved from the pedalboard into `crates/pitch-detect`. It listens at about 12 kHz, which costs 70 µs each time instead of 300 at 48 kHz, at any sample rate.
 
 ## Considered Options
 
