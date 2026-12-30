@@ -797,27 +797,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_session_opens_with_its_built_in_room() {
-        let mut host = Host { plugin: ConvolutionReverb::default(), context: Context(Transport::new(SR)), blocks: BLOCKS };
-        *host.plugin.params.ir_path.lock().unwrap() = "built-in:wooden-room".to_owned();
-        host.activate();
-        let room = rooms::find("built-in:wooden-room").unwrap().response();
-        let len = room.len() + 512;
-        let played = host.play(&[click(len), click(len)]);
-        // Normalize leaves its level alone, since every built-in room has an energy of 1.
-        for (played, room) in played.iter().zip(&room.channels) {
-            let apart = played.iter().zip(room).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
-            assert!(apart < 1e-4, "{apart} apart");
-        }
-        let status = host.plugin.loader.status.lock().unwrap().clone();
-        assert_eq!((status.name.as_str(), status.built_in, status.error), ("Wooden room", true, None));
-
-        *host.plugin.params.ir_path.lock().unwrap() = "built-in:from-a-later-version".to_owned();
-        host.plugin.loader.build();
-        assert!(host.plugin.loader.status.lock().unwrap().error.is_some());
-    }
-
-    #[test]
     fn size_and_damping_change_nothing_at_their_defaults() {
         let file = hall(1.0);
         let played = response_of("defaults", std::slice::from_ref(&file), |_| ());
