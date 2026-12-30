@@ -2,7 +2,11 @@
 //! stretched partials, so the cents readout isn't pulled sharp by the string's stiffness. The
 //! fast reading still comes from [`Analyzer`][crate::Analyzer] or [`PitchDetector`][crate::PitchDetector].
 //!
-//! The fit takes the last 0.4 s, Hann-windowed and zero-padded to four times its length, finds
+//! The fit listens at about 12 kHz, whatever the sample rate: every few samples are averaged into
+//! one. The partials it reads are low, and at the full rate the FFT took up to a third of a small
+//! buffer's time, all in one buffer.
+//!
+//! It takes the last 0.4 s, Hann-windowed and zero-padded to four times its length, finds
 //! each partial near `k * guess`, refines it by parabolic interpolation and fits
 //! `(f_k / k)^2 = f0^2 (1 + B k^2)` by least squares. The intercept is `f0^2`. All buffers are
 //! made in [`StretchFit::new`]: [`StretchFit::push`] and [`StretchFit::estimate`] allocate
@@ -15,6 +19,8 @@ use std::sync::Arc;
 
 /// The window the fit reads, in seconds.
 pub const WINDOW_SECONDS: f32 = 0.4;
+/// The rate the fit listens at, at least, in Hz. Its eighth partial fits under half of it up to 750 Hz.
+const RATE: f32 = 12_000.0;
 /// The spectrum is this many times the window, so each partial is placed to a fraction of a bin.
 const PAD: usize = 4;
 /// Partials: the fit uses up to this many harmonics.
@@ -24,14 +30,19 @@ const MIN_PARTIAL: f32 = 0.02;
 
 /// The fit and the window it reads. Its buffers are made in [`new()`][Self::new()].
 pub struct StretchFit {
+    /// How many samples are averaged into one, and the sum so far.
+    factor: usize,
+    sum: f32,
+    summed: usize,
     window: usize,
-    /// The last `window` samples, as a circular buffer; `pos` is the oldest.
+    /// The last `window` averages, as a circular buffer; `pos` is the oldest.
     ring: Vec<f32>,
     pos: usize,
-    /// How many samples have been pushed since the last reset, up to `window`.
+    /// How many averages have come in since the last reset, up to `window`.
     filled: usize,
     hann: Vec<f32>,
-    sample_rate: f32,
+    /// The rate of the averages, in Hz.
+    rate: f32,
     fft: Arc<dyn RealToComplex<f32>>,
     input: Vec<f32>,
     spectrum: Vec<Complex32>,
@@ -39,21 +50,23 @@ pub struct StretchFit {
 }
 
 impl StretchFit {
-    /// A fit with an empty window. Its cost grows with the sample rate, and partials up to the
-    /// eighth are used, so a rate of 16 times the highest note is enough.
+    /// A fit with an empty window, for samples at `sample_rate` Hz.
     pub fn new(sample_rate: f32) -> Self {
-        let window = (WINDOW_SECONDS * sample_rate).round() as usize;
+        let factor = (sample_rate / RATE).floor().max(1.0) as usize;
+        let rate = sample_rate / factor as f32;
+        let window = (WINDOW_SECONDS * rate).round() as usize;
         let mut planner = RealFftPlanner::<f32>::new();
         let fft = planner.plan_fft_forward(window * PAD);
         let input = fft.make_input_vec();
         let spectrum = fft.make_output_vec();
         let scratch = fft.make_scratch_vec();
         let hann = (0..window).map(|i| 0.5 - 0.5 * (TAU * i as f32 / window as f32).cos()).collect();
-        Self { window, ring: vec![0.0; window], pos: 0, filled: 0, hann, sample_rate, fft, input, spectrum, scratch }
+        Self { factor, sum: 0.0, summed: 0, window, ring: vec![0.0; window], pos: 0, filled: 0, hann, rate, fft, input, spectrum, scratch }
     }
 
     /// Forgets the window, so the next estimate waits for a full window of new input.
     pub fn reset(&mut self) {
+        (self.sum, self.summed) = (0.0, 0);
         self.ring.fill(0.0);
         self.pos = 0;
         self.filled = 0;
@@ -61,7 +74,13 @@ impl StretchFit {
 
     /// Adds one mono sample.
     pub fn push(&mut self, sample: f32) {
-        self.ring[self.pos] = sample;
+        self.sum += sample;
+        self.summed += 1;
+        if self.summed < self.factor {
+            return;
+        }
+        self.ring[self.pos] = self.sum / self.factor as f32;
+        (self.sum, self.summed) = (0.0, 0);
         self.pos = (self.pos + 1) % self.window;
         self.filled = (self.filled + 1).min(self.window);
     }
@@ -81,7 +100,7 @@ impl StretchFit {
         self.input[self.window..].fill(0.0);
         self.fft.process_with_scratch(&mut self.input, &mut self.spectrum, &mut self.scratch).ok()?;
 
-        let bin_hz = self.sample_rate / (self.window * PAD) as f32;
+        let bin_hz = self.rate / (self.window * PAD) as f32;
         let mags = &self.spectrum;
         let peak = mags.iter().skip(1).fold(0.0f32, |m, c| m.max(c.norm()));
         let mut pts = [(0.0f32, 0.0f32); MAX_PARTIALS];
@@ -204,6 +223,54 @@ mod tests {
             let est = fit_at(&x, (2.5 * SR) as usize, hz).expect("a fit");
             assert!(cents(est, hz).abs() < 0.5, "{hz} Hz quiet: {:+.3} cents", cents(est, hz));
         }
+    }
+
+    /// Sixty partials reach far above what the fit listens to, where averaging folds them back down.
+    /// The guess is off by a few cents, as the fast reading is.
+    #[test]
+    fn a_bright_string_reads_the_same_at_every_sample_rate() {
+        for rate in [44_100.0f32, 48_000.0, 96_000.0, 192_000.0] {
+            for hz in [30.87f32, 41.20, 82.41, 196.0, 329.63, 659.26, 1174.66] {
+                let b = 1e-4f32;
+                let partials: Vec<(f64, f32)> = (1..=60)
+                    .map(|k| k as f32)
+                    .map(|k| ((k * hz * (1.0 + b * k * k).sqrt()) as f64, k.powf(-0.3)))
+                    .filter(|&(f, _)| f < 0.49 * rate as f64)
+                    .collect();
+                let mut fit = StretchFit::new(rate);
+                for i in 0..(0.45 * rate) as usize {
+                    let t = i as f64 / rate as f64;
+                    let sample = partials
+                        .iter()
+                        .zip(0..)
+                        .map(|(&(f, level), j)| level * (TAU * (f * t + 0.37 * (j * j) as f64).fract() as f32).sin())
+                        .sum();
+                    fit.push(sample);
+                }
+                let est = fit.estimate(hz * 1.002).expect("a fit");
+                assert!(cents(est, hz).abs() < 0.1, "{hz} Hz at {rate}: {:+.3} cents", cents(est, hz));
+            }
+        }
+    }
+
+    #[test]
+    fn the_fit_costs_no_more_at_a_higher_sample_rate() {
+        for rate in [44_100.0, 48_000.0, 88_200.0, 96_000.0, 176_400.0, 192_000.0] {
+            let points = StretchFit::new(rate).input.len();
+            assert!(points <= (1.25 * RATE * WINDOW_SECONDS) as usize * PAD, "{points} points at {rate} Hz");
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn the_fit_never_allocates() {
+        let x = bass_string(41.2, 2e-4, 0.03, 0.4);
+        let mut fit = StretchFit::new(SR);
+        nice_assert_no_alloc::assert_no_alloc(|| {
+            x.iter().for_each(|&s| fit.push(s));
+            assert!(fit.estimate(41.2).is_some());
+            fit.reset();
+        });
     }
 
     /// Run with `cargo test --release -p pitch-detect --lib stretch_fit_release_timing -- --ignored --nocapture`.

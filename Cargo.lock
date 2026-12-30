@@ -4964,7 +4964,6 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "pitch-detect",
- "realfft",
  "update_notice",
 ]
 

@@ -1,13 +1,12 @@
 //! The two readings the display shows, from the input one sample at a time.
 //!
 //! The fast needle comes from [`Analyzer`] (`crates/pitch-detect`). The cents readout comes
-//! from the [`StretchFit`] (ADR 0019): it runs only after the fast note has held for 0.4 s,
+//! from the [`StretchFit`] beside it (ADR 0019): it runs only after the fast note has held for 0.4 s,
 //! then twice a second, and it starts again on a new note. Nothing here allocates after
 //! [`Measure::new`], so [`Measure::push`] is safe on the audio thread.
 
-use crate::stretch_fit::StretchFit;
 use crate::Shared;
-use pitch_detect::Analyzer;
+use pitch_detect::{Analyzer, StretchFit};
 use std::sync::atomic::Ordering::Relaxed;
 
 /// The analyzer measures 60 times a second, so this runs the fit twice a second.

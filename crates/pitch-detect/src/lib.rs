@@ -14,7 +14,7 @@ pub use analyzer::Analyzer;
 pub use pitch::{Pitch, PitchDetector, PitchTracker};
 pub use stretch_fit::StretchFit;
 
-/// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it.
-#[cfg(test)]
+/// Makes `assert_no_alloc` see allocations. In a plugin, nice-plug installs it. A release build has none.
+#[cfg(all(test, debug_assertions))]
 #[global_allocator]
 static ALLOCATOR: nice_assert_no_alloc::AllocDisabler = nice_assert_no_alloc::AllocDisabler;

@@ -5,13 +5,11 @@
 //! 0.4 s of a steady note. So the fast reading keeps following the player, and the difference
 //! between the two, which stays the same while the string rings, is taken off it.
 //!
-//! The fit listens at about 12 kHz, so its cost doesn't grow with the sample rate. Every buffer is
-//! allocated in [`FineTuning::new`], so the rest is safe to call on the audio thread.
+//! Every buffer is allocated in [`FineTuning::new`], so the rest is safe to call on the audio
+//! thread.
 
 use pitch_detect::{stretch_fit::WINDOW_SECONDS, StretchFit};
 
-/// The rate the fit listens at, at least. Its eighth partial fits under half of it up to 750 Hz.
-const RATE: f32 = 12_000.0;
 /// How far the readings may spread over the fit's window, in semitones. A bend or vibrato moves
 /// further, and has no single pitch to fit.
 const STEADY: f32 = 0.1;
@@ -22,10 +20,6 @@ const LARGEST: f32 = 0.3;
 
 pub struct FineTuning {
     fit: StretchFit,
-    /// How many samples are averaged into one for the fit, and the sum so far.
-    factor: usize,
-    sum: f32,
-    summed: usize,
     /// How many readings cover the fit's window.
     needed: u32,
     /// The readings since the note was last steady: how many, their sum, lowest and highest.
@@ -42,12 +36,8 @@ pub struct FineTuning {
 impl FineTuning {
     /// `hop_seconds` is the time between readings.
     pub fn new(sample_rate: f32, hop_seconds: f32) -> Self {
-        let factor = (sample_rate / RATE).floor().max(1.0) as usize;
         Self {
-            fit: StretchFit::new(sample_rate / factor as f32),
-            factor,
-            sum: 0.0,
-            summed: 0,
+            fit: StretchFit::new(sample_rate),
             needed: (WINDOW_SECONDS / hop_seconds).ceil() as u32 + 1,
             count: 0,
             total: 0.0,
@@ -60,7 +50,6 @@ impl FineTuning {
 
     pub fn reset(&mut self) {
         self.fit.reset();
-        (self.sum, self.summed) = (0.0, 0);
         self.count = 0;
         self.last = None;
         self.correction = 0.0;
@@ -68,12 +57,7 @@ impl FineTuning {
 
     /// Adds one mono sample.
     pub fn push(&mut self, sample: f32) {
-        self.sum += sample;
-        self.summed += 1;
-        if self.summed == self.factor {
-            self.fit.push(self.sum / self.factor as f32);
-            (self.sum, self.summed) = (0.0, 0);
-        }
+        self.fit.push(sample);
     }
 
     /// Takes a reading, as a fractional MIDI note, and returns it corrected.
