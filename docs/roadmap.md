@@ -178,6 +178,15 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
   - No bank ships with it unless its licence allows that in a GPL plugin.
   - Look first at `crates/sample-voice`, `crates/samples` and `crates/file-picker`, and at open-pad-sampler's extra outputs.
   - Start with an ADR: whether the bank is saved in the project or only its path, since some are hundreds of megabytes, whether to read the format ourselves or with a GPL-compatible crate, and how much of its modulation the first version follows.
+- [ ] A loop stretcher: you load or record a loop, and it plays in time with the song at any tempo, without changing pitch.
+  - You drag markers on the waveform to pin a moment in the sound to a beat. The sound between two markers stretches to fit, so a loose take can be tightened or given another feel.
+  - It holds the loop itself. An effect on a track can't do this to the host's own clips, because it gets the sound at the song's speed and can't read ahead. The extension some hosts have for that is for later, if nice-plug can support it.
+  - A drum mode cuts at the hits and moves the pieces. A mode for full mixes stretches the whole sound. A mode for single notes can come later. Pitch has a control of its own, apart from the tempo.
+  - In the first version you type the loop's tempo or its number of bars. Guessing them comes later, with a way to correct the guess and to halve or double it.
+  - It follows the host when it jumps, loops or changes tempo. The loop and its markers are saved in the project.
+  - The stretching goes in a shared crate (ADR 0005), so open-looper, which keeps a loop's recorded length when the tempo changes, open-pad-sampler and open-wave-editor can use it too.
+  - Look first at open-wave-editor's waveform, markers and hit detection, open-pad-sampler's chopping, open-looper's way of following the song, and `crates/samples`.
+  - Start with an ADR: whether to write the full-mix mode ourselves or use a GPL-compatible library, how the markers are saved, and what stretching costs on the audio thread. Its name isn't chosen.
 - [ ] Six plugins for bass guitar, in this order, each a pull request of its own. The family has the effects a bass goes through. These cover the playing, the instrument itself and the writing of a line. None has a name yet.
   1. A timing trainer: it shows how early or late each note is against the beat, on a bass played live or already recorded.
      - Each pluck is a dot on a grid of beats, a few milliseconds early or late. Beside it are the average, the spread and which beats drift, over the last bars or the whole take.
