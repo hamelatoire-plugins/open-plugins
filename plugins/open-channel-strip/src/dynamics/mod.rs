@@ -10,5 +10,5 @@
 
 pub mod envelope;
 
-// The detector, the gain computer and the decibel conversions are the family's, in `crates/dynamics`.
-pub use ::dynamics::{db_to_gain, detector, gain_computer, gain_to_db, FLOOR_DB};
+// The detector, the gain computer, the colour stage's shaper and the decibel conversions are the family's, in `crates/dynamics`.
+pub use ::dynamics::{db_to_gain, detector, gain_computer, gain_to_db, shaper, FLOOR_DB};

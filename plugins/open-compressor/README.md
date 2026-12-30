@@ -3,15 +3,21 @@
 A compressor in the style of a stock DAW compressor, in VST3 and CLAP formats (plus Audio Unit
 and AUv3 on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin.png" alt="Open Compressor on a drum loop with the Drum Bus Glue preset: the transfer curve with the level dot on it, four seconds of gain reduction over the input level, and input, gain reduction and output meters. Under them, a row of knobs from threshold to mix with AUTO switches beside release and makeup, then a slim row with the detector and the sidechain" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Compressor on a drum loop with the Drum Bus Glue preset: the transfer curve with the level dot on it, four seconds of gain reduction over the input level, and input, gain reduction and output meters. Under them, a row with the character and its saturation, a row of knobs from compression to mix with AUTO switches beside release and makeup, then a slim row with the detector and the sidechain" width="760">
 
-The picture shows the next release, which has every control in one window. The last one has a simple
-and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+The picture shows the next release. The last one, v0.8.0, has no Character, Saturation or Compression,
+and not the four presets named after a character.
 
 - **Every control in one window:** the curve, the timing and the level in one row, and what the
   compressor listens to in a slimmer one under it.
+- **Characters** (in the next release): Clean, Optical, FET, VCA and Valve, each with its own knee,
+  attack, release and harmonics ([ADR 0023](docs/adr/0023-characters.md)). **Saturation** sets how much
+  of the harmonics there is.
+- **Compression** (in the next release): one knob that compresses more while the loudness stays about
+  the same.
 - **Factory presets** in the header: Vocal Leveler, Drum Bus Glue, Punchy Snare,
-  Parallel Smash, Bass Control, Gentle Master and Peak Catcher. A preset sets every control
+  Parallel Smash, Bass Control, Gentle Master, Peak Catcher, Optical Voice, FET Drums, VCA Punch and
+  Valve Glue. A preset sets every control
   except the external sidechain and Listen, goes through the host so it can be undone, and
   the menu shows "Custom" once you move a knob.
 - **User presets** in the same menu: Save the current settings under a name, load them later
@@ -42,14 +48,15 @@ and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-
 
 ## How it works
 
-The compressor is feed-forward and works in decibels: the sidechain (the input itself, or the
+The Clean compressor is feed-forward and works in decibels: the sidechain (the input itself, or the
 external one) passes the optional high-pass filter, the detector measures its level (peak, or
 RMS over 10 ms), the stereo link blends the channels' levels, the gain computer's soft-knee
 curve turns the level into a gain reduction, and the attack and release smooth that gain
 reduction before it's applied to the audio, delayed by the lookahead. Each of those steps is
 its own module in [`src/dynamics/`](src/dynamics) or the family's shared
 `crates/dynamics`, with its own tests;
-[`src/compressor.rs`](src/compressor.rs) wires them together. Everything is allocated before
+[`src/compressor.rs`](src/compressor.rs) wires them together. The other characters change some of those steps
+([ADR 0023](docs/adr/0023-characters.md)). Everything is allocated before
 playback starts, so the audio thread never allocates.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in

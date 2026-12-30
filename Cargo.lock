@@ -775,6 +775,7 @@ dependencies = [
  "conformance",
  "dynamics",
  "egui",
+ "k-weighting",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",

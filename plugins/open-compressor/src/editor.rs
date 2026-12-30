@@ -1,7 +1,8 @@
 use crate::compressor::auto_makeup_db;
+use crate::dynamics::detector::Detection;
 use crate::dynamics::FLOOR_DB;
 use crate::presets::{KEPT, PRESETS};
-use crate::{CompressorParams, DetectionParam, OpenCompressor, Shared, GRAPH_LENGTH};
+use crate::{CharacterParam, CompressorParams, DetectionParam, OpenCompressor, Shared, GRAPH_LENGTH};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape, Stroke, Vec2};
 use look::{choice, level_meter, panel, panel_title, set, title, toggle, turn_with_keys, Knob, Theme, BLUE, KNOB_SIZE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -142,11 +143,12 @@ impl CompressorEditor {
                 let full = ui.available_rect_before_wrap();
                 ui.allocate_rect(full, Sense::hover());
                 let gap = 10.0;
-                // The knobs you reach for, then the row that sets what the compressor listens to.
+                // The kind of compressor, the knobs you reach for, then the row that sets what it listens to.
                 let detector_rect = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 62.0), full.max);
                 let knobs_bottom = detector_rect.top() - 8.0;
                 let bottom = Rect::from_min_max(Pos2::new(full.left(), knobs_bottom - 98.0), Pos2::new(full.right(), knobs_bottom));
-                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), bottom.top() - gap));
+                let kind = Rect::from_min_max(Pos2::new(full.left(), bottom.top() - 50.0), Pos2::new(full.right(), bottom.top() - 8.0));
+                let top = Rect::from_min_max(full.min, Pos2::new(full.right(), kind.top() - gap));
                 let curve_rect = Rect::from_min_size(top.min, Vec2::splat(top.height()));
                 let meters_rect = Rect::from_min_max(Pos2::new(top.right() - 190.0, top.top()), top.max);
                 let graph_rect =
@@ -156,6 +158,7 @@ impl CompressorEditor {
                 history_graph(ui, graph_rect, shared);
                 status(ui, graph_rect, params, shared);
                 level_meters(ui, meters_rect, meters, shared);
+                character(ui, setter, kind, params);
                 knobs(ui, setter, bottom, params);
                 detector(ui, setter, detector_rect, params, shared);
             });
@@ -269,13 +272,14 @@ fn transfer_curve(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     painter.line_segment([Pos2::new(x_of(CURVE_MIN), y_of(CURVE_MIN)), Pos2::new(x_of(0.0), y_of(0.0))], Stroke::new(1.0, THEME.grid));
 
     let curve = params.curve();
-    let tx = x_of(curve.threshold_db);
+    // Compression lowers the threshold the knob sets.
+    let threshold_db = params.settings().applied_threshold_db();
+    let tx = x_of(threshold_db.max(CURVE_MIN));
     painter.line_segment([Pos2::new(tx, plot.top()), Pos2::new(tx, plot.bottom())], Stroke::new(1.0, THEME.accent.gamma_multiply(0.35)));
-    if curve.knee_db > 0.0 {
-        let knee = Rect::from_x_y_ranges(
-            x_of((curve.threshold_db - curve.knee_db / 2.0).max(CURVE_MIN))..=x_of((curve.threshold_db + curve.knee_db / 2.0).min(0.0)),
-            plot.y_range(),
-        );
+    let (knee_start, knee_end) = curve.knee();
+    if knee_end > knee_start {
+        let within = |db: f32| x_of(db.clamp(CURVE_MIN, 0.0));
+        let knee = Rect::from_x_y_ranges(within(knee_start)..=within(knee_end), plot.y_range());
         painter.rect_filled(knee, 0.0, THEME.accent.gamma_multiply(0.06));
     }
     let points: Vec<Pos2> = (0..=240)
@@ -298,7 +302,7 @@ fn transfer_curve(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &
     painter.text(
         rect.left_top() + Vec2::new(42.0, 32.0),
         Align2::LEFT_TOP,
-        format!("{:.1} dB  {}", curve.threshold_db, params.ratio),
+        format!("{threshold_db:.1} dB  {}", params.ratio),
         FontId::proportional(12.0),
         THEME.text,
     );
@@ -375,18 +379,72 @@ fn level_meters(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     painter.text(area.center_bottom() + Vec2::new(0.0, 6.0), Align2::CENTER_TOP, text, FontId::proportional(12.0), THEME.negative);
 }
 
-/// The controls most mixes need, in the order the sound meets them: the curve, the timing, then
+/// The kinds of compressor, with what each does to the sound (ADR 0023).
+const CHARACTERS: [(CharacterParam, &str, &str); 5] = [
+    (CharacterParam::Clean, "CLEAN", "Measures the input and turns it down exactly as the knobs say. Its saturation is odd harmonics only"),
+    (
+        CharacterParam::Optical,
+        "OPTICAL",
+        "Soft and smooth. Half of the compression lets go at once and the rest lingers, longer the longer it compressed. Good on voices and bass",
+    ),
+    (
+        CharacterParam::Fet,
+        "FET",
+        "Firm and gritty, and at its best with an attack under a millisecond. Lets go fast after a hit and slower after a held note. Good on drums",
+    ),
+    (
+        CharacterParam::Vca,
+        "VCA",
+        "Tight and punchy. Attacks big jumps faster than small ones and recovers a steady number of dB each second. The cleanest saturation",
+    ),
+    (
+        CharacterParam::Valve,
+        "VALVE",
+        "Barely compresses at first, and harder the louder it gets. Its release slows down under long compression. Warm, even harmonics. Good on a mix",
+    ),
+];
+
+/// The kind of compressor, and how much of its harmonics.
+fn character(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams) {
+    panel(ui.painter(), rect, THEME.panel);
+    let row = rect.shrink2(Vec2::new(12.0, 5.0));
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt("character").max_rect(row).layout(layout));
+    child.spacing_mut().item_spacing.x = 4.0;
+    child.label(RichText::new("CHARACTER").size(12.0).color(THEME.label));
+    child.add_space(12.0);
+    for (value, text, hover) in CHARACTERS {
+        let selected = params.character.value() == value;
+        let response = choice(&mut child, selected, text, hover, 84.0);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, format!("Character: {text}")));
+        if response.clicked() && !selected {
+            set(setter, &params.character, value);
+        }
+    }
+    child.add_space(24.0);
+    let (area, _) = child.allocate_exact_size(Vec2::new(150.0, 32.0), Sense::hover());
+    let hover = "The harmonics of this kind of compressor, after the gain reduction. 0 % adds none";
+    Knob::new(&params.saturation, "SATURATION").hover(hover).beside().show(&mut child, setter, &THEME, area);
+}
+
+/// The controls most mixes need: the one that compresses more, then the curve, the timing and
 /// the level. An AUTO switch sits beside the knob it takes over.
 fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &CompressorParams) {
     panel(ui.painter(), rect, THEME.panel);
     let auto_release = params.auto_release.value();
     let auto_makeup = params.auto_makeup.value();
     let makeup_hover = if auto_makeup {
-        format!("Auto makeup is on: {:+.1} dB, half the gain reduction at 0 dBFS", auto_makeup_db(&params.curve()))
+        format!("Auto makeup is on: {:+.1} dB, half the gain reduction at 0 dBFS", auto_makeup_db(&params.settings().plain_curve()))
     } else {
         "Gain after compression, to bring the level back up".to_owned()
     };
-    let knobs: [(&FloatParam, &str, &str, bool); 7] = [
+    let knobs: [(&FloatParam, &str, &str, bool); 8] = [
+        (
+            &params.compression,
+            "COMPRESSION",
+            "Compresses more while the loudness stays about the same: it lowers the threshold by up to 30 dB and makes up the difference",
+            true,
+        ),
         (&params.threshold, "THRESHOLD", "The level where compression starts", true),
         (
             &params.ratio,
@@ -404,24 +462,24 @@ fn knobs(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Compresso
     let auto_width = 40.0;
     let cell = Vec2::new((rect.width() - 2.0 * auto_width) / knobs.len() as f32, rect.height() - 20.0);
     let area = |i: usize| {
-        let autos = i.clamp(4, 6) - 4;
+        let autos = i.clamp(5, 7) - 5;
         Rect::from_min_size(rect.min + Vec2::new(cell.x * i as f32 + auto_width * autos as f32, 10.0), cell)
     };
     for (i, (param, label, hover, enabled)) in knobs.into_iter().enumerate() {
         Knob::new(param, label).hover(hover).from_zero().active(enabled).show(ui, setter, &THEME, area(i));
     }
-    // The curve, the timing and the level, told apart by a line.
-    for i in [3, 5] {
+    // The one knob, the curve, the timing and the level, told apart by a line.
+    for i in [1, 4, 6] {
         let x = area(i).left();
         ui.painter().line_segment([Pos2::new(x, rect.top() + 12.0), Pos2::new(x, rect.bottom() - 12.0)], Stroke::new(1.0, THEME.grid));
     }
     let autos = [
         (
-            4,
+            5,
             &params.auto_release,
             "Recovers fast from short peaks and slowly from long stretches of compression, instead of the Release knob",
         ),
-        (5, &params.auto_makeup, "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob"),
+        (6, &params.auto_makeup, "Sets the makeup gain from the threshold and ratio, instead of the Makeup knob"),
     ];
     for (i, param, hover) in autos {
         let knob = area(i).center_top() + Vec2::new(KNOB_SIZE / 2.0, KNOB_SIZE / 2.0);
@@ -451,11 +509,18 @@ fn detector(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &Compre
 
     panel_title(ui.painter(), &THEME, halves.0, "DETECTOR");
     let mut child = row_ui(ui, halves.0, "detector");
-    let hover = "Peak reacts to every peak. RMS follows the average level, which is gentler on drums and smoother on a mix";
-    for (text, value) in [("PEAK", DetectionParam::Peak), ("RMS", DetectionParam::Rms)] {
-        let selected = params.detection.value() == value;
-        let response = choice(&mut child, selected, text, hover, 50.0);
-        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, format!("Detection: {text}")));
+    // Most characters bring a detector of their own: it's the one lit, and the choice does nothing.
+    let applied = params.settings().applied_detection();
+    let free = params.character.value().character().profile().detection.is_none();
+    let hover = if free {
+        "Peak reacts to every peak. RMS follows the average level, which is gentler on drums and smoother on a mix"
+    } else {
+        "This character always uses the detector that is lit. Clean lets you choose"
+    };
+    for (text, value, detection) in [("PEAK", DetectionParam::Peak, Detection::Peak), ("RMS", DetectionParam::Rms, Detection::Rms)] {
+        let selected = applied == detection;
+        let response = child.add_enabled_ui(free, |ui| choice(ui, selected, text, hover, 50.0)).inner.on_disabled_hover_text(hover);
+        response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, free, selected, format!("Detection: {text}")));
         if response.clicked() && !selected {
             set(setter, &params.detection, value);
         }
@@ -585,9 +650,13 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "compressor-smallest"), (WINDOW_SIZE, "compressor")] {
+        for (size, preset, picture) in [
+            (MIN_SIZE, "Drum Bus Glue", "compressor-smallest"),
+            (MIN_SIZE, "FET Drums", "compressor-fet"),
+            (WINDOW_SIZE, "Drum Bus Glue", "compressor"),
+        ] {
             let mut plugin = crate::OpenCompressor::default();
-            load(&*plugin.params, "Drum Bus Glue");
+            load(&*plugin.params, preset);
             let mut editor = CompressorEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -599,6 +668,9 @@ mod tests {
             let names = window.tab_through(|ui| editor.draw(ui));
             for control in [
                 "Threshold, on",
+                "Character: OPTICAL",
+                "SATURATION: ",
+                "COMPRESSION: ",
                 "THRESHOLD: ",
                 "RATIO: ",
                 "KNEE: ",
@@ -616,7 +688,9 @@ mod tests {
                 "LOW CUT: ",
                 "Sidechain listen",
             ] {
-                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+                // A character with a detector of its own leaves nothing to choose.
+                let wanted = control != "Detection: RMS" || preset != "FET Drums";
+                assert_eq!(names.iter().any(|name| name.starts_with(control)), wanted, "{control} among {names:?}");
             }
         }
     }
