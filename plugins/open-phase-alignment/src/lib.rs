@@ -4,12 +4,16 @@
 
 use nice_plug::params::persist::PersistentField;
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 pub mod alignment;
+mod editor;
+mod view;
 use alignment::{turn_gain, AllPass, Delay, Search};
+use view::{Shared, Watch};
 
 /// The most a channel can be held back, in ms. The plugin reports this as its latency, and the
 /// latency never changes (`docs/design.md`, "Latency").
@@ -154,6 +158,10 @@ impl Voice {
 
 pub struct PhaseAlignment {
     params: Arc<PhaseParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
+    /// What the window is told.
+    watch: Watch,
     sample_rate: f32,
     /// Both delay lines are sized to `max_delay` when the plugin activates, so the audio thread
     /// never allocates.
@@ -175,6 +183,9 @@ impl Default for PhaseAlignment {
     fn default() -> Self {
         Self {
             params: Arc::new(PhaseParams::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            watch: Watch::new(48_000.0),
             sample_rate: 48_000.0,
             max_delay: 0,
             delay_a: Delay::new(0),
@@ -234,7 +245,12 @@ impl PhaseAlignment {
             self.search.restart();
         }
         self.auto = auto;
-        self.found = self.params.found.get();
+        let found = self.params.found.get();
+        if found != self.found {
+            // How well it matched isn't saved, so what a session brings has none.
+            self.shared.set_match(None);
+        }
+        self.found = found;
     }
 }
 
@@ -259,13 +275,16 @@ impl Plugin for PhaseAlignment {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor yet: the window comes in milestone 4 (docs/design.md).
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
     }
 
     fn activate(
@@ -279,6 +298,7 @@ impl Plugin for PhaseAlignment {
         self.delay_a = Delay::new(self.max_delay);
         self.delay_b = Delay::new(self.max_delay);
         self.search = Search::new(self.max_delay, self.sample_rate);
+        self.watch = Watch::new(self.sample_rate);
         self.heard = None;
         self.fade = 0.0;
         // The saved session is loaded by now, so an Auto that's on keeps what it found.
@@ -315,6 +335,7 @@ impl Plugin for PhaseAlignment {
                     let delay_ms = -(found.lag as f32) * 1000.0 / self.sample_rate;
                     self.found = Some(Found { delay_ms, invert: found.correlation < 0.0 });
                     self.params.found.put(self.found);
+                    self.shared.set_match(Some(found.correlation));
                     target = self.target();
                 }
             }
@@ -336,12 +357,17 @@ impl Plugin for PhaseAlignment {
                     self.fade = 0.0;
                 }
             }
+            // The channels as they came, as late as the latency, so both pictures are of the same moment.
+            self.watch.hear(&self.shared, [self.delay_a.read(self.max_delay), self.delay_b.read(self.max_delay)], out);
             for (i, value) in out.into_iter().enumerate() {
                 if let Some(s) = frame.get_mut(i) {
                     *s = value;
                 }
             }
         }
+        let in_use = self.heard.map_or(target, |heard| if self.fade > 0.0 { self.next.setting } else { heard.setting });
+        let held_back = in_use.delay_b as f32 - in_use.delay_a as f32;
+        self.watch.tell(&self.shared, held_back * 1000.0 / self.sample_rate, in_use.invert, &self.search);
         ProcessStatus::Normal
     }
 }

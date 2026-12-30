@@ -1,6 +1,6 @@
 # Design: phase and polarity alignment
 
-Status: the delay, the polarity switch, the search that finds both and the phase control are built. The window is not.
+Status: the delay, the polarity switch, the search that finds both, the phase control and the window are built.
 
 ## What it is for
 
@@ -67,8 +67,8 @@ never locks. Non-finite input is silence (as in the pedalboard).
    and the `alignment` maths with tests. It builds and passes audio through.
 2. **Analysis (built):** the search that finds the lag and sign, with tests on synthetic signals.
 3. **Phase (built):** the all-pass filter that turns the lows, set by the user.
-4. **Editor:** two channel meters, the correlation, the suggested delay and polarity, and the
-   manual controls, with the phase. Checked at the minimum size in a host.
+4. **Editor (built):** both channels and their correlation before and after, what Auto found, what is in
+   use, and the controls. Still to be checked at the minimum size in a host.
 5. **Release:** VST3, CLAP, AU and the installers, following the other `open-*` plugins.
 
 Each milestone is listed in its own pull request.

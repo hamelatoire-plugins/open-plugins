@@ -16,6 +16,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 
 - `src/alignment.rs`: the delay line, `AllPass`, which turns the phase of the lows (ADR 0002), and `Search`, which finds the lag and polarity a little with every sample (ADR 0001). Pure maths, tested.
 - `src/lib.rs`: the parameters, what Auto found, the constant latency, the fade between settings and the `process` loop. Its tests are in `src/tests.rs`.
+- `src/view.rs`: what the audio thread tells the window, through atomics only. `src/editor.rs`: the window.
 - `src/main.rs`: the standalone entry point.
 
 ## Rules the code depends on
@@ -25,4 +26,5 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - **Latency is constant:** it's reported once, in `initialize`, and no parameter may change it. A control that changed the latency would need a restart in CLAP hosts (`docs/design.md`, decision 1).
 - **Phase at 0 is bit exact** (`no_turn_is_bit_exact_whatever_the_frequency_even_after_one`).
 - **No NaNs or denormals out:** non-finite input is treated as silence.
+- **The README's picture:** `docs/screenshots/plugin.png` is the picture `phase` that `every_control_is_reached_from_the_keyboard_at_the_smallest_size` saves in the folder `LOOK_PICTURES` names.
 - **Saved identities are permanent:** the parameter `#[id]`s, the persisted field `found`, `CLAP_ID`, `VST3_CLASS_ID` and, once added, the AU codes and installer identifiers.
