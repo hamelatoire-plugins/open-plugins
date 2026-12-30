@@ -1,5 +1,6 @@
 //! Open Looper: records whole bars of the input, plays them round and overdubs, in time with the
-//! host (ADR 0001). The engine is `looper.rs`; this is the parameters and the plugin.
+//! host (ADR 0001), and undoes the last overdub (ADR 0002). The engine is `looper.rs`; this is the
+//! parameters and the plugin.
 
 use nice_plug::prelude::*;
 use std::sync::Arc;
@@ -50,6 +51,14 @@ pub struct LooperParams {
     #[id = "clear"]
     pub clear: BoolParam,
 
+    /// Takes the last overdub out each time it's turned on.
+    #[id = "undo"]
+    pub undo: BoolParam,
+
+    /// Puts it back each time it's turned on.
+    #[id = "redo"]
+    pub redo: BoolParam,
+
     #[id = "length"]
     pub length: EnumParam<LengthParam>,
 
@@ -86,6 +95,8 @@ impl Default for LooperParams {
             record: BoolParam::new("Record", false),
             play: BoolParam::new("Play", true),
             clear: BoolParam::new("Clear", false),
+            undo: BoolParam::new("Undo", false),
+            redo: BoolParam::new("Redo", false),
             length: EnumParam::new("Length", LengthParam::Four),
             bpm: FloatParam::new("Tempo without a host", 120.0, FloatRange::Linear { min: 40.0, max: 240.0 })
                 .with_unit(" BPM")
@@ -111,6 +122,8 @@ impl LooperParams {
             record: self.record.value(),
             play: self.play.value(),
             clear: self.clear.value(),
+            undo: self.undo.value(),
+            redo: self.redo.value(),
             bars: self.length.value().bars(),
             tempo_bpm: usable_tempo(tempo).unwrap_or(self.bpm.value() as f64),
             beats_per_bar: beats as f64 * 4.0 / unit as f64,
