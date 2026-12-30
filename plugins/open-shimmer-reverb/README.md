@@ -4,7 +4,9 @@ A shimmer reverb, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls
-can still change. It has no window yet, so the host shows its generic controls.
+can still change.
+
+![The window: the tail and each round of the shimmer rising out of it, what goes up again, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -25,6 +27,12 @@ Mono or stereo. No latency: at a mix of 0% the sound passes through untouched.
 | **Low cut** | 25 Hz to 1 kHz | 200 Hz | Keeps lows out of the reverb, 12 dB per octave |
 | **High cut** | 1 to 20 kHz | 9 kHz | Takes highs out of the reverb, 12 dB per octave |
 | **Output** | −24 to +12 dB | 0 dB | The output level |
+
+## The window
+
+**Tail** is the reverb after one hit, and each round of the shimmer that rises out of it, so many
+semitones up. The two marks at its right are the reverb and the shimmer playing now. **Tone** is what
+the cuts leave of the reverb, and the part of it that goes up again.
 
 ## Building
 

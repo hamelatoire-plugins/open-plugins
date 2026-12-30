@@ -1,9 +1,13 @@
 //! Open Spring Reverb: the parameters and the plugin. The engine is in `spring.rs` (ADR 0001, ADR
 //! 0002).
 
+use look::{InOutPeaks, Peak};
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+mod editor;
 pub mod spring;
 
 use spring::{Settings, Spring, MAX_CHANNELS};
@@ -74,14 +78,49 @@ impl Default for SpringParams {
     }
 }
 
+impl SpringParams {
+    /// The parameters as the engine takes them, without their smoothing.
+    fn settings(&self) -> Settings {
+        Settings {
+            mix: self.mix.value(),
+            decay_s: self.decay.value(),
+            tension: self.tension.value(),
+            drip: self.drip.value(),
+            low_cut_hz: self.low_cut.value(),
+            high_cut_hz: self.high_cut.value(),
+            output_gain: util::db_to_gain(self.output.value()),
+        }
+    }
+}
+
+/// What the audio thread hands to the window, at the end of each block.
+#[derive(Default)]
+pub struct Shared {
+    pub sample_rate: AtomicF32,
+    pub levels: InOutPeaks,
+    /// The input again, for the level over time.
+    pub dry: Peak,
+    /// The springs before the mix.
+    pub wet: Peak,
+    /// How hard the drip pushes, from 0 to 1.
+    pub push: Peak,
+}
+
 pub struct OpenSpringReverb {
     params: Arc<SpringParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
     engine: Option<Spring>,
 }
 
 impl Default for OpenSpringReverb {
     fn default() -> Self {
-        Self { params: Arc::new(SpringParams::default()), engine: None }
+        Self {
+            params: Arc::new(SpringParams::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            engine: None,
+        }
     }
 }
 
@@ -107,8 +146,7 @@ impl Plugin for OpenSpringReverb {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor yet: the window is a later pull request (ADR 0001).
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -116,15 +154,21 @@ impl Plugin for OpenSpringReverb {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
     fn activate(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // The dry signal is never delayed and the springs sit in the wet path only, so there is
         // no latency to report (ADR 0001).
         context.set_latency_samples(0);
+        self.shared.sample_rate.store(buffer_config.sample_rate, Ordering::Relaxed);
+        self.shared.levels.set_channels(audio_io_layout.main_output_channels.map_or(2, |c| c.get() as usize));
         // Every buffer is allocated here, never in `process`.
         self.engine = Some(Spring::new(buffer_config.sample_rate));
         true
@@ -141,6 +185,7 @@ impl Plugin for OpenSpringReverb {
             return ProcessStatus::Normal;
         };
         let params = &*self.params;
+        let (mut input, mut output) = ([0.0f32; MAX_CHANNELS], [0.0f32; MAX_CHANNELS]);
         for mut channels in buffer.iter_samples() {
             let settings = Settings {
                 mix: params.mix.smoothed.next(),
@@ -156,10 +201,19 @@ impl Plugin for OpenSpringReverb {
             for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
                 *x = *sample;
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
             engine.process(&settings, &mut frame[..count]);
+            output = std::array::from_fn(|c| output[c].max(frame[c].abs()));
             for (x, sample) in frame.iter().zip(channels) {
                 *sample = *x;
             }
+        }
+        let (wet, push) = engine.take_peaks();
+        if self.editor_state.is_open() {
+            self.shared.levels.store(input, output);
+            self.shared.dry.store(input[0].max(input[1]));
+            self.shared.wet.store(wet);
+            self.shared.push.store(push);
         }
         // A tail goes on after the input stops, so never report silence.
         ProcessStatus::KeepAlive
@@ -192,16 +246,7 @@ mod tests {
     #[test]
     fn the_parameters_start_where_the_engine_does() {
         let params = SpringParams::default();
-        let from_params = Settings {
-            mix: params.mix.value(),
-            decay_s: params.decay.value(),
-            tension: params.tension.value(),
-            drip: params.drip.value(),
-            low_cut_hz: params.low_cut.value(),
-            high_cut_hz: params.high_cut.value(),
-            output_gain: util::db_to_gain(params.output.value()),
-        };
-        assert_eq!(from_params, Settings::default());
+        assert_eq!(params.settings(), Settings::default());
     }
 
     #[test]

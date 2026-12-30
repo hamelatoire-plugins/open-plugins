@@ -98,6 +98,32 @@ fn tension_lengthens_the_chirp_and_brightens_the_sound() {
 }
 
 #[test]
+fn the_drawn_echoes_are_what_is_heard() {
+    for tension in [0.3, 0.5, 0.8] {
+        let s = Settings { tension, ..WET };
+        for (from, to) in [(300.0, 800.0), (1_900.0, 2_100.0), (2_700.0, 2_900.0)] {
+            let heard = arrival_ms(&s, from, to);
+            // The two springs of the left side.
+            let drawn = [0, 1].map(|spring| echo_ms(&s, spring, 0, 0.5 * (from + to), SR)).iter().sum::<f32>() / 2.0;
+            // The band's own filters hold the sound back too. What's left is the chirp inside the band,
+            // which is steep where the springs are tight.
+            let click = band(&click(0.05).collect::<Vec<_>>(), SR, from, to);
+            let energy: f32 = click.iter().map(|y| y * y).sum();
+            let late = click.iter().enumerate().map(|(i, y)| i as f32 * y * y).sum::<f32>() / energy / SR * 1000.0;
+            assert!(
+                (heard - late - drawn).abs() < 2.0,
+                "{from} to {to} Hz at {tension} arrives after {heard} - {late} ms, and is drawn at {drawn}"
+            );
+        }
+    }
+    // Over a decay's worth of trips, an echo falls by 60 dB.
+    let s = Settings { decay_s: 2.0, ..WET };
+    let trips = 2_000.0 / TRIP_MS[0];
+    let fall = (echo_db(&s, 0, 10, 200.0, SR) - echo_db(&s, 0, 0, 200.0, SR)) * trips / 10.0;
+    assert!((fall + 60.0).abs() < 1.0, "{fall} dB");
+}
+
+#[test]
 fn drip_adds_to_the_start_of_a_note_and_not_to_a_held_one() {
     // A held note, then the same level of a chord that starts from silence.
     let level = |drip, from: f32, to: f32| {

@@ -182,6 +182,10 @@ pub struct Freeze {
     need: usize,
     /// The loop's length in samples: a whole number of periods, about a quarter-second.
     m: f32,
+    /// The note's period, in samples.
+    period: f32,
+    /// How many loops it has taken, so the window knows a new one from the last.
+    taken: u32,
     seam: usize,
     /// Where the loop's first sample sits in `cycle`, so the loop ends on the most recent sample.
     base: f32,
@@ -206,6 +210,8 @@ impl Freeze {
             cycle: std::array::from_fn(|_| vec![0.0; listen]),
             need: 0,
             m: 0.0,
+            period: 0.0,
+            taken: 0,
             seam: (SEAM_SECONDS * sr).round() as usize,
             base: 0.0,
             pos: 0.0,
@@ -242,6 +248,8 @@ impl Freeze {
         let period = self.finder.estimate();
         let k = (FREEZE_SECONDS * self.sr / period).ceil().max(1.0);
         self.m = k * period;
+        self.period = period;
+        self.taken = self.taken.wrapping_add(1);
         let need = ((self.m.ceil() as usize) + self.seam + 2).min(len);
         self.need = need;
         // The seam reads the loop's head `m` samples on, so the copy runs a seam past the loop.
@@ -255,6 +263,35 @@ impl Freeze {
 
     pub fn holding(&self) -> bool {
         self.was_on
+    }
+
+    /// The number of the loop it holds: a new one each time it's switched on.
+    pub fn taken(&self) -> u32 {
+        self.taken
+    }
+
+    /// The loop's length and its note's period, in samples. Both are 0 before the first.
+    pub fn loop_samples(&self) -> (f32, f32) {
+        (self.m, self.period)
+    }
+
+    /// The first channel of the held loop, `position` (0 to 1) of the way through it.
+    pub fn held(&self, position: f32) -> f32 {
+        if self.need == 0 {
+            return 0.0;
+        }
+        self.sample_at(0, position.clamp(0.0, 1.0) * self.m)
+    }
+
+    /// How far through the loop the held sound and the octave layer are, from 0 to 1.
+    pub fn positions(&self) -> (f32, f32) {
+        let length = self.m.max(1.0);
+        (self.pos / length, self.octave_pos / length)
+    }
+
+    /// How far the held sound has swelled in, from 0 to 1.
+    pub fn swelled(&self) -> f32 {
+        self.swell
     }
 
     /// The held loop at a read position, with the seam crossfaded in its first samples.

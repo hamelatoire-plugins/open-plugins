@@ -28,7 +28,7 @@ No plugin's ADRs give a reason for its colours. Two come close: Open Channel Str
 ## What is shared
 
 - **Colours:** `Theme`. The backgrounds, text, grid, meter and warning colours are the same in every window. Every text colour reads at 4.5:1 on every background, and white reads on every lit switch, for every accent in use today. The crate's tests hold that.
-- **Controls:** the knob, the number field, the switch, a row of choices, the title, a panel and its title, a meter's bar, the input, output, ducking and mix meters that eleven windows drew alike, and the row that loads a file.
+- **Controls:** the knob, the number field, the switch, a row of choices, the title, a panel and its title, a meter's bar, the input, output, ducking and mix meters that eleven windows drew alike, the peaks on their way to them from the audio thread, and the row that loads a file.
 - **Rows of controls:** an enum's choices, an ON/OFF pair, a stepper for a whole number, and knobs side by side.
 - **What graphs are made of:** axes that turn a value into a place and back, the grid across and the frequency grid with their labels, a curve's points, a fill, a trace with gaps and colours, and a waveform in dB. A plugin still chooses its graph, its ranges and its colours. It draws its own curves on a shared `Plot`.
 - **The focus:** the outline of a control the plugin draws itself.
