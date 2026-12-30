@@ -257,7 +257,7 @@ mod tests {
     fn play(plugin: &crate::OpenLevelRider, mix: bool) {
         const RATE: f32 = 48_000.0;
         let mut rider = Rider::new(RATE);
-        let settings = plugin.params.settings();
+        rider.set(&plugin.params.settings());
         let mut noise = 1_u32;
         for i in 0..(17.0 * RATE) as usize {
             let t = i as f32 / RATE;
@@ -269,7 +269,7 @@ mod tests {
             let x = level * phrase * syllable * voice + 0.004 * (noise as f32 / u32::MAX as f32 - 0.5);
             let band = 0.13 * (std::f32::consts::TAU * 330.0 * t).sin();
             let band = [band; 2];
-            if let (_, Some(reading)) = rider.process(&settings, &[x, x], if mix { &band } else { &[] }) {
+            if let (_, Some(reading)) = rider.process(&[x, x], if mix { &band } else { &[] }) {
                 plugin.history.push(reading);
             }
         }

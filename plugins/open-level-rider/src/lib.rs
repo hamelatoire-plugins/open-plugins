@@ -232,7 +232,7 @@ impl Plugin for OpenLevelRider {
         let Some(rider) = self.rider.as_mut() else {
             return ProcessStatus::Normal;
         };
-        let settings = self.params.settings();
+        rider.set(&self.params.settings());
         let sidechain = aux.inputs.first().map(|b| b.as_slice_immutable()).unwrap_or_default();
         let mix_channels = sidechain.len().min(MAX_CHANNELS);
 
@@ -246,7 +246,7 @@ impl Plugin for OpenLevelRider {
             for (x, channel) in mix.iter_mut().zip(sidechain) {
                 *x = finite(channel.get(i).copied().unwrap_or_default());
             }
-            let (gain, reading) = rider.process(&settings, &track[..channels], &mix[..mix_channels]);
+            let (gain, reading) = rider.process(&track[..channels], &mix[..mix_channels]);
             for (sample, x) in samples.iter_mut().zip(track) {
                 *sample = x * gain;
             }
@@ -299,11 +299,11 @@ mod tests {
 
     #[test]
     fn with_no_range_the_track_passes_bit_for_bit() {
-        let settings = Settings { range_db: 0.0, ..Settings::default() };
         let mut rider = Rider::new(48_000.0);
+        rider.set(&Settings { range_db: 0.0, ..Settings::default() });
         for i in 0..96_000 {
             let x = (i as f32 * 0.03).sin() * if i < 48_000 { 0.9 } else { 0.02 };
-            let (gain, _) = rider.process(&settings, &[x, -x], &[]);
+            let (gain, _) = rider.process(&[x, -x], &[]);
             assert_eq!(x * gain, x);
         }
     }

@@ -189,6 +189,7 @@ impl<const W: usize> Phrase<W> {
 
 /// Everything of one track: feed it each frame, and apply the gain it gives.
 pub struct Rider {
+    settings: Settings,
     track: Phrase<TRACK_WINDOW>,
     mix: Phrase<MIX_WINDOW>,
     /// Samples in a reading, and how many of the next one have been heard.
@@ -205,6 +206,7 @@ pub struct Rider {
 impl Rider {
     pub fn new(sample_rate: f32) -> Self {
         Self {
+            settings: Settings::default(),
             track: Phrase::new(sample_rate),
             mix: Phrase::new(sample_rate),
             reading_len: ((sample_rate / READINGS_PER_SECOND as f32).round() as usize).max(1),
@@ -217,25 +219,31 @@ impl Rider {
         }
     }
 
+    /// Takes effect from the next sample. The gain glides to where it now belongs.
+    pub fn set(&mut self, settings: &Settings) {
+        self.settings = *settings;
+    }
+
     /// Forgets the levels and goes back to 0 dB.
     pub fn reset(&mut self) {
-        *self = Self::new(self.sample_rate as f32);
+        *self = Self { settings: self.settings, ..Self::new(self.sample_rate as f32) };
     }
 
     /// The gain for one frame of the track, from it and the frame of the mix beside it, which is
     /// empty without a sidechain. Every sample is finite. Every 10 ms there's a reading too.
     #[inline]
-    pub fn process(&mut self, settings: &Settings, track: &[f32], mix: &[f32]) -> (f32, Option<Reading>) {
+    pub fn process(&mut self, track: &[f32], mix: &[f32]) -> (f32, Option<Reading>) {
         self.track.listen(track);
         self.mix.listen(mix);
         self.heard += 1;
         let read = self.heard >= self.reading_len;
-        let reading = read.then(|| self.read(settings));
-        self.step(settings);
+        let reading = read.then(|| self.read());
+        self.step();
         (self.gain, reading)
     }
 
-    fn read(&mut self, settings: &Settings) -> Reading {
+    fn read(&mut self) -> Reading {
+        let settings = self.settings;
         self.track.read(self.heard, settings.hold_below_lufs);
         self.mix.read(self.heard, MIX_FLOOR_LUFS);
         self.heard = 0;
@@ -263,14 +271,14 @@ impl Rider {
 
     /// Moves the gain one sample towards its goal.
     #[inline]
-    fn step(&mut self, settings: &Settings) {
+    fn step(&mut self) {
         // A smaller range brings the gain back into it, whatever else is going on.
-        let range = settings.range_db as f64;
+        let range = self.settings.range_db as f64;
         let left = self.goal_db.clamp(-range, range) - self.gain_db;
         if left == 0.0 {
             return;
         }
-        let up = settings.speed_db_s as f64 / self.sample_rate;
+        let up = self.settings.speed_db_s as f64 / self.sample_rate;
         // The last millionth of a dB in one step, so it arrives, and at 0 dB is exactly unity.
         self.gain_db += if left.abs() < 1e-6 { left } else { (left * self.settle).clamp(-up * DOWN_SPEED as f64, up) };
         self.gain = 10f64.powf(self.gain_db / 20.0) as f32;
@@ -337,13 +345,14 @@ mod tests {
     /// The gain of every sample, in dB, and every reading.
     fn ride(settings: &Settings, rate: f32, track: &[f32], mix: &[f32]) -> (Vec<f32>, Vec<Reading>) {
         let mut rider = Rider::new(rate);
+        rider.set(settings);
         let mut readings = Vec::new();
         let gains = track
             .iter()
             .enumerate()
             .map(|(i, &x)| {
                 let mix = mix.get(i..=i).unwrap_or_default();
-                let (gain, reading) = rider.process(settings, &[x], mix);
+                let (gain, reading) = rider.process(&[x], mix);
                 readings.extend(reading);
                 20.0 * gain.log10()
             })
@@ -410,12 +419,13 @@ mod tests {
 
         let mut rider = Rider::new(RATE);
         for &x in &phrase(RATE, 4.0, -36.0) {
-            rider.process(&Settings::default(), &[x], &[]);
+            rider.process(&[x], &[]);
         }
         assert!(rider.gain_db > 5.9);
         let smaller = Settings { range_db: 2.0, ..Default::default() };
+        rider.set(&smaller);
         for _ in 0..at(1.0) {
-            rider.process(&smaller, &[0.0], &[]);
+            rider.process(&[0.0], &[]);
         }
         assert!((rider.gain_db - 2.0).abs() < 0.01, "{}", rider.gain_db);
     }
@@ -569,8 +579,8 @@ mod tests {
         let mut rider = Rider::new(RATE);
         let mut last = 0.0;
         for (i, &x) in track.iter().enumerate() {
-            let settings = if (i / at(0.7)) % 2 == 0 { &loud } else { &quiet };
-            rider.process(settings, &[x], &[x]);
+            rider.set(if (i / at(0.7)) % 2 == 0 { &loud } else { &quiet });
+            rider.process(&[x], &[x]);
             let moved = (rider.gain_db - last).abs();
             // 80 dB a second is under two thousandths of a dB a sample: no step to hear.
             assert!(moved <= 80.0 / RATE as f64 + 1e-9, "{moved} dB at sample {i}");
@@ -601,8 +611,7 @@ mod tests {
         let track = phrase(RATE, 2.0, -20.0);
         let read = |channels: usize| {
             let mut rider = Rider::new(RATE);
-            let settings = Settings::default();
-            track.iter().filter_map(|&x| rider.process(&settings, &[x; MAX_CHANNELS][..channels], &[]).1).last().unwrap().track_lufs
+            track.iter().filter_map(|&x| rider.process(&[x; MAX_CHANNELS][..channels], &[]).1).last().unwrap().track_lufs
         };
         let (mono, stereo) = (read(1), read(2));
         assert!((stereo - mono - 3.01).abs() < 0.01, "{mono} and {stereo}");
