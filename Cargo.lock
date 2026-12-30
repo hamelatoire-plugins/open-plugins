@@ -1667,8 +1667,12 @@ name = "freeze"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
+ "notes",
 ]
 
 [[package]]
@@ -2374,6 +2378,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "look",
+ "nice-assert-no-alloc",
  "nice-plug",
  "png",
 ]
@@ -4234,8 +4239,11 @@ name = "shimmer"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "reverb-blocks",
 ]
 
@@ -4358,8 +4366,11 @@ name = "spring"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "reverb-blocks",
 ]
 
