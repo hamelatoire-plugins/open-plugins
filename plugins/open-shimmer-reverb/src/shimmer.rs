@@ -6,7 +6,7 @@
 //! Every buffer is allocated in `new`.
 
 use crate::grain::{Shifter, MAX_RATIO};
-use reverb_blocks::{damping_pole, flush, loop_gain, mix_gains, Allpass, DelayLine, SteepCut};
+use reverb_blocks::{damping_pole, flush, loop_gain, mix_gains, steep_cut_db, Allpass, DelayLine, SteepCut};
 use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 
 pub const MAX_CHANNELS: usize = 2;
@@ -89,6 +89,42 @@ fn wet_gain(decay_s: f32) -> f32 {
     1.25 * (3.0 / decay_s).powf(0.25)
 }
 
+/// What the shimmer takes from the wet sound, from and to, in Hz.
+pub fn send_band(s: &Settings, sample_rate: f32) -> (f32, f32) {
+    let low = s.low_cut_hz.clamp(25.0, 1_000.0).max(MIN_SEND_HZ);
+    let top = SEND_TOP_HZ.min(0.4 * sample_rate / 2.0) * 2.0 / s.ratio.clamp(1.0, MAX_RATIO);
+    (low, top)
+}
+
+/// What the cuts leave of the wet sound at `hz`, in dB. For the window, as is all down to
+/// [`round_db`].
+pub fn wet_db(s: &Settings, hz: f32, sample_rate: f32) -> f32 {
+    steep_cut_db::<1>(s.low_cut_hz, hz, sample_rate).1 + steep_cut_db::<1>(s.high_cut_hz, hz, sample_rate).0
+}
+
+/// How much of the reverb at `hz` goes round again, in dB: minus infinity at a shimmer of 0.
+pub fn send_db(s: &Settings, hz: f32, sample_rate: f32) -> f32 {
+    let (low, top) = send_band(s, sample_rate);
+    let filters = steep_cut_db::<2>(low, hz, sample_rate).1 + steep_cut_db::<4>(top, hz, sample_rate).0;
+    wet_db(s, hz, sample_rate) + filters + 20.0 * s.shimmer.log10()
+}
+
+/// How many times the lowest sound that climbs can go up before the send's low-pass stops it.
+pub fn rounds(s: &Settings, sample_rate: f32) -> usize {
+    let (low, top) = send_band(s, sample_rate);
+    1 + ((top / low).ln() / s.ratio.ln()).max(0.0) as usize
+}
+
+/// The level of a round of the shimmer `seconds` after a hit, in dB from the reverb's start. Round 0
+/// is the reverb itself. Each round is the last one through the reverb again, with the square of
+/// Shimmer of its energy (ADR 0002).
+pub fn round_db(s: &Settings, round: usize, seconds: f32) -> f32 {
+    // The energy falls as e^-x, so round k has x^k / k! of it.
+    let x = 6.0 * std::f32::consts::LN_10 * seconds / s.decay_s;
+    let each: f32 = (1..=round).map(|k| (s.shimmer * s.shimmer * x / k as f32).log10()).sum();
+    10.0 * each - 60.0 * seconds / s.decay_s
+}
+
 /// A fast Walsh-Hadamard transform scaled by 1/4: an orthogonal matrix, so it moves energy
 /// between the lines without adding or losing any.
 #[inline]
@@ -145,6 +181,8 @@ pub struct Shimmer {
     wet_gain: f32,
     /// Samples until the filters and gains follow the settings again, counted across blocks.
     until_control: u32,
+    /// The peaks of the wet sound and of the shimmer in it, for the window.
+    peaks: (f32, f32),
 }
 
 impl Shimmer {
@@ -179,9 +217,15 @@ impl Shimmer {
             send_makeup: 0.0,
             wet_gain: 0.0,
             until_control: 0,
+            peaks: (0.0, 0.0),
         };
         engine.reset();
         engine
+    }
+
+    /// The peaks of the wet sound and of what each round adds to it, since this was last called.
+    pub fn take_peaks(&mut self) -> (f32, f32) {
+        std::mem::take(&mut self.peaks)
     }
 
     /// Clears every tail, as if the input had always been silent.
@@ -227,8 +271,7 @@ impl Shimmer {
         let power = 0.25 * kept / (1.0 - kept) * self.wet_gain * self.wet_gain;
         self.send_makeup = 1.0 / power.sqrt();
         let low_cut = s.low_cut_hz.clamp(25.0, 1_000.0);
-        let send_low = low_cut.max(MIN_SEND_HZ);
-        let send_top = SEND_TOP_HZ.min(0.4 * sr / 2.0) * 2.0 / s.ratio.clamp(1.0, MAX_RATIO);
+        let (send_low, send_top) = send_band(s, sr);
         for side in &mut self.sides {
             side.low_cut.set(low_cut, sr);
             side.high_cut.set(s.high_cut_hz.clamp(1_000.0, 20_000.0), sr);
@@ -289,8 +332,10 @@ impl Shimmer {
             *wet = flush(side.high_cut.low_pass(*wet * self.wet_gain));
             let send = side.send_top.low_pass(side.send_low.high_pass(*wet));
             let up = side.return_low.high_pass(self.shifters[c].process(send, s.ratio));
+            let up = up * s.shimmer.clamp(0.0, 0.9);
+            self.peaks = (self.peaks.0.max(wet.abs()), self.peaks.1.max(up.abs()));
             // Each round changes sides, so the shimmer spreads as it climbs.
-            self.feedback[1 - c] = flush(up * s.shimmer.clamp(0.0, 0.9) * self.send_makeup).clamp(-LIMIT, LIMIT);
+            self.feedback[1 - c] = flush(up * self.send_makeup).clamp(-LIMIT, LIMIT);
         }
         if frame.len() == 1 {
             wet[0] = (wet[0] + wet[1]) * FRAC_1_SQRT_2;

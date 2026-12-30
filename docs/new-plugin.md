@@ -29,7 +29,7 @@ Build it from `crates/look` ([ADR 0018](adr/0018-one-look-for-every-window.md)),
 | On or off | `toggle`, or `on_off` beside or under a name |
 | A whole number, such as a note | `stepper` |
 | A file | `FileRow`, with `crates/file-picker` for its dialog |
-| Levels | `in_out_meters`, `level_meter`, `level_bar`, `duck_meter`, `mix_bar` |
+| Levels | `InOutPeaks` from the audio thread to `InOutMeters`, or `Peak` and `Falling` for one of your own; `in_out_meters`, `level_meter`, `level_bar`, `duck_meter`, `mix_bar` |
 | A graph's axes and grid | `Plot` with two `Axis`es, `y_lines` and `hz_lines` |
 | What's in a graph | `Plot::curve` for a response, `fill_to` under it, `trace` for a value over time, `waveform` for peaks |
 | A control you draw yourself | `turn_with_drag` and `turn_with_keys` to turn it, `focus_outline`, and a `widget_info` with its name |

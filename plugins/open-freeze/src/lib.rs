@@ -1,10 +1,14 @@
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+mod editor;
 pub mod freeze;
+mod view;
 
 use freeze::{Freeze, Settings, MAX_CHANNELS};
+use view::{Shared, Watch};
 
 #[derive(Params)]
 pub struct FreezeParams {
@@ -72,13 +76,23 @@ pub struct FreezeBoard {
 
 pub struct OpenFreeze {
     params: Arc<FreezeBoard>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
+    /// What the window is told about.
+    watch: Watch,
     /// Created in `activate()`, once the sample rate is known.
     engine: Option<Freeze>,
 }
 
 impl Default for OpenFreeze {
     fn default() -> Self {
-        Self { params: Arc::new(FreezeBoard::default()), engine: None }
+        Self {
+            params: Arc::new(FreezeBoard::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            watch: Watch::default(),
+            engine: None,
+        }
     }
 }
 
@@ -102,7 +116,7 @@ impl Plugin for OpenFreeze {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -110,9 +124,13 @@ impl Plugin for OpenFreeze {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
     fn activate(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
@@ -122,6 +140,8 @@ impl Plugin for OpenFreeze {
         engine.set(&self.params.freeze.settings());
         engine.reset();
         self.engine = Some(engine);
+        self.shared.levels.set_channels(audio_io_layout.main_output_channels.map_or(2, |c| c.get() as usize));
+        self.watch = Watch::new(buffer_config.sample_rate);
         true
     }
 
@@ -136,6 +156,7 @@ impl Plugin for OpenFreeze {
             return ProcessStatus::Normal;
         };
         let params = &*self.params;
+        let (mut input, mut output) = ([0.0f32; MAX_CHANNELS], [0.0f32; MAX_CHANNELS]);
         for mut samples in buffer.iter_samples() {
             let settings = params.freeze.settings();
             engine.set(&settings);
@@ -145,10 +166,19 @@ impl Plugin for OpenFreeze {
                 // Non-finite input is silence.
                 *f = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
+            self.watch.hear(&self.shared, frame[0]);
             engine.process(&mut frame, n);
+            output = std::array::from_fn(|c| output[c].max(frame[c].abs()));
             for (c, f) in frame.iter().enumerate().take(n) {
                 *samples.get_mut(c).expect("channel within the layout") = *f;
             }
+        }
+        if self.editor_state.is_open() {
+            self.shared.levels.store(input, output);
+            self.watch.tell(&self.shared, engine);
+        } else {
+            self.watch.forget();
         }
         ProcessStatus::Normal
     }
