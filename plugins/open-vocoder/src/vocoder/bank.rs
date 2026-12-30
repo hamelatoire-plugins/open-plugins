@@ -11,6 +11,16 @@ pub const HIGHEST_HZ: f64 = 8_000.0;
 /// The highest centre a band may have, as a fraction of the sample rate. Above it the band is off.
 const MAX_CENTRE: f64 = 0.45;
 
+/// How many times higher each band's centre is than the last one's.
+fn ratio() -> f64 {
+    (HIGHEST_HZ / LOWEST_HZ).powf(1.0 / (BANDS - 1) as f64)
+}
+
+/// The bands' centres, in Hz, which are the same at every sample rate.
+pub fn centres_hz() -> [f32; BANDS] {
+    std::array::from_fn(|b| (LOWEST_HZ * ratio().powi(b as i32)) as f32)
+}
+
 /// The bands' centres and filter factors at one sample rate.
 #[derive(Clone, Copy, Debug)]
 pub struct Shape {
@@ -30,13 +40,13 @@ pub struct Shape {
 
 impl Shape {
     pub fn new(sample_rate: f32) -> Self {
-        let ratio = (HIGHEST_HZ / LOWEST_HZ).powf(1.0 / (BANDS - 1) as f64);
+        let ratio = ratio();
         // Two filters in series, each down by 1.5 dB halfway to the next band, so the band is down by 3.
         let edge = (2f64.sqrt() - 1.0).sqrt();
         let q = edge * ratio.sqrt() / (ratio - 1.0);
         let k = 1.0 / q;
         let mut shape = Self {
-            centres_hz: [0.0; BANDS],
+            centres_hz: centres_hz(),
             widths_hz: [0.0; BANDS],
             a1: [0.0; BANDS],
             a2: [0.0; BANDS],
@@ -48,7 +58,6 @@ impl Shape {
             let centre = LOWEST_HZ * ratio.powi(b as i32);
             let g = (PI * (centre / sample_rate as f64).min(MAX_CENTRE)).tan();
             let a1 = 1.0 / (1.0 + g * (g + k));
-            shape.centres_hz[b] = centre as f32;
             shape.widths_hz[b] = (PI * centre / (4.0 * q)) as f32;
             shape.a1[b] = a1 as f32;
             shape.a2[b] = (g * a1) as f32;
