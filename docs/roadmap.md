@@ -187,6 +187,14 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
   - The stretching goes in a shared crate (ADR 0005), so open-looper, which keeps a loop's recorded length when the tempo changes, open-pad-sampler and open-wave-editor can use it too.
   - Look first at open-wave-editor's waveform, markers and hit detection, open-pad-sampler's chopping, open-looper's way of following the song, and `crates/samples`.
   - Start with an ADR: whether to write the full-mix mode ourselves or use a GPL-compatible library, how the markers are saved, and what stretching costs on the audio thread. Its name isn't chosen.
+- [ ] A guitar synth: you play a synth with an electric guitar, from its normal pickup, on the guitar's own track.
+  - Two ways to follow the guitar. One finds the note and plays it on oscillators, one note at a time. The other shapes the guitar's own sound, with octaves, filters and slow swells, so it can take chords.
+  - The synth follows your hands: picking strength opens the filter, bends and vibrato carry over, and a note ends when you mute it. A hold keeps a note or a chord sounding while you play over it.
+  - A few large knobs for the sound, a blend with the dry guitar, and presets for leads, pads, organs and basses.
+  - Finding a low note takes time: about 36 ms from a guitar's low D in open-pitch-to-midi. The guitar's own attack can cover the gap.
+  - open-bass-synth follows one note up to 500 Hz, too low for a guitar's upper frets, and its voices are made for a bass. open-pitch-to-midi needs a second plugin for the sound, and a host that takes MIDI from an effect.
+  - Look first at open-bass-synth's voices, open-polysynth's oscillators and filter, `crates/pitch-detect`, open-pitch-to-midi's plucks, open-octaver and open-freeze.
+  - Start with an ADR: which of the two ways the first version has, how the delay on low notes is hidden, and whether finding the separate notes of a chord is worth trying later. Its name isn't chosen.
 - [ ] Six plugins for bass guitar, in this order, each a pull request of its own. The family has the effects a bass goes through. These cover the playing, the instrument itself and the writing of a line. None has a name yet.
   1. A timing trainer: it shows how early or late each note is against the beat, on a bass played live or already recorded.
      - Each pluck is a dot on a grid of beats, a few milliseconds early or late. Beside it are the average, the spread and which beats drift, over the last bars or the whole take.
