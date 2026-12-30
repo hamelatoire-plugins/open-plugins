@@ -1,4 +1,7 @@
 name: Bundle
+# A name only for the runs that build after a merge, so the next merge can find and cancel them. Empty
+# is GitHub's own title.
+run-name: ${{ inputs.build_only && 'Bundle build after a merge' || '' }}
 
 # Builds and releases the bundle, one installer per platform with every released plugin, from the
 # plugins' own releases (ADR 0011; the bundle's own ADRs are in bundle/docs/adr/, and "bundle ADR"
@@ -7,6 +10,7 @@ name: Bundle
 #   A daily run does the same, for one that failed, and so does a manual run (bundle ADR 0004).
 # - A merged pull request that changes the bundle releases it if it has a release label (bundle ADR 0003).
 # - Any other merge that isn't only documentation builds it, in a run of its own that releases nothing.
+#   It cancels the unfinished run of an earlier merge (ADR 0009).
 # - A pull request that changes the bundle, or a manual run on a branch, only builds.
 # The installers of a run that only builds are its downloads.
 # Releases are published here, tagged open-plugins-bundle/vX.Y.Z and marked as this repository's latest.
@@ -115,7 +119,16 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run bundle.yml -R "$GITHUB_REPOSITORY" --ref main -f build_only=true
+        # Newest first, so cancelling one run doesn't start the next in line. Only runs with this title,
+        # which release nothing. One that has just finished can't be cancelled, which is fine.
+        run: |
+          runs=$(gh run list -R "$GITHUB_REPOSITORY" --workflow bundle.yml --branch main --event workflow_dispatch --limit 200 \
+            --json databaseId,displayTitle,status \
+            --jq 'map(select(.status != "completed" and .displayTitle == "Bundle build after a merge") | .databaseId) | sort | reverse | .[]')
+          for run in $runs; do
+            gh run cancel "$run" -R "$GITHUB_REPOSITORY" || echo "Not cancelled: $run"
+          done
+          gh workflow run bundle.yml -R "$GITHUB_REPOSITORY" --ref main -f build_only=true
 
   # A released plugin that isn't in plugins.json gets an issue (bundle ADR 0011).
   new-plugins:

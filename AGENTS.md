@@ -38,6 +38,7 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Moving a plugin in:** `scripts/move-plugin.sh <repo>` (ADR 0006).
 - **What CI builds, tests and lints:** `build.yml` with `scripts/affected.py`, and `lint.yml` with `scripts/lint.py` and, for the ADRs, `scripts/adr_lint.py` (ADR 0009). A plugin joins `LINTED_PLUGINS` in the pull request that cleans it up.
 - **A pull request's `plugin:`, `crate:` and `area:` labels:** set by `labels.yml` with `scripts/pr_labels.py`, and corrected on every push, so don't set them by hand (ADR 0009).
+- **A merge cancels the builds it makes pointless,** never one that releases: `cancel-superseded.yml` and `bundle.yml` (ADR 0009).
 - **Releases:** `scripts/release_plan.py`, `set_version.py`, `package.py`, `check_assets.py` and `publish_release.py`, run by `build.yml` (ADR 0007, ADR 0008).
 - **Retiring a release home** after its plugin's first release from here: `scripts/retire_home.py <repo>`, a dry run unless it's given `--apply`, which only the owner decides (ADR 0007).
 - **Installers to try without a release:** `gh workflow run build.yml --ref <branch> -f plugins="open-limiter"`, with `-f macos=true` for macOS too, which can wait hours for a Mac. They are the run's `unreleased-installers-*` downloads (ADR 0009).
