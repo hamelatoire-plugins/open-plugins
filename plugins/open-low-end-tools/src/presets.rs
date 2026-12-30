@@ -7,7 +7,7 @@
 
 use user_presets::Preset;
 
-pub const PRESETS: [Preset; 7] = [
+pub const PRESETS: [Preset; 10] = [
     Preset { name: "Init", description: "All four tools off: the sound passes through untouched", values: &[] },
     Preset {
         name: "Clean Rumble",
@@ -23,6 +23,37 @@ pub const PRESETS: [Preset; 7] = [
         name: "Phone and Laptop",
         description: "Harmonics that carry the bass line on small speakers",
         values: &[("harmonics-on", 1.0), ("harmonics-level", 3.0)],
+    },
+    Preset {
+        name: "Chords and Fast Lines",
+        description: "Harmonics of the whole low end, with each note's attack kept clear",
+        values: &[("harmonics-on", 1.0), ("harmonics-from", 1.0), ("harmonics-expand", 0.3)],
+    },
+    Preset {
+        name: "Bass Without the Weight",
+        description: "The bass line as harmonics alone, for small speakers and crowded mixes",
+        values: &[
+            ("harmonics-on", 1.0),
+            ("harmonics-from", 1.0),
+            ("harmonics-level", 3.0),
+            ("harmonics-tone", 0.7),
+            ("harmonics-low-cut", 60.0),
+            ("low-end-level", -48.0),
+        ],
+    },
+    Preset {
+        name: "Full Mix",
+        description: "Holds the low end down and brings its harmonics up, for more bass on small speakers and more headroom",
+        values: &[
+            ("harmonics-on", 1.0),
+            ("harmonics-from", 1.0),
+            ("harmonics-level", 3.0),
+            ("harmonics-tone", 0.7),
+            ("harmonics-low-cut", 120.0),
+            ("low-end-level", -3.0),
+            ("low-end-limit", -15.0),
+            ("final-low-cut", 40.0),
+        ],
     },
     Preset {
         name: "Mono Below 120 Hz",
