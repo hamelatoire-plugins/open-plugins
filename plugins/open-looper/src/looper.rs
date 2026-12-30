@@ -86,12 +86,18 @@ impl Take {
     fn samples(&self, bars: u32) -> usize {
         (bars as f64 * self.bar_samples).round() as usize
     }
+
+    /// How many bars it will have.
+    fn bars(&self) -> u32 {
+        (self.end as f64 / self.bar_samples).round() as u32
+    }
 }
 
 /// A finished loop.
 #[derive(Debug, Clone, Copy)]
 struct Loop {
     samples: usize,
+    bars: u32,
     beats: f64,
     origin: f64,
 }
@@ -135,6 +141,45 @@ struct Overdub {
     out: f32,
 }
 
+/// What the looper is doing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Doing {
+    #[default]
+    Nothing = 0,
+    /// Waiting for the next bar line to record from.
+    Waiting,
+    Recording,
+    /// Recording until the bar line at the loop's end, with Record already off.
+    Finishing,
+    Playing,
+    Overdubbing,
+    /// There is a loop, and it isn't playing.
+    Stopped,
+}
+
+/// What the window shows of the looper.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Status {
+    pub doing: Doing,
+    /// Record is on, and ignored until it has been off.
+    pub record_held: bool,
+    /// The loop's length, in samples and in bars, or the length a recording will have. 0 without one.
+    pub samples: usize,
+    pub bars: u32,
+    /// Its length in quarter notes.
+    pub beats: f64,
+    /// Where it's being recorded or played, in samples. The start of a stopped loop.
+    pub position: usize,
+    /// The loop runs on its own, because the song's tempo isn't the one it was recorded at.
+    pub own_tempo: bool,
+    /// What Undo would take out, and what Redo would put back. Never both.
+    pub can_undo: bool,
+    pub can_redo: bool,
+    /// How many recordings, and how many overdubs, have started. One more means other audio.
+    pub takes: u32,
+    pub overdubs: u32,
+}
+
 pub struct Looper {
     /// The loop's audio.
     memory: Layers,
@@ -157,6 +202,9 @@ pub struct Looper {
     offset: usize,
     /// The song started or jumped, and the loop hasn't followed yet.
     jumped: bool,
+    /// How many recordings and overdubs have started, for [`Status`].
+    takes: u32,
+    overdubs: u32,
 }
 
 /// Moves `value` one step of a fade towards on or off.
@@ -194,11 +242,56 @@ impl Looper {
             song: None,
             offset: 0,
             jumped: false,
+            takes: 0,
+            overdubs: 0,
         }
     }
 
     pub fn sample_rate(&self) -> f32 {
         self.sample_rate as f32
+    }
+
+    /// What it's doing after the last sample, for the window.
+    pub fn status(&self) -> Status {
+        let status = Status {
+            record_held: self.record_held && self.controls.record,
+            takes: self.takes,
+            overdubs: self.overdubs,
+            ..Status::default()
+        };
+        match self.phase {
+            _ if self.clearing => status,
+            Phase::Empty => status,
+            Phase::Armed => Status { doing: Doing::Waiting, ..status },
+            Phase::Recording(take) => {
+                let (doing, bars) = (if take.released { Doing::Finishing } else { Doing::Recording }, take.bars());
+                Status { doing, samples: take.end, bars, beats: bars as f64 * take.beats_per_bar, position: take.recorded, ..status }
+            }
+            Phase::Looping(this) => {
+                let adding = self.overdub.open && !self.overdub.undone && self.recording_wanted();
+                Status {
+                    doing: match (self.playing_wanted(), adding) {
+                        (false, _) => Doing::Stopped,
+                        (true, true) => Doing::Overdubbing,
+                        (true, false) => Doing::Playing,
+                    },
+                    samples: this.samples,
+                    bars: this.bars,
+                    beats: this.beats,
+                    position: self.head.map_or(0, |head| head.position),
+                    own_tempo: self.song.is_some() && self.place_in_song(&this).is_none(),
+                    can_undo: self.overdub.exists && !self.overdub.undone,
+                    can_redo: self.overdub.exists && self.overdub.undone,
+                    ..status
+                }
+            }
+        }
+    }
+
+    /// The loop's audio at `i` samples, with the last overdub and without it. `i` is under the recorded
+    /// length.
+    pub fn audio(&self, i: usize) -> [Frame; 2] {
+        self.memory.both(i)
     }
 
     /// The host stopped and started its audio, perhaps with a new session's settings. The loop stays;
@@ -346,6 +439,7 @@ impl Looper {
         };
         take.end = take.samples(max_bars);
         self.overdub = Overdub::default();
+        self.takes = self.takes.wrapping_add(1);
         self.phase = Phase::Recording(take);
     }
 
@@ -408,8 +502,8 @@ impl Looper {
                 *self.memory.newest(at) = joined(1.0 - t);
             }
         }
-        let beats = (take.end as f64 / take.bar_samples).round() * take.beats_per_bar;
-        self.phase = Phase::Looping(Loop { samples: take.end, beats, origin: take.origin });
+        let bars = take.bars();
+        self.phase = Phase::Looping(Loop { samples: take.end, bars, beats: bars as f64 * take.beats_per_bar, origin: take.origin });
         self.head = Some(head);
     }
 
@@ -451,6 +545,7 @@ impl Looper {
 
     fn start_overdub(&mut self) {
         self.memory.start_overdub(self.overdub.undone);
+        self.overdubs = self.overdubs.wrapping_add(1);
         self.overdub = Overdub { exists: true, open: true, undone: false, out: 0.0 };
     }
 

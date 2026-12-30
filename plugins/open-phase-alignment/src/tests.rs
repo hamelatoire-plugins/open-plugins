@@ -90,6 +90,18 @@ impl Host {
     }
 }
 
+/// Plays `samples` of both channels, a function of the sample, through a new plugin whose controls are set.
+pub fn play_through(plugin: &mut PhaseAlignment, samples: usize, input: impl Fn(usize) -> [f32; 2]) {
+    let mut host = Host::new(BLOCKS);
+    std::mem::swap(&mut host.plugin, plugin);
+    host.activate();
+    let (a, b): (Vec<f32>, Vec<f32>) = (0..samples).map(|i| input(i).into()).unzip();
+    if samples > 0 {
+        host.play(&a, &b);
+    }
+    std::mem::swap(&mut host.plugin, plugin);
+}
+
 /// Sets a parameter as the host's automation does.
 fn set<T: Param>(param: &T, value: T::Plain) {
     // SAFETY: the parameter outlives the call, and nothing else uses it.
@@ -375,4 +387,20 @@ fn auto_leaves_the_phase_to_its_control() {
     assert_eq!(found, found_turned);
     assert_eq!(a, a_turned);
     assert!(largest_gap(&b[60_000..], &b_turned[60_000..]) > 0.01);
+}
+
+#[test]
+fn how_well_auto_matched_is_shown_until_a_session_brings_another_result() {
+    let source = noise(150_000, 1);
+    let mut host = Host::active(BLOCKS);
+    set(&host.plugin.params.auto, true);
+    host.play(&source, &late(&source, 100, -1.0));
+    assert!(host.plugin.shared.matched().is_some_and(|x| x < -0.99));
+    let (held_back_ms, inverted) = host.plugin.shared.in_use();
+    assert!((held_back_ms + 100.0 * 1000.0 / SR).abs() < 1e-3 && inverted, "{held_back_ms} ms");
+    let [before, after] = host.plugin.shared.together().map(Option::unwrap);
+    assert!(before.correlation.abs() < 0.1 && after.correlation > 0.99, "{before:?} {after:?}");
+    host.plugin.params.found.put(Some(Found { delay_ms: 2.0, invert: false }));
+    host.play(&source[..512], &source[..512]);
+    assert_eq!(host.plugin.shared.matched(), None);
 }

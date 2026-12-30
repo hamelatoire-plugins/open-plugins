@@ -97,6 +97,15 @@ const START_LEVEL: f32 = 3.2e-3;
 /// a steady note repeat with its period, and the nearest is the likeliest.
 const TIE: f32 = 0.005;
 
+/// Why a second of sound gave no match.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Miss {
+    /// One of the signals was too quiet.
+    Quiet,
+    /// They don't look like the same source. The strongest correlation there was, either way.
+    Unlike(f32),
+}
+
 /// Finds how `b` lines up with `a`, within a range of lags either way, by correlating them at every
 /// lag at once. Each sample adds one product to each lag's sum, so the work is the same for every
 /// sample, however long the search listens. A search starts with the first sound, and starts over
@@ -124,6 +133,8 @@ pub struct Search {
     energy_b: f64,
     listened: usize,
     window: usize,
+    /// Why the last second listened to gave no match, if there was one.
+    miss: Option<Miss>,
 }
 
 impl Search {
@@ -146,7 +157,18 @@ impl Search {
             energy_b: 0.0,
             listened: 0,
             window: (LISTEN_SECONDS * sample_rate / step as f32) as usize,
+            miss: None,
         }
+    }
+
+    /// How much of the second it needs it has listened to, from 0 to 1. 0 while it waits for sound.
+    pub fn progress(&self) -> f32 {
+        self.listened as f32 / self.window.max(1) as f32
+    }
+
+    /// Why the last second it listened to gave no match, or `None` if it hasn't listened to one yet.
+    pub fn miss(&self) -> Option<Miss> {
+        self.miss
     }
 
     /// Forgets everything heard, to start from silence.
@@ -157,6 +179,7 @@ impl Search {
         self.write = 0;
         self.b.clear();
         self.listened = 0;
+        self.miss = None;
     }
 
     /// Takes one sample of each signal, and returns the match once there is one.
@@ -218,6 +241,7 @@ impl Search {
     fn best(&mut self) -> Option<Alignment> {
         let quiet = MIN_RMS * MIN_RMS * self.window as f64;
         if self.energy_b < quiet || self.energy_a < quiet {
+            self.miss = Some(Miss::Quiet);
             return None;
         }
         // Each lag compares `b` with a stretch of `a` that starts and ends one sample earlier than
@@ -233,6 +257,7 @@ impl Search {
         let size = |i: usize| self.products[i].abs();
         let peak = (0..self.products.len()).map(size).fold(0.0, f32::max);
         if peak < MIN_CORRELATION {
+            self.miss = Some(Miss::Unlike(peak));
             return None;
         }
         let is_peak = |i: usize| {

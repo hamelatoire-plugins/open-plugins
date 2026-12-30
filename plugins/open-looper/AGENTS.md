@@ -6,6 +6,9 @@ it covers.
 
 - `src/lib.rs`: the parameters and the plugin. `src/looper.rs`: the engine (ADR 0001), which knows
   nothing of nice-plug. `src/looper/layers.rs`: its memory, in two copies for undo (ADR 0002).
+- `src/view.rs`: what the audio thread tells the window, through atomics only, and `src/editor.rs`: the window
+  (ADR 0003). `docs/screenshots/plugin.png` is the picture `looper` that
+  `every_control_is_reached_from_the_keyboard_at_the_smallest_size` saves in the folder `LOOK_PICTURES` names.
 - **`process` allocates nothing and never locks.** The loop's memory is allocated and touched in `activate`
   (`processing_never_allocates_while_it_records_plays_overdubs_undoes_stops_and_clears`).
 - **Every decision is made per sample,** from the song's position at that sample

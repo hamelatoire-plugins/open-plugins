@@ -3,8 +3,9 @@
 A phase and polarity aligner for two microphones, or a DI and an amp, in VST3 and CLAP formats,
 written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
-no window yet, so the host shows its generic controls.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+
+![The window: both channels before and after Auto lined them up, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -26,6 +27,16 @@ Stereo only, and the two channels stay apart. The latency is always 10 ms, and t
 | **Phase** | -180 to 180° | 0° | Turns B's phase at **Phase Frequency**, ahead of A or, below 0, behind it. At 0 it changes nothing |
 | **Phase Frequency** | 20 Hz to 1 kHz | 100 Hz | Where the turn is exactly **Phase**. It grows below, up to 180°, and fades out above |
 | **Auto** | On or off | Off | Listens to one second of sound, then lines the channels up. Replaces **Delay** and **Invert B** while it's on |
+
+## The window
+
+The graphs are the same 40 ms of both channels before and after, each drawn as high as the other. Under them is
+their correlation, from -1 for upside down to +1 for in step, and how much of their level is lost when they're
+summed to mono. The row below is the delay, the polarity and the phase in use.
+
+With **Auto** on, its panel says whether it's waiting for sound, listening, or has found nothing yet and why. Once
+it has found something, it says what, and how well the two channels match there. That percentage isn't saved with
+the session.
 
 ## Good to know
 

@@ -1,6 +1,6 @@
 # Design: A/B level-matched comparator
 
-Status: built, without a window. What A and B are is [ADR 0001](adr/0001-a-is-the-track-and-b-is-the-sidechain.md).
+Status: built, with its window. What A and B are is [ADR 0001](adr/0001-a-is-the-track-and-b-is-the-sidechain.md).
 
 ## The problem
 
@@ -22,7 +22,5 @@ the second sound has to come from the host too: through a sidechain input.
 
 ## Plan
 
-1. Window: A/B buttons, a loudness readout for each, the match switch, and the screenshot for the
-   README.
-2. A listening check in a host, with a track routed to the sidechain.
-3. The first release.
+1. A listening check in a host, with a track routed to the sidechain.
+2. The first release.

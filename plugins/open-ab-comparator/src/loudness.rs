@@ -1,6 +1,8 @@
 //! How loud A and B are, and the gain that brings B to A's loudness (ADR 0001). Nothing here allocates.
 
+use nice_plug::prelude::AtomicF32;
 use pedal_blocks::{db_to_gain, flush, Biquad, Coeffs};
+use std::sync::atomic::Ordering;
 
 /// The most B is turned, either way, in dB.
 pub const MATCH_LIMIT_DB: f32 = 24.0;
@@ -10,6 +12,9 @@ pub const STEP_SECONDS: f32 = 0.1;
 const AVERAGED: u32 = 30;
 /// A step counts only when both A and B are above this mean square, -70 dB.
 const GATE: f64 = 1e-7;
+/// What the weighting adds to a 1 kHz tone, in dB, taken off again so the tone reads its own level, as in a loudness
+/// meter. The standard's own filters add 0.691 dB there.
+const LUFS_OFFSET: f32 = -0.439;
 
 /// The two filters of a loudness meter's K-weighting (ITU-R BS.1770): a high shelf for the head, and
 /// a high-pass for how little the lowest notes count.
@@ -23,19 +28,67 @@ struct Meter {
     filters: [[Biquad; 2]; 2],
     /// The sum of squares in this step.
     sum: f64,
+    /// The mean square of the last whole step, whether it counted or not.
+    last: f64,
     /// The mean square, averaged over the steps that counted.
     average: f64,
 }
 
 impl Meter {
     fn new(sample_rate: f32) -> Self {
-        Self { filters: [k_weighting(sample_rate).map(Biquad::new); 2], sum: 0.0, average: 0.0 }
+        Self { filters: [k_weighting(sample_rate).map(Biquad::new); 2], sum: 0.0, last: 0.0, average: 0.0 }
     }
 
     #[inline]
     fn add(&mut self, frame: [f32; 2]) {
         for (x, [shelf, high_pass]) in frame.into_iter().zip(&mut self.filters) {
             self.sum += f64::from(high_pass.process(shelf.process(x))).powi(2);
+        }
+    }
+}
+
+/// What the match goes by. The loudnesses are in LUFS, A's and then B's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Readings {
+    /// Over the last 3 seconds or so in which both played, or `None` until both have.
+    pub average: Option<[f32; 2]>,
+    /// In the last tenth of a second: minus infinity for one that's too quiet to count.
+    pub now: [f32; 2],
+    /// What B is turned by, now.
+    pub gain: f32,
+}
+
+/// The [`Readings`] on their way from the audio thread to the window, which never wait for each other.
+pub struct Shared {
+    /// NaN until there is one.
+    average: [AtomicF32; 2],
+    now: [AtomicF32; 2],
+    gain: AtomicF32,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        let all = |x: f32| [AtomicF32::new(x), AtomicF32::new(x)];
+        Self { average: all(f32::NAN), now: all(f32::NEG_INFINITY), gain: AtomicF32::new(1.0) }
+    }
+}
+
+impl Shared {
+    pub fn store(&self, readings: Readings) {
+        let average = readings.average.unwrap_or([f32::NAN; 2]);
+        for (to, from) in self.average.iter().chain(&self.now).zip(average.into_iter().chain(readings.now)) {
+            to.store(from, Ordering::Relaxed);
+        }
+        self.gain.store(readings.gain, Ordering::Relaxed);
+    }
+
+    pub fn load(&self) -> Readings {
+        let both = |of: &[AtomicF32; 2]| of.each_ref().map(|x| x.load(Ordering::Relaxed));
+        let average = both(&self.average);
+        Readings {
+            average: average.iter().all(|x| !x.is_nan()).then_some(average),
+            now: both(&self.now),
+            gain: self.gain.load(Ordering::Relaxed),
         }
     }
 }
@@ -65,6 +118,17 @@ impl Matcher {
     pub fn clear_filters(&mut self) {
         for filter in self.a.filters.iter_mut().chain(&mut self.b.filters).flatten() {
             filter.reset();
+        }
+    }
+
+    /// What the window shows.
+    pub fn readings(&self) -> Readings {
+        let lufs = |square: f64| if square > 0.0 { 10.0 * (square as f32).log10() + LUFS_OFFSET } else { f32::NEG_INFINITY };
+        let both = |of: fn(&Meter) -> f64| [&self.a, &self.b].map(|meter| lufs(of(meter)));
+        Readings {
+            average: (self.counted > 0).then(|| both(|meter| meter.average)),
+            now: both(|meter| if meter.last > GATE { meter.last } else { 0.0 }),
+            gain: self.gain,
         }
     }
 
@@ -100,8 +164,10 @@ impl Matcher {
                 meter.average += (meter.sum / self.step as f64 - meter.average) / f64::from(self.counted);
             }
         }
-        self.a.sum = 0.0;
-        self.b.sum = 0.0;
+        for meter in [&mut self.a, &mut self.b] {
+            meter.last = meter.sum / self.step as f64;
+            meter.sum = 0.0;
+        }
         self.taken = 0;
         let target = if on { self.target() } else { 1.0 };
         if (target - self.gain).abs() < 1e-6 {
@@ -140,6 +206,25 @@ mod tests {
         assert!(gain(40.0) < gain(1_000.0) - 5.0);
         assert!((gain(200.0) - gain(1_000.0) + 1.0).abs() < 0.5, "200 Hz: {}", gain(200.0) - gain(1_000.0));
         assert!((gain(10_000.0) - gain(1_000.0) - 3.3).abs() < 0.5, "10 kHz: {}", gain(10_000.0) - gain(1_000.0));
+    }
+
+    #[test]
+    fn the_window_sees_the_loudness_a_meter_would_show_and_the_gain_in_use() {
+        let (mut matcher, shared) = (Matcher::new(SR), Shared::default());
+        assert_eq!(shared.load(), Readings { average: None, now: [f32::NEG_INFINITY; 2], gain: 1.0 });
+        // The same 1 kHz tone in both channels reads its peak level, by the meters' definition.
+        let gain = play(&mut matcher, (1_000.0, 0.1), (1_000.0, 0.05), 4.0);
+        shared.store(matcher.readings());
+        let shown = shared.load();
+        for loudness in [shown.average.unwrap(), shown.now] {
+            assert!((loudness[0] + 20.0).abs() < 0.05 && (loudness[1] + 26.02).abs() < 0.05, "{loudness:?} LUFS");
+        }
+        assert!((20.0 * shown.gain.log10() - gain).abs() < 1e-3);
+        // Once B stops, it's silent now, and the average it's matched by stays.
+        play(&mut matcher, (1_000.0, 0.1), (1_000.0, 0.0), 1.0);
+        shared.store(matcher.readings());
+        assert_eq!(shared.load().now[1], f32::NEG_INFINITY);
+        assert!((shared.load().average.unwrap()[1] + 26.0).abs() < 0.4);
     }
 
     #[test]

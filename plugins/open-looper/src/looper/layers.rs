@@ -72,6 +72,13 @@ impl Layers {
         &mut self.copies[!page.second as usize][i]
     }
 
+    /// The audio at `i` with the last overdub, and without it.
+    pub fn both(&self, i: usize) -> [Frame; 2] {
+        let page = self.pages[i / PAGE];
+        let newest = self.copies[page.second as usize][i];
+        [newest, if page.dubbed { self.copies[!page.second as usize][i] } else { newest }]
+    }
+
     /// The audio at `i`, with the last overdub faded out by `undone`, 0 to 1.
     pub fn heard(&self, i: usize, undone: f32) -> Frame {
         let page = self.pages[i / PAGE];
