@@ -232,6 +232,7 @@ impl NamPlayerEditor {
         };
         let row = FileRow {
             load,
+            step: "file in this folder",
             clear: "Unload the file",
             empty,
             path: &self.path(kind),

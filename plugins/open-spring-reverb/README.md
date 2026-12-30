@@ -4,7 +4,9 @@ A spring reverb, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls
-can still change. It has no window yet, so the host shows its generic controls.
+can still change.
+
+![The window: the chirps the springs make of a click, their level over four seconds, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -26,6 +28,13 @@ Mono or stereo. No latency: at a mix of 0% the sound passes through untouched.
 | **Decay** | 0.3 to 8 s | 2 s | How long the tail takes to fall by 60 dB |
 | **Tension** | 0 to 100% | 50% | Low is a soft, dark tank with short chirps. High is a bright one with long chirps |
 | **Drip** | 0 to 100% | 30% | How much the springs rattle when a note starts. A held note isn't changed |
+
+## The window
+
+**A click's echoes** shows when each pitch of each echo arrives, for the springs of both sides. Tension
+bends the lines, Decay and the cuts fade them, and Drip adds its rattle, which lights up when a note
+starts. **Level** is the input and the springs over the last four seconds. The dashed line falls as
+fast as Decay says.
 
 ## Building
 

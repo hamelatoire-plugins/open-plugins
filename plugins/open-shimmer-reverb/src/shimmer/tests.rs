@@ -283,3 +283,50 @@ fn processing_never_allocates() {
         engine.reset();
     });
 }
+
+/// What the window draws for each round, against what the engine plays: noise around 400 Hz, and the
+/// bands one and two octaves over it.
+#[test]
+fn the_drawn_rounds_are_what_is_heard() {
+    let s = Settings { shimmer: 0.7, ..WET };
+    let band = |x: &[f32], up: f32| -> Vec<f32> {
+        let (mut low, mut high) = (SteepCut::<4>::default(), SteepCut::<4>::default());
+        low.set(290.0 * up, SR);
+        high.set(560.0 * up, SR);
+        x.iter().map(|&x| high.low_pass(low.high_pass(x))).collect()
+    };
+    let half = SR as usize / 2;
+    let one = |seed| {
+        let mut energy = [[0.0f32; 3]; 4];
+        let mut engine = Shimmer::new(SR);
+        // Twice, so little of the hit is in the bands over it.
+        play(&mut engine, &s, band(&band(&noise(4_800, seed), 1.0), 1.0));
+        let tail = play(&mut engine, &s, silence(2.0));
+        for (round, up) in [1.0, 2.0, 4.0].into_iter().enumerate() {
+            let heard = band(&tail, up);
+            energy.iter_mut().zip(heard.chunks(half)).for_each(|(sums, x)| sums[round] += x.iter().map(|x| x * x).sum::<f32>());
+        }
+        energy
+    };
+    let each: Vec<_> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (1..=6).map(|seed| scope.spawn(move || one(seed))).collect();
+        threads.into_iter().map(|thread| thread.join().unwrap()).collect()
+    });
+    let energy: [[f32; 3]; 4] = std::array::from_fn(|i| std::array::from_fn(|round| each.iter().map(|e| e[i][round]).sum()));
+    // The first half second is left out: the shifter's grains bring each round in a little later.
+    for (i, sums) in energy.iter().enumerate().skip(1) {
+        let seconds = 0.5 * i as f32 + 0.25;
+        for round in [1, 2] {
+            let heard = 10.0 * (sums[round] / sums[0]).log10();
+            let drawn = round_db(&s, round, seconds) - round_db(&s, 0, seconds);
+            assert!((heard - drawn).abs() < 3.0, "round {round} after {seconds} s is at {heard} dB, and drawn at {drawn}");
+        }
+    }
+}
+
+#[test]
+fn no_more_rounds_are_drawn_than_fit_under_the_sends_top() {
+    let of = |ratio: f32, low_cut_hz: f32| rounds(&Settings { ratio, low_cut_hz, ..WET }, SR);
+    // An octave from 200 Hz: 400, 800, 1600, 3200, 6400 and 12800 Hz, whose next would be folded.
+    assert_eq!([of(2.0, 200.0), of(4.0, 200.0), of(4.0, 1_000.0)], [6, 3, 2]);
+}

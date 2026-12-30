@@ -1,9 +1,13 @@
 //! Open Shimmer Reverb: the parameters and the plugin. The engine is in `shimmer.rs`, and its
 //! pitch shifter in `grain.rs` (ADR 0001, ADR 0002).
 
+use look::{InOutPeaks, Peak};
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
+mod editor;
 pub mod grain;
 pub mod shimmer;
 
@@ -102,14 +106,46 @@ impl Default for ShimmerParams {
     }
 }
 
+impl ShimmerParams {
+    /// The parameters as the engine takes them, without their smoothing.
+    fn settings(&self) -> Settings {
+        Settings {
+            mix: self.mix.value(),
+            shimmer: self.shimmer.value(),
+            ratio: self.interval.value().ratio(),
+            decay_s: self.decay.value(),
+            low_cut_hz: self.low_cut.value(),
+            high_cut_hz: self.high_cut.value(),
+            output_gain: util::db_to_gain(self.output.value()),
+        }
+    }
+}
+
+/// What the audio thread hands to the window, at the end of each block.
+#[derive(Default)]
+pub struct Shared {
+    pub sample_rate: AtomicF32,
+    pub levels: InOutPeaks,
+    /// The reverb before the mix, and the part of it that was pitched up.
+    pub wet: Peak,
+    pub shimmer: Peak,
+}
+
 pub struct OpenShimmerReverb {
     params: Arc<ShimmerParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
     engine: Option<Shimmer>,
 }
 
 impl Default for OpenShimmerReverb {
     fn default() -> Self {
-        Self { params: Arc::new(ShimmerParams::default()), engine: None }
+        Self {
+            params: Arc::new(ShimmerParams::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            engine: None,
+        }
     }
 }
 
@@ -132,7 +168,7 @@ impl Plugin for OpenShimmerReverb {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -140,15 +176,21 @@ impl Plugin for OpenShimmerReverb {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
     fn activate(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // The dry path is never delayed, and the shifter works inside the loop, so nothing is
         // reported (ADR 0001).
         context.set_latency_samples(0);
+        self.shared.sample_rate.store(buffer_config.sample_rate, Ordering::Relaxed);
+        self.shared.levels.set_channels(audio_io_layout.main_output_channels.map_or(2, |c| c.get() as usize));
         // Buffers are allocated here, never in `process`.
         self.engine = Some(Shimmer::new(buffer_config.sample_rate));
         true
@@ -166,6 +208,7 @@ impl Plugin for OpenShimmerReverb {
         };
         let params = &*self.params;
         let ratio = params.interval.value().ratio();
+        let (mut input, mut output) = ([0.0f32; MAX_CHANNELS], [0.0f32; MAX_CHANNELS]);
         for mut channels in buffer.iter_samples() {
             let settings = Settings {
                 mix: params.mix.smoothed.next(),
@@ -181,10 +224,18 @@ impl Plugin for OpenShimmerReverb {
             for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
                 *x = *sample;
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
             engine.process(&settings, &mut frame[..count]);
+            output = std::array::from_fn(|c| output[c].max(frame[c].abs()));
             for (x, sample) in frame.iter().zip(channels) {
                 *sample = *x;
             }
+        }
+        let (wet, shimmer) = engine.take_peaks();
+        if self.editor_state.is_open() {
+            self.shared.levels.store(input, output);
+            self.shared.wet.store(wet);
+            self.shared.shimmer.store(shimmer);
         }
         // A tail goes on after the input stops, so never report silence.
         ProcessStatus::KeepAlive
@@ -218,16 +269,7 @@ mod tests {
     #[test]
     fn the_parameters_start_where_the_engine_does() {
         let params = ShimmerParams::default();
-        let from_params = Settings {
-            mix: params.mix.value(),
-            shimmer: params.shimmer.value(),
-            ratio: params.interval.value().ratio(),
-            decay_s: params.decay.value(),
-            low_cut_hz: params.low_cut.value(),
-            high_cut_hz: params.high_cut.value(),
-            output_gain: util::db_to_gain(params.output.value()),
-        };
-        assert_eq!(from_params, Settings::default());
+        assert_eq!(params.settings(), Settings::default());
     }
 
     #[test]

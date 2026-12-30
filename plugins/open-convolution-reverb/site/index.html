@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open Convolution Reverb: a free convolution reverb plugin, not released yet</title>
-  <meta name="description" content="A free, open-source convolution reverb that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
+  <meta name="description" content="A free, open-source convolution reverb with rooms, halls and plates built in, that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
   <meta property="og:title" content="Open Convolution Reverb">
-  <meta property="og:description" content="A free, open-source convolution reverb that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
+  <meta property="og:description" content="A free, open-source convolution reverb with rooms, halls and plates built in, that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -26,8 +26,8 @@
     <div class="wrap hero">
       <div>
         <h1>Open Convolution Reverb</h1>
-        <p class="lede">A free convolution reverb for your DAW. Load a room, a plate or a cathedral
-          from a WAV file and play through it with zero latency.</p>
+        <p class="lede">A free convolution reverb for your DAW. Pick a built-in room, hall or plate,
+          or load your own from a WAV file, and play through it with zero latency.</p>
         <ul class="tags">
           <li>Not released yet</li>
           <li>Free and open source (GPL)</li>
@@ -38,8 +38,8 @@
       </div>
       <figure class="shot">
         <img src="screenshots/plugin.png" width="2000" height="1080"
-             alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch">
-        <figcaption>A 4.5-second hall, generated for this picture, with 40% damping and a low cut at 120&nbsp;Hz</figcaption>
+             alt="Open Convolution Reverb with its built-in concert hall loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch">
+        <figcaption>The built-in concert hall, with 20% damping and a low cut at 120&nbsp;Hz</figcaption>
       </figure>
     </div>
 
@@ -49,10 +49,15 @@
         <p class="sub">What the source code does now, before any release. There's
           nothing to download yet, started from
           <a href="https://hamelatoire-plugins.github.io/open-ir-loader/">Open IR Loader</a>,
-          whose convolution, filters and editor it copied. Pre-delay, Size, Decay, Damping and Width are its own.
+          whose convolution, filters and editor it copied. The built-in rooms, Pre-delay, Size, Decay, Damping and Width are its own.
           You can
           <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb#building">build it from source</a>.</p>
         <div class="grid">
+          <div class="card">
+            <h3>Eight built-in rooms</h3>
+            <p>A wooden room, a live room, an echo chamber, two halls, a cathedral and two plates.
+              The plugin works them out itself, so they add nothing to the download.</p>
+          </div>
           <div class="card">
             <h3>Any WAV response</h3>
             <p>Mono or stereo, 8 to 32-bit, at any sample rate. It's resampled to your
@@ -80,7 +85,8 @@
           </div>
           <div class="card">
             <h3>Step through a folder</h3>
-            <p>The arrow buttons load the previous or next WAV file in the same folder.</p>
+            <p>The arrow buttons load the previous or next WAV file in the same folder, or
+              the next built-in room.</p>
           </div>
           <div class="card">
             <h3>Normalize</h3>
@@ -99,8 +105,8 @@
           </div>
           <div class="card">
             <h3>Saved with your session</h3>
-            <p>The session keeps the file's path and loads it again when it opens, so the file
-              has to stay where it was.</p>
+            <p>The session keeps the built-in room, or the file's path, and loads it again when it
+              opens. A file has to stay where it was.</p>
           </div>
           <div class="card">
             <h3>Free, for good</h3>
