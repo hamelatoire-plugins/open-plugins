@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Granular Delay: a free granular delay plugin for bass, in development</title>
+  <meta name="description" content="A free, open-source granular delay for bass, from clean repeats to scattered, pitched textures. In development, with no release yet.">
+  <meta property="og:title" content="Open Granular Delay">
+  <meta property="og:description" content="A free, open-source granular delay for bass, from clean repeats to scattered, pitched textures. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Granular Delay</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-granular-delay">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Granular Delay</h1>
+        <p class="lede">A free granular delay for bass. It plays back what you just played as
+          short, overlapping grains, from a clean delay to a texture behind the note.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-granular-delay">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-granular-delay#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need a delay today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-delay/">Open Delay</a> is
+              released, with free times or times synced to the song.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Mix</h3>
+            <p>It starts at 0%, where the sound passes through untouched. Turn it up to hear the
+              grains.</p>
+          </div>
+          <div class="card">
+            <h3>Grain</h3>
+            <p>The length of each grain, from 80 to 400&nbsp;ms.</p>
+          </div>
+          <div class="card">
+            <h3>Density</h3>
+            <p>From 1 to 40 grains a second. Few short ones leave gaps, and many blend into a
+              texture.</p>
+          </div>
+          <div class="card">
+            <h3>Pitch</h3>
+            <p>Plays the grains up to an octave down or up.</p>
+          </div>
+          <div class="card">
+            <h3>Spread</h3>
+            <p>Scatters the grains up to half a second further back, and pans them apart. At 0%,
+              with no pitch change, overlapping grains are a clean delay.</p>
+          </div>
+          <div class="card">
+            <h3>Delay</h3>
+            <p>How far back the grains play from, up to 2 seconds. It's never less than one
+              grain.</p>
+          </div>
+          <div class="card">
+            <h3>Feedback and Tone</h3>
+            <p>Repeats the grains, up to 90%. Tone takes the lows out of each repeat, below 40
+              to 400&nbsp;Hz.</p>
+          </div>
+          <div class="card">
+            <h3>Made for low notes</h3>
+            <p>Each grain lines up with the one before, so a low note doesn't cancel itself.
+              Panning leaves what's below 150&nbsp;Hz in the centre.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Your own sound is never delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Granular Delay is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-granular-delay/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-granular-delay">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>
