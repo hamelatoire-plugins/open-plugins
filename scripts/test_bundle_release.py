@@ -45,12 +45,12 @@ class Decide(unittest.TestCase):
 
     def test_the_daily_run_releases_only_what_changed(self):
         self.assertEqual(self.decide("schedule", changed=True), ("0.3.13", True, True))
-        self.assertEqual(self.decide("schedule"), ("0.3.13", False, False))
+        self.assertEqual(self.decide("schedule"), ("0.3.12", False, False))
 
     def test_the_run_after_a_plugin_release_builds_only_what_changed(self):
         self.assertEqual(self.decide("workflow_dispatch", only_if_changed=True, changed=True), ("0.3.13", True, True))
-        self.assertEqual(self.decide("workflow_dispatch", only_if_changed=True), ("0.3.13", False, False))
-        self.assertEqual(self.decide("workflow_dispatch"), ("0.3.13", False, True))
+        self.assertEqual(self.decide("workflow_dispatch", only_if_changed=True), ("0.3.12", False, False))
+        self.assertEqual(self.decide("workflow_dispatch"), ("0.3.12", False, True))
 
     def test_the_build_after_a_merge_never_releases(self):
         self.assertEqual(self.decide("workflow_dispatch", build_only=True, changed=True)[1:], (False, True))
@@ -64,7 +64,7 @@ class Decide(unittest.TestCase):
 
     def test_a_merge_releases_only_with_a_label(self):
         self.assertEqual(self.decide("push", labels={"release:minor"}), ("0.4.0", True, True))
-        self.assertEqual(self.decide("push", labels={"bug"}, changed=True), ("0.3.13", False, False))
+        self.assertEqual(self.decide("push", labels={"bug"}, changed=True), ("0.3.12", False, False))
 
     def test_a_merge_run_again_doesnt_release_twice(self):
         self.assertEqual(self.decide("push", labels={"release:patch"}, tagged=True)[1:], (False, False))
@@ -86,6 +86,23 @@ class Workflow(unittest.TestCase):
     def test_no_job_shares_a_name_with_build_yml(self):
         # The "Protect main" ruleset requires build.yml's jobs by name, and a job here would count.
         self.assertEqual(self.names("bundle.yml") & self.names("build.yml"), set())
+
+    def test_a_merge_and_a_pull_request_start_it_for_the_bundles_own_files_only(self):
+        workflow = (ROOT / ".github/workflows/bundle.yml").read_text(encoding="utf-8")
+        lists = re.findall(r"^    paths:\n((?:      - .+\n)+)", workflow, re.M)
+        self.assertEqual(len(lists), 2)
+        self.assertEqual(lists[0], lists[1])
+        paths = [line.strip("- '") for line in lists[0].splitlines()]
+        self.assertEqual(paths, ["bundle/**", "!bundle/**/*.md", "scripts/bundle_release.py", ".github/workflows/bundle.yml"])
+
+    def test_every_installer_of_a_run_that_only_builds_is_marked(self):
+        workflow = (ROOT / ".github/workflows/bundle.yml").read_text(encoding="utf-8")
+        marked = "${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-"
+        uploads = re.findall(r"uses: actions/upload-artifact@\S+\n        with:\n          name: (.+)", workflow)
+        installers = [name for name in uploads if name != "plugin-releases"]
+        self.assertEqual(len(installers), 8)
+        self.assertTrue(all(name.startswith(marked) for name in installers), installers)
+        self.assertEqual(workflow.count("- name: Mark the installer as unreleased\n"), len(installers))
 
     def test_the_update_files_start_the_bundle_once_they_are_served(self):
         updates = (ROOT / ".github/workflows/updates.yml").read_text(encoding="utf-8")

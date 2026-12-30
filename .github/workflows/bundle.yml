@@ -9,10 +9,12 @@ run-name: ${{ inputs.build_only && 'Bundle build after a merge' || '' }}
 # - After every plugin release, once updates.yml has served the new update files, it releases a patch.
 #   A daily run does the same, for one that failed, and so does a manual run (bundle ADR 0004).
 # - A merged pull request that changes the bundle releases it if it has a release label (bundle ADR 0003).
-# - Any other merge that isn't only documentation builds it, in a run of its own that releases nothing.
-#   It cancels the unfinished run of an earlier merge (ADR 0009).
+#   Without one, the merge builds it, in a run of its own that releases nothing. It cancels the
+#   unfinished run of an earlier merge (ADR 0009). Any other merge starts nothing: the bundle holds
+#   released plugins, so it would be the last one again.
 # - A pull request that changes the bundle, or a manual run on a branch, only builds.
-# The installers of a run that only builds are its downloads.
+# The installers of a run that only builds are its downloads, unreleased-plugins-bundle-*. Their names
+# start with unreleased- and the commit, and they have the newest bundle's version.
 # Releases are published here, tagged open-plugins-bundle/vX.Y.Z and marked as this repository's latest.
 #
 # Nothing is released until the repository variable BUNDLE_RELEASES_HERE is "true". Set it only once
@@ -23,10 +25,14 @@ run-name: ${{ inputs.build_only && 'Bundle build after a merge' || '' }}
 on:
   push:
     branches: [main]
-    # Everything but documentation.
-    paths: ['**', '!**/*.md', '!docs/**', '!**/docs/**']
-  pull_request:
     # The bundle's own files, BUNDLE_FILES in scripts/bundle_release.py.
+    paths:
+      - bundle/**
+      - '!bundle/**/*.md'
+      - scripts/bundle_release.py
+      - .github/workflows/bundle.yml
+  pull_request:
+    # The same files.
     paths:
       - bundle/**
       - '!bundle/**/*.md'
@@ -104,7 +110,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: ../scripts/bundle_release.py --manifest "$RUNNER_TEMP/manifest.json" --github-output
 
-  # A merge that releases nothing still gets its installers, from a run in the other line.
+  # A merge that changes the bundle and releases nothing still gets its installers, from a run in the other line.
   after-merge:
     name: Start a build for the merge
     needs: version
@@ -180,9 +186,13 @@ jobs:
           choco install innosetup -y --no-progress
           ./installer/windows/build.ps1 -Version $env:VERSION -Releases plugin-releases/releases.json
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/installer/*.exe; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-windows
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-windows
           path: |
             bundle/build/installer/*.exe
             bundle/build/manifest.json
@@ -323,9 +333,13 @@ jobs:
               done
           done
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/macos/installer/*.pkg; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-macos
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-macos
           path: |
             bundle/build/macos/installer/*.pkg
             bundle/build/macos/distribution.xml
@@ -364,9 +378,13 @@ jobs:
           sudo apt-get remove -y open-plugins-bundle
           installer/linux/check_install.sh removed
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/linux/installer/*.deb; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-linux-deb
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-linux-deb
           path: bundle/build/linux/installer/*.deb
           if-no-files-found: error
 
@@ -401,9 +419,13 @@ jobs:
           dnf remove -y open-plugins-bundle
           installer/linux/check_install.sh removed
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/linux/installer/*.rpm; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-linux-rpm
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-linux-rpm
           path: bundle/build/linux/installer/*.rpm
           if-no-files-found: error
 
@@ -442,9 +464,13 @@ jobs:
           pacman -R --noconfirm open-plugins-bundle
           installer/linux/check_install.sh removed
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/linux/installer/*.pkg.tar.zst; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-linux-arch
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-linux-arch
           path: bundle/build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
@@ -483,9 +509,13 @@ jobs:
           sudo apt-get remove -y open-plugins-bundle
           installer/linux/check_install.sh removed
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/linux/installer/*.deb; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-linux-arm64-deb
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-linux-arm64-deb
           path: bundle/build/linux/installer/*.deb
           if-no-files-found: error
 
@@ -521,9 +551,13 @@ jobs:
           dnf remove -y open-plugins-bundle
           installer/linux/check_install.sh removed
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/linux/installer/*.rpm; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-linux-arm64-rpm
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-linux-arm64-rpm
           path: bundle/build/linux/installer/*.rpm
           if-no-files-found: error
 
@@ -555,9 +589,13 @@ jobs:
           runuser -u builder -- env VERSION="$VERSION" \
             bash installer/linux/build.sh --version "$VERSION" --releases plugin-releases/releases.json --format arch --arch aarch64
 
+      - name: Mark the installer as unreleased
+        if: needs.version.outputs.release != 'true'
+        run: for file in build/linux/installer/*.pkg.tar.zst; do mv "$file" "${file%/*}/unreleased-${GITHUB_SHA:0:7}-${file##*/}"; done
+
       - uses: actions/upload-artifact@v7
         with:
-          name: open-plugins-bundle-linux-arm64-arch
+          name: ${{ needs.version.outputs.release == 'true' && 'open' || 'unreleased' }}-plugins-bundle-linux-arm64-arch
           path: bundle/build/linux/installer/*.pkg.tar.zst
           if-no-files-found: error
 
