@@ -314,13 +314,14 @@ jobs:
         if: env.RUN == 'true' && env.PLUGINS != ''
         run: |
           rm -rf "$CARGO_TARGET_DIR/bundled"
-          # PLUGINS is -p a -p b: split on purpose.
+          # --lib leaves out each plugin's standalone program, which nothing packages and which takes
+          # most of the build. PLUGINS is -p a -p b: split on purpose.
           # shellcheck disable=SC2086
           if [[ "${{ runner.os }}" == 'macOS' ]]; then
             export MACOSX_DEPLOYMENT_TARGET=10.13
-            cargo xtask bundle-universal $PLUGINS --release
+            cargo xtask bundle-universal $PLUGINS --release --lib
           else
-            cargo xtask bundle $PLUGINS --release
+            cargo xtask bundle $PLUGINS --release --lib
           fi
 
       - name: Install Inno Setup
