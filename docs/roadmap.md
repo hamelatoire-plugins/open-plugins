@@ -24,8 +24,9 @@ Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open
 
 - [ ] A window, then screenshots, for the 34 unreleased plugins without one: all but open-bass-di-preamp, open-convolution-reverb, open-correlation-meter, open-formant-shifter, open-low-end-tools, open-metronome and open-rotary-speaker.
 - [ ] Put open-convolution-reverb's website online: it's written but not in `HUB_SITES`.
-- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (only open-rotary-speaker has it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site (only open-rotary-speaker has one, which shows itself once there's a release).
-- [ ] Listening checks already due: open-looper with a real bass in a host and in the standalone, undo and redo included (its ADR 0002), open-granular-delay with a real bass (its ADR 0002), open-shimmer-reverb and open-spring-reverb with a real bass and a guitar (each one's ADR 0002), open-vocoder with a real bass and a voice (its ADR 0001), open-rotary-speaker with a real bass (the checklist is in pull request 150), open-formant-shifter with a real bass and a voice (its ADR 0015), open-low-end-tools (pull request 142), and open-amp-drive, open-phase-alignment, open-convolution-reverb and open-ab-comparator (pull requests 194, 197, 200 and 202), and open-phase-alignment's phase control with a real DI and amp (pull request 239).
+- [ ] A website for open-level-rider, with its download section, and its card on the hub.
+- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice (only open-level-rider and open-rotary-speaker have it), a `packaging.toml` (all but open-chord-generator, open-convolution-reverb, open-formant-shifter, open-level-rider, open-midi-humanizer and open-rotary-speaker lack one), and a download section with a `download.js` on its site (only open-rotary-speaker has one, which shows itself once there's a release).
+- [ ] Listening checks already due: open-looper with a real bass in a host and in the standalone, undo and redo included (its ADR 0002), open-granular-delay with a real bass (its ADR 0002), open-shimmer-reverb and open-spring-reverb with a real bass and a guitar (each one's ADR 0002), open-vocoder with a real bass and a voice (its ADR 0001), open-rotary-speaker with a real bass (the checklist is in pull request 150), open-formant-shifter with a real bass and a voice (its ADR 0015), open-low-end-tools (pull request 142), and open-amp-drive, open-phase-alignment, open-convolution-reverb and open-ab-comparator (pull requests 194, 197, 200 and 202), open-phase-alignment's phase control with a real DI and amp (pull request 239), and open-level-rider with a real voice, bass and solo, at a set level and above a mix (its ADR 0001).
 - [ ] First release of one of them, open-rotary-speaker, published here only (ADR 0020, step 7: the release job does it, but hasn't yet), checked: `latest.json`, the site's download button, the bundle's next daily run.
 
 ## 2. Released plugins with no copied code
@@ -116,6 +117,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
 
+Done: open-level-rider, unreleased, with its window and packaging.
+
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
   - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
   - Any setting can follow a curve of its own, drawn in the window over the sound it's shaping. The curve follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An LFO or an envelope follower can move a setting too, and a few macro knobs each move several at once.
@@ -127,10 +130,6 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - The first version is one chain of a few effects with their curves: one window in place of a gate, a filter, a panner and a stutter. Splits, the pad and more effects come after it.
   - Last, instances on several tracks can be linked: one leads, and the others take its chain and settings, so a stack of voices is changed in one place while each track keeps its own processing. Check first that linked instances can reach each other in hosts that run each plugin in a process of its own, and that a project opens the same whichever track loads first.
   - Start with an ADR: the name, which effects the first version has, how the curves are saved, how a chain that changes is saved and automated when a plugin's parameters are fixed, and how latency adds up. Each effect's sound has to be in a shared crate before this can use it (ADR 0005): `crates/crossover`, `crates/crusher` and `crates/lfo` are there, and open-trance-gate, open-stutter and open-auto-filter have parts to share. open-bass-pedalboard is the closest thing here to a chain you can reorder.
-- [ ] A level rider: it turns a voice, a bass or a solo up and down as a hand on the fader would, so it stays on top of the mix without the sound of heavy compression.
-  - It holds the track at a level you set or, with the rest of the mix sent to its sidechain, at a set distance above the mix.
-  - It has a range, a speed, and a hold in silence so breaths and noise aren't turned up. The window shows the gain it's applying over time.
-  - open-auto-gain is the closest here, but does another job: it undoes the level change of the effects before it. Its rules for silence and falling notes are a start.
 - [ ] A drum enhancer: it follows a recorded drum track and adds a layer of its own under each hit, such as a low boom under a kick or noise over a snare.
   - The layer follows the level of the drum as it's played rather than triggering at a fixed volume, so soft hits stay soft and there's no latency.
   - The layer has a tuning, a length, a tone and a level. It can be heard alone.
