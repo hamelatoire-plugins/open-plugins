@@ -123,7 +123,7 @@ interface, such as `--sample-rate 44100 --period-size 1024`.
 ### Installing on Windows with the wizard
 
 Download `open-lofi-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-lofi/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-lofi/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -142,7 +142,7 @@ It writes the installer to `target/installers/open-lofi/`.
 ### Installing on macOS with the installer
 
 Download `open-lofi-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-lofi/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-lofi/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
 so the installer asks for an administrator password. Open a newer one to update.
@@ -172,7 +172,7 @@ the package to `target/installers/open-lofi/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-lofi/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-lofi/#download):
 
 - Debian and Ubuntu: `open-lofi-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-lofi-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -218,7 +218,7 @@ and that processing never allocates.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-lofi/releases), add a
+To publish a [release](https://hamelatoire-plugins.github.io/open-lofi/patch-notes.html), add a
 label to the pull request before merging it:
 
 | Label           | Example         |
