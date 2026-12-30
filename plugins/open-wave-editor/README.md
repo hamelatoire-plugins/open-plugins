@@ -23,8 +23,9 @@ spectrogram, slice it and play it back. Free software under the GPL-3.0-or-later
   double-click to select a region, click to move the play head. The wheel zooms around the
   pointer, Shift and the wheel scrolls, and Home, End, Page Up and Page Down zoom to the whole
   sample, the selection, in and out. Snap to **zero crossings** or to **markers**.
-- **Spectrum** and **Dual** views: a spectrogram of what's on screen, with a natural
-  (logarithmic) frequency scale ([ADR 0007](docs/adr/0007-spectrogram-from-the-visible-range.md)).
+- **Spectrum** and **Dual** views: a spectrogram of what's on screen, with its frequencies on
+  a **Log scale**, spaced like pitch, or spaced evenly
+  ([ADR 0007](docs/adr/0007-spectrogram-from-the-visible-range.md)).
 - **Edit** with undo: Cut, Copy, Paste insert, Paste replace and Paste mix (Ctrl+X, C, V and
   Shift+Ctrl+V), Delete, Clear, Trim, Insert silence. The clipboard is shared by every
   instance, so audio can be moved between them. Deletes crossfade a few milliseconds so they

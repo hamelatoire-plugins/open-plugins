@@ -8,6 +8,7 @@ The monorepo for the hamelatoire-plugins family: every plugin's source in one Ca
 - **Creating a plugin:** `docs/new-plugin.md`.
 - **Changing what an ADR covers:** that ADR. An ADR number in a plugin's files is that plugin's own, in `plugins/<repo>/docs/adr/`, and one in the bundle's files is the bundle's, in `bundle/docs/adr/`; an ADR number anywhere else is in the root `docs/adr/`. A `proposed` ADR may be unbuilt or only partly built: check the code.
 - **Writing code, tests, an ADR or other docs:** `docs/coding-standards.md`.
+- **Writing or restructuring an engine, its settings, a switch or mode, a file loader, or anything the audio thread shares with the editor:** `docs/design-patterns.md`, the shape we prefer for each and an exemplar.
 - **Picking what to do next, or finishing something on the plan:** `docs/roadmap.md`. Its opening line says how to record a finished item.
 - **An unfamiliar word,** such as release home, move or saved identity: `docs/glossary.md`.
 
