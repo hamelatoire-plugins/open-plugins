@@ -8,7 +8,7 @@ Open Bass Pedalboard ships as VST3, CLAP and AU on macOS, with Windows and Linux
 
 ## Method
 
-- **CPU.** `cargo test --release --lib platforms_research -- --nocapture` on the development PC (Windows, x86-64). Ten seconds of a 55 Hz pluck train at 48 kHz, stereo, fed one frame at a time through `Board::process`, best of three runs. The number is the real-time factor: how many times faster than real time the board runs. Release profile, as shipped. Wall-clock timing is printed, not asserted.
+- **CPU.** `cargo test --release --lib platforms_research -- --ignored --nocapture` on the development PC (Windows, x86-64). Ten seconds of a 55 Hz pluck train at 48 kHz, stereo, fed one frame at a time through `Board::process`, best of three runs. The number is the real-time factor: how many times faster than real time the board runs. Release profile, as shipped. Wall-clock timing is printed, not asserted.
 - **Not measured.** The Raspberry Pi, WebAssembly and iOS. Their Rust targets (`wasm32-unknown-unknown`, `aarch64-unknown-linux-gnu`, `aarch64-apple-ios`) are not installed on this PC, and no device was available. Where a number for them appears below it is an estimate, marked as one.
 - **Licence.** GPL-3.0-or-later (ADR 0002) means every new dependency must be GPL-compatible. The App Store question is checked against secondary sources only (see below).
 - **Web searches.** clap-wrapper's supported targets, LV2 and CLAP hosts, the WebAudio and Rust WebAssembly examples, the FSF's App Store position, and Pi audio latency. Primary docs were not fetched, so every fact about a third-party project below is a claim to re-check before building on it.
