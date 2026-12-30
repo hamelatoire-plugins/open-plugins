@@ -21,6 +21,7 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter, Open Low-End Tools (the two-way split), Open NAM Player and Open Saturator (`CleanLows`) |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
+| `k-weighting` (built) | the loudness filter of `meter.rs` | Open Loudness Meter, Open Limiter, Open Level Rider |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer, Open Formant Shifter |
 | `update-notice` (built, as the crate `update_notice`) | `update_check.rs`, and the update menu in each `editor.rs` ([ADR 0017](0017-one-update-notice-for-every-plugin.md)) | the 13 plugins that had it, from Open Bass Pedalboard, then the 23 other released plugins with a window |
@@ -36,6 +37,7 @@ More copies differ only a little. Those are merged one at a time, with a listeni
 - `lfo`: the two versions differed only in a comment. Open Auto Filter and Open Tremolo keep their own, different `lfo.rs`.
 - `notes`: one version was the other plus `parse_note`, and neither touches audio. Open Formant Shifter's copy had the same code as the crate. Open Guitar Tuner keeps its own, different `notes.rs`.
 - `convolution`: the copies of `convolver.rs` and `ir.rs` differed only in comments and a test's file name. `filters.rs` stays in Open IR Loader and Open Convolution Reverb, where the two differ.
+- `k-weighting`: the two copies were identical and moved unchanged. Both plugins only measure with it.
 - `sample-voice`: it renders what Open Pad Sampler rendered before, bit for bit, over 648 combinations of sample rate, pitch, filter, trim and direction, with chokes, steals and releases.
 - `psola`: Open Formant Shifter's file, moved unchanged. The pedalboard and Open Auto Pitch keep their own, different shifters.
 - `di-preamp`: the pedalboard renders what it rendered before, bit for bit, over 408 renders: 64 settings of the pedal, each switched while a note plays, and four boards with the other drives, at three sample rates, in mono and stereo.

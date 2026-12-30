@@ -1,0 +1,34 @@
+[package]
+name = "level_rider"
+version = "0.1.0"
+edition = "2021"
+authors = ["hamelatoire"]
+license = "GPL-3.0-or-later"
+description = "A level rider: turns a voice, a bass or a solo up and down as a hand on the fader would (VST3 and CLAP)"
+
+[lib]
+# `lib` is needed for the standalone binary and for the tests.
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "level-rider-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+# nice-plug-egui no longer re-exports egui; keep this on the version it uses.
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+# The family's colours and controls (ADR 0018).
+look = { workspace = true }
+update_notice = { workspace = true }
+# The loudness filter of BS.1770, shared with the other plugins that measure loudness.
+k-weighting = { workspace = true }
+
+[dev-dependencies]
+conformance = { workspace = true }
+# Draws the window without a host.
+look = { workspace = true, features = ["headless"] }
+# The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.
+nice-assert-no-alloc = { workspace = true }
+

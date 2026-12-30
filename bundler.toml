@@ -154,3 +154,5 @@ name = "FormantShifter"
 name = "OpenSpringReverb"
 [open_test_tone]
 name = "OpenTestTone"
+[level_rider]
+name = "OpenLevelRider"
