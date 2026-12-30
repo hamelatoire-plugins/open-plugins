@@ -64,10 +64,17 @@ struct Heard {
     history: History,
     trigger: LevelTrigger,
     pitch: PitchHold,
-    /// The last answer from `pitch`, and the history and settings it was for.
-    found: Option<(u64, Settings, Option<(f64, f32)>)>,
+    found: Option<Found>,
 }
 
+/// The last answer from `PitchHold`, and the end of the history and the settings it was for.
+struct Found {
+    end: u64,
+    settings: Settings,
+    start: Option<(f64, f32)>,
+}
+
+#[derive(Default)]
 pub struct View {
     /// How many of the ring's frames were taken.
     taken: u64,
@@ -76,10 +83,6 @@ pub struct View {
 }
 
 impl View {
-    pub fn new() -> Self {
-        Self { taken: 0, heard: None, sweep: Sweep::new() }
-    }
-
     /// Starts again from the next sample, as when the window opens.
     pub fn restart(&mut self, ring: &Ring) {
         self.taken = ring.written();
@@ -170,11 +173,11 @@ impl Heard {
         if settings.hold == Hold::Pitch {
             // The tracker counts its readings, so it hears each moment once.
             let end = self.history.end();
-            let found = match self.found {
-                Some((at, with, found)) if (at, with) == (end, *settings) => found,
+            let found = match &self.found {
+                Some(found) if (found.end, found.settings) == (end, *settings) => found.start,
                 _ => self.pitch.find(&self.history, settings.from, span, self.sample_rate),
             };
-            self.found = Some((end, *settings, found));
+            self.found = Some(Found { end, settings: *settings, start: found });
             if let Some((start, hz)) = found {
                 return (start, Held::Pitch(hz));
             }

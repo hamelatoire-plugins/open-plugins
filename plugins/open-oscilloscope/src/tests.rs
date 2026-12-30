@@ -24,7 +24,7 @@ impl Rig {
         plugin.shared.sample_rate.store(sample_rate, Ordering::Relaxed);
         let mut transport = Transport::new(sample_rate);
         transport.tempo = Some(120.0);
-        Self { plugin, view: View::new(), transport, blocks, played: 0, since_frame: 0 }
+        Self { plugin, view: View::default(), transport, blocks, played: 0, since_frame: 0 }
     }
 
     /// Plays both signals, functions of the time in seconds, and returns what came out. The window

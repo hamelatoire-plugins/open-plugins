@@ -65,7 +65,7 @@ impl NiceEguiApp for OscilloscopeEditor {
 
     fn editor_closed(&mut self) {
         self.gui = None;
-        self.view = View::new();
+        self.view = View::default();
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut nice_plug_egui::Frame) {
@@ -75,7 +75,7 @@ impl NiceEguiApp for OscilloscopeEditor {
 
 impl OscilloscopeEditor {
     fn new(params: Arc<OscilloscopeParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), view: View::new(), paused: false }
+        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), view: View::default(), paused: false }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -380,7 +380,6 @@ mod tests {
                 set(&setter, &params.time, if hold == Hold::Level { 200.0 } else { 40.0 });
                 set(&setter, &params.level, 30.0);
                 set(&setter, &params.beats, Beats::Four);
-                drop(setter);
                 editor.gui = Some(gui);
                 let sound = if hold == Hold::Pitch { two_basses } else { drums_and_bass };
                 // Long enough for a whole pass of four beats in the picture.
@@ -413,7 +412,6 @@ mod tests {
                 set(&setter, &params.sidechain_zoom, zoom);
                 set(&setter, &params.level, -100.0);
                 set(&setter, &params.beats, beats);
-                drop(setter);
                 editor.gui = Some(gui);
                 (0..3).for_each(|_| window.frame(vec![], |ui| editor.draw(ui)));
                 assert_eq!(window.crowded(), Vec::<String>::new(), "{hold:?}, {beats:?}");

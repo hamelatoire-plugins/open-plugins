@@ -39,11 +39,13 @@ pub struct Sweep {
     pass: u64,
 }
 
-impl Sweep {
-    pub fn new() -> Self {
+impl Default for Sweep {
+    fn default() -> Self {
         Self { columns: vec![Column::default(); COLUMNS], beats: 1.0, at: 0, last: None, pass: 0 }
     }
+}
 
+impl Sweep {
     /// Empties the picture.
     pub fn clear(&mut self) {
         self.columns.fill(Column::default());
@@ -132,7 +134,7 @@ mod tests {
 
     #[test]
     fn what_repeats_with_the_beat_stays_where_it_is() {
-        let mut sweep = Sweep::new();
+        let mut sweep = Sweep::default();
         let mut pictures = Vec::new();
         for pass in 0..4 {
             play(&mut sweep, pass as f64 * 2.0, (pass + 1) as f64 * 2.0, 2.0, |beat| (beat.fract() * 40.0).sin() as f32);
@@ -147,7 +149,7 @@ mod tests {
     #[test]
     fn a_click_is_drawn_on_its_beat_however_many_are_shown() {
         for beats in [0.25, 0.5, 1.0, 3.0, 4.0, 8.0] {
-            let mut sweep = Sweep::new();
+            let mut sweep = Sweep::default();
             // Under a beat, the next pass wouldn't have the click.
             play(&mut sweep, 0.0, if beats < 1.0 { beats * 0.9 } else { beats * 1.5 }, beats, clicks);
             let line = sweep.outline(0);
@@ -162,7 +164,7 @@ mod tests {
     #[test]
     fn a_loop_keeps_every_beat_in_its_place() {
         // Beats 2 to 4 around and around, in a picture of 4.
-        let mut sweep = Sweep::new();
+        let mut sweep = Sweep::default();
         for _ in 0..5 {
             play(&mut sweep, 2.0, 4.0, 4.0, clicks);
         }
@@ -174,7 +176,7 @@ mod tests {
 
     #[test]
     fn a_jump_goes_on_at_the_new_place_with_no_line_across() {
-        let mut sweep = Sweep::new();
+        let mut sweep = Sweep::default();
         play(&mut sweep, 0.0, 1.0, 4.0, |_| 0.9);
         play(&mut sweep, 102.0, 102.5, 4.0, |_| -0.9);
         let line = sweep.outline(0);
@@ -193,7 +195,7 @@ mod tests {
 
     #[test]
     fn a_tempo_too_fast_for_a_sample_in_every_column_leaves_no_holes() {
-        let mut sweep = Sweep::new();
+        let mut sweep = Sweep::default();
         // 999 BPM at 44.1 kHz: 662 samples for 2048 columns.
         let step = 999.0 / 60.0 / 44_100.0;
         for i in 0..2_000 {
@@ -204,7 +206,7 @@ mod tests {
 
     #[test]
     fn a_host_that_rounds_the_position_starts_no_new_pass() {
-        let mut sweep = Sweep::new();
+        let mut sweep = Sweep::default();
         for i in 0..24_000 {
             let wobble = if (i / 64) % 2 == 0 { 0.0 } else { -0.0005 };
             sweep.push(i as f64 / 24_000.0 + wobble, [0.5, 0.0], 1.0);
