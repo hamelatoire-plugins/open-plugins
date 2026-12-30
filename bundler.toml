@@ -156,3 +156,5 @@ name = "OpenSpringReverb"
 name = "OpenTestTone"
 [level_rider]
 name = "OpenLevelRider"
+[oscilloscope]
+name = "OpenOscilloscope"

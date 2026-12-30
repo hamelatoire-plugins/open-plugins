@@ -62,6 +62,7 @@ LINTED_PLUGINS = [
     "open-multiband-compressor",
     "open-nam-player",
     "open-octaver",
+    "open-oscilloscope",
     "open-pad-sampler",
     "open-parametric-eq",
     "open-phase-alignment",

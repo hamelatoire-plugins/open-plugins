@@ -430,6 +430,17 @@
     "clap_id": "com.hamelatoire.octaver",
     "vst3_class_id": "HamelatoireOctav"
   },
+  "open-oscilloscope": {
+    "clap_id": "com.hamelatoire.oscilloscope",
+    "vst3_class_id": "HamelatoireOscil",
+    "au_identifier": "com.hamelatoire.oscilloscope",
+    "windows_app_id": "B96530C3-4059-4582-93BE-602FBB8B11D5",
+    "linux_package": "open-oscilloscope",
+    "au_code": "aufx Hmlt Osci",
+    "macos_package_vst3": "com.hamelatoire.open-oscilloscope.vst3",
+    "macos_package_clap": "com.hamelatoire.open-oscilloscope.clap",
+    "macos_package_au": "com.hamelatoire.open-oscilloscope.au"
+  },
   "open-pad-sampler": {
     "clap_id": "com.hamelatoire.pad-sampler",
     "vst3_class_id": "HamelatoirePads_",
