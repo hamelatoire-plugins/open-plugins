@@ -1,0 +1,4 @@
+/* The family's blue. The plugin has no window of its own to take an accent from yet. */
+:root {
+  --accent: #48b0eb;
+}
