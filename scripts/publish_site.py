@@ -66,6 +66,7 @@ HUB_SITES = (
     "open-clipper",
     "open-comb-filter",
     "open-compressor",
+    "open-convolution-reverb",
     "open-correlation-meter",
     "open-de-esser",
     "open-delay",
