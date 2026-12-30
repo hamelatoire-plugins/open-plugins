@@ -118,11 +118,10 @@
 
         <!--
           Each link with data-asset points at releases/latest/download/<asset>, so it works with
-          no script. download.js checks the latest release: if there isn't one, the links fall
-          back to the releases page; if there is, links to files it doesn't have are hidden, and
-          links with data-asset-pattern (file names that carry the version) are filled in.
-          A link with data-fallback stays, pointing at the latest release page, when the file
-          isn't found.
+          no script. download.js reads the plugin's latest.json (ADR 0020): each link gets its
+          file in the newest release, and links to files it doesn't have are hidden.
+          data-asset-pattern is for file names that carry the version. A link with data-fallback
+          stays, pointing at the release's page, when the file isn't found.
         -->
         <div class="grid">
           <div class="card platform">

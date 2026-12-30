@@ -1,4 +1,5 @@
-//! Zero-latency partitioned convolution (Open IR Loader ADR 0003).
+//! Zero-latency partitioned convolution (Open IR Loader ADR 0003, and Open Convolution Reverb
+//! ADR 0003 for long responses).
 //!
 //! The impulse response is split at `block` samples. The head, `h[..block]`, is convolved
 //! directly, one sample at a time. The tail, `h[block..]`, is cut into partitions of `block`
@@ -8,13 +9,29 @@
 //! tail's output for the *next* block. The tail starts `block` samples into the response, so
 //! that one block of delay is exactly what it needs, and the sum has no latency.
 //!
+//! A long response has larger partitions further in, which cost far less for each second of it:
+//! [`GROWTH`] times `block`, and then that again. Their work is spread evenly over the slices of a
+//! block ([`crate::spread`]), so no block is slow, and the time that takes is why each size starts two
+//! of its own partitions into the response. The smaller size covers what's before that.
+//!
 //! [`Kernel`] holds what depends only on the impulse response and is shared between channels.
 //! [`Convolver`] holds one channel's running state. Both allocate everything in `new`, so
 //! [`Convolver::process`] never allocates.
 
+use crate::spread::{Level, Running};
 use realfft::num_complex::Complex32;
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex};
 use std::sync::Arc;
+
+/// How many times larger each size of partition is than the one before.
+pub const GROWTH: usize = 8;
+/// How many sizes of larger partition there are, at most.
+const LARGER_SIZES: usize = 2;
+/// The fewest partitions worth a size of their own. With fewer, their FFTs would cost more than
+/// what they save.
+const WORTHWHILE: usize = 4;
+/// How many slices of a block the larger partitions' work is spread over.
+const SLICES: usize = 4;
 
 /// The prepared impulse response: the direct head and the tail's partition spectra.
 pub struct Kernel {
@@ -26,16 +43,18 @@ pub struct Kernel {
     /// Each tail partition's spectrum, `bins` values per partition, scaled by `1 / (2 * block)`
     /// so the unnormalised inverse FFT comes back at unit gain.
     spectra: Box<[Complex32]>,
+    /// The larger partitions, smallest first. None in a short response.
+    levels: Vec<Level>,
     len: usize,
     fft: Arc<dyn RealToComplex<f32>>,
     ifft: Arc<dyn ComplexToReal<f32>>,
 }
 
 impl Kernel {
-    /// Prepares `ir` for convolution in blocks of `block` samples (a power of two). Allocates and
+    /// Prepares `ir` for convolution in blocks of `block` samples (a power of two, 16 or more). Allocates and
     /// runs FFTs, so call it off the audio thread.
     pub fn new(ir: &[f32], block: usize) -> Self {
-        assert!(block.is_power_of_two() && block >= 2);
+        assert!(block.is_power_of_two() && block >= 16);
         let size = 2 * block;
         let bins = block + 1;
         let mut planner = RealFftPlanner::<f32>::new();
@@ -47,7 +66,16 @@ impl Kernel {
             head_reversed[block - 1 - j] = h;
         }
 
-        let tail = ir.get(block..).unwrap_or(&[]);
+        // Where each larger size starts, and so where the one before it ends.
+        let starts = |size: usize| 2 * size;
+        let sizes: Vec<usize> = (1..=LARGER_SIZES as u32)
+            .map(|k| block * GROWTH.pow(k))
+            .take_while(|&size| ir.len() > starts(size) + (WORTHWHILE - 1) * size)
+            .collect();
+        let end_before = |next: Option<&usize>| next.map_or(ir.len(), |&size| starts(size));
+        let levels = (0..sizes.len()).map(|k| Level::new(&ir[starts(sizes[k])..end_before(sizes.get(k + 1))], sizes[k])).collect();
+
+        let tail = ir.get(block..end_before(sizes.first())).unwrap_or(&[]);
         let partitions = tail.len().div_ceil(block);
         let mut spectra = vec![Complex32::default(); partitions * bins].into_boxed_slice();
         let mut time = vec![0.0; size];
@@ -62,7 +90,7 @@ impl Kernel {
             let _ = fft.process_with_scratch(&mut time, out, &mut scratch);
         }
 
-        Self { block, bins, partitions, head_reversed, spectra, len: ir.len(), fft, ifft }
+        Self { block, bins, partitions, head_reversed, spectra, levels, len: ir.len(), fft, ifft }
     }
 
     /// The impulse response's length in samples.
@@ -100,6 +128,8 @@ pub struct Convolver {
     sum: Box<[Complex32]>,
     fft_scratch: Box<[Complex32]>,
     ifft_scratch: Box<[Complex32]>,
+    /// The state of the larger partitions.
+    levels: Vec<Running>,
 }
 
 impl Convolver {
@@ -121,6 +151,7 @@ impl Convolver {
             sum: complex(kernel.bins),
             fft_scratch: complex(kernel.fft.get_scratch_len()),
             ifft_scratch: complex(kernel.ifft.get_scratch_len()),
+            levels: kernel.levels.iter().map(Running::new).collect(),
         }
     }
 
@@ -133,6 +164,9 @@ impl Convolver {
         self.pos = 0;
         self.fill = 0;
         self.slot = 0;
+        for level in &mut self.levels {
+            level.reset();
+        }
     }
 
     /// Convolves one sample. `kernel` must be the one this convolver was made for.
@@ -154,11 +188,33 @@ impl Convolver {
         y += self.tail_out[self.fill];
         self.window[block + self.fill] = x;
         self.fill += 1;
+        if self.levels.is_empty() {
+            if self.fill == block {
+                self.fill = 0;
+                self.tail_block(kernel);
+            }
+        } else if self.fill.is_multiple_of(block / SLICES) {
+            self.slice(kernel);
+        }
+        y
+    }
+
+    /// Runs what's due at the end of a slice of a block: the larger partitions' share of work, and
+    /// the tail's at the end of the block. The output for the next slice goes in `tail_out`.
+    fn slice(&mut self, kernel: &Kernel) {
+        let (block, slice) = (self.block, self.block / SLICES);
+        // Just filled, and where it stays when `tail_block` moves the window on a block.
+        let mut input = block + self.fill - slice;
         if self.fill == block {
             self.fill = 0;
             self.tail_block(kernel);
+            input -= block;
         }
-        y
+        let input = &self.window[input..input + slice];
+        let out = &mut self.tail_out[self.fill..self.fill + slice];
+        for (running, level) in self.levels.iter_mut().zip(&kernel.levels) {
+            running.advance(level, input, out);
+        }
     }
 
     /// Runs the tail for the block that just filled, writing the output for the next one.
@@ -230,6 +286,58 @@ mod tests {
         }
     }
 
+    /// Long enough for both larger sizes, checked where they meet and in the last partitions.
+    #[test]
+    fn long_responses_match_direct_convolution() {
+        // Just under and over where each size starts to be used, and a ragged end well past them.
+        for (ir_len, block) in [(1279, 32), (1281, 32), (10_240, 32), (10_241, 32), (25_003, 32), (30_001, 64)] {
+            let h = noise(ir_len, ir_len as u32);
+            let x = noise(ir_len + 9_000, 7);
+            let got = convolve(&x, &h, block);
+            let (mut worst, mut peak) = (0.0f64, 0.0f64);
+            for n in (0..x.len()).step_by(37) {
+                let expected: f64 = (0..ir_len.min(n + 1)).map(|j| h[j] as f64 * x[n - j] as f64).sum();
+                worst = worst.max((expected - got[n] as f64).abs());
+                peak = peak.max(expected.abs());
+            }
+            assert!(worst < 2e-6 * peak, "IR {ir_len}, block {block}: error {worst} of {peak}");
+        }
+    }
+
+    /// A click at any place in the response comes out exactly there, whichever partition it's in.
+    #[test]
+    fn every_partition_size_keeps_its_place() {
+        let len = 30_000;
+        // Around the starts of the partitions of 32, 256 and 2048 samples.
+        for at in [0, 31, 32, 511, 512, 513, 767, 768, 4_095, 4_096, 4_097, 6_143, 6_144, 29_999] {
+            let mut h = vec![0.0; len];
+            h[at] = 1.0;
+            let mut x = vec![0.0; 40_000];
+            x[5] = 1.0;
+            let got = convolve(&x, &h, 32);
+            for (n, y) in got.iter().enumerate() {
+                let expected = if n == at + 5 { 1.0 } else { 0.0 };
+                assert!((y - expected).abs() < 1e-6, "a click at {at}: {y} at {n}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_response_after_a_reset_starts_from_silence() {
+        let h = noise(30_000, 5);
+        let x = noise(35_000, 9);
+        let kernel = Kernel::new(&h, 32);
+        let mut conv = Convolver::new(&kernel);
+        let first: Vec<f32> = x.iter().map(|&s| conv.process(&kernel, s)).collect();
+        // In the middle of every size's block.
+        for s in noise(1_111, 3) {
+            conv.process(&kernel, s);
+        }
+        conv.reset();
+        let again: Vec<f32> = x.iter().map(|&s| conv.process(&kernel, s)).collect();
+        assert_eq!(first, again);
+    }
+
     #[test]
     fn unit_impulse_passes_the_input_through() {
         let x = noise(2000, 3);
@@ -259,15 +367,17 @@ mod tests {
 
     #[test]
     fn processing_never_allocates() {
-        let kernel = Kernel::new(&noise(900, 5), 64);
-        let mut conv = Convolver::new(&kernel);
-        nice_assert_no_alloc::assert_no_alloc(|| {
-            // Enough blocks to run the tail's FFTs many times.
-            for i in 0..5_000 {
-                std::hint::black_box(conv.process(&kernel, (i as f32 * 0.05).sin()));
-            }
-            conv.reset();
-        });
+        for len in [900, 30_000] {
+            let kernel = Kernel::new(&noise(len, 5), 64);
+            let mut conv = Convolver::new(&kernel);
+            nice_assert_no_alloc::assert_no_alloc(|| {
+                // Enough blocks to run every size's FFTs many times.
+                for i in 0..20_000 {
+                    std::hint::black_box(conv.process(&kernel, (i as f32 * 0.05).sin()));
+                }
+                conv.reset();
+            });
+        }
     }
 
     #[test]

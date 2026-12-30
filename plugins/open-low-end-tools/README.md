@@ -11,10 +11,13 @@ Four tools for the low end of a bass or a mix, in VST3 and CLAP formats, written
 
 - **Rumble Filter** takes out what's below the notes.
 - **Sub** adds a sine an octave below the note.
-- **Harmonics** adds harmonics 2, 3 and 4 of the note, so a small speaker carries the bass line.
+- **Harmonics** adds harmonics of the bass, so a small speaker carries the bass line. They come from
+  one note it follows, or from the whole low end.
 - **Mono Low End** puts the low end in the centre and leaves the stereo above it.
 
 Each has its own switch, and they run in that order. With all four off, the sound passes bit for bit.
+
+![The window with harmonics from the low end: a row of their own controls under the graph](docs/screenshots/whole-low-end.png)
 
 Mono or stereo. No latency.
 
@@ -28,17 +31,33 @@ Mono or stereo. No latency.
 | **Sub** | On or off | Off | Switches the sub |
 | **Sub Level** | −24 to +12 dB | −6 dB | The sub's level. At 0 dB it's as loud as the note's fundamental |
 | **Harmonics** | On or off | Off | Switches the harmonics |
-| **Level** | −24 to +12 dB | 0 dB | Their level. At 0 dB the first is 6 dB below the note's fundamental |
+| **Level** | −24 to +12 dB | 0 dB | Their level. At 0 dB the note's first is 6 dB below its fundamental |
+| **Note / Low End** | One or the other | Note | What they're made from: the lowest note, or everything below a frequency |
 | **Mono Low End** | On or off | Off | Switches the mono sum. It does nothing on a mono track |
 | **Below** | 40 to 300 Hz | 120 Hz | The sound below this is mono |
 
-The graph shows the filter's curve, the part that's mono, the note, the sub and the harmonics.
-There are seven factory presets, and you can save your own.
+With **Low End**, the harmonics have a row of their own:
+
+| Control | Range | Default | What it does |
+| --- | --- | --- | --- |
+| **From** | 40 to 300 Hz | 120 Hz | They're made from everything below this |
+| **Limit** | −24 to 0 dB | 0 dB | Holds the low end's peaks under this, before the harmonics are made |
+| **Low End** | None, or up to 0 dB | 0 dB | The level of the original low end |
+| **Tone** | 0 to 100% | 50% | From tight, for speakers with some bass, to rich, for ones with none |
+| **Low Cut** | Off, or up to 400 Hz | Off | Takes out the lowest of the harmonics |
+| **Expand** | 0 to 100% | 0% | Lets them fall faster than the note, so its attack stands out |
+| **Invert** | On or off | Off | Flips their polarity, for when they thin the low end they're added to |
+| **Final Cut** | Off, or up to 200 Hz | Off | A 12 dB per octave low cut over the plugin's whole output |
+
+The graph shows the filters' curve, the part that's mono, the notes, the sub and the harmonics.
+There are ten factory presets, and you can save your own.
 
 ## Good to know
 
-- **The sub and the harmonics follow one note at a time,** from 20 to 300 Hz. In a chord they follow
-  the lowest. They're made for held notes: in fast 16ths they lag behind.
+- **The sub and the note's harmonics follow one note at a time,** from 20 to 300 Hz. In a chord they
+  follow the lowest. They're made for held notes: in fast 16ths they lag behind.
+- **Use Low End for fast lines, chords, kicks and mixes.** It follows every note. Only close chords at
+  the very bottom, such as a low E with the G sharp over it, still sound muddy.
 - **The sub under a low E is at 20.6 Hz,** which few speakers play. It's of most use from about D2
   (73 Hz) up, where the sub is above 36 Hz.
 - **The harmonics make the sound louder** as well as clearer. They do most for a round, sub-heavy
@@ -70,7 +89,9 @@ cargo test -p low_end_tools --lib
 ```
 
 The design and its measurements are in
-[`docs/adr/0001-four-tools-in-one-plugin.md`](docs/adr/0001-four-tools-in-one-plugin.md).
+[`docs/adr/0001-four-tools-in-one-plugin.md`](docs/adr/0001-four-tools-in-one-plugin.md) and, for
+the harmonics from the low end,
+[`docs/adr/0003-harmonics-from-the-whole-low-end.md`](docs/adr/0003-harmonics-from-the-whole-low-end.md).
 
 ## Releases
 

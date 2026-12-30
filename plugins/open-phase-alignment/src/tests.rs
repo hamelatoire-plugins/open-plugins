@@ -147,6 +147,7 @@ fn the_block_size_never_changes_the_search_or_the_sound() {
     let mut heard = [BLOCKS, &[37, 100, 1, 64, 256]].map(|blocks| {
         let mut host = Host::active(blocks);
         set(&host.plugin.params.auto, true);
+        set(&host.plugin.params.phase, -90.0);
         host.play(&source, &late(&source, 77, -0.5))
     });
     let mixed = heard[1].each_mut().map(std::mem::take);
@@ -231,4 +232,147 @@ fn a_broken_saved_result_is_kept_within_range() {
         let [a, b] = host.play(&source, &source);
         assert!(a.iter().chain(&b).all(|x| x.is_finite()));
     }
+}
+
+/// Notes and harmonics of a bass, in Hz. They're whole, so one second holds whole cycles of each.
+const TONES: [f32; 14] = [41.0, 49.0, 55.0, 65.0, 82.0, 98.0, 123.0, 165.0, 220.0, 294.0, 392.0, 587.0, 880.0, 1_320.0];
+
+/// The level and the phase in radians of `frequency_hz` in the last second of `x`.
+fn tone(x: &[f32], frequency_hz: f32) -> (f64, f64) {
+    let last = &x[x.len() - SR as usize..];
+    let step = std::f64::consts::TAU * f64::from(frequency_hz) / f64::from(SR);
+    let (re, im) = last.iter().enumerate().fold((0.0, 0.0), |(re, im), (i, &x)| {
+        let (sin, cos) = (step * i as f64).sin_cos();
+        (re + f64::from(x) * sin, im + f64::from(x) * cos)
+    });
+    (re.hypot(im) * 2.0 / f64::from(SR), im.atan2(re))
+}
+
+/// Two seconds of `TONES`, each at the level and the phase `shape` gives it.
+fn tones(shape: impl Fn(f64) -> (f64, f64)) -> Vec<f32> {
+    let mut out = vec![0.0; 2 * SR as usize];
+    for tone in TONES.map(f64::from) {
+        let (level, phase) = shape(tone);
+        let step = std::f64::consts::TAU * tone / f64::from(SR);
+        out.iter_mut().enumerate().for_each(|(i, x)| *x += (0.05 * level * (step * i as f64 + phase).sin()) as f32);
+    }
+    out
+}
+
+/// An amp and its cabinet: a coupling capacitor at 30 Hz, a cabinet that falls away below 60 Hz and
+/// a speaker that does above 4 kHz, heard 1.2 ms late. Its phase is ahead in the lows only.
+fn amp(tone: f64) -> (f64, f64) {
+    let (coupling, box_, cone, q) = (30.0 / tone, 60.0 / tone, tone / 4_000.0, 0.9);
+    let level = 1.0 / (coupling.hypot(1.0) * (1.0 - box_ * box_).hypot(box_ / q) * cone.hypot(1.0));
+    let phase = coupling.atan() + (box_ / q).atan2(1.0 - box_ * box_) - cone.atan() - std::f64::consts::TAU * tone * 0.0012;
+    (level, phase)
+}
+
+/// The most any of `TONES` loses in dB when the channels are summed, against both in step, with `b`
+/// played another `lag` samples late.
+fn worst_loss(a: &[(f64, f64)], b: &[(f64, f64)], lag: f64, invert: bool) -> f64 {
+    let losses = TONES.iter().zip(a.iter().zip(b)).map(|(&tone, (a, b))| {
+        let turn = if invert { std::f64::consts::PI } else { 0.0 } - std::f64::consts::TAU * f64::from(tone) * lag / f64::from(SR);
+        let (sin, cos) = (b.1 + turn - a.1).sin_cos();
+        -20.0 * ((a.0 + b.0 * cos).hypot(b.0 * sin) / (a.0 + b.0)).log10()
+    });
+    losses.fold(0.0, f64::max)
+}
+
+#[test]
+fn a_di_lines_up_with_an_amp_that_no_delay_can_match() {
+    let (amp, di) = (tones(amp), tones(|_| (1.0, 0.0)));
+    let spectra = |[a, b]: [Vec<f32>; 2]| [a, b].map(|x| TONES.map(|f| tone(&x, f)));
+
+    let [a, b] = spectra(Host::active(BLOCKS).play(&amp, &di));
+    let delays = (-(MAX as isize)..=MAX as isize).flat_map(|lag| [(lag as f64, false), (lag as f64, true)]);
+    let alone = delays.map(|(lag, invert)| worst_loss(&a, &b, lag, invert)).fold(f64::INFINITY, f64::min);
+    assert!(alone > 4.0, "the best delay and polarity lose only {alone} dB");
+
+    let mut host = Host::active(BLOCKS);
+    set(&host.plugin.params.delay, 1.19);
+    set(&host.plugin.params.phase, 54.0);
+    set(&host.plugin.params.phase_frequency, 166.0);
+    let [a, b] = spectra(host.play(&amp, &di));
+    let turned = worst_loss(&a, &b, 0.0, false);
+    assert!(turned < 0.5, "with the phase turned it still loses {turned} dB");
+}
+
+/// Ahead turns B and leaves A alone, and behind the other way round, at the same level.
+#[test]
+fn the_phase_turns_b_ahead_of_a_or_behind_it() {
+    let source = tones(|_| (1.0, 0.0));
+    for degrees in [-150.0, -45.0, 45.0, 150.0] {
+        let mut host = Host::active(BLOCKS);
+        set(&host.plugin.params.phase, degrees);
+        set(&host.plugin.params.phase_frequency, 82.0);
+        let frequency = f64::from(host.plugin.params.phase_frequency.value());
+        let [a, b] = host.play(&source, &source);
+        for f in TONES {
+            let (a, b) = (tone(&a, f), tone(&b, f));
+            let corner = frequency * f64::from(degrees / 2.0).to_radians().tan();
+            let expected = 2.0 * (corner / f64::from(f)).atan();
+            let error = (b.1 - a.1 - expected).sin().abs().to_degrees();
+            assert!(error < 0.5 && (b.1 - a.1 - expected).cos() > 0.0, "{f} Hz is {error} degrees off, turned {degrees}");
+            assert!((20.0 * (b.0 / a.0).log10()).abs() < 0.01, "{f} Hz changes level, turned {degrees}");
+        }
+        let untouched = if degrees > 0.0 { &a } else { &b };
+        assert_eq!(untouched[4_000..], late(&source, MAX, 1.0)[4_000..]);
+    }
+}
+
+#[test]
+fn no_turn_is_bit_exact_whatever_the_frequency_even_after_one() {
+    let source = noise(20_480, 8);
+    let mut host = Host::active(BLOCKS);
+    set(&host.plugin.params.phase_frequency, 700.0);
+    let through = late(&source, MAX, 1.0);
+    assert_eq!(host.play(&source, &source), [through.clone(), through.clone()]);
+
+    for degrees in [120.0, -120.0] {
+        set(&host.plugin.params.phase, degrees);
+        host.play(&source, &source);
+        set(&host.plugin.params.phase, 0.0);
+        let heard = host.play(&source, &source);
+        heard.iter().for_each(|x| assert_eq!(x[2_000..], through[2_000..]));
+    }
+}
+
+#[test]
+fn moving_the_phase_never_clicks() {
+    let note: Vec<f32> = (0..96_000).map(|i| 0.5 * (std::f32::consts::TAU * 50.0 * i as f32 / SR).sin()).collect();
+    let mut host = Host::active(BLOCKS);
+    let mut heard = [Vec::new(), Vec::new()];
+    for (i, block) in note.chunks(512).enumerate() {
+        // From one end to the other, through 0, then in leaps, with the frequency moving too.
+        let degrees = if i < 90 { 4.0 * i as f32 - 180.0 } else { [180.0, -90.0, 0.0, 30.0, -180.0][i / 4 % 5] };
+        set(&host.plugin.params.phase, degrees);
+        set(&host.plugin.params.phase_frequency, 20.0 + 5.0 * i as f32);
+        for (heard, played) in heard.iter_mut().zip(host.play(block, block)) {
+            heard.extend(played);
+        }
+    }
+    // The delay lines start from silence, and the filters with them.
+    for channel in heard {
+        let jump = channel[MAX..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        // The same limit as `a_change_fades_instead_of_clicking`.
+        assert!(jump < 0.006, "a jump of {jump}");
+    }
+}
+
+#[test]
+fn auto_leaves_the_phase_to_its_control() {
+    let source = noise(80_000, 9);
+    let play = |degrees| {
+        let mut host = Host::active(BLOCKS);
+        set(&host.plugin.params.auto, true);
+        set(&host.plugin.params.phase, degrees);
+        let heard = host.play(&source, &late(&source, 50, -1.0));
+        (host.plugin.params.found.get(), heard)
+    };
+    let ((found, [a, b]), (found_turned, [a_turned, b_turned])) = (play(0.0), play(90.0));
+    assert_eq!(found, Some(Found { delay_ms: -50.0 * 1000.0 / SR, invert: true }));
+    assert_eq!(found, found_turned);
+    assert_eq!(a, a_turned);
+    assert!(largest_gap(&b[60_000..], &b_turned[60_000..]) > 0.01);
 }

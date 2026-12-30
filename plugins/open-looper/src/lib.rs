@@ -1,7 +1,10 @@
 //! Open Looper: records whole bars of the input, plays them round and overdubs, in time with the
-//! host (ADR 0001). The engine is `looper.rs`; this is the parameters and the plugin.
+//! host (ADR 0001), and undoes the last overdub (ADR 0002). The engine is `looper.rs`; this is the
+//! parameters and the plugin.
 
 use nice_plug::prelude::*;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 pub mod looper;
@@ -50,6 +53,14 @@ pub struct LooperParams {
     #[id = "clear"]
     pub clear: BoolParam,
 
+    /// Takes the last overdub out each time it's turned on.
+    #[id = "undo"]
+    pub undo: BoolParam,
+
+    /// Puts it back each time it's turned on.
+    #[id = "redo"]
+    pub redo: BoolParam,
+
     #[id = "length"]
     pub length: EnumParam<LengthParam>,
 
@@ -86,6 +97,8 @@ impl Default for LooperParams {
             record: BoolParam::new("Record", false),
             play: BoolParam::new("Play", true),
             clear: BoolParam::new("Clear", false),
+            undo: BoolParam::new("Undo", false),
+            redo: BoolParam::new("Redo", false),
             length: EnumParam::new("Length", LengthParam::Four),
             bpm: FloatParam::new("Tempo without a host", 120.0, FloatRange::Linear { min: 40.0, max: 240.0 })
                 .with_unit(" BPM")
@@ -111,6 +124,8 @@ impl LooperParams {
             record: self.record.value(),
             play: self.play.value(),
             clear: self.clear.value(),
+            undo: self.undo.value(),
+            redo: self.redo.value(),
             bars: self.length.value().bars(),
             tempo_bpm: usable_tempo(tempo).unwrap_or(self.bpm.value() as f64),
             beats_per_bar: beats as f64 * 4.0 / unit as f64,
@@ -122,14 +137,42 @@ fn usable_tempo(tempo: Option<f64>) -> Option<f64> {
     tempo.filter(|t| t.is_finite() && *t > 0.0)
 }
 
+/// The parameters as the host has them, which notice a loaded state. nice-plug's CLAP and VST3 wrappers don't
+/// activate the plugin after loading one, so without this Record would look as if it had just been pressed.
+struct HostParams {
+    params: Arc<LooperParams>,
+    /// A state was loaded with Record on, and the engine doesn't know yet.
+    record_loaded: AtomicBool,
+}
+
+// SAFETY: the pointers are those of `params`, which lives as long as this.
+unsafe impl Params for HostParams {
+    fn param_map(&self) -> Vec<(String, ParamPtr, String)> {
+        self.params.param_map()
+    }
+
+    fn serialize_fields(&self) -> BTreeMap<String, String> {
+        self.params.serialize_fields()
+    }
+
+    /// The last step of loading any state, once the parameters are set.
+    fn deserialize_fields(&self, serialized: &BTreeMap<String, String>) {
+        self.params.deserialize_fields(serialized);
+        self.record_loaded.store(self.params.record.value(), Ordering::Release);
+    }
+}
+
 pub struct OpenLooper {
     params: Arc<LooperParams>,
+    host_params: Arc<HostParams>,
     engine: Option<Looper>,
 }
 
 impl Default for OpenLooper {
     fn default() -> Self {
-        Self { params: Arc::new(LooperParams::default()), engine: None }
+        let params = Arc::new(LooperParams::default());
+        let host_params = Arc::new(HostParams { params: params.clone(), record_loaded: AtomicBool::new(false) });
+        Self { params, host_params, engine: None }
     }
 }
 
@@ -154,7 +197,7 @@ impl Plugin for OpenLooper {
     type BackgroundTask = ();
 
     fn params(&self) -> Arc<dyn Params> {
-        self.params.clone()
+        self.host_params.clone()
     }
 
     fn activate(
@@ -163,6 +206,8 @@ impl Plugin for OpenLooper {
         buffer_config: &BufferConfig,
         _context: &mut impl ActivateContext<Self>,
     ) -> bool {
+        // The engine is given the switches as they stand here, loaded or not.
+        self.host_params.record_loaded.store(false, Ordering::Relaxed);
         let controls = self.params.controls(None, None);
         match self.engine.as_mut().filter(|e| e.sample_rate() == buffer_config.sample_rate) {
             // The loop isn't saved anywhere else, so a host that only changes its block size mustn't lose it.
@@ -188,6 +233,9 @@ impl Plugin for OpenLooper {
                 beats_per_sample: tempo / 60.0 / engine.sample_rate() as f64,
                 bar_start: transport.bar_start_pos_beats().filter(|b| b.is_finite()).unwrap_or(0.0),
             });
+        if self.host_params.record_loaded.swap(false, Ordering::Acquire) {
+            engine.hold_record();
+        }
         engine.begin_block(self.params.controls(tempo, time_signature), song);
 
         for mut samples in buffer.iter_samples() {

@@ -6,7 +6,6 @@ use crate::presets;
 use crate::{DeEsserParams, Filter};
 use nice_plug::prelude::*;
 use std::f32::consts::TAU;
-use std::sync::atomic::Ordering;
 
 const SR: f32 = 48_000.0;
 
@@ -83,35 +82,17 @@ fn an_applied_preset_is_recognised_until_a_knob_moves() {
     assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
 }
 
+/// The window had a simple and an advanced view until the root's ADR 0022.
 #[test]
-fn simple_view_flags_hidden_controls_that_shape_the_sound() {
+fn a_session_saved_with_the_old_view_setting_still_opens() {
     let params = DeEsserParams::default();
-    assert!(params.hidden_changes().is_empty());
-    // Q means nothing while the filter is a high-pass.
-    set_plain(&params.filter, Filter::HighPass);
-    set_plain(&params.q, 4.0);
-    assert_eq!(params.hidden_changes(), ["Filter"]);
-    set_plain(&params.filter, Filter::Band);
-    set_plain(&params.release, 120.0);
-    assert_eq!(params.hidden_changes(), ["Q", "Release"]);
-    // Controls the simple view shows don't count.
-    set_plain(&params.freq, 8_000.0);
-    set_plain(&params.threshold, -40.0);
-    set_plain(&params.depth, 20.0);
-    set_plain(&params.relative, true);
-    set_plain(&params.listen, true);
-    assert_eq!(params.hidden_changes().len(), 2);
-}
-
-#[test]
-fn the_view_is_saved_with_the_session() {
-    let params = DeEsserParams::default();
-    params.advanced_view.store(true, Ordering::Relaxed);
-    let saved = params.serialize_fields();
+    *params.user_preset.write().unwrap() = "Mine".into();
+    let mut saved = params.serialize_fields();
+    saved.insert("advanced_view".into(), "true".into());
     let loaded = DeEsserParams::default();
-    assert!(!loaded.advanced_view.load(Ordering::Relaxed));
     loaded.deserialize_fields(&saved);
-    assert!(loaded.advanced_view.load(Ordering::Relaxed));
+    assert_eq!(*loaded.user_preset.read().unwrap(), "Mine");
+    assert!(!loaded.serialize_fields().contains_key("advanced_view"));
 }
 
 /// Every value a parameter prints reads back to the same value (clap-validator's

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Vocoder: a free vocoder plugin for bass and voice, in development</title>
+  <meta name="description" content="A free, open-source vocoder for bass and voice, with a built-in carrier and a clean low end. In development, with no release yet.">
+  <meta property="og:title" content="Open Vocoder">
+  <meta property="og:description" content="A free, open-source vocoder for bass and voice, with a built-in carrier and a clean low end. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Vocoder</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-vocoder">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open Vocoder</h1>
+        <p class="lede">A free vocoder for bass and voice. A built-in synth takes the shape of
+          what you play or sing, and a bass keeps its own low end.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-vocoder">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-vocoder#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Watch the level</h3>
+            <p>It has no limiter. A loud input can push the output over full scale, so turn
+              Output down if it does.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Nothing to connect</h3>
+            <p>The carrier, the sound that gets shaped, is built in. There's no sidechain or
+              MIDI to set up. When your input stops, so does the carrier.</p>
+          </div>
+          <div class="card">
+            <h3>16 bands</h3>
+            <p>The level of each band of your input, from 100&nbsp;Hz to 8&nbsp;kHz, sets the
+              same band of the carrier.</p>
+          </div>
+          <div class="card">
+            <h3>Carrier</h3>
+            <p>A saw, noise, or both. Noise sounds like a whisper.</p>
+          </div>
+          <div class="card">
+            <h3>Carrier pitch</h3>
+            <p>The saw's pitch, from 40 to 400&nbsp;Hz. It stays where you set it and doesn't
+              follow your notes.</p>
+          </div>
+          <div class="card">
+            <h3>Clean lows</h3>
+            <p>Below 80 to 250&nbsp;Hz you hear your input and not the carrier, at every
+              mix.</p>
+          </div>
+          <div class="card">
+            <h3>Attack and Release</h3>
+            <p>How fast each band opens and closes. A short release is clearer, and a long one
+              runs the sounds together.</p>
+          </div>
+          <div class="card">
+            <h3>Mix and Output</h3>
+            <p>Blend the vocoder with your input above the clean lows, then set the level from
+              −30 to +12&nbsp;dB.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>Nothing is delayed. It runs in mono or stereo.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Vocoder is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-vocoder/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-vocoder">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

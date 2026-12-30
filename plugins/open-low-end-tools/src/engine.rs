@@ -1,11 +1,13 @@
 //! The four tools in the order they run (ADR 0001): the rumble filter, the sub, the harmonics for
-//! small speakers and the mono low end. Nothing here allocates, and nothing adds latency.
+//! small speakers and the mono low end. The harmonics come from one tracked note, or from the whole
+//! low end (ADR 0003). Nothing here allocates, and nothing adds latency.
 //!
 //! A tool that's off isn't run, and one that's switched fades over 10 ms. With all four off, the
 //! output is the input bit for bit.
 
 use crate::rumble::RumbleFilter;
 use crate::voice::NoteVoice;
+use crate::whole::{WholeLowEnd, WholeSettings};
 use crossover::TwoWay;
 use pedal_blocks::{db_to_gain, flush, one_pole, Fade};
 
@@ -29,8 +31,28 @@ pub struct Settings {
     pub harmonics: bool,
     /// The harmonics' level: at 0 dB, the first of them is 6 dB below the note.
     pub harmonics_db: f32,
+    /// The harmonics come from the whole low end, not from one tracked note.
+    pub from_whole: bool,
+    /// What only the harmonics from the whole low end use.
+    pub whole: WholeSettings,
     pub mono: bool,
     pub mono_hz: f32,
+}
+
+impl Settings {
+    /// Harmonics of the tracked note.
+    fn note_harmonics(&self) -> bool {
+        self.harmonics && !self.from_whole
+    }
+
+    /// Harmonics of the whole low end.
+    pub fn whole_harmonics(&self) -> bool {
+        self.harmonics && self.from_whole
+    }
+
+    fn final_cut(&self) -> bool {
+        self.whole_harmonics() && self.whole.final_cut()
+    }
 }
 
 impl Default for Settings {
@@ -43,6 +65,8 @@ impl Default for Settings {
             sub_db: -6.0,
             harmonics: false,
             harmonics_db: 0.0,
+            from_whole: false,
+            whole: WholeSettings::default(),
             mono: false,
             mono_hz: 120.0,
         }
@@ -56,9 +80,13 @@ pub struct Engine {
     steep_fade: Fade,
     sub_fade: Fade,
     harmonics_fade: Fade,
+    whole_fade: Fade,
+    final_cut_fade: Fade,
     mono_fade: Fade,
     rumble: RumbleFilter,
     voice: NoteVoice,
+    whole: WholeLowEnd,
+    final_cut: RumbleFilter,
     split: TwoWay<2>,
     until_flush: u32,
     /// The power of the low end before the mono sum, and after it.
@@ -75,10 +103,14 @@ impl Engine {
             rumble_fade: Fade::new(s.rumble, sample_rate),
             steep_fade: Fade::new(s.rumble_steep, sample_rate),
             sub_fade: Fade::new(s.sub, sample_rate),
-            harmonics_fade: Fade::new(s.harmonics, sample_rate),
+            harmonics_fade: Fade::new(s.note_harmonics(), sample_rate),
+            whole_fade: Fade::new(s.whole_harmonics(), sample_rate),
+            final_cut_fade: Fade::new(s.final_cut(), sample_rate),
             mono_fade: Fade::new(s.mono, sample_rate),
             rumble: RumbleFilter::new(sample_rate, s.rumble_hz),
             voice: NoteVoice::new(sample_rate),
+            whole: WholeLowEnd::new(sample_rate, &s.whole),
+            final_cut: RumbleFilter::new(sample_rate, s.whole.final_cut_hz),
             split: TwoWay::new(sample_rate, s.mono_hz),
             until_flush: 0,
             loss_smoothing: one_pole(sample_rate, LOSS_S),
@@ -97,6 +129,11 @@ impl Engine {
         let listening = !(self.sub_fade.off() && self.harmonics_fade.off());
         let (period, level) = (self.voice.period(), self.voice.level());
         (listening && period > 0.0 && level > 1e-4).then(|| (self.sample_rate / period, 20.0 * level.log10()))
+    }
+
+    /// The harmonics from the whole low end, for the window, or `None` while they're off.
+    pub fn whole(&self) -> Option<&WholeLowEnd> {
+        (!self.whole_fade.off()).then_some(&self.whole)
     }
 
     /// How much of the low end the mono sum cancels, in dB: 0 for channels in phase, -3 for
@@ -121,8 +158,14 @@ impl Engine {
         if s.rumble && self.rumble_fade.off() {
             self.rumble.reset();
         }
-        if (s.sub || s.harmonics) && self.sub_fade.off() && self.harmonics_fade.off() {
+        if (s.sub || s.note_harmonics()) && self.sub_fade.off() && self.harmonics_fade.off() {
             self.voice.reset();
+        }
+        if s.whole_harmonics() && self.whole_fade.off() {
+            self.whole.reset(&s.whole);
+        }
+        if s.final_cut() && self.final_cut_fade.off() {
+            self.final_cut.reset();
         }
         if s.mono && self.mono_fade.off() {
             self.split.reset();
@@ -131,7 +174,9 @@ impl Engine {
         self.rumble_fade.set(s.rumble);
         self.steep_fade.set(s.rumble_steep);
         self.sub_fade.set(s.sub);
-        self.harmonics_fade.set(s.harmonics);
+        self.harmonics_fade.set(s.note_harmonics());
+        self.whole_fade.set(s.whole_harmonics());
+        self.final_cut_fade.set(s.final_cut());
         self.mono_fade.set(s.mono);
 
         let steep = self.steep_fade.next();
@@ -144,6 +189,8 @@ impl Engine {
                 *x += fade * (self.rumble.process(c, *x, steep) - *x);
             }
         }
+        // The sines follow the note as it came, whatever becomes of the low end.
+        let mut sines = 0.0;
         if !(self.sub_fade.off() && self.harmonics_fade.off()) {
             touched = true;
             let mid = match *frame {
@@ -154,8 +201,22 @@ impl Engine {
             let added = self.voice.process(mid);
             let sub = self.sub_fade.next() * db_to_gain(s.sub_db) * added.sub;
             let harmonics = self.harmonics_fade.next() * db_to_gain(s.harmonics_db) * added.harmonics;
+            sines = sub + harmonics;
+        }
+        if !self.whole_fade.off() {
+            touched = true;
+            let fade = self.whole_fade.next();
+            let mut wet = [0.0; 2];
+            let wet = &mut wet[..frame.len().min(2)];
+            wet.copy_from_slice(&frame[..wet.len()]);
+            let harmonics = db_to_gain(s.harmonics_db) * self.whole.process(&s.whole, wet);
+            for (x, wet) in frame.iter_mut().zip(wet) {
+                *x += fade * (*wet + harmonics - *x);
+            }
+        }
+        if touched {
             for x in frame.iter_mut() {
-                *x += sub + harmonics;
+                *x += sines;
             }
         }
         // One channel is mono already.
@@ -176,6 +237,15 @@ impl Engine {
                 (self.power_in, self.power_out) = (flush(self.power_in), flush(self.power_out));
             }
             self.until_flush -= 1;
+        }
+        // Last of all, so nothing puts back the weight it takes away. The gentle slope: the steep one
+        // turns the phase so far that peaks rise (ADR 0003).
+        if !self.final_cut_fade.off() {
+            self.final_cut.set_hz(s.whole.final_cut_hz);
+            let fade = self.final_cut_fade.next();
+            for (c, x) in frame.iter_mut().enumerate().take(2) {
+                *x += fade * (self.final_cut.process(c, *x, 0.0) - *x);
+            }
         }
         if touched {
             for x in frame.iter_mut() {

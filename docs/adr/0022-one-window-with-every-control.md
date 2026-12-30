@@ -28,6 +28,8 @@ In Open Parametric EQ, a cut has a slope and no gain, and the bell and shelves h
 
 Open Delay and Open Reverb have 15 and 16 controls, tight in one row. The main ones have the row, and the less used ones a slim one under it, with their names beside the knobs.
 
+Open De-Esser, the last, has 13 controls. At its smallest size they fit in three sections, detection, reduction and timing, with each section's switches on its title line. That took the header's second row away, so the graphs under them lose little height.
+
 ## Considered Options
 
 - **Keep both views everywhere:** nothing to do, but the simple view keeps hiding settings that shape the sound.

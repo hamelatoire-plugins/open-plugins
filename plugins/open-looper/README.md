@@ -16,13 +16,18 @@ start it again, and add to it on each pass.
 2. The loop plays as soon as it's as long as **Length**. Turn Record off earlier for a shorter one: it
    ends on the next bar line, or on the last one if you're up to half a beat late.
 3. Turn Record on while the loop plays, or leave it on, to add to it.
+4. Turn **Undo** on to take out what you last added, and **Redo** on to put it back.
 
 The loop follows the song when the host starts or jumps, and goes on when the host stops. If the host's
 tempo changes, the loop keeps the length it was recorded at. The longest loop is 60 seconds, so at a slow
 tempo it can have fewer bars than Length.
 
+Undo takes out everything added since Record was last turned on, or since the loop was first recorded if
+Record stayed on. It goes back one step, and works while you're still adding: Record then does nothing until you
+turn it off and on again. Once you add something new, what was undone is gone.
+
 **The loop isn't saved with the session,** only the controls are. It's also lost if the sample rate
-changes. There's no undo yet.
+changes. What was undone goes with it.
 
 Stereo only. No latency: without a playing loop, and with Gain at 0 dB, the sound passes through
 untouched.
@@ -34,6 +39,8 @@ untouched.
 | **Record** | on, off | off | Records a loop if there is none, else adds to the one playing |
 | **Play** | on, off | on | Off stops the loop and keeps it |
 | **Clear** | on, off | off | Throws the loop away when it's turned on. Turn it off and on again to clear the next one |
+| **Undo** | on, off | off | Takes out what was last added when it's turned on. Turn it off and on again to use it again |
+| **Redo** | on, off | off | Puts it back when it's turned on |
 | **Length** | 1, 2, 4 or 8 bars | 4 bars | The most bars the next loop records |
 | **Tempo without a host** | 40 to 240 BPM | 120 BPM | The tempo when the host gives none, in 4/4 |
 | **Feedback** | 0 to 100% | 100% | How much of the loop stays on each pass while you add to it |
@@ -63,7 +70,8 @@ cargo test -p looper --lib
 ```
 
 The design is in
-[`docs/adr/0001-looper-design.md`](docs/adr/0001-looper-design.md).
+[`docs/adr/0001-looper-design.md`](docs/adr/0001-looper-design.md), and undo in
+[`docs/adr/0002-undo.md`](docs/adr/0002-undo.md).
 
 ## Releases
 

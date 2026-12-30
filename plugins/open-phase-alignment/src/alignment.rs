@@ -1,7 +1,8 @@
-//! The alignment maths: a delay line, and the search for the lag and polarity between two signals.
+//! The alignment maths: a delay line, the all-pass filter that turns the phase of the lows, and the
+//! search for the lag and polarity between two signals.
 //!
-//! Nothing here allocates after `Delay::new` and `Search::new`, so both run on the audio thread. The
-//! search does the same small share of its work with every sample it's given (ADR 0001).
+//! Nothing here allocates after `Delay::new` and `Search::new`, so it all runs on the audio thread.
+//! The search does the same small share of its work with every sample it's given (ADR 0001).
 
 /// A delay line: the sample written `delay` samples ago comes back out.
 pub struct Delay {
@@ -33,6 +34,45 @@ impl Delay {
     pub fn read(&self, delay: usize) -> f32 {
         let len = self.buffer.len();
         self.buffer[(self.write + len - delay.min(len - 1)) % len]
+    }
+}
+
+/// The highest corner an `AllPass` is given, as the tangent bilinear filters use. Without a limit, a
+/// turn of 180 degrees would put its pole on the unit circle, where the filter's state never settles.
+/// With it, the largest turn at 1 kHz is still 179.6 degrees at 44.1 kHz.
+const MAX_CORNER: f64 = 20.0;
+
+/// The `gain` that makes an `AllPass` turn `frequency_hz` ahead by `degrees`, from 0 to 180.
+pub fn turn_gain(degrees: f32, frequency_hz: f32, sample_rate: f32) -> f64 {
+    let frequency = (std::f64::consts::PI * f64::from(frequency_hz) / f64::from(sample_rate)).tan();
+    let corner = (frequency * (f64::from(degrees).clamp(0.0, 180.0).to_radians() / 2.0).tan()).clamp(0.0, MAX_CORNER);
+    corner / (1.0 + corner)
+}
+
+/// A first-order all-pass filter: the signal less twice its lows. Far above its corner it changes
+/// nothing, at the corner it turns the phase 90 degrees ahead, and far below it 180 (ADR 0002).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AllPass {
+    /// The low-pass filter's memory.
+    state: f64,
+}
+
+impl AllPass {
+    /// Filters one sample, with a `gain` from `turn_gain`. A gain of 0 returns the input itself.
+    #[inline]
+    pub fn process(&mut self, x: f32, gain: f64) -> f32 {
+        if gain == 0.0 {
+            self.state = 0.0;
+            return x;
+        }
+        let step = (f64::from(x) - self.state) * gain;
+        let low = self.state + step;
+        self.state = low + step;
+        // Silence decays to nothing, never to denormals.
+        if self.state.abs() < 1e-15 {
+            self.state = 0.0;
+        }
+        (f64::from(x) - 2.0 * low) as f32
     }
 }
 
@@ -257,6 +297,81 @@ mod tests {
         let mut d = Delay::new(2);
         let _ = delayed(&mut d, 1.0, 100);
         assert!(delayed(&mut d, 0.0, 100).is_finite());
+    }
+
+    /// The gain in dB and the turn in degrees, from -180 to 180, of an `AllPass` at `frequency_hz`,
+    /// measured on a sine once the filter has settled.
+    fn measure(gain: f64, frequency_hz: f32, sample_rate: f32) -> (f64, f64) {
+        let mut filter = AllPass::default();
+        let step = std::f64::consts::TAU * f64::from(frequency_hz) / f64::from(sample_rate);
+        let settle = sample_rate as usize;
+        // Whole cycles, so the sine's own ripple averages out.
+        let cycles = (f64::from(frequency_hz) / 4.0).ceil();
+        let len = (cycles * f64::from(sample_rate) / f64::from(frequency_hz)).round() as usize;
+        let (mut re, mut im) = (0.0, 0.0);
+        for i in 0..settle + len {
+            let (sin, cos) = (step * i as f64).sin_cos();
+            let y = f64::from(filter.process((0.5 * sin) as f32, gain));
+            if i >= settle {
+                re += y * sin;
+                im += y * cos;
+            }
+        }
+        (20.0 * (re.hypot(im) * 4.0 / len as f64).log10(), im.atan2(re).to_degrees())
+    }
+
+    const RATES: [f32; 5] = [44_100.0, 48_000.0, 88_200.0, 96_000.0, 192_000.0];
+
+    #[test]
+    fn the_phase_turns_by_the_angle_asked_for_at_the_chosen_frequency() {
+        for sample_rate in RATES {
+            for frequency in [20.0, 80.0, 300.0, 1_000.0] {
+                for degrees in [1.0, 45.0, 90.0, 135.0, 175.0] {
+                    let (_, turned) = measure(turn_gain(degrees, frequency, sample_rate), frequency, sample_rate);
+                    assert!((turned - f64::from(degrees)).abs() < 0.1, "{turned} for {degrees} at {frequency} Hz, {sample_rate} Hz");
+                }
+            }
+        }
+    }
+
+    /// Below the chosen frequency it turns further, and above it less, as `atan` says.
+    #[test]
+    fn the_turn_fades_out_above_the_chosen_frequency() {
+        for sample_rate in RATES {
+            let gain = turn_gain(90.0, 100.0, sample_rate);
+            for (frequency, expected) in [(25.0, 151.93), (50.0, 126.87), (100.0, 90.0), (200.0, 53.13), (400.0, 28.07), (2_000.0, 5.72)] {
+                let (_, turned) = measure(gain, frequency, sample_rate);
+                assert!((turned - expected).abs() < 0.2, "{turned} at {frequency} Hz, {sample_rate} Hz");
+            }
+        }
+    }
+
+    #[test]
+    fn turning_the_phase_never_changes_the_level() {
+        for sample_rate in RATES {
+            for degrees in [1.0, 90.0, 180.0] {
+                let gain = turn_gain(degrees, 100.0, sample_rate);
+                for frequency in [20.0, 60.0, 100.0, 300.0, 1_000.0, 5_000.0, 18_000.0] {
+                    let (level, _) = measure(gain, frequency, sample_rate);
+                    assert!(level.abs() < 0.01, "{level} dB at {frequency} Hz, turned {degrees} at {sample_rate} Hz");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn half_a_turn_settles_and_is_the_polarity_flipped() {
+        let mut filter = AllPass::default();
+        let gain = turn_gain(180.0, 1_000.0, 44_100.0);
+        let (_, turned) = measure(gain, 1_000.0, 44_100.0);
+        assert!(turned.abs() > 179.5, "{turned}");
+        noise(1_000, 8).iter().for_each(|&x| {
+            filter.process(x, gain);
+        });
+        (0..1_000).for_each(|_| {
+            filter.process(0.0, gain);
+        });
+        assert_eq!(filter.process(0.0, gain), 0.0);
     }
 
     /// `b` as `a` arriving `lag` samples late, or early when it's negative.

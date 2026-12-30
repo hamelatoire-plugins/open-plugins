@@ -4,7 +4,7 @@ use realfft::RealFftPlanner;
 use std::f64::consts::PI;
 use std::path::Path;
 
-/// The longest response [`shape`] keeps, after Start and Length.
+/// The longest Open IR Loader's Length can keep. Open Convolution Reverb's is its own.
 pub const MAX_LENGTH_MS: f32 = 2000.0;
 /// The shortest Length can make it.
 pub const MIN_LENGTH_MS: f32 = 10.0;
@@ -84,7 +84,8 @@ pub fn read_wav(path: &Path, max_seconds: f32) -> Result<Ir, String> {
 }
 
 /// Windowed-sinc resampling from one rate to another. Slow but clean, which suits an impulse
-/// response that's resampled once when it's loaded.
+/// response that's resampled once when it's loaded. The sines and cosines are each turned on from the
+/// last one, which gives the same samples several times faster than working each out.
 pub fn resample(input: &[f32], from: f32, to: f32) -> Vec<f32> {
     if (from - to).abs() < 0.5 || input.is_empty() {
         return input.to_vec();
@@ -99,18 +100,27 @@ pub fn resample(input: &[f32], from: f32, to: f32) -> Vec<f32> {
             let t = i as f64 / ratio;
             let first = (t - half_width).ceil().max(0.0) as usize;
             let last = ((t + half_width).floor() as usize).min(input.len() - 1);
+            // The phases at the first sample, and how far each sample turns them back.
+            let start = t - first as f64;
+            let (mut sin, mut cos) = (PI * cutoff * start).sin_cos();
+            let (sin_step, cos_step) = (PI * cutoff).sin_cos();
+            let (mut window_sin, mut window_cos) = (PI * start / half_width).sin_cos();
+            let (window_sin_step, window_cos_step) = (PI / half_width).sin_cos();
             let mut sum = 0.0;
-            for (k, &x) in input.iter().enumerate().take(last + 1).skip(first) {
-                let d = t - k as f64;
-                let w = d / half_width;
-                if w.abs() >= 1.0 {
-                    continue;
+            for (k, &x) in input[first.min(last + 1)..=last].iter().enumerate() {
+                let d = start - k as f64;
+                if d.abs() < half_width {
+                    // Blackman window over the kernel's width. The last term's cosine is of twice the angle.
+                    let window = 0.42 + 0.5 * window_cos + 0.08 * (2.0 * window_cos * window_cos - 1.0);
+                    let arg = PI * cutoff * d;
+                    let sinc = if arg.abs() < 1e-9 { 1.0 } else { sin / arg };
+                    sum += x as f64 * cutoff * sinc * window;
                 }
-                // Blackman window over the kernel's width.
-                let window = 0.42 + 0.5 * (PI * w).cos() + 0.08 * (2.0 * PI * w).cos();
-                let arg = PI * cutoff * d;
-                let sinc = if arg.abs() < 1e-9 { 1.0 } else { arg.sin() / arg };
-                sum += x as f64 * cutoff * sinc * window;
+                (sin, cos) = (sin * cos_step - cos * sin_step, cos * cos_step + sin * sin_step);
+                (window_sin, window_cos) = (
+                    window_sin * window_cos_step - window_cos * window_sin_step,
+                    window_cos * window_cos_step + window_sin * window_sin_step,
+                );
             }
             sum as f32
         })
@@ -123,7 +133,7 @@ pub fn resample(input: &[f32], from: f32, to: f32) -> Vec<f32> {
 pub fn shape(ir: &Ir, start_ms: f32, length_ms: f32, normalize: bool) -> Vec<Vec<f32>> {
     let sr = ir.sample_rate;
     let start = ((start_ms.clamp(0.0, MAX_START_MS) / 1000.0 * sr) as usize).min(ir.len());
-    let length = ((length_ms.clamp(MIN_LENGTH_MS, MAX_LENGTH_MS) / 1000.0 * sr) as usize).max(1);
+    let length = ((length_ms.max(MIN_LENGTH_MS) / 1000.0 * sr) as usize).max(1);
     let end = (start + length).min(ir.len());
     let cut = end < ir.len();
     let fade = ((END_FADE_MS / 1000.0 * sr) as usize).min((end - start) / 4).max(1);
@@ -236,6 +246,43 @@ mod tests {
             assert!((f - 1000.0).abs() < 0.5, "{from} to {to}: {f} Hz");
             let peak = middle.iter().fold(0.0f32, |m, v| m.max(v.abs()));
             assert!((peak - 1.0).abs() < 0.01, "{from} to {to}: peak {peak}");
+        }
+    }
+
+    /// Against the sum as it's written down, one sine and two cosines for every sample.
+    #[test]
+    fn resampling_is_a_blackman_windowed_sinc() {
+        let x: Vec<f32> = (0..700).map(|i| ((i * 7919) % 1000) as f32 / 500.0 - 1.0).collect();
+        for (from, to) in [(44_100.0, 48_000.0), (96_000.0, 44_100.0), (48_000.0, 96_000.0)] {
+            let ratio = to as f64 / from as f64;
+            let cutoff = ratio.min(1.0) * 0.94;
+            let half_width = 32.0 / cutoff;
+            for (i, y) in resample(&x, from, to).iter().enumerate() {
+                let term = |(k, x): (usize, &f32)| {
+                    let d = i as f64 / ratio - k as f64;
+                    let (w, arg) = (PI * d / half_width, PI * cutoff * d);
+                    let sinc = if arg.abs() < 1e-9 { 1.0 } else { arg.sin() / arg };
+                    let window = if d.abs() < half_width { 0.42 + 0.5 * w.cos() + 0.08 * (2.0 * w).cos() } else { 0.0 };
+                    *x as f64 * cutoff * sinc * window
+                };
+                let expected: f64 = x.iter().enumerate().map(term).sum();
+                assert!(
+                    (*y as f64 - expected).abs() < 1e-7 * expected.abs().max(1.0),
+                    "{from} to {to}, sample {i}: {y} against {expected}"
+                );
+            }
+        }
+    }
+
+    /// How long loading's slowest step takes for a ten-second channel. Run with the convolution's CPU test.
+    #[test]
+    #[ignore]
+    fn time_to_resample_ten_seconds() {
+        for (from, to) in [(44_100.0, 48_000.0), (96_000.0, 48_000.0), (48_000.0, 192_000.0)] {
+            let x = sine(1000.0, from, 10 * from as usize);
+            let start = std::time::Instant::now();
+            std::hint::black_box(resample(&x, from, to));
+            println!("{from} to {to}: {:.0} ms", start.elapsed().as_secs_f32() * 1000.0);
         }
     }
 
