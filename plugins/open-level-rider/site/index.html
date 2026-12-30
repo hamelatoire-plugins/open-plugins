@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Level Rider: a free level rider plugin for voice, bass and solos, in development</title>
+  <meta name="description" content="A free, open-source plugin that turns a voice, a bass or a solo up and down as a hand on the fader would, to a set loudness or a distance above the mix. In development, with no release yet.">
+  <meta property="og:title" content="Open Level Rider">
+  <meta property="og:description" content="A free, open-source plugin that turns a voice, a bass or a solo up and down as a hand on the fader would, to a set loudness or a distance above the mix. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Level Rider</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="#download" data-released hidden>Download</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-level-rider">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Level Rider</h1>
+        <p class="lede">A free plugin that turns a voice, a bass or a solo up and down as a hand on the fader would, so
+          it stays on top of the mix.</p>
+        <ul class="tags">
+          <li data-unreleased>Not released yet</li>
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button primary" href="#download" data-released hidden>Download</a>
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-level-rider">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1520" height="1040"
+             alt="Open Level Rider holding a track at −20 LUFS: the loudness before and after against the target, the gain over the last 15 seconds, a fader that follows it, and the Target, Distance, Range, Speed and Hold below knobs">
+        <figcaption>Holding a track at a set level</figcaption>
+      </figure>
+    </div>
+
+    <section id="status" data-unreleased>
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and it can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>What's left</h3>
+            <p>Listening to it on a real voice, bass and solo. So far it has only been measured, on made-up
+              phrases.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can <a
+              href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-level-rider#building">build
+              the development version</a> yourself. It can still change, so don't rely on it in
+              a project you want to keep.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>A set level</h3>
+            <p>Holds the track at the loudness you choose, from −40 to −6&nbsp;LUFS, as the momentary reading
+              of a loudness meter shows it.</p>
+          </div>
+          <div class="card">
+            <h3>Above the mix</h3>
+            <p>Send the rest of the mix, without this track, to the sidechain. The track is then held at a set
+              distance above it, and follows as the song gets louder and quieter.</p>
+          </div>
+          <div class="card">
+            <h3>Phrases, not notes</h3>
+            <p>It follows whole phrases, and leaves the shape of the notes inside them alone.</p>
+          </div>
+          <div class="card">
+            <h3>Silence is left alone</h3>
+            <p>Below a level you set, the gain stays where it is, so breaths and noise aren't turned up. A note
+              that's ringing out isn't pushed up either.</p>
+          </div>
+          <div class="card">
+            <h3>Range and speed</h3>
+            <p>The gain never goes further than Range, up to 18&nbsp;dB up or down. It turns up at 1 to
+              40&nbsp;dB a second, and down twice as fast.</p>
+          </div>
+          <div class="card">
+            <h3>See what it does</h3>
+            <p>The last 15&nbsp;seconds: the loudness going in and coming out, the target, and the gain, which
+              is grey while it holds.</p>
+          </div>
+          <div class="card">
+            <h3>No latency</h3>
+            <p>So you can record through it. It doesn't look ahead: a loud phrase after a quiet one starts a
+              little too loud. Put a compressor after it to catch those starts.</p>
+          </div>
+          <div class="card">
+            <h3>Mono or stereo</h3>
+            <p>A mono track can follow a stereo mix.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+        <figure class="shot wide">
+          <img src="screenshots/above-the-mix.png" width="1520" height="1040"
+               alt="The window set to Above the mix, 3 LU over the sidechain: the target now comes from the mix, and the gain follows it">
+          <figcaption>Above the mix: the target comes from the sidechain</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">All three do the same. VST3 and CLAP are for Windows, macOS and Linux.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
+         what's marked data-unreleased, and points each link at its file. -->
+    <section id="download" data-released hidden>
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the plugin's
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">latest release on GitHub</a>.</p>
+
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-level-rider-plugins-windows\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>VST3 and CLAP</strong><span>open-level-rider-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-macos\.pkg$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Installer</strong><span>Installs the VST3, CLAP and Audio Unit plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-level-rider-plugins-macos-universal\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-level-rider-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-amd64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-level-rider-plugins-linux\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>VST3 and CLAP</strong><span>open-level-rider-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>ARM64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-arm64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-level-rider-plugins-linux-arm64\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">
+                  <strong>VST3 and CLAP</strong><span>open-level-rider-plugins-linux-arm64.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows and macOS, the installers put the plugins in the right folders for you. On Linux,
+            the packages install them system-wide: <code>sudo apt install ./<em>file</em>.deb</code>,
+            <code>sudo dnf install ./<em>file</em>.rpm</code> or <code>sudo pacman -U ./<em>file</em>.pkg.tar.zst</code>.
+            Otherwise, unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>/usr/lib/vst3</code> (packages) or <code>~/.vst3</code> (zip)</td><td><code>/usr/lib/clap</code> (packages) or <code>~/.clap</code> (zip)</td></tr>
+            </tbody>
+          </table>
+          <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+          <p>The macOS installer isn't signed yet either. On macOS 15 and later, open it once,
+            then choose Open Anyway under System Settings → Privacy &amp; Security. On earlier
+            versions, Control-click it and choose Open.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Level Rider is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-level-rider/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-level-rider">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>
