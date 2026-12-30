@@ -4,7 +4,7 @@ use crate::sample::{Marker, Range, Sample};
 use crate::spectro;
 use crate::{StartParam, WaveEditorParams};
 use egui::{self, Align2, Color32, FontId, Pos2, Rect, RichText, Sense, Shape as Path, Stroke, TextureHandle, TextureOptions, Vec2};
-use look::{focus_outline, mix, set, Theme};
+use look::{focus_outline, level_bar, mix, set, title, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -30,6 +30,10 @@ const METER_MIN: f32 = -60.0;
 const METER_MAX: f32 = 6.0;
 const FALL_DB_PER_SECOND: f32 = 30.0;
 const FFT_SIZE: usize = 1024;
+/// The space between the plot and the right edge of its panel; the map keeps the same.
+const PLOT_RIGHT: f32 = 6.0;
+/// The key shortcuts use, as this system names it.
+const MOD: &str = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
 
 pub type Editor = EguiEditor<WaveEditor>;
 
@@ -103,6 +107,40 @@ enum Cmd {
     Record,
 }
 
+/// What there is to work on, which decides the commands that can do anything now.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Ready {
+    audio: bool,
+    selection: bool,
+    markers: bool,
+    undo: bool,
+    clipboard: bool,
+}
+
+impl Ready {
+    /// What `cmd` waits for, in words for the status line, or `None` when it can run.
+    fn missing(&self, cmd: Cmd) -> Option<&'static str> {
+        let (there, words) = match cmd {
+            Cmd::Undo => (self.undo, "Nothing to undo"),
+            Cmd::PasteInsert | Cmd::PasteReplace | Cmd::PasteMix => (self.clipboard, "The clipboard is empty"),
+            _ if !self.audio && cmd.needs_audio() => (false, "Record or load something first"),
+            Cmd::Cut | Cmd::Copy | Cmd::Delete | Cmd::Trim | Cmd::ZoomSelection | Cmd::Save(_, true) => {
+                (self.selection, "Select something first")
+            }
+            Cmd::ClearMarkers => (self.markers, "There are no markers"),
+            _ => (true, ""),
+        };
+        (!there).then_some(words)
+    }
+}
+
+impl Cmd {
+    /// Whether it does nothing to an empty sample.
+    fn needs_audio(self) -> bool {
+        !matches!(self, Cmd::New | Cmd::Load | Cmd::Record | Cmd::Stop | Cmd::PlayStop | Cmd::InsertSilence | Cmd::Deselect)
+    }
+}
+
 /// What a file dialog on its own thread hands back.
 enum Pending {
     Load(PathBuf),
@@ -146,6 +184,8 @@ pub struct WaveEditor {
     wave: WaveCache,
     overview: WaveCache,
     spec: SpecCache,
+    /// The peak in the status line, and the version and range it was measured on.
+    peak: Option<(u64, Range, f32)>,
     meters: [[f32; 2]; 2],
     last_frame: Option<Instant>,
     gain_db: f32,
@@ -177,6 +217,7 @@ impl WaveEditor {
             wave: WaveCache::default(),
             overview: WaveCache::default(),
             spec: SpecCache { key: (0, 0, 0, 0, 0, false), texture: None, built: None },
+            peak: None,
             meters: [[FLOOR_DB; 2]; 2],
             last_frame: None,
             gain_db: 3.0,
@@ -184,7 +225,7 @@ impl WaveEditor {
             silence_ms: 500.0,
             noise_db: -50.0,
             slice_sensitivity: 0.6,
-            status: "Record, or load a WAV file".to_owned(),
+            status: String::new(),
             pending: Arc::new(Mutex::new(Vec::new())),
             dialog_open: Arc::new(AtomicBool::new(false)),
             anchor: 0,
@@ -193,6 +234,18 @@ impl WaveEditor {
 
     fn len(&self) -> usize {
         self.shared.lock().sample.len()
+    }
+
+    fn ready(&self) -> Ready {
+        let clipboard = clipboard().lock().unwrap().is_some();
+        let p = self.shared.lock();
+        Ready {
+            audio: !p.sample.is_empty(),
+            selection: self.shared.selection().is_some(),
+            markers: !p.markers.is_empty(),
+            undo: p.history.last_label().is_some(),
+            clipboard,
+        }
     }
 
     // ---- The view ---------------------------------------------------------------------------
@@ -566,12 +619,18 @@ impl WaveEditor {
 
     fn handle_keys(&mut self, ctx: &egui::Context, cmds: &mut Vec<Cmd>) {
         use egui::Key;
+        // While a value is typed, Backspace and the letters belong to it, not to the sample.
+        if ctx.text_edit_focused() {
+            return;
+        }
+        // Space presses the control that Tab reached.
+        let on_a_control = ctx.egui_wants_keyboard_input();
         ctx.input(|i| {
             let cmd = i.modifiers.command;
             let shift = i.modifiers.shift;
             let pressed = |k: Key| i.key_pressed(k);
             let event = |f: fn(&egui::Event) -> bool| i.events.iter().any(f);
-            if pressed(Key::Space) {
+            if pressed(Key::Space) && !on_a_control {
                 cmds.push(Cmd::PlayStop);
             }
             if cmd && pressed(Key::Z) {
@@ -730,34 +789,62 @@ fn show_focus(ui: &egui::Ui, response: &egui::Response, selected: bool, name: &s
     focus_outline(ui, response, response.rect, 5.0);
 }
 
-fn chip_ui(ui: &mut egui::Ui, text: &str, selected: bool, accent: Color32) -> egui::Response {
-    let colour = if selected { accent } else { Color32::from_gray(205) };
+/// A drawn switch or button, lit as the family's switches are while `selected`. With `works`
+/// false its name is dim, but it still answers a click, so the status line can say why.
+/// `name` is what a screen reader says.
+fn chip_ui(ui: &mut egui::Ui, text: &str, name: &str, selected: bool, works: bool) -> egui::Response {
+    let colour = match (selected, works) {
+        (_, false) => THEME.dim,
+        (true, true) => Color32::WHITE,
+        (false, true) => THEME.text,
+    };
     let galley = ui.painter().layout_no_wrap(text.to_owned(), FontId::proportional(12.0), colour);
     let size = Vec2::new((galley.size().x + 16.0).max(26.0), 22.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let fill = if selected {
-        accent.gamma_multiply(0.20)
-    } else if resp.is_pointer_button_down_on() {
+    let fill = if selected && works {
+        THEME.lit(THEME.accent)
+    } else if resp.is_pointer_button_down_on() && works {
         PANEL_HI.gamma_multiply(1.3)
-    } else if resp.hovered() {
+    } else if (resp.hovered() && works) || selected {
         PANEL_HI
     } else {
         Color32::TRANSPARENT
     };
     let painter = ui.painter();
     painter.rect_filled(rect, 5.0, fill);
-    if selected {
-        painter.rect_stroke(rect, 5.0, Stroke::new(1.0, accent.gamma_multiply(0.7)), egui::StrokeKind::Inside);
-    }
-    painter.galley(Pos2::new(rect.center().x - galley.size().x * 0.5, rect.center().y - galley.size().y * 0.5), galley, colour);
-    show_focus(ui, &resp, selected, text);
+    painter.galley(rect.center() - galley.size() * 0.5, galley, colour);
+    show_focus(ui, &resp, selected, name);
     resp
 }
 
-/// A command button: a chip that sends `cmd`.
-fn quick(ui: &mut egui::Ui, cmds: &mut Vec<Cmd>, text: &str, cmd: Cmd, hover: &str) {
-    if chip_ui(ui, text, false, THEME.accent).on_hover_text(hover).clicked() {
-        cmds.push(cmd);
+/// The buttons and menu items of one frame: what they can do now, and what was asked for.
+struct Actions {
+    ready: Ready,
+    cmds: Vec<Cmd>,
+}
+
+impl Actions {
+    /// A command button: a chip that sends `cmd`.
+    fn quick(&mut self, ui: &mut egui::Ui, text: &str, cmd: Cmd, hover: &str) {
+        self.named(ui, text, text, cmd, hover);
+    }
+
+    /// A [`Self::quick`] whose text says too little on its own, such as "Apply".
+    fn named(&mut self, ui: &mut egui::Ui, text: &str, name: &str, cmd: Cmd, hover: &str) {
+        let missing = self.ready.missing(cmd);
+        let hover = missing.map_or(hover.to_owned(), |why| format!("{hover}\n{why}"));
+        if chip_ui(ui, text, name, false, missing.is_none()).on_hover_text(hover).clicked() {
+            self.cmds.push(cmd);
+        }
+    }
+
+    /// A menu item, with its shortcut at the right if it has one.
+    fn item(&mut self, ui: &mut egui::Ui, text: &str, shortcut: &str, cmd: Cmd) {
+        let button = egui::Button::new(text).shortcut_text(shortcut);
+        if ui.add_enabled(self.ready.missing(cmd).is_none(), button).clicked() {
+            self.cmds.push(cmd);
+            ui.close();
+        }
     }
 }
 
@@ -781,16 +868,9 @@ fn icon_button(
     if let Some(c) = active {
         painter.rect_stroke(rect, 8.0, Stroke::new(1.0, c.gamma_multiply(0.8)), egui::StrokeKind::Inside);
     }
-    paint(painter, rect.center(), active.unwrap_or(Color32::from_gray(215)));
+    paint(painter, rect.center(), active.unwrap_or(THEME.text));
     show_focus(ui, &resp, active.is_some(), hover);
     resp.on_hover_text(hover)
-}
-
-fn item(ui: &mut egui::Ui, cmds: &mut Vec<Cmd>, text: &str, cmd: Cmd) {
-    if ui.button(text).clicked() {
-        cmds.push(cmd);
-        ui.close();
-    }
 }
 
 /// Runs `add` in a left-to-right row with centred contents inside `rect`.
@@ -862,8 +942,8 @@ impl WaveEditor {
         self.finish_dialogs();
         self.update_meters();
 
-        let mut cmds: Vec<Cmd> = Vec::new();
-        self.handle_keys(&ctx, &mut cmds);
+        let mut actions = Actions { ready: self.ready(), cmds: Vec::new() };
+        self.handle_keys(&ctx, &mut actions.cmds);
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(8.0).show(ui, |ui| {
@@ -876,7 +956,7 @@ impl WaveEditor {
                     y += h + gap;
                     r
                 };
-                let menu_row = next(26.0);
+                let menu_row = next(28.0);
                 let transport_row = next(46.0);
                 let edit_row = next(30.0);
                 let tools_row = next(30.0);
@@ -894,19 +974,22 @@ impl WaveEditor {
                 let meter_rect =
                     Rect::from_min_max(Pos2::new(main.right() + 6.0, main.top()), Pos2::new(full.right(), status_rect.top() - gap));
 
-                self.menu_row(ui, menu_row, &mut cmds);
-                self.transport_row(ui, transport_row, &mut cmds);
-                self.edit_row(ui, edit_row, &mut cmds);
-                self.tools_row(ui, tools_row, &mut cmds);
-                self.main_view(ui, main, &mut cmds);
+                self.menu_row(ui, menu_row, &mut actions);
+                self.transport_row(ui, transport_row, &mut actions);
+                self.edit_row(ui, edit_row, &mut actions);
+                self.tools_row(ui, tools_row, &mut actions);
+                self.main_view(ui, main, &mut actions);
                 self.overview(ui, overview_rect);
                 self.meter_view(ui, meter_rect);
                 self.status_bar(ui, status_rect);
             });
         });
 
-        for cmd in cmds {
-            self.run(cmd);
+        for cmd in actions.cmds {
+            match self.ready().missing(cmd) {
+                Some(why) => self.say(why),
+                None => self.run(cmd),
+            }
         }
     }
 }
@@ -923,60 +1006,60 @@ impl WaveEditor {
     }
 
     /// Title, the four menus, and the view and zoom controls on the right.
-    fn menu_row(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
+    fn menu_row(&mut self, ui: &mut egui::Ui, rect: Rect, actions: &mut Actions) {
         row(ui, rect, |ui| {
-            ui.label(RichText::new("OPEN WAVE EDITOR").size(13.0).strong().color(THEME.text));
-            ui.add_space(8.0);
+            title(ui, &THEME, "OPEN WAVE EDITOR");
+            ui.add_space(2.0);
             ui.menu_button("File", |ui| {
-                item(ui, cmds, "New", Cmd::New);
-                item(ui, cmds, "Load sample…", Cmd::Load);
+                actions.item(ui, "New", "", Cmd::New);
+                actions.item(ui, "Load sample…", "", Cmd::Load);
                 ui.separator();
-                item(ui, cmds, "Save as 16-bit WAV…", Cmd::Save(Format::Pcm16, false));
-                item(ui, cmds, "Save as 24-bit WAV…", Cmd::Save(Format::Pcm24, false));
-                item(ui, cmds, "Save as 32-bit float WAV…", Cmd::Save(Format::Float32, false));
-                item(ui, cmds, "Save selection as 24-bit WAV…", Cmd::Save(Format::Pcm24, true));
+                actions.item(ui, "Save as 16-bit WAV…", "", Cmd::Save(Format::Pcm16, false));
+                actions.item(ui, "Save as 24-bit WAV…", "", Cmd::Save(Format::Pcm24, false));
+                actions.item(ui, "Save as 32-bit float WAV…", "", Cmd::Save(Format::Float32, false));
+                actions.item(ui, "Save selection as 24-bit WAV…", "", Cmd::Save(Format::Pcm24, true));
                 ui.separator();
-                item(ui, cmds, "Export regions to a folder…", Cmd::ExportRegions);
+                actions.item(ui, "Export regions to a folder…", "", Cmd::ExportRegions);
             });
             ui.menu_button("Edit", |ui| {
-                item(ui, cmds, "Undo (Ctrl+Z)", Cmd::Undo);
+                actions.item(ui, "Undo", &format!("{MOD}+Z"), Cmd::Undo);
                 ui.separator();
-                item(ui, cmds, "Cut (Ctrl+X)", Cmd::Cut);
-                item(ui, cmds, "Copy (Ctrl+C)", Cmd::Copy);
-                item(ui, cmds, "Paste insert (Ctrl+V)", Cmd::PasteInsert);
-                item(ui, cmds, "Paste replace", Cmd::PasteReplace);
-                item(ui, cmds, "Paste mix (Shift+Ctrl+V)", Cmd::PasteMix);
+                actions.item(ui, "Cut", &format!("{MOD}+X"), Cmd::Cut);
+                actions.item(ui, "Copy", &format!("{MOD}+C"), Cmd::Copy);
+                actions.item(ui, "Paste insert", &format!("{MOD}+V"), Cmd::PasteInsert);
+                actions.item(ui, "Paste replace", "", Cmd::PasteReplace);
+                actions.item(ui, "Paste mix", &format!("Shift+{MOD}+V"), Cmd::PasteMix);
                 ui.separator();
-                item(ui, cmds, "Delete (Del)", Cmd::Delete);
-                item(ui, cmds, "Clear (Shift+Del)", Cmd::Clear);
-                item(ui, cmds, "Trim to selection", Cmd::Trim);
-                item(ui, cmds, "Insert silence", Cmd::InsertSilence);
+                actions.item(ui, "Delete", "Del", Cmd::Delete);
+                actions.item(ui, "Clear", "Shift+Del", Cmd::Clear);
+                actions.item(ui, "Trim to selection", "", Cmd::Trim);
+                actions.item(ui, "Insert silence", "", Cmd::InsertSilence);
                 ui.separator();
-                item(ui, cmds, "Select all (Ctrl+A)", Cmd::SelectAll);
-                item(ui, cmds, "Deselect (Esc)", Cmd::Deselect);
+                actions.item(ui, "Select all", &format!("{MOD}+A"), Cmd::SelectAll);
+                actions.item(ui, "Deselect", "Esc", Cmd::Deselect);
             });
             ui.menu_button("Process", |ui| {
-                item(ui, cmds, "Normalize", Cmd::Normalize);
-                item(ui, cmds, "Fade in", Cmd::FadeIn);
-                item(ui, cmds, "Fade out", Cmd::FadeOut);
-                item(ui, cmds, "Reverse", Cmd::Reverse);
-                item(ui, cmds, "Reverse polarity", Cmd::Invert);
-                item(ui, cmds, "Remove DC offset", Cmd::Center);
+                actions.item(ui, "Normalize", "", Cmd::Normalize);
+                actions.item(ui, "Fade in", "", Cmd::FadeIn);
+                actions.item(ui, "Fade out", "", Cmd::FadeOut);
+                actions.item(ui, "Reverse", "", Cmd::Reverse);
+                actions.item(ui, "Reverse polarity", "", Cmd::Invert);
+                actions.item(ui, "Remove DC offset", "", Cmd::Center);
                 ui.separator();
-                item(ui, cmds, "Gain", Cmd::Gain);
-                item(ui, cmds, "Change speed (resample)", Cmd::Speed);
+                actions.item(ui, "Gain", "", Cmd::Gain);
+                actions.item(ui, "Change speed (resample)", "", Cmd::Speed);
                 ui.separator();
-                item(ui, cmds, "Gate noise", Cmd::Gate);
-                item(ui, cmds, "Trim side noise", Cmd::TrimNoise);
+                actions.item(ui, "Gate noise", "", Cmd::Gate);
+                actions.item(ui, "Trim side noise", "", Cmd::TrimNoise);
                 ui.separator();
-                item(ui, cmds, "Swap channels", Cmd::SwapChannels);
-                item(ui, cmds, "Convert to mono", Cmd::ToMono);
+                actions.item(ui, "Swap channels", "", Cmd::SwapChannels);
+                actions.item(ui, "Convert to mono", "", Cmd::ToMono);
             });
             ui.menu_button("Regions", |ui| {
-                item(ui, cmds, "Add marker (M)", Cmd::AddMarker);
-                item(ui, cmds, "Auto slice", Cmd::AutoSlice);
-                item(ui, cmds, "Select region at the play head", Cmd::SelectRegionAtHead);
-                item(ui, cmds, "Clear all markers", Cmd::ClearMarkers);
+                actions.item(ui, "Add marker", "M", Cmd::AddMarker);
+                actions.item(ui, "Auto slice", "", Cmd::AutoSlice);
+                actions.item(ui, "Select region at the play head", "", Cmd::SelectRegionAtHead);
+                actions.item(ui, "Clear all markers", "", Cmd::ClearMarkers);
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -990,7 +1073,7 @@ impl WaveEditor {
                         ("Spectrum", ViewMode::Spectrum, "Spectrogram only"),
                         ("Wave", ViewMode::Wave, "Waveform only"),
                     ] {
-                        if chip_ui(ui, text, self.mode == mode, WAVE).on_hover_text(hover).clicked() {
+                        if chip_ui(ui, text, text, self.mode == mode, true).on_hover_text(hover).clicked() {
                             self.mode = mode;
                         }
                     }
@@ -998,17 +1081,17 @@ impl WaveEditor {
                 ui.add_space(6.0);
                 card_frame().show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(2.0, 0.0);
-                    quick(ui, cmds, "+", Cmd::ZoomIn, "Zoom in (Page Up, or the mouse wheel)");
-                    quick(ui, cmds, "-", Cmd::ZoomOut, "Zoom out (Page Down, or the mouse wheel)");
-                    quick(ui, cmds, "Selection", Cmd::ZoomSelection, "Zoom to the selection (End)");
-                    quick(ui, cmds, "Fit", Cmd::ZoomFull, "Show the whole sample (Home)");
+                    actions.named(ui, "+", "Zoom in", Cmd::ZoomIn, "Zoom in (Page Up, or the mouse wheel)");
+                    actions.named(ui, "−", "Zoom out", Cmd::ZoomOut, "Zoom out (Page Down, or the mouse wheel)");
+                    actions.named(ui, "Selection", "Zoom to the selection", Cmd::ZoomSelection, "Zoom to the selection (End)");
+                    actions.named(ui, "Fit", "Fit the whole sample", Cmd::ZoomFull, "Show the whole sample (Home)");
                 });
             });
         });
     }
 
     /// Record, play, stop, loop with drawn icons; the time readout; Start, Monitor, Append, Follow.
-    fn transport_row(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
+    fn transport_row(&mut self, ui: &mut egui::Ui, rect: Rect, actions: &mut Actions) {
         let Some(gui) = self.gui.as_ref() else {
             return;
         };
@@ -1033,7 +1116,7 @@ impl WaveEditor {
             })
             .clicked()
             {
-                cmds.push(Cmd::Record);
+                actions.cmds.push(Cmd::Record);
             }
             if icon_button(ui, size, playing.then_some(THEME.level), "Play or pause (Space)", |p, c, col| {
                 if playing {
@@ -1049,14 +1132,14 @@ impl WaveEditor {
             })
             .clicked()
             {
-                cmds.push(Cmd::PlayStop);
+                actions.cmds.push(Cmd::PlayStop);
             }
             if icon_button(ui, size, None, "Stop and return to the start", |p, c, col| {
                 p.rect_filled(Rect::from_center_size(c, Vec2::splat(12.0)), 2.0, col);
             })
             .clicked()
             {
-                cmds.push(Cmd::Stop);
+                actions.cmds.push(Cmd::Stop);
             }
             if icon_button(ui, size, looping.then_some(THEME.accent), "Loop the selection, or everything", |p, c, col| {
                 let body = Rect::from_center_size(c + Vec2::new(0.0, 1.0), Vec2::new(17.0, 10.0));
@@ -1082,7 +1165,7 @@ impl WaveEditor {
                 Align2::CENTER_CENTER,
                 fmt_time(shown, rate),
                 FontId::monospace(22.0),
-                if armed { THEME.clip } else { Color32::from_rgb(235, 238, 242) },
+                if armed { THEME.clip } else { THEME.text },
             );
             ui.painter().text(
                 box_rect.left_top() + Vec2::new(7.0, 3.0),
@@ -1108,91 +1191,93 @@ impl WaveEditor {
                 ("Append", params.append.value(), &params.append, "Add a new recording to the end of the sample"),
                 ("Follow", params.follow.value(), &params.follow, "The host's transport plays and stops the sample"),
             ] {
-                if chip_ui(ui, text, value, THEME.level).on_hover_text(hover).clicked() {
+                if chip_ui(ui, text, text, value, true).on_hover_text(hover).clicked() {
                     set(setter, param, !value);
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(3.0, 0.0);
-                let mut natural = self.natural;
-                if chip_ui(ui, "Natural", natural, MARKER).on_hover_text("Spectrum rows are spaced like pitch, not evenly").clicked() {
-                    natural = !natural;
+                let spectrum = self.mode != ViewMode::Wave;
+                let hover = "Space the spectrum's frequencies like pitch, not evenly";
+                if chip_ui(ui, "Log scale", "Log scale", self.natural, spectrum).on_hover_text(hover).clicked() {
+                    self.natural = !self.natural;
                 }
-                self.natural = natural;
-                let mut snap_regions = self.snap_regions;
-                if chip_ui(ui, "Markers", snap_regions, MARKER).on_hover_text("Snap clicks and selections to markers").clicked() {
-                    snap_regions = !snap_regions;
+                ui.add_space(4.0);
+                for (text, name, on, hover) in [
+                    ("Markers", "Snap to markers", &mut self.snap_regions, "Snap clicks and selections to markers"),
+                    ("Zero", "Snap to zero crossings", &mut self.snap_zero, "Snap clicks and selections to a zero crossing"),
+                ] {
+                    if chip_ui(ui, text, name, *on, true).on_hover_text(hover).clicked() {
+                        *on = !*on;
+                    }
                 }
-                self.snap_regions = snap_regions;
-                let mut snap_zero = self.snap_zero;
-                if chip_ui(ui, "Zero", snap_zero, MARKER).on_hover_text("Snap clicks and selections to a zero crossing").clicked() {
-                    snap_zero = !snap_zero;
-                }
-                self.snap_zero = snap_zero;
+                caption(ui, "SNAP");
             });
         });
     }
 
     /// Edit, process and marker buttons in grouped cards.
-    fn edit_row(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
+    fn edit_row(&mut self, ui: &mut egui::Ui, rect: Rect, actions: &mut Actions) {
         row(ui, rect, |ui| {
-            for group in 0..3 {
-                card_frame().show(ui, |ui| {
-                    ui.spacing_mut().item_spacing = Vec2::new(1.0, 0.0);
-                    match group {
-                        0 => {
-                            quick(ui, cmds, "Undo", Cmd::Undo, "Undo the last edit (Ctrl+Z)");
-                            quick(ui, cmds, "Cut", Cmd::Cut, "Ctrl+X");
-                            quick(ui, cmds, "Copy", Cmd::Copy, "Ctrl+C");
-                            quick(ui, cmds, "Paste", Cmd::PasteInsert, "Insert the clipboard at the selection or play head (Ctrl+V)");
-                            quick(ui, cmds, "Delete", Cmd::Delete, "Remove the selection and close the gap (Del)");
-                            quick(ui, cmds, "Trim", Cmd::Trim, "Keep only the selection");
-                        }
-                        1 => {
-                            quick(ui, cmds, "Normalize", Cmd::Normalize, "Raise the peak to full scale");
-                            quick(ui, cmds, "Fade in", Cmd::FadeIn, "Fade the selection in");
-                            quick(ui, cmds, "Fade out", Cmd::FadeOut, "Fade the selection out");
-                            quick(ui, cmds, "Reverse", Cmd::Reverse, "Play the selection backwards");
-                        }
-                        _ => {
-                            quick(ui, cmds, "+ Marker", Cmd::AddMarker, "Add a marker at the selection start or play head (M)");
-                            quick(ui, cmds, "Slice", Cmd::AutoSlice, "Add a marker at every hit");
-                        }
-                    }
-                });
-            }
+            card_frame().show(ui, |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(1.0, 0.0);
+                actions.quick(ui, "Undo", Cmd::Undo, &format!("Undo the last edit ({MOD}+Z)"));
+                actions.quick(ui, "Cut", Cmd::Cut, &format!("Move the selection to the clipboard ({MOD}+X)"));
+                actions.quick(ui, "Copy", Cmd::Copy, &format!("Copy the selection to the clipboard ({MOD}+C)"));
+                let hover = format!("Insert the clipboard at the selection or play head ({MOD}+V)");
+                actions.quick(ui, "Paste", Cmd::PasteInsert, &hover);
+                actions.quick(ui, "Delete", Cmd::Delete, "Remove the selection and close the gap (Del)");
+                actions.quick(ui, "Trim", Cmd::Trim, "Keep only the selection");
+            });
+            card_frame().show(ui, |ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(1.0, 0.0);
+                actions.quick(ui, "Normalize", Cmd::Normalize, "Raise the peak of the selection, or of everything, to full scale");
+                actions.quick(ui, "Fade in", Cmd::FadeIn, "Fade in the selection, or everything");
+                actions.quick(ui, "Fade out", Cmd::FadeOut, "Fade out the selection, or everything");
+                actions.quick(ui, "Reverse", Cmd::Reverse, "Turn the selection, or everything, backwards");
+            });
+            card_frame().show(ui, |ui| {
+                actions.quick(ui, "+ Marker", Cmd::AddMarker, "Add a marker at the selection start or play head (M)");
+            });
         });
     }
 
     /// The values the process buttons use, each with its button.
-    fn tools_row(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
+    fn tools_row(&mut self, ui: &mut egui::Ui, rect: Rect, actions: &mut Actions) {
         row(ui, rect, |ui| {
             let tool = |ui: &mut egui::Ui, title: &str, add: &mut dyn FnMut(&mut egui::Ui)| {
                 card_frame().show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(4.0, 0.0);
                     caption(ui, title);
+                    // A well behind each value tells it from the button beside it.
+                    ui.visuals_mut().widgets.inactive.weak_bg_fill = THEME.graph;
                     add(ui);
                 });
             };
             tool(ui, "GAIN", &mut |ui| {
                 ui.add(egui::DragValue::new(&mut self.gain_db).range(-48.0..=48.0).speed(0.1).suffix(" dB"));
-                quick(ui, cmds, "Apply", Cmd::Gain, "Change the level of the selection");
+                actions.named(ui, "Apply", "Apply gain", Cmd::Gain, "Change the level of the selection, or of everything");
             });
             tool(ui, "SPEED", &mut |ui| {
                 ui.add(egui::DragValue::new(&mut self.speed_semitones).range(-48.0..=48.0).speed(0.1).suffix(" st"));
-                quick(ui, cmds, "Apply", Cmd::Speed, "Resample: speed and pitch change together");
+                actions.named(ui, "Apply", "Apply speed", Cmd::Speed, "Resample: speed and pitch change together");
             });
             tool(ui, "SILENCE", &mut |ui| {
                 ui.add(egui::DragValue::new(&mut self.silence_ms).range(1.0..=60_000.0).speed(5.0).suffix(" ms"));
-                quick(ui, cmds, "Insert", Cmd::InsertSilence, "Insert silence at the selection start or play head");
+                actions.named(ui, "Insert", "Insert silence", Cmd::InsertSilence, "Insert silence at the selection start or play head");
             });
             tool(ui, "NOISE", &mut |ui| {
                 ui.add(egui::DragValue::new(&mut self.noise_db).range(-90.0..=-6.0).speed(0.2).suffix(" dB"));
-                quick(ui, cmds, "Gate", Cmd::Gate, "Silence everything below this level");
-                quick(ui, cmds, "Trim ends", Cmd::TrimNoise, "Cut the quiet ends below this level");
+                actions.named(ui, "Gate", "Gate noise", Cmd::Gate, "Silence everything below this level");
+                actions.quick(ui, "Trim ends", Cmd::TrimNoise, "Cut the quiet ends below this level");
             });
             tool(ui, "SLICE", &mut |ui| {
-                ui.add(egui::DragValue::new(&mut self.slice_sensitivity).range(0.0..=1.0).speed(0.01).fixed_decimals(2).prefix("sens "));
+                let mut percent = self.slice_sensitivity * 100.0;
+                let field = egui::DragValue::new(&mut percent).range(0.0..=100.0).speed(1.0).fixed_decimals(0).suffix(" %");
+                if ui.add(field).on_hover_text("Sensitivity: higher finds quieter hits").changed() {
+                    self.slice_sensitivity = percent / 100.0;
+                }
+                actions.named(ui, "At hits", "Slice at every hit", Cmd::AutoSlice, "Add a marker at every hit");
             });
         });
     }
@@ -1212,7 +1297,7 @@ impl WaveEditor {
         f
     }
 
-    fn main_view(&mut self, ui: &mut egui::Ui, rect: Rect, cmds: &mut Vec<Cmd>) {
+    fn main_view(&mut self, ui: &mut egui::Ui, rect: Rect, actions: &mut Actions) {
         let shared = self.shared.clone();
         let (len, rate, markers) = {
             let p = shared.lock();
@@ -1234,8 +1319,10 @@ impl WaveEditor {
         };
 
         let ruler_h = 20.0;
-        let plot =
-            Rect::from_min_max(Pos2::new(rect.left() + GUTTER, rect.top() + ruler_h), Pos2::new(rect.right() - 6.0, rect.bottom() - 2.0));
+        let plot = Rect::from_min_max(
+            Pos2::new(rect.left() + GUTTER, rect.top() + ruler_h),
+            Pos2::new(rect.right() - PLOT_RIGHT, rect.bottom() - 2.0),
+        );
         let (start, vlen) = self.view_of(len);
         let frames_per_px = vlen / plot.width().max(1.0) as f64;
         let x_of = |f: f64| plot.left() + ((f - start) / vlen) as f32 * plot.width();
@@ -1255,21 +1342,20 @@ impl WaveEditor {
         }
         if len == 0 {
             let c = plot.center();
-            painter.circle_filled(c - Vec2::new(0.0, 22.0), 9.0, THEME.clip.gamma_multiply(0.55));
-            painter.text(
-                c + Vec2::new(0.0, 6.0),
-                Align2::CENTER_CENTER,
-                "No audio yet",
-                FontId::proportional(17.0),
-                Color32::from_gray(190),
-            );
-            painter.text(
-                c + Vec2::new(0.0, 28.0),
-                Align2::CENTER_CENTER,
-                "Press record, or load a WAV file from File",
-                FontId::proportional(12.5),
-                THEME.label,
-            );
+            painter.text(c - Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, "No audio yet", FontId::proportional(17.0), THEME.text);
+            // Not while recording, which has nothing to show until the first audio arrives.
+            if !shared.armed.load(Ordering::Relaxed) {
+                let buttons = Rect::from_center_size(c + Vec2::new(0.0, 12.0), Vec2::new(190.0, 28.0));
+                row(ui, buttons, |ui| {
+                    let widget = |text| egui::Button::new(text).min_size(Vec2::new(92.0, 26.0));
+                    if ui.add(widget("Record")).clicked() {
+                        actions.cmds.push(Cmd::Record);
+                    }
+                    if ui.add(widget("Load a WAV…")).clicked() {
+                        actions.cmds.push(Cmd::Load);
+                    }
+                });
+            }
         }
 
         self.draw_ruler(&painter, Rect::from_min_max(rect.min, Pos2::new(rect.right(), rect.top() + ruler_h)), plot, start, vlen, rate);
@@ -1300,15 +1386,6 @@ impl WaveEditor {
                     );
                 }
             }
-            if sel_rect.width() > 70.0 {
-                painter.text(
-                    Pos2::new(sel_rect.center().x, overlay.bottom() - 4.0),
-                    Align2::CENTER_BOTTOM,
-                    fmt_time(sel.len(), rate),
-                    FontId::monospace(10.5),
-                    THEME.accent,
-                );
-            }
         }
 
         // Marker flags.
@@ -1336,10 +1413,22 @@ impl WaveEditor {
             }
         }
 
+        // The selection's length, over the markers so their lines don't cross it.
+        if let Some(sel) = shared.selection() {
+            let (a, b) = (x_of(sel.start as f64).max(plot.left()), x_of(sel.end as f64).min(plot.right()));
+            if b - a > 80.0 {
+                let galley = painter.layout_no_wrap(fmt_time(sel.len(), rate), FontId::monospace(10.5), THEME.accent);
+                let size = galley.size() + Vec2::new(12.0, 5.0);
+                let tag = Rect::from_center_size(Pos2::new((a + b) * 0.5, overlay.bottom() - 5.0 - size.y * 0.5), size);
+                painter.rect_filled(tag, 5.0, THEME.graph);
+                painter.galley(tag.center() - galley.size() * 0.5, galley, THEME.accent);
+            }
+        }
+
         // Play head with a small cap.
         let head = shared.play_pos.load(Ordering::Relaxed) as f64;
         let hx = x_of(head);
-        if hx >= plot.left() && hx <= plot.right() {
+        if len > 0 && hx >= plot.left() && hx <= plot.right() {
             let playing = shared.playing.load(Ordering::Relaxed);
             let colour = if playing { Color32::WHITE } else { Color32::from_gray(165) };
             painter.line_segment(
@@ -1455,12 +1544,15 @@ impl WaveEditor {
         if response.secondary_clicked() {
             self.context_pos = response.interact_pointer_pos().map(|p| frame_of(p.x));
         }
+        if len == 0 {
+            return;
+        }
         response.context_menu(|ui| {
             let at = self.context_pos.unwrap_or(0);
             if ui.button("Add marker here").clicked() {
                 shared.play_pos.store(at, Ordering::Relaxed);
                 shared.set_selection(None);
-                cmds.push(Cmd::AddMarker);
+                actions.cmds.push(Cmd::AddMarker);
                 ui.close();
             }
             if ui.button("Delete the nearest marker").clicked() {
@@ -1501,6 +1593,9 @@ impl WaveEditor {
             self.wave.lanes = build_lanes(&p.sample, start, vlen, cols);
             self.wave.key = key;
         }
+        if len == 0 {
+            return;
+        }
         let lanes = &self.wave.lanes;
         let n = lanes.len().max(1);
         let lane_h = rect.height() / n as f32;
@@ -1510,7 +1605,7 @@ impl WaveEditor {
             let mid = top + lane_h * 0.5;
             let half = lane_h * 0.5 - 3.0;
             // dB grid: lines both sides of the centre, labels in the gutter.
-            let mut last_label = f32::MAX;
+            let mut last_label = f32::MIN;
             for db in [0.0f32, -6.0, -12.0, -24.0] {
                 let dy = db_amp(db) * half;
                 for side in [-1.0f32, 1.0] {
@@ -1521,7 +1616,7 @@ impl WaveEditor {
                     );
                 }
                 let y = mid - dy;
-                if last_label - y >= 11.0 || last_label == f32::MAX {
+                if y - last_label >= 11.0 {
                     painter.text(
                         Pos2::new(rect.left() - 5.0, y),
                         Align2::RIGHT_CENTER,
@@ -1537,36 +1632,19 @@ impl WaveEditor {
                 Stroke::new(1.0, Color32::from_rgb(70, 84, 102)),
             );
             painter.text(
-                Pos2::new(rect.left() - 5.0, mid),
-                Align2::RIGHT_CENTER,
-                "-inf",
-                FontId::proportional(9.0),
-                THEME.label.gamma_multiply(0.7),
+                Pos2::new(rect.left() - 28.0, top + 10.0),
+                Align2::CENTER_CENTER,
+                names.get(ch).copied().unwrap_or("M"),
+                FontId::proportional(12.0),
+                THEME.text,
             );
-            if n > 1 || len == 0 {
-                painter.text(
-                    Pos2::new(rect.left() - 28.0, top + 10.0),
-                    Align2::CENTER_CENTER,
-                    names.get(ch).copied().unwrap_or("M"),
-                    FontId::proportional(12.0),
-                    THEME.text,
-                );
-            } else {
-                painter.text(
-                    Pos2::new(rect.left() - 28.0, top + 10.0),
-                    Align2::CENTER_CENTER,
-                    names[0],
-                    FontId::proportional(12.0),
-                    THEME.text,
-                );
-            }
             if ch + 1 < n {
                 painter.line_segment(
                     [Pos2::new(rect.left() - GUTTER, top + lane_h), Pos2::new(rect.right(), top + lane_h)],
                     Stroke::new(1.0, THEME.grid),
                 );
             }
-            let Some(lane) = lanes.get(ch).filter(|_| len > 0) else {
+            let Some(lane) = lanes.get(ch) else {
                 continue;
             };
             let per_col = vlen / cols as f64;
@@ -1688,6 +1766,9 @@ impl WaveEditor {
     fn draw_ruler(&self, painter: &egui::Painter, bar: Rect, plot: Rect, start: f64, vlen: f64, rate: u32) {
         painter.rect_filled(bar, 8.0, Color32::from_rgb(22, 28, 36));
         painter.rect_filled(Rect::from_min_max(Pos2::new(bar.left(), bar.bottom() - 8.0), bar.max), 0.0, Color32::from_rgb(22, 28, 36));
+        if start + vlen <= 1.0 {
+            return;
+        }
         let secs_per_px = vlen / rate.max(1) as f64 / plot.width().max(1.0) as f64;
         let steps = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 300.0];
         let step = steps.iter().copied().find(|s| s / secs_per_px >= 90.0).unwrap_or(600.0);
@@ -1722,7 +1803,8 @@ impl WaveEditor {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 7.0, THEME.graph);
         let len = shared.lock().sample.len();
-        let inner = rect.shrink2(Vec2::new(GUTTER - 4.0, 3.0));
+        // Under the plot, so a place in the map is under the same place in a sample shown whole.
+        let inner = Rect::from_min_max(rect.min + Vec2::new(GUTTER, 3.0), rect.max - Vec2::new(PLOT_RIGHT, 3.0));
         let cols = inner.width().max(1.0) as usize;
         let key = (shared.version.load(Ordering::Relaxed), 0, len as u64, cols);
         if key != self.overview.key || self.overview.lanes.is_empty() {
@@ -1752,6 +1834,10 @@ impl WaveEditor {
                     0.0,
                     THEME.accent.gamma_multiply(0.25),
                 );
+            }
+            for marker in &shared.lock().markers {
+                let x = x_frac((marker.pos as f32 / len as f32).min(1.0));
+                painter.line_segment([Pos2::new(x, inner.top()), Pos2::new(x, inner.top() + 6.0)], Stroke::new(1.0, MARKER));
             }
             let head = (shared.play_pos.load(Ordering::Relaxed) as f32 / len as f32).clamp(0.0, 1.0);
             painter.line_segment(
@@ -1787,7 +1873,7 @@ impl WaveEditor {
             return;
         };
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 8.0, THEME.graph);
+        painter.rect_filled(rect, 8.0, THEME.panel);
         let params = &*self.params;
         let setter = gui.param_setter();
         let plot = Rect::from_min_max(rect.min + Vec2::new(8.0, 24.0), rect.max - Vec2::new(8.0, 22.0));
@@ -1796,16 +1882,7 @@ impl WaveEditor {
         for (i, peak) in self.meters[0].iter().enumerate() {
             let x = plot.left() + 4.0 + i as f32 * 16.0;
             let bar = Rect::from_min_max(Pos2::new(x, plot.top()), Pos2::new(x + 12.0, plot.bottom()));
-            painter.rect_filled(bar, 3.0, Color32::from_rgb(22, 28, 36));
-            // Green, then amber above -12 dB, then red above -3 dB.
-            for (lo, hi, colour) in
-                [(METER_MIN, -12.0f32, THEME.level), (-12.0, -3.0, Color32::from_rgb(225, 190, 70)), (-3.0, METER_MAX, THEME.clip)]
-            {
-                if *peak > lo {
-                    let seg = Rect::from_min_max(Pos2::new(x, y_of(peak.min(hi))), Pos2::new(x + 12.0, y_of(lo)));
-                    painter.rect_filled(seg, 0.0, colour);
-                }
-            }
+            level_bar(&painter, &THEME, bar, METER_MIN..=METER_MAX, *peak);
             painter.text(
                 Pos2::new(x + 6.0, rect.bottom() - 6.0),
                 Align2::CENTER_BOTTOM,
@@ -1814,8 +1891,14 @@ impl WaveEditor {
                 THEME.label,
             );
         }
-        for db in [0.0, -12.0, -24.0, -48.0] {
+        // The On input threshold: drag its line. Its value takes the place of the scale's near it.
+        let threshold = params.threshold.value();
+        let ty = y_of(threshold);
+        for db in [0.0, -6.0, -12.0, -24.0, -36.0, -48.0] {
             let y = y_of(db);
+            if (y - ty).abs() < 15.0 {
+                continue;
+            }
             painter.line_segment([Pos2::new(plot.left() + 38.0, y), Pos2::new(plot.right(), y)], Stroke::new(1.0, THEME.grid));
             painter.text(
                 Pos2::new(plot.right(), y - 1.0),
@@ -1825,11 +1908,8 @@ impl WaveEditor {
                 THEME.label,
             );
         }
-        // The On input threshold: drag its line.
-        let threshold = params.threshold.value();
-        let ty = y_of(threshold);
         let on_input = params.start.value() == StartParam::OnInput;
-        let colour = if on_input { THEME.accent } else { Color32::from_gray(95) };
+        let colour = if on_input { THEME.accent } else { THEME.dim };
         painter.line_segment([Pos2::new(plot.left(), ty), Pos2::new(plot.right(), ty)], Stroke::new(1.5, colour));
         painter.add(Path::convex_polygon(
             vec![Pos2::new(plot.left() - 7.0, ty - 4.0), Pos2::new(plot.left() - 7.0, ty + 4.0), Pos2::new(plot.left() - 1.0, ty)],
@@ -1837,15 +1917,15 @@ impl WaveEditor {
             Stroke::NONE,
         ));
         painter.text(
-            Pos2::new(plot.left() + 1.0, ty - 2.0),
-            Align2::LEFT_BOTTOM,
-            format!("{threshold:.0} dB"),
-            FontId::proportional(9.0),
+            Pos2::new(plot.right(), ty - 1.0),
+            Align2::RIGHT_BOTTOM,
+            format!("{threshold:.0}"),
+            FontId::proportional(11.0),
             colour,
         );
         let grab = Rect::from_min_max(Pos2::new(plot.left(), ty - 6.0), Pos2::new(plot.right(), ty + 6.0));
         let r = ui.interact(plot.union(grab), ui.scope_id().with("threshold"), Sense::click_and_drag());
-        r.clone().on_hover_text("Drag to set the level On input waits for");
+        r.clone().on_hover_text("Drag to set the level, in dB, that a recording waits for when Start is On input");
         if let Some(pos) = r.interact_pointer_pos().filter(|_| r.dragged() || r.clicked()) {
             let db = METER_MIN + (plot.bottom() - pos.y) / plot.height() * (METER_MAX - METER_MIN);
             let db = db.clamp(-80.0, 0.0);
@@ -1853,12 +1933,19 @@ impl WaveEditor {
         }
     }
 
-    fn status_bar(&self, ui: &mut egui::Ui, rect: Rect) {
+    fn status_bar(&mut self, ui: &mut egui::Ui, rect: Rect) {
         let painter = ui.painter_at(rect);
-        let shared = &*self.shared;
+        let shared = self.shared.clone();
         let (len, rate, peak, channels) = {
             let p = shared.lock();
-            (p.sample.len(), p.sample.rate, p.sample.peak(shared.selection().unwrap_or(0..p.sample.len())), p.sample.channels.len())
+            let version = shared.version.load(Ordering::Relaxed);
+            let range = shared.selection().unwrap_or(0..p.sample.len());
+            let peak = match &self.peak {
+                Some((v, r, peak)) if *v == version && *r == range => *peak,
+                _ => p.sample.peak(range.clone()),
+            };
+            self.peak = Some((version, range, peak));
+            (p.sample.len(), p.sample.rate, peak, p.sample.channels.len())
         };
         let sel = shared.selection().map_or("none".to_owned(), |r| {
             format!("{} - {} ({})", fmt_time(r.start, rate), fmt_time(r.end, rate), fmt_time(r.len(), rate))
@@ -1866,8 +1953,8 @@ impl WaveEditor {
         let fields = [
             ("SEL", sel),
             ("LENGTH", fmt_time(len, rate)),
-            ("FORMAT", format!("{} Hz {}", rate, if channels == 1 { "mono" } else { "stereo" })),
-            ("PEAK", format!("{:.1} dB", gain_to_db(peak))),
+            ("FORMAT", format!("{} {}", fmt_hz(rate as f32), if channels == 1 { "mono" } else { "stereo" })),
+            ("PEAK", if peak > 0.0 { format!("{:.1} dB", gain_to_db(peak)) } else { "-inf dB".to_owned() }),
         ];
         let mut x = rect.left() + 4.0;
         for (label, value) in fields {
@@ -1989,6 +2076,48 @@ mod tests {
     }
 
     #[test]
+    fn a_command_with_nothing_to_work_on_says_what_it_waits_for() {
+        let empty = Ready::default();
+        for cmd in [Cmd::New, Cmd::Load, Cmd::Record, Cmd::Stop, Cmd::InsertSilence] {
+            assert_eq!(empty.missing(cmd), None, "{cmd:?}");
+        }
+        assert_eq!(empty.missing(Cmd::Normalize), Some("Record or load something first"));
+        assert_eq!(empty.missing(Cmd::Undo), Some("Nothing to undo"));
+        let audio = Ready { audio: true, ..empty };
+        assert_eq!(audio.missing(Cmd::Normalize), None);
+        assert_eq!(audio.missing(Cmd::Trim), Some("Select something first"));
+        assert_eq!(audio.missing(Cmd::PasteMix), Some("The clipboard is empty"));
+        assert_eq!(Ready { selection: true, ..audio }.missing(Cmd::Trim), None);
+    }
+
+    #[test]
+    fn typing_a_value_leaves_the_sample_alone() {
+        let plugin = crate::OpenWaveEditor::default();
+        plugin.shared.lock().sample = Sample { rate: 48_000, channels: vec![vec![0.5; 1000]] };
+        plugin.shared.set_selection(Some(100..200));
+        let mut editor = WaveEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        apply_style(window.ctx());
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        // Tab to the first value, which opens it for typing.
+        for _ in 0..100 {
+            window.press(egui::Key::Tab, egui::Modifiers::NONE, |ui| editor.draw(ui));
+            if window.ctx().text_edit_focused() {
+                break;
+            }
+        }
+        assert!(window.ctx().text_edit_focused());
+        window.press(egui::Key::Backspace, egui::Modifiers::NONE, |ui| editor.draw(ui));
+        assert_eq!(editor.len(), 1000);
+        // Out of the field, the same key deletes the selection.
+        window.ctx().memory_mut(|m| m.stop_text_input());
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.press(egui::Key::Backspace, egui::Modifiers::NONE, |ui| editor.draw(ui));
+        assert_eq!(editor.len(), 900);
+    }
+
+    #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
         for (size, picture) in [(MIN_SIZE, "wave-editor-smallest"), (WINDOW_SIZE, "wave-editor")] {
             let plugin = crate::OpenWaveEditor::default();
@@ -2000,7 +2129,7 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["File", "Dual", "Fit", "Play or pause", "Apply", "Natural"] {
+            for control in ["File", "Dual", "Fit", "Play or pause", "Apply gain", "Slice", "Snap to markers", "Log scale", "Load a WAV"] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
@@ -2033,10 +2162,14 @@ mod tests {
         shared.touch();
         shared.set_selection(Some(RATE..RATE * 11 / 5));
         shared.play_pos.store(RATE * 7 / 5, Ordering::Relaxed);
-        for (mode, picture) in [(ViewMode::Dual, "wave-editor-dual"), (ViewMode::Wave, "wave-editor-wave")] {
+        for (mode, size, picture) in [
+            (ViewMode::Dual, WINDOW_SIZE, "wave-editor-dual"),
+            (ViewMode::Wave, WINDOW_SIZE, "wave-editor-wave"),
+            (ViewMode::Dual, MIN_SIZE, "wave-editor-dual-smallest"),
+        ] {
             let mut editor = WaveEditor::new(plugin.params.clone(), shared.clone());
             editor.mode = mode;
-            let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+            let mut window = Headless::new(size.width, size.height);
             apply_style(window.ctx());
             editor.gui = Some(window.gui());
             for _ in 0..3 {
