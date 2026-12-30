@@ -1,0 +1,41 @@
+name: Cancel superseded builds
+
+# After a merge, cancels the builds it leaves pointless (ADR 0009): the merged pull request's own, and
+# the tests of earlier merges to main. scripts/release_plan.py --superseded says which. It never names
+# a run that releases something, a nightly or weekly run, or a manual run. The bundle's builds after a
+# merge are cancelled by bundle.yml, which knows when it starts a newer one.
+
+on:
+  push:
+    branches: [main]
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  cancel:
+    name: Cancel superseded builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The history, to tell which merges are older.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(scripts/release_plan.py --superseded "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY")
+          for run in $runs; do
+            echo "https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+            # One that has just finished can't be cancelled, which is fine.
+            gh run cancel "$run" -R "$GITHUB_REPOSITORY" || echo "Not cancelled: $run"
+          done

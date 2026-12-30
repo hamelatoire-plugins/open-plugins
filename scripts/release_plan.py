@@ -4,6 +4,7 @@
     scripts/release_plan.py --base <rev> --repository <owner>/<name>   # a merge: its pull request's labels
     scripts/release_plan.py --base <rev> --labels "release:minor"      # the same with labels given
     scripts/release_plan.py --tag open-tilt-eq/v0.2.0                  # a pushed tag
+    scripts/release_plan.py --superseded <commit> --repository <owner>/<name>   # the runs a merge makes pointless
 
 A merged pull request with release:patch, release:minor or release:major releases every plugin
 whose own directory it changed, each bumped from its newest <repo>/vX.Y.Z tag. One with no tag
@@ -16,6 +17,10 @@ this commit keeps that version, so running the workflow again doesn't release it
 already released from a later commit is left out. A pushed tag releases that plugin at that
 version. A push with no pull request releases nothing; a lookup that fails is an error. Prints the plan as JSON; with --github-output writes `releases` (the
 JSON) and `any` to $GITHUB_OUTPUT.
+
+--superseded prints the IDs of the unfinished runs of build.yml and bundle.yml that the merge
+<commit> leaves pointless (ADR 0009), newest first. It is here because it must never name a run that
+releases something. cancel-superseded.yml cancels them.
 """
 
 import argparse
@@ -25,6 +30,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 from affected import IGNORED, affected, dev_only, packages_from_metadata, versions_since
 
@@ -49,6 +55,50 @@ def merged_labels(repository, commit):
     """The labels of the pull request `commit` came from. None if it came from no pull request."""
     pulls = gh_json(f"repos/{repository}/commits/{commit}/pulls")
     return {label["name"] for label in pulls[0]["labels"]} if pulls else None
+
+
+def pointless_on_main(run, commit, older, labels, jobs):
+    """Whether `run`, a push's run of build.yml, only tests a merge to main older than `commit`.
+
+    `older(a, b)` says whether commit a comes before b, `labels(commit)` is merged_labels, and
+    `jobs(run)` the names of the run's jobs that weren't skipped. A run whose merge has a release
+    label stays, and so does one with a release job, whose label was taken off after it was read.
+    """
+    return (run["event"] == "push" and run["head_branch"] == "main" and run["status"] != "completed"
+            and run["head_sha"] != commit and older(run["head_sha"], commit)
+            and not any(label.startswith("release:") for label in labels(run["head_sha"]) or ())
+            and not any(name.startswith("Release ") for name in jobs(run)))
+
+
+def pointless_for_pull(run, pull):
+    """Whether `run` is for `pull`, which has merged. A run made since is a later pull request's."""
+    return (run["event"] == "pull_request" and run["status"] != "completed"
+            and run["head_branch"] == pull["head"]["ref"]
+            and (run["head_repository"] or {}).get("full_name") == (pull["head"]["repo"] or {}).get("full_name")
+            and run["created_at"] <= pull["merged_at"])
+
+
+def superseded(repository, commit):
+    """The unfinished runs that the merge `commit` leaves pointless, newest first."""
+    def runs(workflow, **query):
+        fields = "&".join(f"{key}={quote(value, safe='')}" for key, value in query.items())
+        return gh_json(f"repos/{repository}/actions/workflows/{workflow}/runs?per_page=100&{fields}")["workflow_runs"]
+
+    def older(a, b):
+        return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], stderr=subprocess.DEVNULL).returncode == 0
+
+    def jobs(run):
+        answer = gh_json(f"repos/{repository}/actions/runs/{run['id']}/jobs?per_page=100")
+        return [job["name"] for job in answer["jobs"] if job["conclusion"] != "skipped"]
+
+    found = [run["id"] for run in runs("build.yml", event="push", branch="main")
+             if pointless_on_main(run, commit, older, lambda sha: merged_labels(repository, sha), jobs)]
+    for pull in gh_json(f"repos/{repository}/commits/{commit}/pulls"):
+        if pull["merged_at"]:
+            for workflow in ("build.yml", "bundle.yml"):
+                found += [run["id"] for run in runs(workflow, event="pull_request", branch=pull["head"]["ref"])
+                          if pointless_for_pull(run, pull)]
+    return sorted(set(found), reverse=True)
 
 
 def plugins_by_repo(packages):
@@ -179,11 +229,18 @@ def main(argv=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--base", help="the commit before the merge")
     group.add_argument("--tag", help="a pushed tag, <repo>/vX.Y.Z")
+    group.add_argument("--superseded", metavar="COMMIT", help="a merge to main: print the runs it makes pointless")
     labels_from = parser.add_mutually_exclusive_group()
     labels_from.add_argument("--labels", default="", help="the merged pull request's labels, comma-separated")
     labels_from.add_argument("--repository", help="<owner>/<name>: look up the labels of the pull request HEAD came from, with gh")
     parser.add_argument("--github-output", action="store_true")
     args = parser.parse_args(argv)
+    if args.superseded:
+        if not args.repository:
+            parser.error("--superseded needs --repository")
+        for run_id in superseded(args.repository, args.superseded):
+            print(run_id)
+        return 0
 
     root = Path(run("git", "rev-parse", "--show-toplevel").strip())
     metadata = json.loads(run("cargo", "metadata", "--format-version", "1", "--no-deps"))

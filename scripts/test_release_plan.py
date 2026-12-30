@@ -3,7 +3,7 @@
 import unittest
 
 from affected import affected, dev_only, packages_from_metadata
-from release_plan import bump, plan_for_merge, plan_for_tag
+from release_plan import bump, plan_for_merge, plan_for_tag, pointless_for_pull, pointless_on_main
 from test_affected import BUNDLER, lock, metadata
 
 PACKAGES = packages_from_metadata(metadata(
@@ -175,6 +175,48 @@ class Tag(unittest.TestCase):
             plan_for_tag(PACKAGES, "open-nothing/v1.0.0")
         with self.assertRaises(SystemExit):
             plan_for_tag(PACKAGES, "open-chorus/1.0.0")
+
+
+class Superseded(unittest.TestCase):
+    PULL = {"head": {"ref": "fix", "repo": {"full_name": "o/r"}}, "merged_at": "2026-12-30T03:00:00Z"}
+
+    def on_main(self, labels=frozenset(), jobs=(), **changed):
+        run = {"event": "push", "head_branch": "main", "status": "pending", "head_sha": "a", **changed}
+        return pointless_on_main(run, "b", lambda x, y: x < y, lambda sha: labels, lambda run: jobs)
+
+    def for_pull(self, pull=PULL, **changed):
+        return pointless_for_pull({"event": "pull_request", "head_branch": "fix", "status": "in_progress",
+                                   "head_repository": {"full_name": "o/r"}, "created_at": "2026-12-30T02:00:00Z", **changed}, pull)
+
+    def test_an_older_merges_tests_are_pointless_waiting_or_running(self):
+        self.assertTrue(self.on_main())
+        self.assertTrue(self.on_main(status="in_progress", jobs=["Affected", "Build linux"]))
+        self.assertTrue(self.on_main(labels=None))
+
+    def test_a_run_that_releases_is_never_pointless(self):
+        for label in ("release:patch", "release:minor", "release:major", "release:all-affected"):
+            self.assertFalse(self.on_main(labels={label, "area:ci"}))
+        self.assertFalse(self.on_main(jobs=["Affected", "Release open-chorus"]))
+        self.assertFalse(self.on_main(head_branch="open-chorus/v1.0.0"))
+
+    def test_nightly_and_manual_runs_stay(self):
+        self.assertFalse(self.on_main(event="schedule"))
+        self.assertFalse(self.on_main(event="workflow_dispatch"))
+
+    def test_the_merges_own_run_newer_ones_and_finished_ones_stay(self):
+        self.assertFalse(self.on_main(head_sha="b"))
+        self.assertFalse(self.on_main(head_sha="c"))
+        self.assertFalse(self.on_main(status="completed"))
+
+    def test_a_merged_pull_requests_own_runs_are_pointless(self):
+        self.assertTrue(self.for_pull())
+        self.assertFalse(self.for_pull(status="completed"))
+        self.assertFalse(self.for_pull(head_branch="other"))
+        self.assertFalse(self.for_pull(event="push"))
+
+    def test_a_forks_branch_or_a_later_pull_request_with_the_same_name_stays(self):
+        self.assertFalse(self.for_pull(head_repository={"full_name": "fork/r"}))
+        self.assertFalse(self.for_pull(created_at="2026-12-30T04:00:00Z"))
 
 
 if __name__ == "__main__":
