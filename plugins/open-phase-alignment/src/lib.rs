@@ -1,6 +1,6 @@
 //! A phase and polarity alignment plugin (VST3 and CLAP). It holds channel B back behind channel
-//! A by a set delay, and can flip B's polarity. With Auto on, it finds the delay and the polarity
-//! itself, and can hold back either channel (ADR 0001).
+//! A by a set delay, can flip B's polarity, and can turn the phase of its lows (ADR 0002). With Auto
+//! on, it finds the delay and the polarity itself, and can hold back either channel (ADR 0001).
 
 use nice_plug::params::persist::PersistentField;
 use nice_plug::prelude::*;
@@ -9,13 +9,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 pub mod alignment;
-use alignment::{Delay, Search};
+use alignment::{turn_gain, AllPass, Delay, Search};
 
 /// The most a channel can be held back, in ms. The plugin reports this as its latency, and the
 /// latency never changes (`docs/design.md`, "Latency").
 pub const MAX_DELAY_MS: f32 = 10.0;
 
-/// How long a change of delay or polarity fades, in ms.
+/// How long a change of delay, polarity or phase fades, in ms.
 const FADE_MS: f32 = 10.0;
 
 /// What Auto found.
@@ -64,7 +64,14 @@ pub struct PhaseParams {
     /// Flips channel B's polarity.
     #[id = "invert"]
     pub invert: BoolParam,
-    /// Finds the delay and the polarity, and uses them instead of the two controls above.
+    /// How far B's phase is turned at `phase_frequency`, in degrees: ahead of A when it's positive,
+    /// behind it when it's negative. 0 changes nothing.
+    #[id = "phase"]
+    pub phase: FloatParam,
+    /// Where the phase is turned by exactly that much, in Hz. It turns further below, and less above.
+    #[id = "phase_frequency"]
+    pub phase_frequency: FloatParam,
+    /// Finds the delay and the polarity, and uses them instead of `delay` and `invert`.
     #[id = "auto"]
     pub auto: BoolParam,
     /// What Auto found, so a session opens with it and doesn't search again.
@@ -79,18 +86,33 @@ impl Default for PhaseParams {
                 .with_unit(" ms")
                 .with_value_to_string(formatters::v2s_f32_rounded(2)),
             invert: BoolParam::new("Invert B", false),
+            // Whole degrees, so a hand on the control finds 0 again.
+            phase: FloatParam::new("Phase", 0.0, FloatRange::Linear { min: -180.0, max: 180.0 })
+                .with_step_size(1.0)
+                .with_unit("°")
+                .with_value_to_string(formatters::v2s_f32_rounded(0)),
+            phase_frequency: FloatParam::new(
+                "Phase Frequency",
+                100.0,
+                FloatRange::Skewed { min: 20.0, max: 1_000.0, factor: FloatRange::skew_factor(-2.0) },
+            )
+            .with_unit(" Hz")
+            .with_value_to_string(formatters::v2s_f32_rounded(0)),
             auto: BoolParam::new("Auto", false),
             found: FoundCell::default(),
         }
     }
 }
 
-/// How the two channels are lined up: how late each comes out, in samples, and B's polarity.
+/// How the two channels are lined up: how late each comes out, in samples, B's polarity, and the
+/// gain of each one's all-pass filter, which is 0 for no turn.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Setting {
     delay_a: usize,
     delay_b: usize,
     invert: bool,
+    turn_a: f64,
+    turn_b: f64,
 }
 
 impl Setting {
@@ -99,7 +121,34 @@ impl Setting {
     fn new(held_back: isize, invert: bool, max: usize) -> Self {
         let less = max - held_back.unsigned_abs().min(max);
         let (delay_a, delay_b) = if held_back >= 0 { (less, max) } else { (max, less) };
-        Self { delay_a, delay_b, invert }
+        Self { delay_a, delay_b, invert, turn_a: 0.0, turn_b: 0.0 }
+    }
+
+    /// The same, with B's phase turned by `degrees` at `frequency_hz`. A filter can only turn the lows
+    /// ahead, so B falls behind by turning A ahead instead (ADR 0002).
+    fn turned(self, degrees: f32, frequency_hz: f32, sample_rate: f32) -> Self {
+        let gain = turn_gain(degrees.abs(), frequency_hz, sample_rate);
+        let (turn_a, turn_b) = if degrees >= 0.0 { (0.0, gain) } else { (gain, 0.0) };
+        Self { turn_a, turn_b, ..self }
+    }
+}
+
+/// A setting being played, with the memory of its filters.
+#[derive(Debug, Clone, Copy, Default)]
+struct Voice {
+    setting: Setting,
+    filter_a: AllPass,
+    filter_b: AllPass,
+}
+
+impl Voice {
+    /// The next sample of both channels.
+    #[inline]
+    fn play(&mut self, delay_a: &Delay, delay_b: &Delay) -> [f32; 2] {
+        let s = self.setting;
+        let a = self.filter_a.process(delay_a.read(s.delay_a), s.turn_a);
+        let b = self.filter_b.process(delay_b.read(s.delay_b), s.turn_b);
+        [a, if s.invert { -b } else { b }]
     }
 }
 
@@ -113,8 +162,8 @@ pub struct PhaseAlignment {
     delay_b: Delay,
     /// The setting heard, and the one it's fading to, with how far that fade is, from 0 to 1.
     /// `None` until the first sample, which starts at its setting.
-    setting: Option<Setting>,
-    next: Setting,
+    heard: Option<Voice>,
+    next: Voice,
     fade: f32,
     search: Search,
     /// Whether Auto was on in the last block, and what it had found then.
@@ -130,8 +179,8 @@ impl Default for PhaseAlignment {
             max_delay: 0,
             delay_a: Delay::new(0),
             delay_b: Delay::new(0),
-            setting: None,
-            next: Setting::default(),
+            heard: None,
+            next: Voice::default(),
             fade: 0.0,
             search: Search::new(0, 48_000.0),
             auto: false,
@@ -156,9 +205,14 @@ fn finite(x: f32) -> f32 {
 }
 
 impl PhaseAlignment {
-    /// The setting to use now: what Auto found, or the controls. Until it finds something, Auto
-    /// leaves the channels as they came.
+    /// The setting to use now. The phase is always the control's, whether Auto is on or not.
     fn target(&self) -> Setting {
+        self.lined_up().turned(self.params.phase.value(), self.params.phase_frequency.value(), self.sample_rate)
+    }
+
+    /// The delay and polarity to use now: what Auto found, or the controls. Until it finds something,
+    /// Auto leaves the channels as they came.
+    fn lined_up(&self) -> Setting {
         if !self.auto {
             let held_back = delay_samples(self.params.delay.value(), self.sample_rate, self.max_delay);
             return Setting::new(held_back as isize, self.params.invert.value(), self.max_delay);
@@ -205,7 +259,7 @@ impl Plugin for PhaseAlignment {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor yet: the window comes in milestone 3 (docs/design.md).
+    // No editor yet: the window comes in milestone 4 (docs/design.md).
     type Editor = ();
     type SysExMessage = ();
     type BackgroundTask = ();
@@ -225,7 +279,7 @@ impl Plugin for PhaseAlignment {
         self.delay_a = Delay::new(self.max_delay);
         self.delay_b = Delay::new(self.max_delay);
         self.search = Search::new(self.max_delay, self.sample_rate);
-        self.setting = None;
+        self.heard = None;
         self.fade = 0.0;
         // The saved session is loaded by now, so an Auto that's on keeps what it found.
         self.auto = self.params.auto.value();
@@ -240,7 +294,7 @@ impl Plugin for PhaseAlignment {
         self.delay_a.clear();
         self.delay_b.clear();
         self.search.restart();
-        self.setting = None;
+        self.heard = None;
         self.fade = 0.0;
     }
 
@@ -265,23 +319,20 @@ impl Plugin for PhaseAlignment {
                 }
             }
 
-            let heard = *self.setting.get_or_insert(target);
-            if self.fade == 0.0 && heard != target {
-                self.next = target;
+            let heard = self.heard.get_or_insert(Voice { setting: target, ..Voice::default() });
+            if self.fade == 0.0 && heard.setting != target {
+                // The filters carry on from where they are, so they have no silence to settle from.
+                self.next = Voice { setting: target, ..*heard };
                 self.fade = step;
             }
-            let play = |s: Setting| {
-                let b = self.delay_b.read(s.delay_b);
-                [self.delay_a.read(s.delay_a), if s.invert { -b } else { b }]
-            };
-            let mut out = play(heard);
+            let mut out = heard.play(&self.delay_a, &self.delay_b);
             if self.fade > 0.0 {
-                for (out, next) in out.iter_mut().zip(play(self.next)) {
+                for (out, next) in out.iter_mut().zip(self.next.play(&self.delay_a, &self.delay_b)) {
                     *out += (next - *out) * self.fade;
                 }
                 self.fade += step;
                 if self.fade >= 1.0 {
-                    self.setting = Some(self.next);
+                    *heard = self.next;
                     self.fade = 0.0;
                 }
             }

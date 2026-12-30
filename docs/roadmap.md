@@ -66,7 +66,7 @@ Done: every live website served from the hub at the same addresses (ADR 0016); t
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
-Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005).
+Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005); a phase control in Open Phase Alignment (its ADR 0002).
 
 - [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (accepted). It's built, with the window. Next: the checks by hand its step 6 lists, with real drum hits and in Reaper, Bitwig, Ableton Live and Logic. No release before them.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
@@ -105,7 +105,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - One Compression knob turns up how much it compresses while the loudness stays about the same.
   - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
   - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
-- [ ] A phase control in Open Phase Alignment, beside its delay and polarity: all-pass filters that turn the phase of B around a frequency you choose. A delay moves every frequency by the same time, so it can't line up a DI and an amp whose phase differs only in the lows. Best before its first release, while its parameters can still change.
 - [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, long drum-machine basses and a full mix.
   - The harmonics have a tone of their own: rich, for speakers with no bass, or tight, for ones that have some. A low cut and an expander on them keep the attack of each note clear.
   - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
