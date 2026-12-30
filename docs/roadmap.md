@@ -66,7 +66,7 @@ Done: every live website served from the hub at the same addresses (ADR 0016); t
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
-Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005).
+Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005); the simple and advanced views, dropped from every plugin but open-pad-sampler, whose one window would be crowded ([ADR 0022](adr/0022-one-window-with-every-control.md)).
 
 - [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (accepted). It's built, with the window. Next: the checks by hand its step 6 lists, with real drum hits and in Reaper, Bitwig, Ableton Live and Logic. No release before them.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
@@ -83,9 +83,8 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 - [ ] Refine the window of every plugin, one group of similar plugins at a time, each judged on screen with before and after screenshots.
   - The shared look is agreed: ADR 0018 and `crates/look`. Every window has it now. This work goes further, to what is particular to each plugin.
   - In each window: the controls you reach for most come first and stand out, related ones sit together, names and units read clearly, nothing is cut off or crowded at any window size, and the display shows what the plugin is doing.
-  - Decide on the simple and advanced views (next item) in the same pass, so each window is reworked once.
   - Only what's drawn changes: no parameter, saved identity or sound (ADR 0010). Each plugin's screenshots in its `README.md` and on its site are retaken.
-  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay and open-reverb; and open-bass-pedalboard (its ADR 0074).
+  - Done: the meters (open-loudness-meter, open-spectrum-analyzer and open-stereo-scope); and, in one window without the two views, open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay, open-reverb and open-de-esser; and open-bass-pedalboard (its ADR 0074).
 - [ ] Use the new parts of `crates/look` in the windows that still draw their own copies (ADR 0018, `docs/new-plugin.md`). Do it when a plugin's window is changed anyway, and compare pictures before and after.
   - `Plot` with its grids, and `fill_to`: open-auto-filter, open-channel-strip, open-chorus, open-compressor, open-flanger, open-multiband-compressor, open-phaser, open-reverb, open-ring-modulator, open-stereo-expander, open-vibrato.
   - `waveform`: open-gate, open-transient-shaper. `trace`: open-auto-pitch, open-chorus.
@@ -93,11 +92,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - `knob_row`, which also takes knobs with their names beside them: open-auto-pitch, open-rotary-speaker, open-spectrum-analyzer, open-stereo-expander, open-stereo-scope.
   - `focus_outline`: open-auto-filter, open-channel-strip, open-compressor, open-lofi, open-parametric-eq.
   - Then share what waited for those windows, with its first two users: a graph's title line, the host tempo in a header, a round step for a time axis, and the analyzers' finer frequency grid and spectrum curve.
-- [ ] Drop the simple and advanced views where they don't earn their place, and show every control in one window. Only open-de-esser still has both ([ADR 0022](adr/0022-one-window-with-every-control.md)).
-  - Done: the seven whose simple view left out only two to four settings, and open-compressor, open-multiband-compressor, open-channel-strip, open-gate, open-auto-filter, open-bitcrusher, open-chorus, open-flanger, open-delay and open-reverb. In Delay and Reverb, whose 15 and 16 controls were tight in one row, the less used ones sit in a slim second row.
-  - Next, judge open-de-esser on screen. Keep both views only if one window would be crowded.
-  - Where they go, so do the "Also set in Advanced" line and its tests, and the plugin's ADR on the views is superseded by ADR 0022. No parameter changes, sessions saved with `advanced_view` still open, and that name is never used for anything else (ADR 0010).
-
 - [ ] An AUv3 for the 21 released plugins without one (ADR 0015). Done: open-key-detector and open-limiter, whose first release with it needs a check in a host. Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
 - [ ] A curve you draw in Open Saturator: a seventh choice beside its six, made by dragging points on the transfer curve its window already shows. The six keep their IDs and sound (ADR 0010). Decide first how the points are saved, how the curve keeps unity gain for quiet signals as the others do, and what Drive and Bias do to it.
 - [ ] Characters for Open Compressor: a choice of ways to compress, in the manner of the classic kinds (optical, FET, VCA and valve), beside today's clean one.

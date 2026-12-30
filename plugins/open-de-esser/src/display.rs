@@ -1,20 +1,10 @@
-//! Maps a spectrum onto the screen: log frequency, fractional-octave smoothing and slope. Taken
+//! A spectrum as it's drawn: its range, fractional-octave smoothing and slope. Taken
 //! from Open Spectrum Analyzer.
 
 pub const MIN_HZ: f32 = 20.0;
 pub const MAX_HZ: f32 = 20_000.0;
 /// The slope pivots around this frequency, so it doesn't move the level at 1 kHz.
 const PIVOT_HZ: f32 = 1000.0;
-
-/// The frequency at `t`, from 0 at the left edge of the graph to 1 at the right.
-pub fn freq_at(t: f32) -> f32 {
-    MIN_HZ * (MAX_HZ / MIN_HZ).powf(t)
-}
-
-/// Where `freq` sits on the graph, from 0 at the left edge to 1 at the right.
-pub fn position_of(freq: f32) -> f32 {
-    (freq / MIN_HZ).ln() / (MAX_HZ / MIN_HZ).ln()
-}
 
 /// Turns a spectrum into levels at display frequencies. Keeps its scratch buffer between calls
 /// so drawing doesn't allocate every frame.
@@ -80,18 +70,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn positions_and_frequencies_round_trip() {
-        assert!((freq_at(0.0) - 20.0).abs() < 1e-3);
-        assert!((freq_at(1.0) - 20_000.0).abs() < 1.0);
-        for f in [20.0, 100.0, 1000.0, 15_000.0] {
-            assert!((freq_at(position_of(f)) - f).abs() / f < 1e-4);
-        }
-    }
-
-    #[test]
     fn a_flat_spectrum_stays_flat_at_any_smoothing() {
         let power = vec![0.01; 4097];
-        let freqs: Vec<f32> = (0..50).map(|i| freq_at(i as f32 / 49.0)).collect();
+        let freqs: Vec<f32> = (0..50).map(|i| MIN_HZ * (MAX_HZ / MIN_HZ).powf(i as f32 / 49.0)).collect();
         let mut smoother = Smoother::default();
         let mut out = Vec::new();
         for octaves in [0.0, 1.0 / 24.0, 1.0 / 3.0, 1.0] {

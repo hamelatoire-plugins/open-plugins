@@ -6,14 +6,11 @@ A de-esser plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written 
 
 <img src="docs/screenshots/plugin-split-band.png" alt="The de-esser in split-band mode, with the detection band highlighted at 6.5 kHz over a voice's spectrum and a history of gain reduction below" width="760">
 
-- **Simple and advanced views**, picked with SIMPLE and ADVANCED at the top. Simple, the
-  default, shows Frequency, Threshold, Depth, Listen, the Relative switch and the PRESET menu.
-  Advanced adds Mode, Filter, Q, Ratio, Attack, Release and Stereo link. The hidden controls
-  keep working as set, and when one is away from its default the simple view says so in orange
-  ("Also set in Advanced: …"); click it to open the advanced view. The view is saved with the
-  session and changes nothing in the sound (ADR 0013).
+The pictures show the next release, which has every control in one window. The last one has a simple
+and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
-  <img src="docs/screenshots/plugin-simple-view.png" alt="The simple view: Frequency, Threshold and Depth knobs, with the spectrum, reduction history and meters" width="760">
+- **Every control in one window**, in the order you set them: detection, reduction, then timing
+  and stereo link. Each section's switches are over the knobs they change.
 - **Factory presets** in the header: Male Vocal, Female Vocal, Gentle Dialogue, Harsh
   Sibilance, Wideband Vocal, Cymbal Tamer and Fret Squeak. A preset sets every control except
   Listen, goes through the host so it can be undone, and the menu shows "Custom" once you move
@@ -25,7 +22,7 @@ A de-esser plugin, in VST3 and CLAP formats (plus Audio Unit on macOS), written 
   `~/Library/Audio/Presets/Hamelatoire/Open De-Esser/Presets` on macOS; **Folder** opens it. The
   menu remembers the preset with the project. See [ADR 0014](docs/adr/0014-user-presets.md).
 
-  <img src="docs/screenshots/preset-menu.png" alt="The header with the PRESET menu and its buttons under the Mode, Filter and Relative switches" width="760">
+  <img src="docs/screenshots/preset-menu.png" alt="The header with the preset menu and its buttons, over the detection, reduction and timing controls" width="760">
 - **Split-band** mode turns down only the sibilant band and leaves the rest alone.
   **Wideband** mode turns down the whole signal, which can sound more natural on some voices.
 - **Band** detection listens to a band around the **Frequency** (2 to 16 kHz) as wide as the
@@ -202,7 +199,7 @@ complement sum back to the input sample for sample when there's no reduction, an
 split-band never boosts any frequency; that wideband turns everything down together; that the
 relative threshold gives the same reduction 20 dB apart; and that listen, stereo link and
 retuning behave; and that every factory preset names real parameters in range, cuts a
-loud tone without NaNs and is recognised until a knob moves; and that the simple view names the hidden controls that are away from their defaults and the view is saved with the session; and that user presets round-trip through their files, skipping bad ones and keeping unknown IDs out. The spectrum and display tests come from Open Spectrum Analyzer.
+loud tone without NaNs and is recognised until a knob moves; and that sessions saved when the window had two views still open; and that user presets round-trip through their files, skipping bad ones and keeping unknown IDs out. The spectrum and display tests come from Open Spectrum Analyzer.
 
 ## Releases
 
