@@ -823,6 +823,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "realfft",
 ]
 
 [[package]]

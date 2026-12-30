@@ -1,9 +1,10 @@
-//! Loads the chosen file, shapes it with Decay, Start, Length and Normalize, and posts a new engine to
+//! Loads the chosen file, shapes it with Size, Decay, Damping, Start, Length and Normalize, and posts a new engine to
 //! the audio thread. Runs on the background thread, or on the host's thread in `activate()`
 //! (ADR 0004).
 
+use crate::damping::damp;
 use crate::decay::{self, faster_decay};
-use crate::{ConvolutionReverbParams, MAX_LENGTH_MS};
+use crate::{ConvolutionReverbParams, MAX_LENGTH_MS, SIZE_RANGE};
 use convolution::engine::{block_for, Engine, Mailbox};
 use convolution::ir::{self, Ir, MAX_START_MS};
 use nice_plug::prelude::AtomicF32;
@@ -11,6 +12,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+/// The most of a response Start and Length can use, and a little more, so long files load quickly.
+const LONGEST_SECONDS: f32 = (MAX_START_MS + MAX_LENGTH_MS) / 1000.0 + 0.05;
 /// Points per second in the waveform display's peaks, enough to zoom into a short cabinet.
 const PEAKS_PER_SECOND: f32 = 10_000.0;
 /// The most points in the display's peaks, since the editor goes through them for every frame.
@@ -28,30 +31,55 @@ pub struct Status {
     pub error: Option<String>,
     pub file_channels: usize,
     pub file_sample_rate: f32,
-    /// How much of the file was read, at most Start's and Length's maximum.
+    /// How much of the file was read, at most what Start and Length can use at the smallest Size.
     pub file_seconds: f32,
     /// Whether the file is longer than what was read.
     pub file_truncated: bool,
-    /// How much of it the engine convolves, after Start and Length.
+    /// How much of it the engine convolves, after Size, Start and Length.
     pub used_seconds: f32,
-    /// How long the file itself takes to fade by 60 dB, for Decay.
-    pub reverb_seconds: f32,
-    /// The peaks of what was read, evenly spaced.
+    /// The Size it was stretched by.
+    pub size: f32,
+    /// How long the whole response is, after Size.
+    pub seconds: f32,
+    /// Its peaks as Decay and Damping leave it, evenly spaced over all of it.
     pub peaks: Vec<f32>,
     /// The shaped response's magnitude in dB at [`ir::response_frequency`]'s points.
     pub response: Vec<f32>,
 }
 
-/// The file as read and resampled to the current rate, so Decay, Start, Length and Normalize can
-/// be changed without reading it again.
+/// The file, and what the last build made of it, so the controls can change without reading it again.
 struct Cached {
     path: PathBuf,
-    sample_rate: f32,
-    ir: Ir,
-    reverb_seconds: f32,
-    file_channels: usize,
-    file_sample_rate: f32,
+    /// As read, at the file's own rate.
+    file: Ir,
     truncated: bool,
+    /// The file at the size and the rate it was last played at.
+    room: Room,
+}
+
+/// The response at one Size and sample rate.
+struct Room {
+    size: f32,
+    ir: Ir,
+    /// How long it takes to fade by 60 dB.
+    reverb_seconds: f32,
+}
+
+impl Room {
+    /// Stretches `file` by `size` and brings it to `sample_rate`, both in one resampling, so that a
+    /// file with a higher rate keeps its highs when it's stretched.
+    fn new(file: &Ir, size: f32, sample_rate: f32) -> Self {
+        let keep = ((LONGEST_SECONDS / size * file.sample_rate) as usize).min(file.len());
+        // Twice as long is twice the energy, which would make it louder.
+        let gain = 1.0 / size.sqrt();
+        let stretch = |c: &Vec<f32>| {
+            let mut out = ir::resample(&c[..keep], file.sample_rate / size, sample_rate);
+            out.iter_mut().for_each(|v| *v *= gain);
+            out
+        };
+        let ir = Ir { channels: file.channels.iter().map(stretch).collect(), sample_rate };
+        Self { size, reverb_seconds: decay::reverb_seconds(&ir), ir }
+    }
 }
 
 pub struct Loader {
@@ -121,9 +149,9 @@ impl Loader {
             return;
         }
         let path = PathBuf::from(path);
-        let fresh = cache.as_ref().is_none_or(|c| c.path != path || c.sample_rate != sample_rate);
-        if fresh {
-            match read(&path, sample_rate) {
+        let shape = self.params.response_shape();
+        if cache.as_ref().is_none_or(|c| c.path != path) {
+            match read(&path, shape.size, sample_rate) {
                 Ok(c) => *cache = Some(c),
                 Err(error) => {
                     // Keep playing what's loaded, and say why the new file isn't.
@@ -134,35 +162,34 @@ impl Loader {
                 }
             }
         }
-        let Some(c) = cache.as_ref() else { return };
+        let Some(c) = cache.as_mut() else { return };
+        if c.room.size != shape.size || c.room.ir.sample_rate != sample_rate {
+            c.room = Room::new(&c.file, shape.size, sample_rate);
+        }
 
-        let start = self.params.start.value();
-        let length = self.params.length.value();
-        let normalize = self.params.normalize.value();
-        let faster = faster_decay(&c.ir, c.reverb_seconds, start, self.params.decay.value());
-        let shaped = ir::shape(faster.as_ref().unwrap_or(&c.ir), start, length, normalize);
-        let engine = Engine::new(&shaped, bus_channels, block_for(sample_rate));
+        let room = &c.room;
+        let faster = faster_decay(&room.ir, room.reverb_seconds, shape.start_ms, shape.decay);
+        let decayed = faster.as_ref().unwrap_or(&room.ir);
+        let damped = damp(decayed, room.reverb_seconds * shape.decay, shape.start_ms, shape.damping);
+        let whole = damped.as_ref().unwrap_or(decayed);
+        let shaped = ir::shape(whole, shape.start_ms, shape.length_ms, shape.normalize);
+        self.mailbox.post(Box::new(Engine::new(&shaped, bus_channels, block_for(sample_rate))));
 
+        let peaks = (whole.seconds() * PEAKS_PER_SECOND).ceil().clamp(1.0, MAX_PEAKS) as usize;
         let status = Status {
             name: file_name(&path),
             error: None,
-            file_channels: c.file_channels,
-            file_sample_rate: c.file_sample_rate,
-            file_seconds: c.ir.seconds(),
+            file_channels: c.file.channels.len(),
+            file_sample_rate: c.file.sample_rate,
+            file_seconds: c.file.seconds(),
             file_truncated: c.truncated,
-            reverb_seconds: c.reverb_seconds,
+            size: shape.size,
+            seconds: whole.seconds(),
             used_seconds: shaped.first().map_or(0, Vec::len) as f32 / sample_rate,
-            peaks: if fresh {
-                ir::peaks(&c.ir.channels, (c.ir.seconds() * PEAKS_PER_SECOND).ceil().clamp(1.0, MAX_PEAKS) as usize)
-            } else {
-                Vec::new()
-            },
+            peaks: ir::peaks(&whole.channels, peaks),
             response: ir::response(&shaped, sample_rate, RESPONSE_POINTS),
         };
-        self.mailbox.post(Box::new(engine));
-        let mut current = self.status.lock().unwrap_or_else(|e| e.into_inner());
-        let peaks = if fresh { status.peaks.clone() } else { std::mem::take(&mut current.peaks) };
-        *current = Status { peaks, ..status };
+        *self.status.lock().unwrap_or_else(|e| e.into_inner()) = status;
     }
 }
 
@@ -170,27 +197,12 @@ fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-fn read(path: &Path, sample_rate: f32) -> Result<Cached, String> {
-    // A little more than the most Start and Length can use, so long files load quickly.
-    let max_seconds = (MAX_START_MS + MAX_LENGTH_MS) / 1000.0 + 0.05;
-    let file = ir::read_wav(path, max_seconds + 0.01)?;
+fn read(path: &Path, size: f32, sample_rate: f32) -> Result<Cached, String> {
+    // The smallest Size needs the most of the file.
+    let max_seconds = LONGEST_SECONDS / SIZE_RANGE.0;
+    let mut file = ir::read_wav(path, max_seconds + 0.01)?;
     let truncated = file.seconds() > max_seconds;
-    let channels = file
-        .channels
-        .iter()
-        .map(|c| {
-            let keep = ((max_seconds * file.sample_rate) as usize).min(c.len());
-            ir::resample(&c[..keep], file.sample_rate, sample_rate)
-        })
-        .collect();
-    let ir = Ir { channels, sample_rate };
-    Ok(Cached {
-        path: path.to_owned(),
-        sample_rate,
-        reverb_seconds: decay::reverb_seconds(&ir),
-        ir,
-        file_channels: file.channels.len(),
-        file_sample_rate: file.sample_rate,
-        truncated,
-    })
+    let keep = (max_seconds * file.sample_rate) as usize;
+    file.channels.iter_mut().for_each(|c| c.truncate(keep));
+    Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated })
 }

@@ -3,7 +3,7 @@
 A convolution reverb that loads any WAV impulse response, in VST3 and CLAP formats (plus an Audio
 Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-<img src="docs/screenshots/plugin.png" alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Decay, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch" width="720">
+<img src="docs/screenshots/plugin.png" alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch" width="720">
 
 **Status: unreleased.** There's nothing to download yet, and the controls can still change.
 
@@ -12,9 +12,9 @@ Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/
 - Loads a **WAV** impulse response (mono or stereo, 8 to 32-bit integer or 32-bit float, any sample
   rate) with **Load IR…**, and steps through the other files in its folder with **◀** and **▶**.
   It's resampled to the session's rate.
-- Shapes it as a reverb: **Pre-delay** before it, **Decay** to shorten it, and **Width** for its stereo
-  image.
-- Shows the response's waveform as **Decay** leaves it, with what **Start** and **Length** keep, and its frequency response
+- Shapes it as a reverb: **Pre-delay** before it, **Size** to stretch it, **Decay** to shorten it,
+  **Damping** to darken it as it rings, and **Width** for its stereo image.
+- Shows the response's waveform as **Size**, **Decay** and **Damping** leave it, with what **Start** and **Length** keep, and its frequency response
   with the filters applied.
 - A stereo response keeps its channels apart: left through left, right through right. A mono
   response serves both channels.
@@ -31,7 +31,9 @@ Loader](../open-ir-loader).
 | Control | Range | Default | What it does |
 | --- | --- | --- | --- |
 | **Pre-delay** | 0 to 250 ms | 0 ms | How long after the dry sound the reverb begins |
+| **Size** | 50 to 200% | 100% | Stretches the room or shrinks it. Larger is longer and darker |
 | **Decay** | 10 to 100% | 100% | How long the reverb lasts, as a share of the response's own reverb time |
+| **Damping** | 0 to 100% | 0% | How much sooner the highs die away than the lows |
 | **Start** | 0 to 200 ms | 0 ms | Skips the beginning of the response |
 | **Length** | 10 ms to 10 s | 10 s | How much to keep after that |
 | **Normalize** | On or off | On | Scales the response so noise comes out as loud as it went in. Off plays the file at its own level |
@@ -45,7 +47,8 @@ Loader](../open-ir-loader).
 
 - **Ten seconds is the most it plays,** enough for a cathedral. A longer response is cut there, with a short fade.
 - With no file loaded, the sound passes through. **Output** still changes its level.
-- **Decay** can only shorten a response. For a longer reverb, load a longer one.
+- **Decay** can only shorten a response. For a longer reverb, turn **Size** up or load a longer one.
+- **Size** takes a moment to follow on a long response, so it isn't made for automation.
 - On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops
   provide.
 

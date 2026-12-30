@@ -13,7 +13,7 @@ Reading a WAV file, resampling it and computing the partition spectra allocate a
 
 Loading:
 
-- The WAV is read with hound (8 to 32-bit integer or 32-bit float, the first two channels), at most 10.25 seconds of it, and resampled to the host's rate with a windowed-sinc resampler (`ir::resample`). The resampled file is cached, so Start, Length, Normalize and Decay ([ADR 0012](0012-pre-delay-decay-and-width.md)) rebuild the engine without reading the file again.
+- The WAV is read with hound (8 to 32-bit integer or 32-bit float, the first two channels), at most 20.5 seconds of it, and resampled to the host's rate with a windowed-sinc resampler (`ir::resample`). The file and the resampled response are both cached, so Size and Damping ([ADR 0013](0013-size-and-damping.md)), Decay ([ADR 0012](0012-pre-delay-decay-and-width.md)), Start, Length and Normalize rebuild the engine without reading the file again, and only Size resamples it.
 - **Start** (0 to 200 ms) skips the beginning. **Length** (10 ms to 10 s, [ADR 0003](0003-zero-latency-partitioned-convolution.md)) keeps what follows, with a short fade-out when it cuts the response short. **Normalize** scales the response to unit energy, so noise comes out at the level it went in, with the same gain on both channels. When the audio thread sees one of these change, it asks for a rebuild. Requests coalesce, so turning a knob doesn't queue a load per step.
 - A mono response serves both channels. A stereo response convolves left with left and right with right, or the two averaged on a mono track.
 

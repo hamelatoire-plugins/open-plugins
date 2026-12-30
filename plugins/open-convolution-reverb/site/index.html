@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open Convolution Reverb: a free convolution reverb plugin, not released yet</title>
-  <meta name="description" content="A free, open-source convolution reverb that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, decay and width. There's no release yet.">
+  <meta name="description" content="A free, open-source convolution reverb that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
   <meta property="og:title" content="Open Convolution Reverb">
-  <meta property="og:description" content="A free, open-source convolution reverb that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, decay and width. There's no release yet.">
+  <meta property="og:description" content="A free, open-source convolution reverb that loads any WAV impulse response of up to ten seconds, with zero latency, pre-delay, size, decay, damping and width. There's no release yet.">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -37,9 +37,9 @@
         </div>
       </div>
       <figure class="shot">
-        <img src="screenshots/plugin.png" width="1760" height="1080"
-             alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Decay, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch">
-        <figcaption>A 4.5-second hall, generated for this picture, at 70% of its decay with a low cut at 120&nbsp;Hz</figcaption>
+        <img src="screenshots/plugin.png" width="2000" height="1080"
+             alt="Open Convolution Reverb with a stereo hall response loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch">
+        <figcaption>A 4.5-second hall, generated for this picture, with 40% damping and a low cut at 120&nbsp;Hz</figcaption>
       </figure>
     </div>
 
@@ -49,7 +49,7 @@
         <p class="sub">What the source code does now, before any release. There's
           nothing to download yet, started from
           <a href="https://hamelatoire-plugins.github.io/open-ir-loader/">Open IR Loader</a>,
-          whose convolution, filters and editor it copied. Pre-delay, Decay and Width are its own.
+          whose convolution, filters and editor it copied. Pre-delay, Size, Decay, Damping and Width are its own.
           You can
           <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-convolution-reverb#building">build it from source</a>.</p>
         <div class="grid">
@@ -74,6 +74,11 @@
               reverb time, and take it from mono to twice as wide.</p>
           </div>
           <div class="card">
+            <h3>Size and Damping</h3>
+            <p>Stretch the room to twice its size or shrink it to half, and make its highs die
+              away sooner than its lows, as soft walls do.</p>
+          </div>
+          <div class="card">
             <h3>Step through a folder</h3>
             <p>The arrow buttons load the previous or next WAV file in the same folder.</p>
           </div>
@@ -89,7 +94,7 @@
           </div>
           <div class="card">
             <h3>See the response</h3>
-            <p>Its waveform as Decay leaves it, with what Start and Length keep, and its frequency response with
+            <p>Its waveform as Size, Decay and Damping leave it, with what Start and Length keep, and its frequency response with
               the filters applied.</p>
           </div>
           <div class="card">
