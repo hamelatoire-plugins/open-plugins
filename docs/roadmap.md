@@ -180,3 +180,34 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
   - No bank ships with it unless its licence allows that in a GPL plugin.
   - Look first at `crates/sample-voice`, `crates/samples` and `crates/file-picker`, and at open-pad-sampler's extra outputs.
   - Start with an ADR: whether the bank is saved in the project or only its path, since some are hundreds of megabytes, whether to read the format ourselves or with a GPL-compatible crate, and how much of its modulation the first version follows.
+- [ ] Six plugins for bass guitar, in this order, each a pull request of its own. The family has the effects a bass goes through. These cover the playing, the instrument itself and the writing of a line. None has a name yet.
+  1. A timing trainer: it shows how early or late each note is against the beat, on a bass played live or already recorded.
+     - Each pluck is a dot on a grid of beats, a few milliseconds early or late. Beside it are the average, the spread and which beats drift, over the last bars or the whole take.
+     - It also shows note lengths, since a line can start in time and still drag. A swing setting moves the grid, so a shuffle isn't marked late.
+     - The sound passes untouched. An offset, measured by playing along to the click, takes out the delay of the audio interface.
+     - Look first at open-pitch-to-midi's plucks (its `analyzer.rs`) and open-metronome's clock. Test it with notes placed at known times.
+  2. A pickup changer: it makes a bass sound as if it had other pickups, in other places, before any amp or pedal.
+     - You set where your pickup is and drag a new one along a drawing of the string. A second pickup can be blended in, and tone and volume knobs dull the sound as passive ones do.
+     - A pickup's place is a comb filter whose notches depend on the string and not on the fret, so each string needs its own. Start with an ADR: how the string is guessed from the note, or one compromise for all of them.
+     - What your own pickup didn't hear can't be brought back, so the boost in its notches has a limit.
+     - It's judged against recordings of one bass with two pickups, each recorded alone.
+  3. A fretboard display: it shows what you play on the neck of a bass, live, from audio or MIDI.
+     - Four, five or six strings, in any tuning, right- or left-handed. A key and a scale, or the notes of a chord, can be lit behind what you play.
+     - Audio can't tell which string a note was played on, so it picks the place nearest the last one and shows the others dimmed.
+     - Writing the line down as tablature comes later.
+     - Look first at `crates/pitch-detect`, open-guitar-tuner's tunings and open-pitch-to-midi's tracker.
+  4. A bass line writer: you hold chords, and it plays a bass line under them as MIDI, in time with the song.
+     - Styles to start from: roots, root and fifth, octaves, walking, and a line that lands on the kick, from a MIDI kick part. Knobs set how busy it is, how much it leads into the next chord, and how loud its quiet notes are.
+     - It stays within a real bass's range. The same seed writes the same line every time.
+     - A walking line has to know the next chord to lead into it, and a plugin can't see ahead. Start with an ADR: chords typed into the window, or played one bar early.
+     - open-arpeggiator repeats the held notes and open-chord-generator makes chords from a bass note, the other way round. Look at both for reading held keys and following the host.
+  5. A note evener: it brings the notes of a line to one level where the bass itself is uneven, such as a dead spot on the neck or a weak low string.
+     - It learns how loud each pitch is over a take, and shows one bar per note. Each note then gets its own fixed gain, which you can change by hand and which the project saves.
+     - Loud and soft playing stay as they were, since the gain follows the pitch and not the level. That is what a compressor and a level rider can't do.
+     - A low B takes about 86 ms to recognise. Start with an ADR: report that as latency, or let the pluck through before the gain changes.
+     - The same pitch on two strings gets one gain. Check by ear whether that matters.
+  6. A bass guitar played from MIDI, made by modelling the string and not from samples.
+     - Fingers, a pick, slap and muted notes, with where the string is plucked and how old it is. Slides, hammer-ons and dead notes can be played from the keyboard. A fretless neck is a switch.
+     - It's one note per string, on four or five strings, so it can only play what a bass can.
+     - open-bass-synth follows a real bass and open-polysynth is a plain synth, so neither can stand in for one. The pickups come from the pickup changer, through a shared crate (ADR 0005).
+     - Start with a prototype, not a plugin: a few bars rendered next to a real bass. It goes ahead only if the owner finds it convincing. Then an ADR: the string model, and which keys play which techniques.
