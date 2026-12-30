@@ -22,6 +22,8 @@ pub enum FileAction {
 pub struct FileRow<'a> {
     /// The Load button's text, `"Load IR…"`, and its hover text.
     pub load: (&'a str, &'a str),
+    /// What ◀ and ▶ step through, for their hover text: `"file in this folder"`.
+    pub step: &'a str,
     /// Clear's hover text.
     pub clear: &'a str,
     /// What the row says with nothing loaded, on its two lines.
@@ -62,8 +64,8 @@ impl FileRow<'_> {
                 }
             };
             button(ui, !self.dialog_open, RichText::new(self.load.0).size(14.0), 104.0, self.load.1, FileAction::Open);
-            button(ui, chosen, "◀".into(), 30.0, "The previous file in this folder", FileAction::Step(-1));
-            button(ui, chosen, "▶".into(), 30.0, "The next file in this folder", FileAction::Step(1));
+            button(ui, chosen, "◀".into(), 30.0, &format!("The previous {}", self.step), FileAction::Step(-1));
+            button(ui, chosen, "▶".into(), 30.0, &format!("The next {}", self.step), FileAction::Step(1));
             ui.add_space(8.0);
             // The right-hand end first, so the texts get exactly the room it leaves.
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

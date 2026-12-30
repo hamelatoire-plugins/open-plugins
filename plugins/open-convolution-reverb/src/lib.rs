@@ -6,8 +6,10 @@ pub mod damping;
 pub mod decay;
 mod editor;
 pub mod filters;
+pub mod frames;
 pub mod loader;
 pub mod predelay;
+pub mod rooms;
 
 use convolution::engine::{Engine, MAX_CHANNELS};
 use convolution::ir::{MAX_START_MS, MIN_LENGTH_MS};
@@ -33,7 +35,8 @@ pub enum Task {
 
 #[derive(Params)]
 pub struct ConvolutionReverbParams {
-    /// The impulse response file, saved with the session and loaded again when it opens.
+    /// The impulse response file, or `built-in:` and a built-in room's id (ADR 0014). Saved with the
+    /// session and loaded again when it opens.
     #[persist = "ir-path"]
     pub ir_path: Mutex<String>,
 
@@ -471,7 +474,7 @@ impl Plugin for ConvolutionReverb {
 impl ClapPlugin for ConvolutionReverb {
     const CLAP_ID: &'static str = "com.hamelatoire.convolution-reverb";
     const CLAP_DESCRIPTION: Option<&'static str> =
-        Some("Loads impulse responses of guitar and bass cabinets or short reverbs, with zero latency");
+        Some("A convolution reverb with rooms, halls and plates built in, or your own impulse responses, with zero latency");
     const CLAP_MANUAL_URL: Option<&'static str> = None;
     const CLAP_SUPPORT_URL: Option<&'static str> = None;
     const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Reverb, ClapFeature::Mono, ClapFeature::Stereo];
@@ -741,6 +744,27 @@ pub(crate) mod tests {
         std::fs::remove_file(&path).ok();
         let [left, _] = host.play(&[click(96_000), click(96_000)]);
         left
+    }
+
+    #[test]
+    fn a_session_opens_with_its_built_in_room() {
+        let mut host = Host { plugin: ConvolutionReverb::default(), context: Context(Transport::new(SR)), blocks: BLOCKS };
+        *host.plugin.params.ir_path.lock().unwrap() = "built-in:wooden-room".to_owned();
+        host.activate();
+        let room = rooms::find("built-in:wooden-room").unwrap().response();
+        let len = room.len() + 512;
+        let played = host.play(&[click(len), click(len)]);
+        // Normalize leaves its level alone, since every built-in room has an energy of 1.
+        for (played, room) in played.iter().zip(&room.channels) {
+            let apart = played.iter().zip(room).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(apart < 1e-4, "{apart} apart");
+        }
+        let status = host.plugin.loader.status.lock().unwrap().clone();
+        assert_eq!((status.name.as_str(), status.built_in, status.error), ("Wooden room", true, None));
+
+        *host.plugin.params.ir_path.lock().unwrap() = "built-in:from-a-later-version".to_owned();
+        host.plugin.loader.build();
+        assert!(host.plugin.loader.status.lock().unwrap().error.is_some());
     }
 
     #[test]

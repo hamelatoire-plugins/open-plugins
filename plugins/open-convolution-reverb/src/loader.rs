@@ -4,6 +4,7 @@
 
 use crate::damping::damp;
 use crate::decay::{self, faster_decay};
+use crate::rooms;
 use crate::{ConvolutionReverbParams, MAX_LENGTH_MS, SIZE_RANGE};
 use convolution::engine::{block_for, Engine, Mailbox};
 use convolution::ir::{self, Ir, MAX_START_MS};
@@ -27,6 +28,8 @@ pub const RESPONSE_POINTS: usize = 240;
 pub struct Status {
     /// The file's name, or empty when none is loaded.
     pub name: String,
+    /// Whether it's a built-in room rather than a file.
+    pub built_in: bool,
     /// Why the last file couldn't be loaded.
     pub error: Option<String>,
     pub file_channels: usize,
@@ -53,6 +56,7 @@ struct Cached {
     /// As read, at the file's own rate.
     file: Ir,
     truncated: bool,
+    built_in: bool,
     /// The file at the size and the rate it was last played at.
     room: Room,
 }
@@ -178,6 +182,7 @@ impl Loader {
         let peaks = (whole.seconds() * PEAKS_PER_SECOND).ceil().clamp(1.0, MAX_PEAKS) as usize;
         let status = Status {
             name: file_name(&path),
+            built_in: c.built_in,
             error: None,
             file_channels: c.file.channels.len(),
             file_sample_rate: c.file.sample_rate,
@@ -193,16 +198,26 @@ impl Loader {
     }
 }
 
+/// The file's name, or the built-in room's.
 fn file_name(path: &Path) -> String {
+    if let Some(room) = rooms::find(&path.to_string_lossy()) {
+        return room.name.to_owned();
+    }
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
+/// Reads the file, or works out the built-in room.
 fn read(path: &Path, size: f32, sample_rate: f32) -> Result<Cached, String> {
+    let text = path.to_string_lossy();
+    if rooms::is_built_in(&text) {
+        let file = rooms::find(&text).ok_or("this version doesn't have that built-in room")?.response();
+        return Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated: false, built_in: true });
+    }
     // The smallest Size needs the most of the file.
     let max_seconds = LONGEST_SECONDS / SIZE_RANGE.0;
     let mut file = ir::read_wav(path, max_seconds + 0.01)?;
     let truncated = file.seconds() > max_seconds;
     let keep = (max_seconds * file.sample_rate) as usize;
     file.channels.iter_mut().for_each(|c| c.truncate(keep));
-    Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated })
+    Ok(Cached { path: path.to_owned(), room: Room::new(&file, size, sample_rate), file, truncated, built_in: false })
 }
