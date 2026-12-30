@@ -4,17 +4,20 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 
 ## What comes first
 
-Reviewed on 28 December 2026. Every plugin is here, and all 77 are linted and tested by the same rules. What's left is mostly releasing:
+Reviewed on 30 December 2026. Every plugin is here. What's left is mostly releasing:
 
-1. **The other 35 released plugins,** in batches, each heard first where its sound changed. All have changes waiting that no user has. They waited for Open De-Esser v0.7.2, which brought the new update check on 29 December 2026 (ADR 0020).
+1. **The released plugins that haven't had a release with the new update check,** in batches, each heard first where its sound changed (ADR 0020). 15 of the 35 that waited for Open De-Esser v0.7.2 are out or being released since 29 December 2026: open-auto-filter, open-auto-pitch, open-bitcrusher, open-channel-strip, open-chorus, open-compressor, open-flanger, open-gate, open-ir-loader, open-loudness-meter, open-ring-modulator, open-spectrum-analyzer, open-stereo-scope, open-transient-shaper and open-utility. The other 20 have the check in their code:
+   - **Nothing new to hear:** open-delay, open-guitar-tuner, open-parametric-eq and open-wave-editor, whose new window hasn't been opened in a host.
+   - **Try both Audio Units in Logic first:** open-key-detector and open-limiter, for their new AUv3 (pull request 208).
+   - **Listen first to what's new, off by default:** open-multiband-compressor (auto release), open-nam-player (clean lows), open-pad-sampler (pitch and filter envelopes), open-phaser (JFET stages), open-pitch-shifter (Follow note), open-pitch-to-midi (octave guard and fine tuning), open-reverb (Trails), open-saturator (clean lows), open-stereo-expander (mono lows), open-tremolo (optical response and steady lows) and open-vibrato (bucket brigade). open-nam-player also needs the long cabinet of stage 1, and open-pitch-shifter its MIDI and Audio Unit tried in Logic.
+   - **Listen first to what changed:** open-bass-pedalboard, for its pitch shifter an octave down and the long cabinet of stage 1.
+   - **Not before their own items below:** open-lofi and open-step-sequencer.
 2. **Open De-Esser's next release,** the first to be published here as well as in its release home (stage 6), then checked.
 3. **The first new plugin** (stage 1): Open Rotary Speaker, released here only. It's ready but for its listening check.
 
 ## 0. Before the first plugin
 
-Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`; the release App, on every release home with a release and on the hub (ADR 0013). Dropped: release homes for the nine plugins with no repository. New plugins are released here only, once the bundle reads the new address (ADR 0020), and the hub serves their sites (ADR 0016).
-
-- [ ] Finish the first release, Open De-Esser v0.7.1 (25 December 2026): its `latest.json` and its site's downloads are right, and bundle 0.3.11 includes it (26 December 2026). What's left is retiring its release home (stage 5).
+Done: the repository, its labels and ruleset; the workspace; `build.yml` with each plugin's own Audio Unit, installer, package and validator steps; the release job; the Pages push; `scripts/move-plugin.sh`; the release App, on every release home with a release and on the hub (ADR 0013); the first release, Open De-Esser v0.7.1 (25 December 2026), checked, and its release home retired. Dropped: release homes for the nine plugins with no repository. New plugins are released here only, once the bundle reads the new address (ADR 0020), and the hub serves their sites (ADR 0016).
 
 ## 1. Empty and one-commit repositories
 
@@ -58,8 +61,8 @@ The goal: this repository is the only one with code, and the release homes are a
 
 Done: every live website served from the hub at the same addresses (ADR 0016); the hub's own page, now `hub/` here, its repository emptied to its Pages workflow and a README, and issues for the cards a release changes, in place of its release bot (ADR 0016); the 32 repositories of plugins that were never released, archived (ADR 0013).
 
-- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Its step 2, the new update check, is out in Open De-Esser v0.7.2 (29 December 2026): v0.7.1's check and the new one both offer it, and v0.7.2 shows no notice. Its step 3, publishing here too, is built. Next: Open De-Esser's next release is the first in both places, then the checks step 3 lists.
-- [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. The bundle, the hub's cards and the sites' download buttons do (ADR 0020, steps 4 and 5); the check is out in Open De-Esser only. ADR 0020 puts the check early: 24 released plugins haven't shipped one yet, so if it's changed before their next release, they never need the old address.
+- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Its step 2, the new update check, is out in Open De-Esser v0.7.2 (29 December 2026): v0.7.1's check and the new one both offer it, and v0.7.2 shows no notice. Its step 3, publishing here too, is built. Next: Open De-Esser's next release is the first in both places, then the checks in the ADR's "After the first release in both places".
+- [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. The bundle, the hub's cards and the sites' download buttons do (ADR 0020, steps 4 and 5); each released plugin gets the check with its next release, and "What comes first" lists those still to go.
 - [ ] Archive the release home of each released plugin, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
 
 ## Plugin features
