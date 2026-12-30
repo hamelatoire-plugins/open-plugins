@@ -113,11 +113,10 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - Try a control that scatters the phases of the harmonics, so they don't boost or cancel the low end they're added to, and a polarity switch for them.
   - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
   - Best before its first release, while its parameters can still change.
-- [ ] Rooms to choose from in Open Convolution Reverb, and room for the big ones. Today you have to find an impulse response yourself, and anything over two seconds is cut.
-  - Responses longer than two seconds, so a hall or a church rings out. Its ADR 0003 says what that needs first: partitions of several sizes, with the work spread out so no block is slow. Still no latency.
+- [ ] Rooms to choose from in Open Convolution Reverb. Today you have to find an impulse response yourself. Responses of up to ten seconds are built (its ADR 0003), and need a listening check with a real hall and a church, and Open IR Loader, Open NAM Player and Open Bass Pedalboard with a cabinet longer than 0.11 s.
   - A few built-in rooms, halls and plates. Each needs a licence that allows shipping it in a GPL plugin, or is made by us. Watch the size of the download.
   - A Damping control that shortens the highs sooner than the lows, and a Size that stretches the room. Its ADR 0012 left Size for later.
-  - Best before its first release, since **Length** stops at two seconds and a parameter's range can't change after it (ADR 0010).
+  - Best before its first release, while its parameters can still change (ADR 0010).
 - [ ] A voice's size and a fixed note in Open Pitch Shifter, for its Follow note mode. Today the formants go up with the pitch and stay put when it goes down, with no control over either.
   - A Formant control makes a voice or an instrument sound larger or smaller at the same pitch, and another sets how far the formants follow the shift. `crates/psola` already moves the two apart. Its ADR 0015 says what keeping them in place costs in level on the way up, so solve that first.
   - A fixed-note choice flattens whatever comes in to one note, so MIDI or automation can play a spoken or sung line as a new melody. Today the shift is always relative to the note that came in.

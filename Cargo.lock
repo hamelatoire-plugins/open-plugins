@@ -808,6 +808,7 @@ dependencies = [
  "hound",
  "nice-assert-no-alloc",
  "realfft",
+ "rustfft",
 ]
 
 [[package]]

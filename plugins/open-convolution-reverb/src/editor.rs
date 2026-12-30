@@ -148,7 +148,7 @@ impl ConvolutionReverbEditor {
                 let knobs_rect = Rect::from_min_max(bottom.min, Pos2::new(switch_rect.left() - gap, bottom.bottom()));
 
                 let row = FileRow {
-                    load: ("Load IR…", "Choose a WAV file: a cabinet, a room or a short reverb"),
+                    load: ("Load IR…", "Choose a WAV file: a room, a plate or a hall, up to ten seconds of it"),
                     clear: "Unload the response, so the sound passes through",
                     empty: ("No impulse response loaded", "The sound passes through unchanged until you load one"),
                     path: &self.current_path(),
@@ -339,10 +339,10 @@ mod tests {
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join("Large hall.wav");
         // Duller towards the end, as a room is, and different in each channel.
-        let mut hall = crate::tests::hall(1.9);
+        let mut hall = crate::tests::hall(4.5);
         let mut dull = 0.0;
         for (i, x) in hall.iter_mut().enumerate() {
-            dull += (0.6 * (-(i as f32) / 40_000.0).exp() + 0.05) * (*x - dull);
+            dull += (0.6 * (-(i as f32) / 95_000.0).exp() + 0.05) * (*x - dull);
             *x = dull;
         }
         let other = hall.iter().enumerate().map(|(i, x)| x * if i / 7 % 2 == 0 { 1.0 } else { -1.0 }).collect();

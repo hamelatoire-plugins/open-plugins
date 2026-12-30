@@ -3,16 +3,18 @@
 //! (ADR 0004).
 
 use crate::decay::{self, faster_decay};
-use crate::ConvolutionReverbParams;
+use crate::{ConvolutionReverbParams, MAX_LENGTH_MS};
 use convolution::engine::{block_for, Engine, Mailbox};
-use convolution::ir::{self, Ir, MAX_LENGTH_MS, MAX_START_MS};
+use convolution::ir::{self, Ir, MAX_START_MS};
 use nice_plug::prelude::AtomicF32;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Points per second in the waveform display's peaks, enough to zoom into a short cabinet.
-pub const PEAKS_PER_SECOND: f32 = 10_000.0;
+const PEAKS_PER_SECOND: f32 = 10_000.0;
+/// The most points in the display's peaks, since the editor goes through them for every frame.
+const MAX_PEAKS: f32 = 20_000.0;
 /// Points in the frequency response display.
 pub const RESPONSE_POINTS: usize = 240;
 
@@ -34,7 +36,7 @@ pub struct Status {
     pub used_seconds: f32,
     /// How long the file itself takes to fade by 60 dB, for Decay.
     pub reverb_seconds: f32,
-    /// The peaks of what was read, [`PEAKS_PER_SECOND`] of them per second.
+    /// The peaks of what was read, evenly spaced.
     pub peaks: Vec<f32>,
     /// The shaped response's magnitude in dB at [`ir::response_frequency`]'s points.
     pub response: Vec<f32>,
@@ -150,7 +152,11 @@ impl Loader {
             file_truncated: c.truncated,
             reverb_seconds: c.reverb_seconds,
             used_seconds: shaped.first().map_or(0, Vec::len) as f32 / sample_rate,
-            peaks: if fresh { ir::peaks(&c.ir.channels, (c.ir.seconds() * PEAKS_PER_SECOND).ceil().max(1.0) as usize) } else { Vec::new() },
+            peaks: if fresh {
+                ir::peaks(&c.ir.channels, (c.ir.seconds() * PEAKS_PER_SECOND).ceil().clamp(1.0, MAX_PEAKS) as usize)
+            } else {
+                Vec::new()
+            },
             response: ir::response(&shaped, sample_rate, RESPONSE_POINTS),
         };
         self.mailbox.post(Box::new(engine));

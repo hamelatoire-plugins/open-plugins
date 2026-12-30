@@ -10,6 +10,8 @@ description = "Zero-latency partitioned convolution, and reading and shaping the
 [dependencies]
 # The FFTs of the partitioned convolution (MIT/Apache-2.0).
 realfft = "3"
+# The FFTs of the larger partitions, which realfft is built on (MIT/Apache-2.0).
+rustfft = "6"
 # Reads the impulse response WAV files (Apache-2.0).
 hound = "3"
 

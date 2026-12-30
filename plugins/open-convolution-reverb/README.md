@@ -20,8 +20,8 @@ Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/
   response serves both channels.
 - The session saves the file's path, not its audio, and loads it again when it opens.
 
-Mono or stereo. No latency: the start of the response is convolved directly and the rest by FFT. The
-window can be resized.
+Mono or stereo. No latency: the start of the response is convolved directly and the rest by FFT, so a
+ten-second hall costs little more than a short room. The window can be resized.
 
 The convolution is [`crates/convolution`](../../crates/convolution), shared with [Open IR
 Loader](../open-ir-loader).
@@ -33,7 +33,7 @@ Loader](../open-ir-loader).
 | **Pre-delay** | 0 to 250 ms | 0 ms | How long after the dry sound the reverb begins |
 | **Decay** | 10 to 100% | 100% | How long the reverb lasts, as a share of the response's own reverb time |
 | **Start** | 0 to 200 ms | 0 ms | Skips the beginning of the response |
-| **Length** | 10 ms to 2 s | 2 s | How much to keep after that |
+| **Length** | 10 ms to 10 s | 10 s | How much to keep after that |
 | **Normalize** | On or off | On | Scales the response so noise comes out as loud as it went in. Off plays the file at its own level |
 | **Low cut** | Off, then up to 500 Hz | Off | Takes lows out of the reverb, 12 dB per octave |
 | **High cut** | 1 to 20 kHz, where it's off | Off | Takes highs out of the reverb, 12 dB per octave |
@@ -43,7 +43,7 @@ Loader](../open-ir-loader).
 
 ## Good to know
 
-- **Two seconds is the most it plays.** A longer response is cut there, with a short fade.
+- **Ten seconds is the most it plays,** enough for a cathedral. A longer response is cut there, with a short fade.
 - With no file loaded, the sound passes through. **Output** still changes its level.
 - **Decay** can only shorten a response. For a longer reverb, load a longer one.
 - On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops

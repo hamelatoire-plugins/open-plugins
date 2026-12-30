@@ -14,7 +14,7 @@ With no response loaded the sound passes through, so none of the three does anyt
 
 ## Considered Options
 
-- **Decay above 100%:** making a response last longer also lifts the noise at its end, and the two-second limit (ADR 0003) would cut most of the gain off.
+- **Decay above 100%:** making a response last longer also lifts the noise at its end, and Length (ADR 0003) would cut the longest off.
 - **Decay in seconds:** clearer to read, but its range would depend on the file, and a parameter's range can't change.
 - **A Size that stretches the response:** it shifts the room's resonances and needs resampling on every turn of the knob. It can be added later.
 - **Pre-delay synced to the tempo,** as in Open Reverb: two more controls. It can be added later beside this one.
