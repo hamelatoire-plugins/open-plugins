@@ -1,7 +1,7 @@
 # Open Bass DI Preamp
 
-A bass DI preamp with two voicings, a sweepable mid and a clean blend, in VST3 and CLAP formats,
-written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
+A bass DI preamp with two voicings, a sweepable mid and a clean blend, in VST3 and CLAP formats
+(plus an Audio Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 <img src="docs/screenshots/plugin.png" alt="Open Bass DI Preamp with the Mid Push preset: a graph of the clipper's curve, a graph of the tone with a lift at 700 Hz and the low cut dashed under it, the input and output meters, and the knobs for the drive, the tone and the output" width="720">
 
@@ -47,6 +47,9 @@ Mono or stereo. No latency. The window can be resized.
 - The driven sound rolls off above 6 kHz, as through a bass cabinet. **Blend**'s clean bass doesn't.
 - The clipper is anti-aliased but not oversampled, so very high notes at full drive can still alias
   a little.
+- The update check is off by default. Turn on **Check for updates** in the **Updates** menu, and at
+  most once a day the plugin asks GitHub for the latest release, sending your IP address and the
+  plugin's version. It only links to the release page.
 
 ## Building
 
@@ -64,6 +67,9 @@ cargo run -p open_bass_di_preamp --release --bin bass-di-preamp-standalone -- --
 ```
 
 An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+The shared scripts build the Audio Unit, the installers for Windows and macOS and the Linux packages:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
 
 ## Tests
 

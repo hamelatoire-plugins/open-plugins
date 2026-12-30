@@ -1,7 +1,7 @@
 # Open Metronome
 
 A metronome that follows your host's tempo, time signature and song position, in VST3 and CLAP
-formats, written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
+formats (plus an Audio Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls can still change.
 
@@ -40,6 +40,9 @@ Mono or stereo. No latency.
 - In a bar of more than 16 beats, the beats after the 16th are normal ones.
 - There's no count-in of its own: use the host's. If the host plays a pre-roll before the song, the
   clicks follow it.
+- The update check is off by default. Turn on **Check for updates** in the **Updates** menu, and at
+  most once a day the plugin asks GitHub for the latest release, sending your IP address and the
+  plugin's version. It only links to the release page.
 
 ## Building
 
@@ -55,6 +58,9 @@ app, which plays as a host would, at the tempo you give it:
 ```sh
 cargo run -p metronome --release --bin metronome-standalone -- --tempo 100
 ```
+
+The shared scripts build the Audio Unit, the installers for Windows and macOS and the Linux packages:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
 
 ## Tests
 

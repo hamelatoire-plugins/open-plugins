@@ -1,7 +1,7 @@
 # Open Low-End Tools
 
-Four tools for the low end of a bass or a mix, in VST3 and CLAP formats, written in Rust with
-[nice-plug](https://codeberg.org/RustAudio/nice-plug).
+Four tools for the low end of a bass or a mix, in VST3 and CLAP formats (plus an Audio Unit on
+macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls can still change.
 
@@ -64,6 +64,9 @@ There are ten factory presets, and you can save your own.
   bass. A bright one has harmonics of its own.
 - **Out-of-phase channels cancel in mono.** The Mono Low End panel shows how much of the low end is
   lost, in yellow from 6 dB.
+- The update check is off by default. Turn on **Check for updates** in the **Updates** menu, and at
+  most once a day the plugin asks GitHub for the latest release, sending your IP address and the
+  plugin's version. It only links to the release page.
 
 ## Building
 
@@ -81,6 +84,9 @@ cargo run -p low_end_tools --release --bin low-end-tools-standalone -- --input-d
 ```
 
 An empty `--input-device` lists the available inputs. Pass one of the names to play through it.
+
+The shared scripts build the Audio Unit, the installers for Windows and macOS and the Linux packages:
+[`packaging/README.md`](../../packaging/README.md) says how to run them.
 
 ## Tests
 

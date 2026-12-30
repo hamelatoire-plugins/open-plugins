@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Correlation Meter"
+summary = "A stereo correlation and true-peak meter (VST3 and CLAP)"
+description = "How well a stereo sound holds up in mono, and how high each channel peaks between its samples, with the highest true peak kept until you reset it. The audio passes through untouched."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Corl"
+au_identifier = "com.hamelatoire.correlation"
+windows_app_id = "C1C19173-BE2C-4FD1-9E9B-F6CA256FE8E0"
+macos_package = "com.hamelatoire.open-correlation-meter"
+linux_package = "open-correlation-meter"

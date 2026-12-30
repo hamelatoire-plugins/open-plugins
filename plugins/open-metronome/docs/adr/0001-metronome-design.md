@@ -28,4 +28,4 @@ An audio effect that adds a click to the track it's on. It follows the host's te
 ## Consequences
 
 - With the host stopped and Follow on Host, the plugin is silent. The window still shows the host's tempo and time signature, if the host sends them.
-- **Not built yet:** user and factory presets, and the update notice, which reads a release home this plugin doesn't have (the root's ADR 0017). The notice is due before the first release, along with a `packaging.toml`, a website and the release home (`docs/new-plugin.md` at the root).
+- **Not built yet:** user and factory presets.

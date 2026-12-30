@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Low-End Tools"
+summary = "Four tools for the low end (VST3 and CLAP)"
+description = "A rumble filter, a sub an octave below the note, harmonics that carry the bass on small speakers and a mono low end, each with its own switch."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Lend"
+au_identifier = "com.hamelatoire.low-end-tools"
+windows_app_id = "22CA66BC-66F1-4A53-AEC1-2B46616F0E39"
+macos_package = "com.hamelatoire.open-low-end-tools"
+linux_package = "open-low-end-tools"

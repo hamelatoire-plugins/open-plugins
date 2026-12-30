@@ -15,13 +15,17 @@ use nice_plug_egui::{
 };
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 use user_presets::PresetMenu;
 
 /// The family's look, in violet (ADR 0018 at the root).
 const THEME: Theme = Theme::new(Color32::from_rgb(150, 140, 240));
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-low-end-tools", name: "OpenLowEndTools", version: env!("CARGO_PKG_VERSION") };
+
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(720.0, 540.0);
-const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(640.0, 480.0);
+const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(680.0, 480.0);
 const PANELS_HEIGHT: f32 = 156.0;
 /// The row for the harmonics from the whole low end, while they're on.
 const WHOLE_HEIGHT: f32 = 112.0;
@@ -49,6 +53,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<LowEndParams>, sha
             params,
             shared,
             gui: None,
+            updates: Updates::new(PRODUCT),
         },
     )
 }
@@ -59,6 +64,8 @@ pub struct LowEndEditor {
     /// Only set while the window is open.
     gui: Option<GuiContext>,
     presets: PresetMenu,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 impl NiceEguiApp for LowEndEditor {
@@ -71,6 +78,8 @@ impl NiceEguiApp for LowEndEditor {
         THEME.apply(&ctx);
         self.gui = Some(gui);
         self.presets.refresh();
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -90,14 +99,16 @@ impl LowEndEditor {
             return;
         };
         let (params, shared, presets) = (&*self.params, &*self.shared, &mut self.presets);
+        let updates = &mut self.updates;
         ui.ctx().request_repaint();
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
                 header(ui, |ui| {
                     title(ui, &THEME, "OPEN LOW-END TOOLS");
-                    ui.add_space(20.0);
+                    ui.add_space(10.0);
                     presets.ui(ui, params, gui, &PRESETS);
+                    updates.menu(ui);
                 });
                 ui.add_space(8.0);
 
@@ -396,14 +407,19 @@ mod tests {
                     setter.set_parameter(param, value);
                 }
             }
-            let mut editor =
-                LowEndEditor { presets: PresetMenu::with_store(None, &KEPT, params.user_preset.clone()), params, shared, gui: Some(gui) };
+            let mut editor = LowEndEditor {
+                presets: PresetMenu::with_store(None, &KEPT, params.user_preset.clone()),
+                params,
+                shared,
+                gui: Some(gui),
+                updates: Updates::new(PRODUCT),
+            };
             window.frame(vec![], |ui| editor.draw(ui));
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
             let has = |control: &str| names.iter().any(|name| name.starts_with(control));
-            for control in tools.into_iter().chain(["Mono Low End", "BELOW: "]) {
+            for control in tools.into_iter().chain(["Mono Low End", "BELOW: ", "Update menu"]) {
                 assert!(has(control), "{control} isn't among {names:?}");
             }
             for control in whole {

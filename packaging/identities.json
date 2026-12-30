@@ -53,7 +53,14 @@
   },
   "open-bass-di-preamp": {
     "clap_id": "com.hamelatoire.bass-di-preamp",
-    "vst3_class_id": "HamelatoireBDiP_"
+    "vst3_class_id": "HamelatoireBDiP_",
+    "au_identifier": "com.hamelatoire.bass-di-preamp",
+    "windows_app_id": "A4366094-EF22-4350-826F-A544D9197EB0",
+    "linux_package": "open-bass-di-preamp",
+    "au_code": "aufx Hmlt Bsdi",
+    "macos_package_vst3": "com.hamelatoire.open-bass-di-preamp.vst3",
+    "macos_package_clap": "com.hamelatoire.open-bass-di-preamp.clap",
+    "macos_package_au": "com.hamelatoire.open-bass-di-preamp.au"
   },
   "open-bass-overdrive": {
     "clap_id": "com.hamelatoire.open-bass-overdrive",
@@ -179,7 +186,14 @@
   },
   "open-correlation-meter": {
     "clap_id": "com.hamelatoire.correlation",
-    "vst3_class_id": "HamelatoireCorrl"
+    "vst3_class_id": "HamelatoireCorrl",
+    "au_identifier": "com.hamelatoire.correlation",
+    "windows_app_id": "C1C19173-BE2C-4FD1-9E9B-F6CA256FE8E0",
+    "linux_package": "open-correlation-meter",
+    "au_code": "aufx Hmlt Corl",
+    "macos_package_vst3": "com.hamelatoire.open-correlation-meter.vst3",
+    "macos_package_clap": "com.hamelatoire.open-correlation-meter.clap",
+    "macos_package_au": "com.hamelatoire.open-correlation-meter.au"
   },
   "open-de-esser": {
     "clap_id": "com.hamelatoire.de-esser",
@@ -379,11 +393,25 @@
   },
   "open-low-end-tools": {
     "clap_id": "com.hamelatoire.low-end-tools",
-    "vst3_class_id": "HamelatoireLowEn"
+    "vst3_class_id": "HamelatoireLowEn",
+    "au_identifier": "com.hamelatoire.low-end-tools",
+    "windows_app_id": "22CA66BC-66F1-4A53-AEC1-2B46616F0E39",
+    "linux_package": "open-low-end-tools",
+    "au_code": "aufx Hmlt Lend",
+    "macos_package_vst3": "com.hamelatoire.open-low-end-tools.vst3",
+    "macos_package_clap": "com.hamelatoire.open-low-end-tools.clap",
+    "macos_package_au": "com.hamelatoire.open-low-end-tools.au"
   },
   "open-metronome": {
     "clap_id": "com.hamelatoire.metronome",
-    "vst3_class_id": "HamelatoireMetro"
+    "vst3_class_id": "HamelatoireMetro",
+    "au_identifier": "com.hamelatoire.metronome",
+    "windows_app_id": "8C03A4C2-D3CE-410D-AD02-C9E8E72A96DD",
+    "linux_package": "open-metronome",
+    "au_code": "aufx Hmlt Metr",
+    "macos_package_vst3": "com.hamelatoire.open-metronome.vst3",
+    "macos_package_clap": "com.hamelatoire.open-metronome.clap",
+    "macos_package_au": "com.hamelatoire.open-metronome.au"
   },
   "open-midi-humanizer": {
     "clap_id": "com.hamelatoire.open-midi-humanizer",

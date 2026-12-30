@@ -1,6 +1,6 @@
 # Open Metronome
 
-A metronome that follows the host's tempo, time signature and song position (VST3 and CLAP) in Rust, built with nice-plug and egui. Unreleased. Read the ADR in `docs/adr/` before changing what it covers.
+A metronome that follows the host's tempo, time signature and song position (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. Unreleased. Read the ADR in `docs/adr/` before changing what it covers.
 
 ## Commands
 
@@ -15,6 +15,8 @@ cargo xtask bundle -p metronome --release   # target/bundled/OpenMetronome.vst3 
 - `src/click.rs`: the four sounds (ADR 0003).
 - `src/lib.rs`: the parameters, and the mix with the input. Its tests, in `src/tests.rs`, measure the plugin's output.
 - `src/editor.rs`: the window. With `LOOK_PICTURES` set to a folder, `every_control_is_reached_from_the_keyboard_at_the_smallest_size` saves pictures of it there. `docs/screenshots/plugin.png` is one.
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit, the Windows and macOS installers and the Linux packages from (the root's ADR 0015).
 
 ## Rules the code depends on
 

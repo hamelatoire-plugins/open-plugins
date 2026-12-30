@@ -1,6 +1,6 @@
 # Open Low-End Tools
 
-Four tools for the low end (a rumble filter, a sub generator, harmonics for small speakers and a mono low end) in VST3 and CLAP, in Rust, built with nice-plug and egui. Read the ADR in `docs/adr/` before changing what it covers.
+Four tools for the low end (a rumble filter, a sub generator, harmonics for small speakers and a mono low end) in VST3 and CLAP, plus an Audio Unit on macOS, in Rust, built with nice-plug and egui. Read the ADR in `docs/adr/` before changing what it covers.
 
 ## Commands
 
@@ -21,6 +21,8 @@ Listen to changes to the sub and the harmonics on a real bass, and look at chang
 - `crates/crossover`, at the root: the split for the mono low end.
 - `src/editor.rs`: the window, with the colours and controls of `crates/look` (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws it whole, and saves pictures in the folder `LOOK_PICTURES` names.
 - `src/tests.rs`: what each tool does, measured.
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
+- `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit, the Windows and macOS installers and the Linux packages from (the root's ADR 0015).
 
 ## Rules the code depends on
 
@@ -30,5 +32,4 @@ Listen to changes to the sub and the harmonics on a real bass, and look at chang
 - **No latency:** `activate` reports 0 samples. The low end's limiter doesn't look ahead (ADR 0003).
 - **The tracked harmonics keep their sound,** whatever the other kind's knobs are at: `the_tracked_harmonics_ignore_the_other_kinds_knobs`.
 - **The rumble filter works in `f64`:** at 192 kHz, an `f32` biquad this low is another filter. `the_rumble_filter_is_what_the_graph_draws_at_every_sample_rate`.
-- **Saved identities are permanent from the first release** (ADR 0002): the parameter `#[id]`s, `Slope`'s and `HarmonicsFrom`'s variant `#[id]`s, the `user-preset` persist key, `CLAP_ID` and `VST3_CLASS_ID`.
-- **No update notice yet:** it reads the release home, which doesn't exist. Add `crates/update-notice` to the header with the first release (the root's ADR 0017).
+- **Saved identities are permanent from the first release** (ADR 0002): the parameter `#[id]`s, `Slope`'s and `HarmonicsFrom`'s variant `#[id]`s, the `user-preset` persist key, `CLAP_ID` and `VST3_CLASS_ID`, and the identities in `packaging.toml`.
