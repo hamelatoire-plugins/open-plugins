@@ -278,10 +278,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: env.RUN == 'true'
         with:
-          key: ${{ matrix.name }}
-          # A saved cache isn't replaced until Cargo.lock changes, so one from a push that only ran
-          # the tests would leave the release builds without theirs.
-          save-if: ${{ github.event_name != 'push' || env.PLUGINS != '' }}
+          # The tests' opt-level is here because the action doesn't hash the root Cargo.toml: without
+          # a new key, main's cache would keep dependencies built at the old level.
+          key: ${{ matrix.name }}-test-opt1
+          # Only main's caches: no other branch can restore a tag's or a pull request's, and they
+          # push main's out of the 10 GB. A saved cache isn't replaced until Cargo.lock changes, so
+          # one from a push that only ran the tests would leave the release builds without theirs.
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'push' || env.PLUGINS != '') }}
 
       # The plugins report CARGO_PKG_VERSION to the host, so each released plugin is stamped with
       # its release version first. The others keep the version in their Cargo.toml.

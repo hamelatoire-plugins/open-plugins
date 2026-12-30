@@ -47,6 +47,11 @@ file_picker = { path = "crates/file-picker" }
 samples = { path = "crates/samples" }
 sample-voice = { path = "crates/sample-voice" }
 
+# The tests run minutes of audio through the DSP, which is over ten times slower unoptimised.
+# Overflow checks and debug assertions stay on. The cache key in build.yml names this level.
+[profile.test]
+opt-level = 1
+
 [profile.release]
 lto = "thin"
 strip = "symbols"
