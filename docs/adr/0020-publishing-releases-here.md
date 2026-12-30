@@ -148,7 +148,7 @@ Old releases stay in the release homes. They aren't copied.
 - **The bundle** reads each plugin's `latest.json` for the version, the download address and the checksum, in its workflow and its three build scripts. Its `manifest.json` keeps versions as `vX.Y.Z`. Otherwise the daily run would see every plugin as changed and release for nothing.
 - **A failed lookup must stop the bundle.** Today its workflow reads any error as "no release yet", so a network fault can drop a plugin from the bundle.
 - **`find_new_plugins.py` and `hub_cards.py`** read `releases.json`. Today both list the organisation's repositories without the archived ones, so an archived plugin would vanish from their view.
-- **Each site's `download.js`** reads `latest.json` in place of the API, which also ended its 60 requests an hour. The 36 sites with a `download.js` also have fixed links to the release home in `index.html`, for when the script can't run. In `both` they stay right. Before the archive they change to this repository's releases, filtered by plugin (`releases?q=<repo>`).
+- **Each site's `download.js`** reads `latest.json` in place of the API, which also ended its 60 requests an hour. The 36 sites with a `download.js` also have fixed links to the release home in `index.html`, for when the script can't run. In `both` they stay right. Before the archive they change to this repository's releases, filtered by plugin (`releases?q=<repo>`). The sites' and the hub's links to the source and the licence already go to the plugin's folder here.
 
 ## Order of work
 
