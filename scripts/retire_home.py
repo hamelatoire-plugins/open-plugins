@@ -10,6 +10,10 @@ off as it was: the hub serves the website once it's off (ADR 0016). What goes is
 script exits with 1 if a release home isn't ready. With it, the same checks come first, and any
 problem stops it before the first change.
 
+Its last commit with code has to be the one that moved here. One commit after that is accepted if all it
+does is remove `.github/dependabot.yml`, which was done in the release homes after the move and has
+nothing to bring here. `history` then keeps that commit too.
+
 The changes, in an order that leaves a working repository wherever it stops:
   1. the branch `history`, at the old `main`;
   2. the ruleset stops asking for the old builds, which can't run in a pull request that removes them;
@@ -41,6 +45,7 @@ SITES = f"https://{OWNER}.github.io"
 HISTORY = "history"
 RETIRE = "retire-release-home"
 KEPT = ["COPYING", "README.md"]
+DEPENDABOT = ".github/dependabot.yml"
 SUBJECT = "Point to open-plugins, where the code is now"
 BUILT_FROM = re.compile(rf"<!-- built-from: {re.escape(SOURCE)}@([0-9a-f]{{40}}) -->")
 LOCKED_REFS = ["~DEFAULT_BRANCH", f"refs/heads/{HISTORY}"]
@@ -205,6 +210,22 @@ def check_site(home):
     return wrong, fine
 
 
+def unmoved(home, source):
+    """What the last commit with code has that the one that moved here doesn't, or None if it's only Dependabot's removal."""
+    since = api(f"{home.path}/compare/{source}...{home.old_main}")
+    if since is None or since["status"] != "ahead":
+        return f"which doesn't come after {source}"
+    files = [(f["filename"], f["status"]) for f in since["files"]]
+    if files != [(DEPENDABOT, "removed")]:
+        shown = [f"{name} ({status})" for name, status in files if (name, status) != (DEPENDABOT, "removed")]
+        more = f" and {len(shown) - 10} more" if len(shown) > 10 else ""
+        return f"which changes {', '.join(shown[:10]) or 'no file'}{more}"
+    # More commits can add up to the same files, with work in between that was undone: that's for the owner to look at.
+    if since["ahead_by"] != 1:
+        return f"{since['ahead_by']} commits later, where only one that removes {DEPENDABOT} is accepted"
+    return None
+
+
 def check_work(home):
     """(problems, what's fine) for work that is only in the release home."""
     wrong, fine = [], []
@@ -213,11 +234,13 @@ def check_work(home):
         wrong.append(f"its main has no code and it has no {HISTORY} branch: find the old main first")
     elif source is None:
         wrong.append("no commit here says which commit of it moved in, so nothing shows that all its code is here")
-    elif not home.old_main.startswith(source):
-        wrong.append(f"{source} moved here, but its last commit with code is {home.old_main[:7]}: bring the difference here first, "
-                     f"https://github.com/{home.name}/compare/{source}...{home.old_main[:7]}")
-    else:
+    elif home.old_main.startswith(source):
         fine.append(f"all of its main, up to {source}, moved here")
+    elif difference := unmoved(home, source):
+        wrong.append(f"{source} moved here, but its last commit with code is {home.old_main[:7]}, {difference}: bring the difference here "
+                     f"first, https://github.com/{home.name}/compare/{source}...{home.old_main[:7]}")
+    else:
+        fine.append(f"all of its main, up to {source}, moved here, and {home.old_main[:7]} after it only removes {DEPENDABOT}")
     if not home.pointer and home.branches.get(HISTORY, home.main) != home.main:
         wrong.append(f"its {HISTORY} branch is {home.branches[HISTORY][:7]}, not main's {home.main[:7]}")
     if waiting := [f"#{p['number']} {p['title']}" for p in home.pulls if p["state"] == "open" and p["head"]["ref"] != RETIRE]:

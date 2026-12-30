@@ -1,5 +1,5 @@
 //! Decay: measures how fast a response dies away, and makes it die away faster (ADR 0012). Off the
-//! audio thread, but for `gain`, which the editor draws with.
+//! audio thread.
 
 use convolution::ir::Ir;
 
@@ -30,15 +30,10 @@ pub fn reverb_seconds(ir: &Ir) -> f32 {
     0.0
 }
 
-/// The gain that makes a response with a reverb time of `reverb_seconds` last `decay` times as long
-/// (0.1 to 1), `seconds` after its start.
-pub fn gain(seconds: f32, reverb_seconds: f32, decay: f32) -> f32 {
-    if reverb_seconds <= 0.0 || decay >= 1.0 {
-        return 1.0;
-    }
-    // -60 dB after `decay * reverb_seconds` in all, of which the response does its own part.
-    let extra_db_per_second = 60.0 / reverb_seconds * (1.0 / decay.max(DECAY_MIN) - 1.0);
-    10f32.powf(-extra_db_per_second * seconds.max(0.0) / 20.0)
+/// How much faster Decay makes a response with a reverb time of `reverb_seconds` fade, in dB per second.
+/// -60 dB comes after `decay * reverb_seconds` in all, of which the response does its own part.
+fn extra_db_per_second(reverb_seconds: f32, decay: f32) -> f32 {
+    60.0 / reverb_seconds * (1.0 / decay.max(DECAY_MIN) - 1.0)
 }
 
 /// The response dying away faster from `start_ms` on, where Start begins it. `None` when Decay
@@ -47,7 +42,11 @@ pub fn faster_decay(ir: &Ir, reverb_seconds: f32, start_ms: f32, decay: f32) -> 
     if reverb_seconds <= 0.0 || decay >= 1.0 {
         return None;
     }
-    let shorten = |(i, v): (usize, &f32)| v * gain(i as f32 / ir.sample_rate - start_ms / 1000.0, reverb_seconds, decay);
+    let rate = extra_db_per_second(reverb_seconds, decay);
+    let shorten = |(i, v): (usize, &f32)| {
+        let seconds = (i as f32 / ir.sample_rate - start_ms / 1000.0).max(0.0);
+        v * 10f32.powf(-rate * seconds / 20.0)
+    };
     let channels = ir.channels.iter().map(|c| c.iter().enumerate().map(shorten).collect()).collect();
     Some(Ir { channels, sample_rate: ir.sample_rate })
 }

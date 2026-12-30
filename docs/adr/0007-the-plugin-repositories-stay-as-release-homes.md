@@ -38,6 +38,8 @@ After a plugin's first release from here (ADR 0013), `scripts/retire_home.py` ma
    ```
 
    It prints what it would change, or why the release home isn't ready: no release from here, a `latest.json` or website that doesn't answer, code or pull requests that are only there, or a page that shows a file its `main` would lose.
+
+   Its `main` has to be the commit that moved here, with one exception: a single commit after it that only removes `.github/dependabot.yml`. Dependabot was turned off that way in all 36 live release homes on 28 December 2026, after their code had moved, and there is nothing in it to bring here. Any other file, any other change to that one, or a second commit is still refused. `history` keeps the old `main` with that commit.
 2. **Retire it,** with `gh` signed in as an administrator:
 
    ```sh
@@ -65,7 +67,7 @@ After a plugin's first release from here (ADR 0013), `scripts/retire_home.py` ma
 
    Commit with the owner's address (`AGENTS.md`), push, and merge it with no release label. Its workflows then run again, except one that was disabled by hand, such as Open De-Esser's `Build`. From then on a merge there can release the plugin a second time, which ADR 0013 rules out.
 
-After steps 1 and 2 alone, `scripts/retire_home.py open-gate --apply` retires it again. After step 3 it stops, because `main` is no longer the commit that moved here: revert that step's pull request first.
+After steps 1 and 2 alone, `scripts/retire_home.py open-gate --apply` retires it again. After step 3 it stops, because `main` is no longer the commit that `history` keeps: revert that step's pull request first.
 
 ## Considered Options
 

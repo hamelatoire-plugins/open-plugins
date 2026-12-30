@@ -211,22 +211,43 @@ mod tests {
         mailbox.collect();
     }
 
-    /// How much of one core a two-second stereo response takes at 48 kHz. Run with
-    /// `cargo test --release --lib -- --ignored --nocapture`.
+    /// The share of one core stereo responses of several lengths take, on average and in the worst
+    /// host buffer, for small buffers. Each run is repeated and every buffer keeps its quickest
+    /// time, so that other programs don't count. Run with
+    /// `cargo test -p convolution --release --lib -- --ignored --nocapture`.
     #[test]
     #[ignore]
-    fn cpu_use_of_the_longest_response() {
-        let sr = 48_000.0;
-        let ir: Vec<f32> = (0..96_000).map(|i| ((i * 7919) % 1000) as f32 / 1000.0 - 0.5).collect();
-        let mut e = Engine::new(&[ir.clone(), ir], 2, block_for(sr));
-        let seconds = 10;
-        let start = std::time::Instant::now();
-        let mut sum = 0.0;
-        for i in 0..seconds * sr as usize {
-            let x = (i % 100) as f32 / 100.0;
-            sum += e.process(0, x) + e.process(1, x);
+    fn cpu_use_on_average_and_in_the_worst_buffer() {
+        for sample_rate in [48_000.0, 96_000.0] {
+            for seconds in [0.05, 0.2, 0.5, 2.0, 10.0] {
+                let ir: Vec<f32> = (0..(seconds * sample_rate) as usize).map(|i| ((i * 7919) % 1000) as f32 / 1000.0 - 0.5).collect();
+                let mut e = Engine::new(&[ir.clone(), ir.clone()], 2, block_for(sample_rate));
+                let x = |i: usize| ((i * 31) % 100) as f32 / 100.0 - 0.5;
+                let mut sum = 0.0;
+                // Every partition in use, and a whole number of the largest ones, so each repeat below
+                // does the same work.
+                for i in 0..ir.len().next_multiple_of(65_536) {
+                    sum += e.process(0, x(i)) + e.process(1, x(i));
+                }
+                for buffer in [16, 32, 64, 256] {
+                    let buffers = 65_536 / buffer;
+                    let mut quickest = vec![f32::MAX; buffers];
+                    for _ in 0..12 {
+                        for (b, quickest) in quickest.iter_mut().enumerate() {
+                            let start = std::time::Instant::now();
+                            for i in b * buffer..(b + 1) * buffer {
+                                sum += e.process(0, x(i)) + e.process(1, x(i));
+                            }
+                            *quickest = quickest.min(start.elapsed().as_secs_f32());
+                        }
+                    }
+                    let share = 100.0 * sample_rate / buffer as f32;
+                    let average = quickest.iter().sum::<f32>() / buffers as f32 * share;
+                    let worst = quickest.iter().fold(0.0f32, |m, &v| m.max(v)) * share;
+                    println!("{sample_rate} Hz, {seconds} s, buffers of {buffer}: {average:.2}% on average, {worst:.1}% at worst");
+                }
+                assert!(sum.is_finite());
+            }
         }
-        let used = start.elapsed().as_secs_f32() / seconds as f32;
-        println!("{:.1}% of a core ({sum})", used * 100.0);
     }
 }

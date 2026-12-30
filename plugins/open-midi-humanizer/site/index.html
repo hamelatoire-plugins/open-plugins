@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open MIDI Humanizer: a free MIDI humanizer plugin, in development</title>
+  <meta name="description" content="A free, open-source MIDI humanizer that varies the velocity, timing and length of each note, the same way every time. In development, with no release yet.">
+  <meta property="og:title" content="Open MIDI Humanizer">
+  <meta property="og:description" content="A free, open-source MIDI humanizer that varies the velocity, timing and length of each note, the same way every time. In development, with no release yet.">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open MIDI Humanizer</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-midi-humanizer">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero no-shot">
+      <div>
+        <h1>Open MIDI Humanizer</h1>
+        <p class="lede">A free MIDI humanizer. It varies how hard, how late and how long each
+          note plays, so a programmed part sounds less like a machine.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-midi-humanizer">Source on GitHub</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>No window yet</h3>
+            <p>It has no window of its own. Your DAW shows its controls in the plain list or
+              panel it makes for any plugin.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-midi-humanizer#building">build
+              the development version</a> yourself. Its controls can still change, so don't rely
+              on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>It needs an instrument</h3>
+            <p>The plugin makes MIDI, not sound. Send its output to a synth or a sampler to hear
+              the notes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Velocity</h3>
+            <p>Moves each note's velocity up or down by a random amount, up to 40 steps of 127.
+              A note is never silenced.</p>
+          </div>
+          <div class="card">
+            <h3>Timing</h3>
+            <p>Starts each note up to 50&nbsp;ms late. It ends as much later, so its length
+              stays the same.</p>
+          </div>
+          <div class="card">
+            <h3>Length</h3>
+            <p>Holds each note up to 100&nbsp;ms longer, but never past the next one on the same
+              key.</p>
+          </div>
+          <div class="card">
+            <h3>Random you can repeat</h3>
+            <p>Seed picks the random amounts. The same seed gives the same result each time you
+              play from the same place.</p>
+          </div>
+          <div class="card">
+            <h3>Loops stay the same</h3>
+            <p>Each time round a loop gets the same amounts. If your DAW doesn't tell plugins
+              where its loop is, the first note can differ.</p>
+          </div>
+          <div class="card">
+            <h3>Late, never early</h3>
+            <p>So the plugin adds no latency. Playing live through it feels late: set Timing to
+              0 for that.</p>
+          </div>
+          <div class="card">
+            <h3>No stuck notes</h3>
+            <p>When you stop the song or turn on Bypass, the notes still waiting are sent at
+              once.</p>
+          </div>
+          <div class="card">
+            <h3>The rest passes through</h3>
+            <p>Pitch bend, program changes, the pedals and other controllers go on to the synth
+              untouched.</p>
+          </div>
+          <div class="card">
+            <h3>Bypass</h3>
+            <p>Passes the MIDI straight through.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds. VST3 and CLAP are for Windows, macOS and Linux.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro on macOS, in the MIDI FX slot of a software instrument track.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open MIDI Humanizer is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-midi-humanizer/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-midi-humanizer">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>

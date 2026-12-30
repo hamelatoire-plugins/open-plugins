@@ -34,7 +34,7 @@ formats (plus Audio Unit on macOS), written in Rust with
 ## How it works
 
 [`crates/convolution`](../../crates/convolution/src/convolver.rs) convolves the first 128 samples of the response directly and the rest with
-uniform partitioned FFT convolution, whose one block of delay the direct part covers exactly.
+partitioned FFT convolution, whose one block of delay the direct part covers exactly.
 `src/loader.rs` reads, resamples and prepares the response on a background thread and hands it
 to the audio thread without locks, crossfading from the previous one, so the audio thread never
 allocates, frees or waits.
@@ -171,7 +171,7 @@ delayed one delays it, the resampler's pitch, level and length, reading a WAV fi
 Length and Normalize, the filters' cutoffs, the built-in cabinet, the update notice's version
 and file rules, the host block size (the output must not depend on it), the contrast of the text,
 the hand-over of engines between threads, and that processing never allocates. `cargo test --release --lib -- --ignored --nocapture` measures the
-CPU use of a two-second stereo response.
+CPU use of stereo responses, on average and in the worst buffer.
 
 ## Releases
 

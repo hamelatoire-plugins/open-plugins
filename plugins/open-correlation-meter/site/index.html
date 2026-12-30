@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Correlation Meter: a free stereo correlation and true-peak meter plugin, in development</title>
+  <meta name="description" content="A free, open-source meter that shows how well a stereo sound holds up in mono, and its true peaks. In development, with no release yet.">
+  <meta property="og:title" content="Open Correlation Meter">
+  <meta property="og:description" content="A free, open-source meter that shows how well a stereo sound holds up in mono, and its true peaks. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Correlation Meter</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-correlation-meter">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Correlation Meter</h1>
+        <p class="lede">A free meter with two readings: how alike the left and right channels
+          are, and how high the peaks go between the samples.</p>
+        <ul class="tags">
+          <li>Not released yet</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-correlation-meter">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1280" height="800"
+             alt="Open Correlation Meter with a bass playing: a correlation of +0.91 as a bar from the centre towards mono, and under it the true peaks of the left and right channels with their highest values">
+        <figcaption>The development version, with a sound that's nearly mono</figcaption>
+      </figure>
+    </div>
+
+    <section id="status">
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and it can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>It has a window</h3>
+            <p>Both readings are there, and you can resize it. Its layout can still change.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-correlation-meter#building">build
+              the development version</a> yourself. It can still change, so don't rely on it in
+              a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Need these readings today?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-stereo-scope/">Open Stereo
+              Scope</a> shows the correlation and
+              <a href="https://hamelatoire-plugins.github.io/open-loudness-meter/">Open Loudness
+              Meter</a> the true peak. Both are released.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does today</h2>
+        <p class="sub">What the source code does now, before any release.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Correlation</h3>
+            <p>Follows the last 300&nbsp;ms or so. At +1 both channels are the same, and at 0
+              they're unrelated, or only one is playing.</p>
+          </div>
+          <div class="card">
+            <h3>Trouble in mono</h3>
+            <p>Below 0, the channels work against each other. The bar turns red, and the window
+              says part of the sound cancels in mono.</p>
+          </div>
+          <div class="card">
+            <h3>True peak</h3>
+            <p>How high each channel goes between its samples, in dBTP, which a plain peak meter
+              misses.</p>
+          </div>
+          <div class="card">
+            <h3>The highest so far</h3>
+            <p>A line and a number keep each channel's highest peak until you press Reset peaks.
+              Play the whole song, then read them.</p>
+          </div>
+          <div class="card">
+            <h3>Over −1&nbsp;dBTP</h3>
+            <p>Higher peaks turn red, because converting to MP3 or AAC can make them clip.</p>
+          </div>
+          <div class="card">
+            <h3>Window closed</h3>
+            <p>It goes on measuring, so nothing is missed.</p>
+          </div>
+          <div class="card">
+            <h3>It only listens</h3>
+            <p>The sound passes through unchanged, with no latency. It runs on stereo
+              tracks.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+        <figure class="shot wide">
+          <img src="screenshots/plugin-over.png" width="1280" height="800"
+               alt="The same window with a sound that is opposite on each channel: a correlation of −0.94, marked Cancels in mono, and peaks marked Over −1 dBTP, all in red">
+          <figcaption>A sound that nearly vanishes in mono, with peaks that are too high</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">What the source builds, for Windows, macOS and Linux. There's no Audio Unit yet, so it
+          doesn't work in Logic Pro or GarageBand.</p>
+        <div class="grid two">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and
+              more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Correlation Meter is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-correlation-meter/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-correlation-meter">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+</body>
+</html>
