@@ -118,6 +118,9 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
 
+Done: open-oscilloscope (its ADR 0001).
+
+- [ ] open-oscilloscope, before its first release: a look in a host with a real bass, a voice and drums, a sidechain, and a song that loops, jumps and stops, at the smallest window size too. Then its default time, its hysteresis and its two waits are settled (its ADR 0001). The name can still change until then. It also needs a website and its card on the hub (`docs/new-plugin.md`).
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
   - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
   - Any setting can follow a curve of its own, drawn in the window over the sound it's shaping. The curve follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An LFO or an envelope follower can move a setting too, and a few macro knobs each move several at once.
@@ -144,7 +147,6 @@ Plugins to create here, following `docs/new-plugin.md`. They aren't part of the 
   - The first version measures once and keeps a fixed curve, saved in the project. Whether it can also follow the sound over time is for later.
   - Look first at open-spectrum-analyzer's spectrum, open-loudness-meter, open-ab-comparator's level match and `crates/convolution`.
 - [ ] A spectral panner: you draw where each frequency sits between left and right, as an EQ curve for pan, to keep two instruments apart or widen a mono sound. It can also spread a mono sound by itself, sending neighbouring bands to opposite sides and leaving the lows in the middle, which avoids the hollow sound of open-stereo-expander's delay. Decide first between a few bands without latency and an FFT with it, and check what the result does in mono.
-- [ ] An oscilloscope: the waveform over a few milliseconds or a few beats, held still by the pitch, by a level or by the song's tempo, with the sidechain drawn over the track to compare two signals. It passes the sound through untouched. The scrolling waveforms in open-gate and open-transient-shaper show seconds of level, not the shape of the wave. `trace` in `crates/look` and `crates/pitch-detect` look closest.
 - [ ] An FM synth, played from MIDI: several sine oscillators that bend each other's pitch, for electric pianos, bells and hard basses that open-polysynth's one filtered oscillator can't make.
   - Six operators, each with its own tuning ratio, level, envelope and velocity response. A grid sets how much each one modulates every other, itself included.
   - A few large knobs for brightness, attack and decay come first, so a sound can be changed without knowing FM.
