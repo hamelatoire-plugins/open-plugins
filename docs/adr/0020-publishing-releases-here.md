@@ -167,6 +167,24 @@ Each step is one small pull request, or one for each batch of plugins.
 
 Step 2 is worth doing soon, before more of the 24 plugins are released with the old check. Steps 4 and 5 can swap. Step 8 needs the plugin's site settled first, by ADR 0016 or by its last edit in the release home.
 
+### After the first release in both places
+
+The checks of step 3, for Open De-Esser. Set `v` to the version released, such as `v=0.8.0`.
+
+1. **Both releases have the same files.** This prints nothing:
+
+   ```sh
+   files() { gh release view "$1" -R "hamelatoire-plugins/$2" --json assets --jq '.assets[] | select(.name != "latest.json") | "\(.name) \(.digest)"' | sort; }
+   diff <(files "v$v" open-de-esser) <(files "open-de-esser/v$v" open-plugins)
+   ```
+
+2. **The file names this version, and its `url` is here:** `curl -s https://hamelatoire-plugins.github.io/open-plugins/open-de-esser/latest.json`. It can take 10 minutes.
+3. **"Latest" is still the bundle** in `gh release list -R hamelatoire-plugins/open-plugins`.
+4. **An installed v0.7.2 offers the release and opens the page here.** An installed v0.7.1, with the old check, offers it and opens the release home's page.
+5. **The site's download buttons** give this repository's files, and the next bundle has this version.
+6. **Running the release job again changes nothing:** it says there is nothing to publish, twice.
+7. **A trial withdrawal, and back.** Follow [Withdrawing a bad release](#withdrawing-a-bad-release) in both places: the file goes back to v0.7.2. Then undo it with `--prerelease=false` in both places and `--latest` in the release home. `updates.yml` starts the bundle each time, so the trial can release a bundle with the old version and another with the new one. Do it when that's acceptable.
+
 ## What the owner settled
 
 On 27 December 2026:
