@@ -23,6 +23,15 @@ What hosts and preset files save. The owner approves these before the first rele
 | `sub-level` | Sub Level | -24 to +12 dB | -6 dB |
 | `harmonics-on` | Harmonics | off, on | off |
 | `harmonics-level` | Harmonics Level | -24 to +12 dB | 0 dB |
+| `harmonics-from` | Harmonics From | `note`, `low-end` | `note` |
+| `harmonics-below` | Harmonics Below | 40 to 300 Hz, skewed by -1 | 120 Hz |
+| `harmonics-tone` | Harmonics Tone | 0 to 1 | 0.5 |
+| `harmonics-low-cut` | Harmonics Low Cut | 20 to 400 Hz, skewed by -1 | 20 Hz, off |
+| `harmonics-expand` | Harmonics Expander | 0 to 1 | 0 |
+| `harmonics-invert` | Harmonics Invert | off, on | off |
+| `low-end-level` | Low End Level | -48 (none) to 0 dB | 0 dB |
+| `low-end-limit` | Low End Limit | -24 to 0 dB | 0 dB |
+| `final-low-cut` | Final Low Cut | 20 to 200 Hz, skewed by -1 | 20 Hz, off |
 | `mono-on` | Mono Low End | off, on | off |
 | `mono-freq` | Mono Below | 40 to 300 Hz, skewed by -1 | 120 Hz |
 

@@ -6,17 +6,17 @@ use crate::rumble::response_db;
 use std::f32::consts::TAU;
 use user_presets::current;
 
-const SR: f32 = 48_000.0;
+pub(crate) const SR: f32 = 48_000.0;
 /// Two seconds: the first settles, the second is measured.
-const N: usize = 96_000;
-const HALF: usize = 48_000;
+pub(crate) const N: usize = 96_000;
+pub(crate) const HALF: usize = 48_000;
 
-fn sine(hz: f32, amp: f32) -> Vec<f32> {
+pub(crate) fn sine(hz: f32, amp: f32) -> Vec<f32> {
     (0..N).map(|i| amp * (TAU * ((hz as f64 * i as f64 / SR as f64) % 1.0) as f32).sin()).collect()
 }
 
 /// Plucked notes with five harmonics that decay together.
-fn plucks(notes: &[f32], decay_s: f32) -> Vec<f32> {
+pub(crate) fn plucks(notes: &[f32], decay_s: f32) -> Vec<f32> {
     (0..N)
         .map(|i| {
             let t = i as f32 / SR;
@@ -28,7 +28,7 @@ fn plucks(notes: &[f32], decay_s: f32) -> Vec<f32> {
 }
 
 /// The amplitude of one tone in `x`. Over a second, a tone on a whole number of hertz is exact.
-fn amp(x: &[f32], hz: f32, sample_rate: f32) -> f32 {
+pub(crate) fn amp(x: &[f32], hz: f32, sample_rate: f32) -> f32 {
     let (mut re, mut im) = (0.0f64, 0.0f64);
     let w = std::f64::consts::TAU * hz as f64 / sample_rate as f64;
     for (i, v) in x.iter().enumerate() {
@@ -38,11 +38,11 @@ fn amp(x: &[f32], hz: f32, sample_rate: f32) -> f32 {
     (2.0 * (re * re + im * im).sqrt() / x.len() as f64) as f32
 }
 
-fn db(gain: f32) -> f32 {
+pub(crate) fn db(gain: f32) -> f32 {
     20.0 * gain.max(1e-9).log10()
 }
 
-fn run_at(sample_rate: f32, s: &Settings, l: &[f32], r: &[f32]) -> (Vec<f32>, Vec<f32>) {
+pub(crate) fn run_at(sample_rate: f32, s: &Settings, l: &[f32], r: &[f32]) -> (Vec<f32>, Vec<f32>) {
     let mut engine = Engine::new(sample_rate, s);
     l.iter()
         .zip(r)
@@ -54,12 +54,12 @@ fn run_at(sample_rate: f32, s: &Settings, l: &[f32], r: &[f32]) -> (Vec<f32>, Ve
         .unzip()
 }
 
-fn run(s: &Settings, l: &[f32], r: &[f32]) -> (Vec<f32>, Vec<f32>) {
+pub(crate) fn run(s: &Settings, l: &[f32], r: &[f32]) -> (Vec<f32>, Vec<f32>) {
     run_at(SR, s, l, r)
 }
 
 /// What a tool adds to a mono signal.
-fn added(s: &Settings, x: &[f32]) -> Vec<f32> {
+pub(crate) fn added(s: &Settings, x: &[f32]) -> Vec<f32> {
     run(s, x, x).0.iter().zip(x).map(|(y, x)| y - x).collect()
 }
 
@@ -97,14 +97,17 @@ fn every_tool_off_is_a_bit_exact_bypass() {
     let (out_l, out_r) = run(&off, &l, &r);
     assert!(out_l.iter().zip(&l).chain(out_r.iter().zip(&r)).all(|(a, b)| a.to_bits() == b.to_bits()));
 
-    // Again after every tool has been on and switched off.
-    let mut engine = Engine::new(SR, &off);
-    let on = Settings { rumble: true, sub: true, harmonics: true, mono: true, ..off };
-    for i in 0..N {
-        let mut frame = [l[i], r[i]];
-        engine.process(if i < HALF { &on } else { &off }, &mut frame);
-        if i >= HALF + (0.02 * SR) as usize {
-            assert_eq!((frame[0].to_bits(), frame[1].to_bits()), (l[i].to_bits(), r[i].to_bits()), "changed at {i}");
+    // Again after every tool has been on and switched off, with both kinds of harmonics.
+    let whole = WholeSettings { final_cut_hz: 60.0, low_db: -12.0, ..off.whole };
+    for off in [off, Settings { from_whole: true, whole, ..off }] {
+        let mut engine = Engine::new(SR, &off);
+        let on = Settings { rumble: true, sub: true, harmonics: true, mono: true, ..off };
+        for i in 0..N {
+            let mut frame = [l[i], r[i]];
+            engine.process(if i < HALF { &on } else { &off }, &mut frame);
+            if i >= HALF + (0.02 * SR) as usize {
+                assert_eq!((frame[0].to_bits(), frame[1].to_bits()), (l[i].to_bits(), r[i].to_bits()), "changed at {i}");
+            }
         }
     }
 }
@@ -332,7 +335,8 @@ fn switching_a_tool_fades_instead_of_clicking() {
     let (l, r) = (sine(300.0, 0.3), sine(330.0, 0.3));
     let steepest = 0.3 * TAU * 330.0 / SR;
     let harmonics = Settings { harmonics: true, ..Settings::default() };
-    for on in [rumble(40.0, false), rumble(40.0, true), mono(120.0), sub(0.0), harmonics] {
+    let whole = Settings { from_whole: true, ..harmonics };
+    for on in [rumble(40.0, false), rumble(40.0, true), mono(120.0), sub(0.0), harmonics, whole] {
         // The knobs stay, since it's the plugin that smooths them.
         let off = Settings { rumble: false, sub: false, harmonics: false, mono: false, ..on };
         let mut engine = Engine::new(SR, &off);
@@ -356,7 +360,12 @@ fn processing_never_allocates() {
     let x = plucks(&[41.2], 0.5);
     nice_assert_no_alloc::assert_no_alloc(|| {
         for (i, &x) in x.iter().enumerate() {
-            let s = if i % 5_000 < 2_500 { on } else { Settings { mono_hz: 200.0, rumble_steep: true, sub: false, ..on } };
+            let whole = WholeSettings { tone: 0.9, expand: 0.5, below_hz: 200.0, final_cut_hz: 60.0, ..on.whole };
+            let s = if i % 5_000 < 2_500 {
+                on
+            } else {
+                Settings { mono_hz: 200.0, rumble_steep: true, sub: false, from_whole: true, whole, ..on }
+            };
             engine.process(&s, &mut [x, -x]);
         }
         engine.reset(&on);
@@ -373,6 +382,17 @@ fn nothing_non_finite_comes_out_at_the_extremes() {
         sub_db: LEVEL_DB.1,
         harmonics: true,
         harmonics_db: LEVEL_DB.1,
+        from_whole: false,
+        whole: WholeSettings {
+            below_hz: BELOW_HZ.1,
+            tone: 1.0,
+            cut_hz: CUT_HZ.1,
+            expand: 1.0,
+            invert: true,
+            low_db: LOW_DB.0,
+            limit_db: LIMIT_DB.0,
+            final_cut_hz: FINAL_CUT_HZ.1,
+        },
         mono: true,
         mono_hz: MONO_HZ.1,
     };
@@ -380,8 +400,10 @@ fn nothing_non_finite_comes_out_at_the_extremes() {
     x[100] = f32::NAN;
     x[5_000] = f32::INFINITY;
     x[9_000] = f32::NEG_INFINITY;
-    let (l, r) = run(&s, &x, &x);
-    assert!(l.iter().chain(&r).all(|v| v.is_finite()));
+    for s in [s, Settings { from_whole: true, ..s }] {
+        let (l, r) = run(&s, &x, &x);
+        assert!(l.iter().chain(&r).all(|v| v.is_finite()));
+    }
 }
 
 #[test]

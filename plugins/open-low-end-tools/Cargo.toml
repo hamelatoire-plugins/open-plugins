@@ -23,6 +23,8 @@ egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
 pedal-blocks = { workspace = true }
 # The Linkwitz-Riley split for the mono low end.
 crossover = { workspace = true }
+# The low end's analytic signal, which its harmonics are made from.
+hilbert = { workspace = true }
 # The family's colours and controls (ADR 0018 at the root).
 look = { workspace = true }
 # User presets: JSON files in a per-user folder.

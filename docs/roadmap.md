@@ -98,13 +98,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - One Compression knob turns up how much it compresses while the loudness stays about the same.
   - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
   - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
-- [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note. Those lag in fast 16ths and follow only the lowest note of a chord. These come from everything below a frequency you set, so they also suit kicks, long drum-machine basses and a full mix.
-  - The harmonics have a tone of their own: rich, for speakers with no bass, or tight, for ones that have some. A low cut and an expander on them keep the attack of each note clear.
-  - A level for the original low end goes with it, down to nothing, so a small speaker or a crowded mix gets the bass line without the weight.
-  - It should work on a full mix without eating the headroom: a limiter on the low band before the harmonics are made, and a low cut at the very end that takes back the weight while the bass still sounds as loud. Decide whether the limiter looks ahead, which is cleaner but adds latency.
-  - Try a control that scatters the phases of the harmonics, so they don't boost or cancel the low end they're added to, and a polarity switch for them.
-  - Decide first how the harmonics are made without a chord turning to mud, and compare both kinds by ear on a bass, a kick and a mix. Its ADR 0001 has the measurements of today's.
-  - Best before its first release, while its parameters can still change.
+- [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note: built, with all its controls ([its ADR 0003](../plugins/open-low-end-tools/docs/adr/0003-harmonics-from-the-whole-low-end.md)). Left: the owner compares both kinds by ear on a bass, a kick and a mix, before its first release, while its parameters can still change.
 - [ ] Rooms to choose from in Open Convolution Reverb. Today you have to find an impulse response yourself. Responses of up to ten seconds are built (its ADR 0003), and need a listening check with a real hall and a church, Size and Damping (its ADR 0013) one with a room, a plate and a hall, and Open IR Loader, Open NAM Player and Open Bass Pedalboard with a cabinet longer than 0.11 s.
   - A few built-in rooms, halls and plates. Each needs a licence that allows shipping it in a GPL plugin, or is made by us. Watch the size of the download.
   - Best before its first release, while its parameters can still change (ADR 0010).
