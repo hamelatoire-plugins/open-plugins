@@ -116,6 +116,15 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - The window shows the stereo picture, a correlation meter and the left-right balance, before and after. open-stereo-scope and open-correlation-meter have all three, so share the parts rather than copy them.
   - The delay stays the default and sounds the same (ADR 0010).
 
+## Speed
+
+Less CPU for the same sound. From a look at the audio code on 30 December 2026, with 14 of the 77 plugins timed: most take under half a percent of a core, so only the slow loops are worth changing. They can be done at any time.
+
+- [ ] A faster start of every response in `crates/convolution`, for open-ir-loader, open-convolution-reverb, open-nam-player and open-bass-pedalboard. The first 128 to 512 samples are summed one product at a time, because the compiler keeps the order of a sum of floats. Sixteen running sums let it use vectors. In a prototype, a stereo response of 0.05 s went from 0.71% to 0.24% of a core at 48 kHz, and from 15.3% to 2.0% at 192 kHz, and the crate's tests passed. Only rounding changes.
+- [ ] Faster springs in open-spring-reverb, the costliest plugin timed so far, at about 2.5% of a core at 48 kHz. Each allpass waits for the one before it. Cut each chain into four segments that run side by side, each a sample behind the last, and take those samples out of the loop's delay. A prototype was about 1.7 times as fast and passed the engine's tests, and at fixed settings its output was the same but for rounding. Moving Tension changes it slightly, 55 dB down in a fast sweep, so listen to that. Record it in its ADR 0002.
+- [ ] Time every plugin the same way: an ignored test beside the conformance test, which already plays each one as a host does. It gives the cost at the defaults, at 192 kHz, in small buffers, at the costliest settings and in the worst buffer. Then look into any plugin that stands out. open-channel-strip is the first, at 2.1% of a core at its costliest random settings. open-nam-player and open-bass-pedalboard also need a real capture loaded.
+- [ ] Try newer vector instructions on x86-64, chosen at run time, in the heaviest loops: `crates/nam` and `crates/convolution`. The builds use only what every such processor has. A first try in `crates/nam` came out slower, because its layers weren't inlined (open-nam-player's ADR 0003), so this one needs explicit vector code. Measure on an x86-64 machine, and keep it only if the gain is worth a second path to test.
+
 ## New plugins
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
