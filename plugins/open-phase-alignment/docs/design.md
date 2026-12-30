@@ -1,6 +1,6 @@
 # Design: phase and polarity alignment
 
-Status: the delay, the polarity switch and the search that finds both are built. The window is not.
+Status: the delay, the polarity switch, the search that finds both and the phase control are built. The window is not.
 
 ## What it is for
 
@@ -39,14 +39,16 @@ change.
 The polarity switch flips B. The search (step 4) finds a setting from the sign of the correlation
 at the best lag, and the user decides whether to use it, by turning **Auto** on or off.
 
-### 3. Time alignment first, not per-frequency phase
+### 3. Time alignment first, then the phase of the lows
 
 Aligning by a delay fixes the phase at the frequencies the delay is a whole number of periods
 of: at the low end, where the bass lives, a few samples of error is a large phase error.
-The alternative, an all-pass network that rotates phase per frequency, can match phase
-across the band but is harder to set by eye and to test. It's out of scope until the time
-alignment is solid on real bass. The delay is in samples, so at 48 kHz the step is about
-0.02 ms: fine for the bass.
+The delay is in samples, so at 48 kHz the step is about 0.02 ms: fine for the bass.
+
+What a delay can't match is a phase that differs only in the lows, as an amp's does. One all-pass
+filter turns those, by an amount and around a frequency the user sets
+([ADR 0002](adr/0002-a-first-order-all-pass-turns-the-lows.md)). An all-pass network that matches
+the phase across the whole band is still out of scope: it's harder to set by eye and to test.
 
 ### 4. The analysis
 
@@ -64,9 +66,10 @@ never locks. Non-finite input is silence (as in the pedalboard).
 1. **Skeleton (built):** the crate, the delay and polarity controls, the constant latency
    and the `alignment` maths with tests. It builds and passes audio through.
 2. **Analysis (built):** the search that finds the lag and sign, with tests on synthetic signals.
-3. **Editor:** two channel meters, the correlation, the suggested delay and polarity, and the
-   manual controls. Checked at the minimum size in a host.
-4. **Release:** VST3, CLAP, AU and the installers, following the other `open-*` plugins.
+3. **Phase (built):** the all-pass filter that turns the lows, set by the user.
+4. **Editor:** two channel meters, the correlation, the suggested delay and polarity, and the
+   manual controls, with the phase. Checked at the minimum size in a host.
+5. **Release:** VST3, CLAP, AU and the installers, following the other `open-*` plugins.
 
 Each milestone is listed in its own pull request.
 
@@ -75,4 +78,5 @@ Each milestone is listed in its own pull request.
 - Mono input, and a sidechain second input.
 - Whether to keep the 10 ms maximum or raise it for the DI-and-amp case, where an amp's latency
   can be larger. That's to decide on real DI and amp recordings.
+- Whether **Auto** should set the phase too (ADR 0002).
 - Whether one second, the full band and a correlation of 0.4 suit real mics and a real DI and amp.
