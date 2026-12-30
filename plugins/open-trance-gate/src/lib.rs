@@ -1,14 +1,21 @@
+//! Open Trance Gate: the parameters and the plugin. The gate is `gate.rs` (ADR 0001), the slicer
+//! `slicer.rs` (ADR 0002), and the window `editor.rs`.
+
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+mod editor;
 pub mod gate;
 pub mod slicer;
 pub mod song;
+mod view;
 
 use gate::{Gate, Pattern};
 use slicer::{Order, Slicer};
 use song::{Block, Song};
+use view::Shared;
 
 /// The parameters. `depth` is how far the closed steps drop (0 leaves the level alone, bit for bit)
 /// and `edge` the time the gain takes to move between steps.
@@ -42,6 +49,8 @@ impl Default for TranceGateParams {
 
 pub struct TranceGate {
     params: Arc<TranceGateParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
     song: Song,
     /// `None` until `activate` gives the sample rate its buffer is sized for.
     slicer: Option<Slicer>,
@@ -53,6 +62,8 @@ impl Default for TranceGate {
     fn default() -> Self {
         Self {
             params: Arc::new(TranceGateParams::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
             song: Song::default(),
             slicer: None,
             gates: [Gate::new(48_000.0, 3.0); 2],
@@ -80,8 +91,7 @@ impl Plugin for TranceGate {
     const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = &[layout(2), layout(1)];
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor yet: the skeleton has no window (see the README).
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -89,14 +99,19 @@ impl Plugin for TranceGate {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
     fn activate(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // The slicer only looks back (ADR 0002): nothing is delayed.
         context.set_latency_samples(0);
+        self.shared.levels.set_channels(audio_io_layout.main_input_channels.map_or(2, |c| c.get() as usize));
         self.sample_rate = buffer_config.sample_rate;
         self.slicer = Some(Slicer::new(self.sample_rate));
         self.song.reset();
@@ -130,8 +145,10 @@ impl Plugin for TranceGate {
         }
 
         let mut frame = [0.0f32; 2];
+        let (mut last, mut input, mut output) = (None, [0.0f32; 2], [0.0f32; 2]);
         for (i, mut samples) in buffer.iter_samples().enumerate() {
             let place = self.song.next(&block, i);
+            last = place;
             // Stopped, there is no bar to follow, so the sound passes.
             let open = place.is_none_or(|place| pattern.is_open(place.bar_beat));
             let depth = self.params.depth.smoothed.next();
@@ -140,11 +157,15 @@ impl Plugin for TranceGate {
                 // Non-finite input is silence.
                 *value = if sample.is_finite() { *sample } else { 0.0 };
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
             slicer.process(place, block.beats_per_sample(), order, &mut frame[..channels]);
-            for ((sample, value), gate) in samples.iter_mut().zip(&frame).zip(&mut self.gates) {
+            for (((sample, value), gate), peak) in samples.iter_mut().zip(&frame).zip(&mut self.gates).zip(&mut output) {
                 *sample = value * gate.next(open, depth);
+                *peak = peak.max(sample.abs());
             }
         }
+        self.shared.levels.store(input, output);
+        self.shared.tell(last, &block, self.sample_rate, context.transport().tempo.is_some(), self.gates[0].gain(), slicer.missed());
         ProcessStatus::Normal
     }
 }

@@ -3,8 +3,9 @@
 A granular delay for bass, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
-no window yet, so the host shows its generic controls.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+
+![The window: four grains over the sound they play back, their pitch and pan, and the controls](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -28,6 +29,16 @@ Mono or stereo. No latency.
 | **Feedback** | 0 to 90% | 0% | How much of the grains goes back in, to repeat |
 | **Tone** | 40 to 400 Hz | 80 Hz | Takes the lows below this out of each repeat, 12 dB per octave |
 | **Delay** | 0 to 2 s | 0.25 s | How far back the grains play from. Never less than one grain: with Grain at 150 ms, anything below 0.15 s is 0.15 s |
+
+## The window
+
+The graph is the last moments of sound, with now at the right. Under the grains is what they play back: the
+input above the line, and what **Feedback** added below it. Each grain is over the stretch it plays, as wide as
+it is long and as high as its fades have it there. The white line is where it's reading. New grains start
+between **Delay** and as far back as **Spread** scatters them.
+
+Beside it is each grain's pitch, and where it is between left and right. Above it is how many grains overlap, or
+how long the silence between them is.
 
 ## Building
 

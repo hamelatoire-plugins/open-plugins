@@ -81,6 +81,11 @@ impl Gate {
         self.gain = 1.0;
     }
 
+    /// The gain it's at now.
+    pub fn gain(&self) -> f32 {
+        self.gain
+    }
+
     /// The gain for one sample. `open` is the pattern's step; `depth` is 0 for no gating (exact
     /// unity, bit for bit) and 1 for full silence on closed steps.
     #[inline]

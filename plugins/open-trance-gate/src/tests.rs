@@ -48,21 +48,21 @@ impl ProcessContext<TranceGate> for Context {
     fn set_current_voice_capacity(&self, _: u32) {}
 }
 
-struct Host {
-    plugin: TranceGate,
+pub(crate) struct Host {
+    pub plugin: TranceGate,
     block: usize,
-    playing: bool,
-    tempo: Option<f64>,
+    pub playing: bool,
+    pub tempo: Option<f64>,
     /// The song position in beats, and whether the plugin is told.
-    beat: f64,
+    pub beat: f64,
     tells_position: bool,
     looping: Option<(f64, f64)>,
-    signature: Option<(i32, i32)>,
+    pub signature: Option<(i32, i32)>,
 }
 
 impl Host {
     /// With the gate's level left alone, so only what a test sets is heard.
-    fn new(block: usize) -> Self {
+    pub fn new(block: usize) -> Self {
         let mut plugin = TranceGate::default();
         let config = BufferConfig { sample_rate: SR, min_buffer_size: None, max_buffer_size: 8_192, process_mode: ProcessMode::Realtime };
         assert!(plugin.activate(&layout(2), &config, &mut Context(Transport::new(SR))));
@@ -93,13 +93,13 @@ impl Host {
         host
     }
 
-    fn depth(&self, depth: f32) {
+    pub fn depth(&self, depth: f32) {
         set(&self.plugin.params.depth, depth);
         self.plugin.params.depth.smoothed.reset(depth);
     }
 
     /// Plays `input` in both channels and returns the left output.
-    fn play(&mut self, input: &[f32]) -> Vec<f32> {
+    pub fn play(&mut self, input: &[f32]) -> Vec<f32> {
         let mut out = Vec::new();
         for input in input.chunks(self.block) {
             let mut transport = Transport::new(SR);
@@ -128,7 +128,7 @@ impl Host {
     }
 }
 
-fn set<P: InternalParamMut>(param: &P, value: P::Plain) {
+pub(crate) fn set<P: InternalParamMut>(param: &P, value: P::Plain) {
     // SAFETY: nothing else uses the parameters while a test sets one.
     unsafe { param._internal_set_plain_value(value) };
 }
