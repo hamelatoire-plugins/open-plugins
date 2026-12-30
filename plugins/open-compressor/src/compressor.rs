@@ -284,7 +284,7 @@ impl Compressor {
 
         let makeup = db_to_gain(s.makeup());
         let matching = s.compression > 0.0;
-        let saturating = self.saturation.next();
+        let saturating = self.saturation.advance();
         let mut frame = Frame { level_db: FLOOR_DB, gain_reduction_db: 0.0 };
         for c in 0..channels {
             let reduction = self.envelopes[c].process(&self.curve, levels[c]);

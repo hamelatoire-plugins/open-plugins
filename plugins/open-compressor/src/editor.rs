@@ -650,9 +650,13 @@ mod tests {
 
     #[test]
     fn every_control_is_reached_from_the_keyboard_at_the_smallest_size() {
-        for (size, picture) in [(MIN_SIZE, "compressor-smallest"), (WINDOW_SIZE, "compressor")] {
+        for (size, preset, picture) in [
+            (MIN_SIZE, "Drum Bus Glue", "compressor-smallest"),
+            (MIN_SIZE, "FET Drums", "compressor-fet"),
+            (WINDOW_SIZE, "Drum Bus Glue", "compressor"),
+        ] {
             let mut plugin = crate::OpenCompressor::default();
-            load(&*plugin.params, "Drum Bus Glue");
+            load(&*plugin.params, preset);
             let mut editor = CompressorEditor::new(plugin.params.clone(), plugin.shared.clone());
             let mut window = Headless::new(size.width, size.height);
             THEME.apply(window.ctx());
@@ -684,7 +688,9 @@ mod tests {
                 "LOW CUT: ",
                 "Sidechain listen",
             ] {
-                assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
+                // A character with a detector of its own leaves nothing to choose.
+                let wanted = control != "Detection: RMS" || preset != "FET Drums";
+                assert_eq!(names.iter().any(|name| name.starts_with(control)), wanted, "{control} among {names:?}");
             }
         }
     }

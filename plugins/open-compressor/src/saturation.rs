@@ -87,7 +87,7 @@ impl Saturation {
 
     /// Moves the curve on by a sample, and says whether it does anything. While it doesn't, the
     /// sound isn't to be sent through [`Self::process`] at all.
-    pub fn next(&mut self) -> bool {
+    pub fn advance(&mut self) -> bool {
         if self.drive != self.wanted_drive || self.even != self.wanted_even {
             let glide = |from: f32, to: f32| if (to - from).abs() < ARRIVED { to } else { to + self.glide * (from - to) };
             (self.drive, self.even) = (glide(self.drive, self.wanted_drive), glide(self.even, self.wanted_even));
