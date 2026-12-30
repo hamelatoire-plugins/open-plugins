@@ -1,22 +1,68 @@
 diff --git a/src/detail/auv3/auv3_audiounit.mm b/src/detail/auv3/auv3_audiounit.mm
-index dcc3cc8..7d48aaa 100644
+index dcc3cc8..88b747a 100644
 --- a/src/detail/auv3/auv3_audiounit.mm
 +++ b/src/detail/auv3/auv3_audiounit.mm
-@@ -733,6 +733,59 @@ void setupParameters(const clap_plugin_t *plugin, const clap_plugin_params_t *pa
+@@ -733,6 +733,115 @@ void setupParameters(const clap_plugin_t *plugin, const clap_plugin_params_t *pa
      }
    }
  
++  // What the host last did to a parameter, so an older value of the plugin's can't replace it.
++  // Guarded by _paramCacheMutex.
++  struct HostWrite
++  {
++    uint64_t writes = 0;      // how often the host has set it
++    uint64_t queuedAs = 0;    // the number of its last change in the render queue, 0 if none
++    uint32_t flushing = 0;    // changes on their way to the plugin through a direct flush
++  };
++  std::unordered_map<clap_id, HostWrite> _hostWrites;
++  uint64_t _hostChangesQueued = 0;
++  // Counted by the process adapter. Not reset with it: deallocating delivers what is left.
++  std::atomic<uint64_t> _hostChangesDelivered{0};
++
++  // Records a host's change and routes it: true if the render queue has it, false if the caller has
++  // to flush it to the plugin and then call hostWriteFlushed(). Called with _paramCacheMutex held.
++  bool recordHostWrite(clap_id id, double value, bool renderResourcesAllocated)
++  {
++    _paramValueCache[id] = value;
++    auto &write = _hostWrites[id];
++    ++write.writes;
++    if (!renderResourcesAllocated)
++    {
++      ++write.flushing;
++      return false;
++    }
++    if (_processAdapter && _processAdapter->queueParameterChange(id, value)) write.queuedAs = ++_hostChangesQueued;
++    return true;
++  }
++
++  void hostWriteFlushed(clap_id id)
++  {
++    std::lock_guard<std::mutex> lock(_paramCacheMutex);
++    --_hostWrites[id].flushing;
++  }
++
 +  // Refreshes the value cache from the plugin after a state restore or a value rescan. Collects
-+  // first, so the lock is never held across a plugin call. A parameter keeps the value the host
-+  // set when the plugin shows that value as it shows its own: the plugin snaps and rounds, so a
-+  // host that set 1.05 on a stepped parameter, or 0.318359375 on a continuous one, finds the
-+  // plugin at 1 or 0.31835938 after the restore. The host must read back what it set (auval
-+  // checks this across a reset), and a value the plugin really changed shows differently.
++  // first, so the lock is never held across a plugin call. The host must read back what it set
++  // (auval checks this across a reset), so a parameter keeps the host's value when:
++  // - the plugin hadn't taken it yet when its values were read: they are older than the host's;
++  // - the host set it while they were being read;
++  // - the plugin shows it as it shows its own: the plugin snaps and rounds, so a host that set 1.05
++  //   on a stepped parameter, or 0.318359375 on a continuous one, finds the plugin at 1 or
++  //   0.31835938 after the restore. A value the plugin really changed shows differently.
 +  void refreshParamValueCache()
 +  {
 +    if (!_plugin || !_plugin->_ext._params) return;
 +    auto *params = _plugin->_ext._params;
 +    auto *plug = _plugin->_plugin;
++
++    // Before reading: a change delivered later may not be in the values read.
++    std::unordered_map<clap_id, HostWrite> before;
++    uint64_t delivered;
++    {
++      std::lock_guard<std::mutex> lock(_paramCacheMutex);
++      delivered = _hostChangesDelivered.load();
++      before = _hostWrites;
++    }
 +
 +    std::vector<std::pair<clap_id, double>> fresh;
 +    uint32_t n = params->count(plug);
@@ -56,13 +102,23 @@ index dcc3cc8..7d48aaa 100644
 +    }
 +
 +    std::lock_guard<std::mutex> lock(_paramCacheMutex);
-+    for (auto &v : updates) _paramValueCache[v.first] = v.second;
++    for (auto &v : updates)
++    {
++      auto now = _hostWrites.find(v.first);
++      if (now != _hostWrites.end())
++      {
++        auto then = before.find(v.first);
++        if (then == before.end() || then->second.writes != now->second.writes) continue;
++        if (then->second.flushing > 0 || then->second.queuedAs > delivered) continue;
++      }
++      _paramValueCache[v.first] = v.second;
++    }
 +  }
 +
    void param_rescan(clap_param_rescan_flags flags) override
    {
      AUV3LOG("IHost::param_rescan(flags=0x%x) called", (unsigned)flags);
-@@ -795,24 +848,8 @@ void param_rescan(clap_param_rescan_flags flags) override
+@@ -795,24 +904,8 @@ void param_rescan(clap_param_rescan_flags flags) override
      }
      else if (flags & CLAP_PARAM_RESCAN_VALUES)
      {
@@ -89,7 +145,36 @@ index dcc3cc8..7d48aaa 100644
  
        // Notify host that values changed
        __strong auto au = _audioUnit;
-@@ -2134,28 +2171,8 @@ - (void)setFullState:(NSDictionary<NSString *, id> *)fullState
+@@ -1699,18 +1792,11 @@ - (void)_wireParameterObserver
+     bool queuedForRender = false;
+     {
+       std::lock_guard<std::mutex> lock(strongSelf->_impl->_paramCacheMutex);
+-      strongSelf->_impl->_paramValueCache[pid] = (double)value;
+       auto cookieIt = strongSelf->_impl->_paramCookieCache.find(pid);
+       if (cookieIt != strongSelf->_impl->_paramCookieCache.end()) cookie = cookieIt->second;
+ 
+-      if (strongSelf->_renderResourcesAllocated)
+-      {
+-        if (strongSelf->_impl->_processAdapter)
+-        {
+-          strongSelf->_impl->_processAdapter->queueParameterChange(pid, (double)value);
+-        }
+-        queuedForRender = true;
+-      }
++      queuedForRender =
++          strongSelf->_impl->recordHostWrite(pid, (double)value, strongSelf->_renderResourcesAllocated);
+     }
+     if (queuedForRender)
+     {
+@@ -1723,6 +1809,7 @@ - (void)_wireParameterObserver
+ 
+     // Deactivated: push directly to the CLAP plugin via flush.
+     strongSelf->_impl->flushParamValueWithCookie(pid, (double)value, cookie);
++    strongSelf->_impl->hostWriteFlushed(pid);
+   };
+ 
+   // Rewire the parameter tree callbacks. The provider uses the local cache
+@@ -2134,28 +2221,8 @@ - (void)setFullState:(NSDictionary<NSString *, id> *)fullState
        _impl->_plugin->_ext._state->load(_impl->_plugin->_plugin, chunk);
  
        // Refresh the parameter cache after state restore — all values may have
@@ -120,3 +205,129 @@ index dcc3cc8..7d48aaa 100644
        AUV3LOG("setFullState (restore): completed");
      }
      else
+@@ -2243,6 +2310,7 @@ - (BOOL)allocateRenderResourcesAndReturnError:(NSError **)outError
+   // Create and set up the process adapter
+   AUV3LOG("allocateRenderResources: creating process adapter");
+   _impl->_processAdapter = std::make_unique<Clap::AUv3::ProcessAdapter>();
++  _impl->_processAdapter->hostChangesDelivered = &_impl->_hostChangesDelivered;
+   _impl->_processAdapter->setupProcessing(
+       (uint32_t)inputChs.size(), inputChs.empty() ? nullptr : inputChs.data(),
+       (uint32_t)outputChs.size(), outputChs.empty() ? nullptr : outputChs.data(),
+@@ -2706,18 +2774,10 @@ - (void)setShouldBypassEffect:(BOOL)shouldBypassEffect
+   bool queuedForRender = false;
+   {
+     std::lock_guard<std::mutex> lock(_impl->_paramCacheMutex);
+-    _impl->_paramValueCache[_impl->_bypassParamId] = newValue;
+     auto cookieIt = _impl->_paramCookieCache.find(_impl->_bypassParamId);
+     if (cookieIt != _impl->_paramCookieCache.end()) cookie = cookieIt->second;
+ 
+-    if (_renderResourcesAllocated)
+-    {
+-      if (_impl->_processAdapter)
+-      {
+-        _impl->_processAdapter->queueParameterChange(_impl->_bypassParamId, newValue);
+-      }
+-      queuedForRender = true;
+-    }
++    queuedForRender = _impl->recordHostWrite(_impl->_bypassParamId, newValue, _renderResourcesAllocated);
+   }
+ 
+   if (queuedForRender)
+@@ -2728,6 +2788,7 @@ - (void)setShouldBypassEffect:(BOOL)shouldBypassEffect
+   {
+     // Deactivated: push to the CLAP plugin via params->flush() directly.
+     _impl->flushParamValueWithCookie(_impl->_bypassParamId, newValue, cookie);
++    _impl->hostWriteFlushed(_impl->_bypassParamId);
+   }
+ 
+   // Update the AUParameter in the tree so the UI stays in sync. The set
+diff --git a/src/detail/auv3/process.h b/src/detail/auv3/process.h
+index 04302fc..91fd02e 100644
+--- a/src/detail/auv3/process.h
++++ b/src/detail/auv3/process.h
+@@ -84,7 +84,12 @@ class ProcessAdapter
+     clap_id id;
+     double value;
+   };
+-  void queueParameterChange(clap_id paramId, double value);
++  // Returns false if the change was dropped because the queue is full.
++  bool queueParameterChange(clap_id paramId, double value);
++
++  // Counts the queued changes the plugin has taken, once process() or flush() has returned, so the
++  // wrapper can tell whether the plugin's value is older than the host's. The wrapper owns it.
++  std::atomic<uint64_t> *__nullable hostChangesDelivered = nullptr;
+ 
+   // Parameter-only round trip for when no render is coming to carry the
+   // events: hands the queued host changes to the plugin through
+@@ -215,6 +220,10 @@ class ProcessAdapter
+   static constexpr uint32_t kHostParamQueueSize = 4096;
+   ClapWrapper::detail::shared::fixedqueue<QueuedParamChange, kHostParamQueueSize> _hostParamChanges;
+   std::atomic<uint32_t> _hostParamChangesCount{0};
++  // Changes taken from the queue since the last process() or flush() returned. Only touched by the
++  // one that is running, which the wrapper's process lock keeps apart.
++  uint64_t _hostChangesTaken = 0;
++  void countHostChangesDelivered();
+ 
+   // Temporary storage for input pulling
+   AudioBufferList *_inputBufferList = nullptr;
+diff --git a/src/detail/auv3/process.mm b/src/detail/auv3/process.mm
+index 7b24f7a..0b6c64a 100644
+--- a/src/detail/auv3/process.mm
++++ b/src/detail/auv3/process.mm
+@@ -649,6 +649,7 @@ inline clap_sectime doubleToSecTime(double t)
+     while (_hostParamChanges.pop(qpc))
+     {
+       _hostParamChangesCount.fetch_sub(1);
++      ++_hostChangesTaken;
+       addParameterEvent(qpc.id, qpc.value, 0);
+     }
+   }
+@@ -802,6 +803,7 @@ inline clap_sectime doubleToSecTime(double t)
+ 
+   // Process once for all buses
+   _plugin->process(_plugin, &_processData);
++  countHostChangesDelivered();
+ 
+   // Process output events. Prefer the modern UMP / MIDIEventList block when the
+   // host provided one (built as protocol-1.0 UMP; the framework up-converts to the
+@@ -973,16 +975,23 @@ inline clap_sectime doubleToSecTime(double t)
+   return noErr;
+ }
+ 
+-void ProcessAdapter::queueParameterChange(clap_id paramId, double value)
++void ProcessAdapter::countHostChangesDelivered()
++{
++  if (hostChangesDelivered && _hostChangesTaken > 0) hostChangesDelivered->fetch_add(_hostChangesTaken);
++  _hostChangesTaken = 0;
++}
++
++bool ProcessAdapter::queueParameterChange(clap_id paramId, double value)
+ {
+   // fixedqueue wraps silently — a wrapped ring reads back as EMPTY,
+   // discarding everything. Producers are serialized, so the count check
+   // is race-free against other producers; dropping the newest change on a
+   // >4095-entry burst between two render cycles is the lesser evil (the
+   // wrapper's value cache already holds the latest value).
+-  if (_hostParamChangesCount.load() >= kHostParamQueueSize - 1) return;
++  if (_hostParamChangesCount.load() >= kHostParamQueueSize - 1) return false;
+   _hostParamChanges.push({paramId, value});
+   _hostParamChangesCount.fetch_add(1);
++  return true;
+ }
+ 
+ // See the declaration. This is the same top-of-cycle drain process() does, minus
+@@ -1003,12 +1012,14 @@ inline clap_sectime doubleToSecTime(double t)
+     while (_hostParamChanges.pop(qpc))
+     {
+       _hostParamChangesCount.fetch_sub(1);
++      ++_hostChangesTaken;
+       addParameterEvent(qpc.id, qpc.value, 0);
+     }
+   }
+   sortEventIndices();
+ 
+   _ext_params->flush(_plugin, &_in_events, &_out_events);
++  countHostChangesDelivered();
+ 
+   // Only parameter events can leave a flush. MIDI and note output the plugin
+   // pushed here has no render to ride on — the AU MIDI output blocks may only
