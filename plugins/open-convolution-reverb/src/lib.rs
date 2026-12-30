@@ -9,12 +9,14 @@ pub mod loader;
 pub mod predelay;
 
 use convolution::engine::{Engine, MAX_CHANNELS};
-use convolution::ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
+use convolution::ir::{MAX_START_MS, MIN_LENGTH_MS};
 use decay::DECAY_MIN;
 use filters::{Biquad, Coefficients, HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ};
 use loader::Loader;
 use predelay::{PreDelay, MAX_PREDELAY_MS};
 
+/// The most of a response Length can keep: enough for a cathedral (ADR 0003).
+pub const MAX_LENGTH_MS: f32 = 10_000.0;
 /// How long a new response crossfades with the old one, in seconds.
 const CROSSFADE_SECONDS: f32 = 0.03;
 /// How often the filters' coefficients follow their smoothed cutoffs, in samples.
@@ -70,6 +72,27 @@ fn hertz_text(hz: f32) -> String {
         format!("{:.1} kHz", hz / 1000.0)
     } else {
         format!("{hz:.0} Hz")
+    }
+}
+
+/// The text of a length. From 999.5 ms it's in seconds, since it would round to "1000 ms".
+fn length_text(ms: f32) -> String {
+    if ms >= 999.5 {
+        format!("{:.2} s", ms / 1000.0)
+    } else {
+        format!("{ms:.0} ms")
+    }
+}
+
+/// The milliseconds in a text such as "340 ms", "2.5 s" or "340".
+fn length_from_text(text: &str) -> Option<f32> {
+    let text = text.trim().to_ascii_lowercase();
+    if let Some(ms) = text.strip_suffix("ms") {
+        return ms.trim().parse().ok();
+    }
+    match text.strip_suffix('s') {
+        Some(seconds) => seconds.trim().parse::<f32>().ok().map(|s| s * 1000.0),
+        None => text.parse().ok(),
     }
 }
 
@@ -132,8 +155,8 @@ impl Default for ConvolutionReverbParams {
                 MAX_LENGTH_MS,
                 FloatRange::Skewed { min: MIN_LENGTH_MS, max: MAX_LENGTH_MS, factor: FloatRange::skew_factor(-1.5) },
             )
-            .with_unit(" ms")
-            .with_value_to_string(Arc::new(|v| format!("{v:.0}"))),
+            .with_value_to_string(Arc::new(length_text))
+            .with_string_to_value(Arc::new(length_from_text)),
             normalize: BoolParam::new("Normalize", true),
             predelay: FloatParam::new(
                 "Pre-delay",
@@ -609,6 +632,39 @@ pub(crate) mod tests {
     /// Noise that fades by 60 dB in `seconds`, which is also its length.
     pub fn hall(seconds: f32) -> Vec<f32> {
         noise((seconds * SR) as usize).iter().enumerate().map(|(i, x)| x * 10f32.powf(-3.0 * i as f32 / SR / seconds)).collect()
+    }
+
+    #[test]
+    fn length_reads_in_milliseconds_and_then_seconds() {
+        for (ms, text) in [(10.0, "10 ms"), (340.0, "340 ms"), (999.6, "1.00 s"), (2_500.0, "2.50 s"), (MAX_LENGTH_MS, "10.00 s")] {
+            assert_eq!(length_text(ms), text);
+            assert!((length_from_text(text).unwrap() - ms).abs() < 0.5, "{text}");
+        }
+        assert_eq!(length_from_text("750"), Some(750.0));
+        assert_eq!(length_from_text("3S"), Some(3_000.0));
+        assert_eq!(length_from_text("long"), None);
+    }
+
+    #[test]
+    fn a_ten_second_response_rings_to_its_end() {
+        let path = std::env::temp_dir().join(format!("convolution-reverb-long-{}.wav", std::process::id()));
+        let mut response = vec![0.0; 10 * SR as usize];
+        for at in [0, 5 * SR as usize, response.len() - 1] {
+            response[at] = 0.5;
+        }
+        write_wav(&path, std::slice::from_ref(&response));
+        let mut host = Host { plugin: ConvolutionReverb::default(), context: Context(Transport::new(SR)), blocks: BLOCKS };
+        *host.plugin.params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+        set(&host.plugin.params.normalize, false);
+        host.activate();
+        std::fs::remove_file(&path).ok();
+        assert!(!host.plugin.loader.status.lock().unwrap().file_truncated);
+        let len = response.len() + 512;
+        let [left, _] = host.play(&[click(len), click(len)]);
+        for (i, y) in left.iter().enumerate() {
+            let expected = response.get(i).copied().unwrap_or(0.0);
+            assert!((y - expected).abs() < 1e-6, "{y} at {i}");
+        }
     }
 
     #[test]
