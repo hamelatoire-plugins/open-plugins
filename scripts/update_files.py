@@ -30,11 +30,16 @@ INDEX = "releases.json"
 # "both" is its release home and this repository, "here" this repository only.
 RELEASED = {
     "open-bass-di-preamp": "here",
+    "open-bass-pedalboard": "both",
     "open-correlation-meter": "here",
     "open-de-esser": "both",
+    "open-key-detector": "both",
+    "open-limiter": "both",
+    "open-lofi": "both",
     "open-low-end-tools": "here",
     "open-metronome": "here",
     "open-rotary-speaker": "here",
+    "open-step-sequencer": "both",
 }
 # The repositories each of those reads. The first one with the newest version is where its file points.
 READS = {"home": ("home",), "both": ("here", "home"), "here": ("here",)}
