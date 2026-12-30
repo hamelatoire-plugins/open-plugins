@@ -1,51 +1,32 @@
-// Checks the latest GitHub release and fixes up the download links.
+// Points each download link at its file in the newest release.
 //
-// - No release yet (404): every download link goes to the releases page instead.
-// - A release: links with data-asset-pattern (file names that carry the version,
-//   like the Windows installer) get the real URL. Links to files the release
-//   doesn't have are hidden, except data-fallback ones, which go to its page.
-// - Anything else (offline, rate limited): the links are left as they are.
+// Reads this plugin's latest.json, which names that release and its files (ADR 0020):
+// - Links with data-asset, a file name, or data-asset-pattern, for a name that carries the
+//   version, get the file's address. Links to files the release doesn't have are hidden, except
+//   data-fallback ones, which go to the release's page.
+// - No file, offline or a bad answer: the links are left as they are.
 (async () => {
-  const repo = "hamelatoire-plugins/open-bass-pedalboard";
-  const releases = `https://github.com/${repo}/releases`;
-  const note = document.getElementById("release-note");
-  const links = document.querySelectorAll("a[data-asset], a[data-asset-pattern]");
+  const repo = "open-bass-pedalboard";
+  const releases = `https://github.com/hamelatoire-plugins/${repo}/releases`;
 
-  let response;
+  let latest;
   try {
-    response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
-      headers: { Accept: "application/vnd.github+json" },
-    });
+    const response = await fetch(`https://hamelatoire-plugins.github.io/open-plugins/${repo}/latest.json`);
+    if (!response.ok) return;
+    latest = await response.json();
   } catch {
     return;
   }
+  if (!latest.version || !latest.url || !Array.isArray(latest.files)) return;
 
-  if (response.status === 404) {
-    for (const link of links) link.href = releases;
-    note.classList.add("warn");
-    note.innerHTML =
-      `There's no release yet, so these links go to the ` +
-      `<a href="${releases}">releases page</a>. Until the first one, ` +
-      `<a href="https://github.com/${repo}#building">build it from source</a>.`;
-    return;
-  }
-  if (!response.ok) return;
-
-  const release = await response.json();
-  const assets = release.assets || [];
-
-  for (const link of links) {
-    let asset;
-    if (link.dataset.asset) {
-      asset = assets.find((a) => a.name === link.dataset.asset);
-    } else {
-      const pattern = new RegExp(link.dataset.assetPattern);
-      asset = assets.find((a) => pattern.test(a.name));
-    }
-    if (asset) {
-      link.href = asset.browser_download_url;
+  for (const link of document.querySelectorAll("a[data-asset], a[data-asset-pattern]")) {
+    const { asset, assetPattern } = link.dataset;
+    const pattern = asset ? null : new RegExp(assetPattern);
+    const file = latest.files.find((f) => (asset ? f.name === asset : pattern.test(f.name)));
+    if (file) {
+      link.href = file.url;
     } else if (link.hasAttribute("data-fallback")) {
-      link.href = release.html_url || `${releases}/latest`;
+      link.href = latest.url;
     } else {
       link.closest("li").hidden = true;
     }
@@ -59,8 +40,8 @@
     arm64.closest(".grid").classList.add("two");
   }
 
-  const name = release.name || release.tag_name;
-  note.textContent = `Latest: ${name}. Older versions are on the `;
+  const note = document.getElementById("release-note");
+  note.textContent = `Latest: v${latest.version}. Older versions are on the `;
   const all = document.createElement("a");
   all.href = releases;
   all.textContent = "releases page";
