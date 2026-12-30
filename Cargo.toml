@@ -51,6 +51,8 @@ sample-voice = { path = "crates/sample-voice" }
 # Overflow checks and debug assertions stay on. The cache key in build.yml names this level.
 [profile.test]
 opt-level = 1
+# Enough for a backtrace's files and lines, and quicker to build than full debug information.
+debug = "line-tables-only"
 
 [profile.release]
 lto = "thin"
