@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open Oscilloscope"
+summary = "An oscilloscope that holds still (VST3 and CLAP)"
+description = "The waveform over a few milliseconds or a few beats, held still by the pitch, a level or the tempo of the song, with the sidechain drawn over the track to compare two signals."
+
+# Saved identities: never change them once released (root ADR 0010).
+au_type = "aufx"
+au_subtype = "Osci"
+au_identifier = "com.hamelatoire.oscilloscope"
+windows_app_id = "B96530C3-4059-4582-93BE-602FBB8B11D5"
+macos_package = "com.hamelatoire.open-oscilloscope"
+linux_package = "open-oscilloscope"
