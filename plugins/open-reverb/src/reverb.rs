@@ -6,7 +6,7 @@
 //! the low and high cuts, ducking and width, and is mixed with the untouched dry (ADR 0009). The
 //! bypass can let the tail ring out (ADR 0020).
 
-use crate::line::{flush, Allpass, DelayLine, HighPass, LowPass};
+use crate::line::{flush, read_all, Allpass, DelayLine, HighPass, LowPass};
 use crate::plate::Plate;
 use crate::space::{
     early_taps, gate_ms, gated_taps, line_ms, size_scale, Engine, Space, DIFFUSER_MS, GATED_TAPS, MAX_DIFFUSER_MS, MAX_EARLY, MAX_EARLY_MS,
@@ -283,13 +283,17 @@ pub struct Reverb {
     line_mod: [f32; LINES],
     /// 0 is a smooth sine wander, 1 a random one.
     mod_random: f32,
-    /// Each line's random wander: its generator's state, and the value it comes from and goes to.
-    random: [(u32, f32, f32); LINES],
+    /// Each line's random wander: its generator's state, and the values it comes from and goes to.
+    random: [u32; LINES],
+    random_from: [f32; LINES],
+    random_to: [f32; LINES],
+    /// How many samples in a row put nothing but zeros in the network.
+    silent_for: usize,
     /// How much later than the pre-delay the late reverb starts, in samples.
     late_delay: Glide,
     /// The gated cloud: one line per channel holding the diffused input, and its taps.
     cloud: [DelayLine; MAX_CHANNELS],
-    gated: [[(f32, f32); GATED_TAPS]; MAX_CHANNELS],
+    gated: [[(usize, f32); GATED_TAPS]; MAX_CHANNELS],
     early: [[(Glide, f32); MAX_EARLY]; MAX_CHANNELS],
     early_count: [usize; MAX_CHANNELS],
     /// 0 to 1: how far the freeze keeps new sound out.
@@ -339,10 +343,13 @@ impl Reverb {
             phase_steps: [0.0; LINES],
             line_mod: [0.0; LINES],
             mod_random: 0.0,
-            random: std::array::from_fn(|i| (0x9E37_79B9 ^ (i as u32).wrapping_mul(0x85EB_CA6B).wrapping_add(1), 0.0, 0.0)),
+            random: std::array::from_fn(|i| 0x9E37_79B9 ^ (i as u32).wrapping_mul(0x85EB_CA6B).wrapping_add(1)),
+            random_from: [0.0; LINES],
+            random_to: [0.0; LINES],
+            silent_for: usize::MAX,
             late_delay: Glide::new(0.0),
             cloud: [DelayLine::new(cloud_len), DelayLine::new(cloud_len)],
-            gated: [[(1.0, 0.0); GATED_TAPS]; MAX_CHANNELS],
+            gated: [[(1, 0.0); GATED_TAPS]; MAX_CHANNELS],
             early: [[(Glide::new(1.0), 0.0); MAX_EARLY]; MAX_CHANNELS],
             early_count: [0; MAX_CHANNELS],
             freeze: 0.0,
@@ -418,7 +425,7 @@ impl Reverb {
         for (c, taps) in self.gated.iter_mut().enumerate() {
             let mut k = 0;
             gated_taps(decay, c, |tap| {
-                taps[k] = (to_samples(tap.time_ms).round().max(1.0), tap.gain);
+                taps[k] = (to_samples(tap.time_ms).round().max(1.0) as usize, tap.gain);
                 k += 1;
             });
         }
@@ -482,6 +489,7 @@ impl Reverb {
             band.reset();
         }
         self.damp_state = [0.0; LINES];
+        self.silent_for = usize::MAX;
         self.duck_env = 0.0;
     }
 
@@ -490,6 +498,80 @@ impl Reverb {
         self.settle = true;
         let block = self.block;
         self.set_block(&block);
+    }
+
+    /// Runs the network one sample: reads each line, damps it, mixes the lines and feeds them back
+    /// with the input. Returns the left and right outputs. Each step is a loop of its own over the
+    /// lines, so the compiler can do several at a time.
+    #[inline]
+    fn network(&mut self, input: [f32; 2], freeze: f32) -> [f32; 2] {
+        let loose = 1.0 - freeze;
+        let mut delays = [0.0f32; LINES];
+        for (delay, length) in delays.iter_mut().zip(&mut self.lengths) {
+            *delay = length.next(self.glide);
+        }
+        for i in 0..LINES {
+            self.phases[i] += self.phase_steps[i];
+            if self.phases[i] >= 1.0 {
+                self.phases[i] -= 1.0;
+                // A random wander picks a new place to head for each cycle.
+                let state = &mut self.random[i];
+                *state ^= *state << 13;
+                *state ^= *state >> 17;
+                *state ^= *state << 5;
+                self.random_from[i] = self.random_to[i];
+                self.random_to[i] = (*state >> 8) as f32 / (1u32 << 23) as f32 - 1.0;
+            }
+        }
+        // Empty lines with nothing coming in stay empty, as they do in the modes with another engine.
+        if input != [0.0; 2] {
+            self.silent_for = 0;
+        } else if self.silent_for >= self.lines[0].capacity() {
+            return [0.0; 2];
+        }
+
+        // The wandering fades out as the network freezes: a frozen line is read at a whole
+        // number of samples, exactly, so nothing is lost to interpolation (ADR 0007).
+        if loose > 0.0 {
+            let mut wander = self.phases.map(lfo_sin);
+            if self.mod_random > 0.0 {
+                for i in 0..LINES {
+                    let (phase, from, to) = (self.phases[i], self.random_from[i], self.random_to[i]);
+                    // A smoothstep from one random place to the next: no corners, no clicks.
+                    let random = from + (to - from) * phase * phase * (3.0 - 2.0 * phase);
+                    wander[i] += self.mod_random * (random - wander[i]);
+                }
+            }
+            for i in 0..LINES {
+                delays[i] += self.line_mod[i] * loose * wander[i];
+            }
+        }
+        // Read before the push, so a length of D samples is D.
+        let read = read_all(|i| &self.lines[i], &delays.map(|d| d - 1.0));
+        let mut taps = [0.0f32; LINES];
+        for i in 0..LINES {
+            // Frozen, the gain is 1 and the low-pass opens: the loop loses nothing (ADR 0007).
+            let g = self.gains[i] + (1.0 - self.gains[i]) * freeze;
+            let p = self.poles[i] * loose;
+            let damped = g * (1.0 - p) * read[i] + p * self.damp_state[i];
+            self.damp_state[i] = flush(damped);
+            taps[i] = damped.clamp(-LIMIT, LIMIT);
+        }
+        let (mut left, mut right) = (0.0, 0.0);
+        for ((tap, l), r) in taps.iter().zip(&OUT_LEFT).zip(&OUT_RIGHT) {
+            left += l * tap;
+            right += r * tap;
+        }
+        hadamard(&mut taps);
+        for i in 0..LINES {
+            taps[i] = flush(taps[i] + input[i % 2] * IN_SIGNS[i]);
+        }
+        for (line, x) in self.lines.iter_mut().zip(taps) {
+            line.push(x);
+        }
+        let silent = input == [0.0; 2] && taps == [0.0; LINES] && self.damp_state == [0.0; LINES];
+        self.silent_for = if silent { self.silent_for + 1 } else { 0 };
+        [left, right]
     }
 
     /// Processes one sample frame: `input` and `output` have one value per channel (one or
@@ -537,7 +619,6 @@ impl Reverb {
         self.hold = ramp(self.hold, hold_target, self.freeze_step);
         let open = 1.0 - self.freeze;
         let freeze = self.hold;
-        let loose = 1.0 - freeze;
 
         // The pre-delay, and the early reflections tapped from the same line.
         let predelay = self.predelay.next(self.glide);
@@ -552,10 +633,13 @@ impl Reverb {
             // The late reverb's input can start later than the early reflections: a slow attack.
             let late_at = predelay + late_delay;
             let delayed = if late_at < 1.0 { x[c] } else { self.pre[c].read(late_at) };
-            let mut sum = 0.0;
-            for (glide, gain) in self.early[c][..self.early_count[c]].iter_mut() {
-                sum += *gain * self.pre[c].read(predelay + glide.next(self.glide));
+            let taps = &mut self.early[c][..self.early_count[c]];
+            let mut delays = [1.0; MAX_EARLY];
+            for (delay, (glide, _)) in delays.iter_mut().zip(taps.iter_mut()) {
+                *delay = predelay + glide.next(self.glide);
             }
+            let read = read_all(|_| &self.pre[c], &delays);
+            let sum = taps.iter().zip(read).fold(0.0, |sum, ((_, gain), x)| sum + gain * x);
             early[c] = sum * early_gain * open;
             let mut d = delayed;
             for ap in &mut self.diffusers[c] {
@@ -564,57 +648,9 @@ impl Reverb {
             diffused[c] = d * open;
         }
 
-        // The network: read each line, damp it, mix the lines and feed them back with the input.
-        let mut taps = [0.0f32; LINES];
-        #[allow(clippy::needless_range_loop)] // i indexes seven per-line arrays.
-        for i in 0..LINES {
-            let length = self.lengths[i].next(self.glide);
-            let mut delay = length;
-            // The wandering fades out as the network freezes: a frozen line is read at a whole
-            // number of samples, exactly, so nothing is lost to interpolation (ADR 0007).
-            self.phases[i] += self.phase_steps[i];
-            if self.phases[i] >= 1.0 {
-                self.phases[i] -= 1.0;
-                // A random wander picks a new place to head for each cycle.
-                let (state, from, to) = &mut self.random[i];
-                *state ^= *state << 13;
-                *state ^= *state >> 17;
-                *state ^= *state << 5;
-                *from = *to;
-                *to = (*state >> 8) as f32 / (1u32 << 23) as f32 - 1.0;
-            }
-            if self.line_mod[i] > 0.0 && loose > 0.0 {
-                let phase = self.phases[i];
-                let mut wander = lfo_sin(phase);
-                if self.mod_random > 0.0 {
-                    let (_, from, to) = self.random[i];
-                    // A smoothstep from one random place to the next: no corners, no clicks.
-                    let random = from + (to - from) * phase * phase * (3.0 - 2.0 * phase);
-                    wander += self.mod_random * (random - wander);
-                }
-                delay += self.line_mod[i] * loose * wander;
-            }
-            // Read before the push, so a length of D samples is D.
-            let y = self.lines[i].read(delay - 1.0);
-            // Frozen, the gain is 1 and the low-pass opens: the loop loses nothing (ADR 0007).
-            let g = self.gains[i] + (1.0 - self.gains[i]) * freeze;
-            let p = self.poles[i] * loose;
-            let damped = g * (1.0 - p) * y + p * self.damp_state[i];
-            self.damp_state[i] = flush(damped);
-            taps[i] = damped.clamp(-LIMIT, LIMIT);
-        }
-        let (mut wet_l, mut wet_r) = (0.0, 0.0);
-        for ((tap, l), r) in taps.iter().zip(&OUT_LEFT).zip(&OUT_RIGHT) {
-            wet_l += l * tap;
-            wet_r += r * tap;
-        }
-        let mut feedback = taps;
-        hadamard(&mut feedback);
-        for i in 0..LINES {
-            // Only the active tank takes input; the other one's tail rings out after a switch.
-            let into = if engine == Engine::Network { diffused[i % 2] * IN_SIGNS[i] * INPUT_GAIN } else { 0.0 };
-            self.lines[i].push(flush(feedback[i] + into));
-        }
+        // Only the active tank takes input; the other one's tail rings out after a switch.
+        let into = if engine == Engine::Network { diffused.map(|d| d * INPUT_GAIN) } else { [0.0; MAX_CHANNELS] };
+        let [wet_l, wet_r] = self.network(into, freeze);
         let late = LATE_GAIN * 0.25 * late_gain;
         let plate_in = if engine == Engine::Plate { [diffused[0] * PLATE_INPUT_GAIN, diffused[1] * PLATE_INPUT_GAIN] } else { [0.0; 2] };
         let plate_out = self.plate.process(plate_in, freeze);
@@ -626,7 +662,7 @@ impl Reverb {
             self.cloud[c].push(if gated { flush(diffused[c]) } else { 0.0 });
             if gated {
                 let line = &self.cloud[c];
-                *out = self.gated[c].iter().map(|&(at, gain)| gain * line.read(at)).sum::<f32>() * GATED_GAIN * late_gain;
+                *out = self.gated[c].iter().map(|&(at, gain)| gain * line.tap(at)).sum::<f32>() * GATED_GAIN * late_gain;
             }
         }
         let mut wet = [
@@ -1310,6 +1346,28 @@ mod tests {
         let reference = render(19_200);
         for size in [1, 64, 480] {
             assert!(render(size) == reference, "blocks of {size}");
+        }
+    }
+
+    /// Bursts of noise far enough apart for the network to empty. One reverb may skip it then, and the
+    /// other runs it on every sample.
+    #[test]
+    fn an_empty_network_that_is_skipped_sounds_as_one_that_runs() {
+        for space in [Space::Room, Space::Plate] {
+            let block = BlockSettings { space, decay_s: MIN_DECAY_S, size: 0.2, mod_depth: 1.0, ..Default::default() };
+            let (mut skips, mut runs) = (reverb(SR, block), reverb(SR, block));
+            let mut skipped = 0;
+            for (n, x) in noise(3 * SR as usize, 5).into_iter().enumerate() {
+                let x = if n % 135_000 < 4_800 { x } else { 0.0 };
+                let (mut a, mut b) = ([0.0; 2], [0.0; 2]);
+                skipped += usize::from(skips.silent_for != usize::MAX && skips.silent_for >= skips.lines[0].capacity());
+                skips.process(&SampleSettings::default(), &[x, -x], &mut a);
+                runs.silent_for = 0;
+                runs.process(&SampleSettings::default(), &[x, -x], &mut b);
+                assert_eq!(a, b, "sample {n} of {space:?}");
+            }
+            // The plate never feeds the network, so it's empty from the start.
+            assert!(skipped > 0 || space == Space::Plate, "{space:?} never emptied");
         }
     }
 }

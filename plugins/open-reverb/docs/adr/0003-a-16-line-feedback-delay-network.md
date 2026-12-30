@@ -22,4 +22,6 @@ An algorithmic reverb, not a convolution one: it has to change size, decay and c
 ## Consequences
 
 - Change `line_gain` and `damping_pole` together: the display's decay and highs lines use the same formulas.
+- **Each step of the network is a loop of its own over the 16 lines** (`Reverb::network`), so the compiler can do several lines at a time. One loop that does everything for each line costs more.
+- **The network and the plate's tank are skipped while they're empty:** nothing coming in, and only zeros written for as long as their longest buffer. So a mode doesn't pay for the engine it doesn't use. A skipped one sounds exactly as one that runs (`an_empty_network_that_is_skipped_sounds_as_one_that_runs`, `an_empty_tank_that_is_skipped_sounds_as_one_that_runs`).
 - A gain at 1 only comes from freeze ([ADR 0007](0007-freeze-is-lossless-and-bounded.md)).
