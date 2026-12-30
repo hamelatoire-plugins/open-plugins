@@ -64,7 +64,7 @@ They check level, pitch and stability, not how it sounds.
 
 1. **Skeleton**: done.
 2. **Grain engine, feedback and tone**: done. It needs a listen on a real bass.
-3. **Editor**: one stompbox-style panel in the family's style, checked in a host and the standalone at its minimum size.
+3. **Editor**: done, in the family's look (`src/editor.rs`). It needs a look in a host and the standalone.
 4. **Installers, site and release**, as for the family's other new plugins.
 
 ## Considered options
