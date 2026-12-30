@@ -2,12 +2,15 @@
 //! its sidechain. B is turned to A's loudness, so switching between them doesn't change how loud it
 //! sounds (ADR 0001).
 
+use look::Peak;
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use pedal_blocks::Fade;
 use std::sync::Arc;
 
+mod editor;
 pub mod loudness;
-use loudness::Matcher;
+use loudness::{Matcher, Shared};
 
 #[derive(Enum, Debug, PartialEq, Clone, Copy)]
 pub enum Compare {
@@ -36,8 +39,18 @@ impl Default for ComparatorParams {
     }
 }
 
+/// What the audio thread tells the window.
+#[derive(Default)]
+pub struct View {
+    loudness: Shared,
+    /// The peaks of what is heard, left and right.
+    output: [Peak; 2],
+}
+
 pub struct ComparatorPlugin {
     params: Arc<ComparatorParams>,
+    editor_state: Arc<EguiEditorState>,
+    view: Arc<View>,
     /// How far the switch is towards B.
     fade: Fade,
     matcher: Matcher,
@@ -45,7 +58,13 @@ pub struct ComparatorPlugin {
 
 impl Default for ComparatorPlugin {
     fn default() -> Self {
-        Self { params: Arc::new(ComparatorParams::default()), fade: Fade::new(false, 48_000.0), matcher: Matcher::new(48_000.0) }
+        Self {
+            params: Arc::new(ComparatorParams::default()),
+            editor_state: editor::default_state(),
+            view: Arc::new(View::default()),
+            fade: Fade::new(false, 48_000.0),
+            matcher: Matcher::new(48_000.0),
+        }
     }
 }
 
@@ -90,11 +109,14 @@ impl Plugin for ComparatorPlugin {
 
     type SysExMessage = ();
     type BackgroundTask = ();
-    /// No editor yet: the host shows its own controls.
-    type Editor = ();
+    type Editor = editor::Editor;
 
     fn params(&self) -> Arc<dyn Params> {
         self.params.clone()
+    }
+
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.view.clone())
     }
 
     fn activate(
@@ -105,6 +127,7 @@ impl Plugin for ComparatorPlugin {
     ) -> bool {
         self.fade = Fade::new(self.wants_b(), buffer_config.sample_rate);
         self.matcher = Matcher::new(buffer_config.sample_rate);
+        self.view.loudness.store(self.matcher.readings());
         true
     }
 
@@ -118,6 +141,7 @@ impl Plugin for ComparatorPlugin {
         let level_match = self.params.level_match.value();
         // A host can leave the sidechain out. B is then silent.
         let sidechain = aux.inputs.first().map_or(&[][..], |b| b.as_slice_immutable());
+        let mut peaks = [0.0f32; 2];
         for (i, mut frame) in buffer.iter_samples().enumerate() {
             let a: [f32; 2] = std::array::from_fn(|c| frame.get_mut(c).map_or(0.0, |x| finite(*x)));
             let b: [f32; 2] = std::array::from_fn(|c| sidechain.get(c).and_then(|x| x.get(i)).map_or(0.0, |x| finite(*x)));
@@ -127,9 +151,12 @@ impl Plugin for ComparatorPlugin {
                 if let Some(x) = frame.get_mut(c) {
                     // At rest on A nothing is added, so A stays exact.
                     *x = if towards_b == 0.0 { a } else { a + (b * gain - a) * towards_b };
+                    peaks[c] = peaks[c].max(x.abs());
                 }
             }
         }
+        self.view.loudness.store(self.matcher.readings());
+        self.view.output.iter().zip(peaks).for_each(|(shown, peak)| shown.store(peak));
         ProcessStatus::Normal
     }
 }

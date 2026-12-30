@@ -2388,8 +2388,11 @@ name = "looper"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]
@@ -3269,8 +3272,11 @@ name = "open_ab_comparator"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "pedal-blocks",
 ]
 
@@ -3510,8 +3516,11 @@ name = "phase_alignment"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]

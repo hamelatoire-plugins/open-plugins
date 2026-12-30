@@ -3,8 +3,9 @@
 A level-matched A/B switch between a track and its sidechain, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change. It has
-no window yet, so the host shows its generic controls.
+**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+
+![The window: B is heard, turned up 8 dB to match A](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -22,6 +23,12 @@ Stereo only. No latency.
 | --- | --- | --- | --- |
 | **Compare** | A or B | A | Which of the two you hear |
 | **Level Match** | On or off | On | Turns B to A's loudness. Off, you hear B at its own level |
+
+## The window
+
+The large buttons switch between A and B. The bars are how loud each is, and the arrow is where the match takes
+B. Beside the switch is what B is turned by now, and why: matched, off, at its limit, kept through a pause, or
+not measured yet because one of them is silent.
 
 ## Good to know
 
