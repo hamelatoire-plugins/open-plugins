@@ -10,6 +10,10 @@ The transport icons (record dot, play triangle, stop square, loop arrows) are pa
 
 The waveform has a gutter with per-channel labels and dB marks, markers drawn as numbered flags, selection handles, and a hover readout of the time and frame under the pointer. The spectrogram has a frequency axis and a loud-to-quiet legend ([ADR 0007](0007-spectrogram-from-the-visible-range.md)).
 
+Every control is in this one window, with no simple and advanced views (the root's [ADR 0022](../../../../docs/adr/0022-one-window-with-every-control.md)). A value sits in a dark well beside the button that uses it. A command with nothing to work on is dim, and choosing it says in the status line what it waits for (`Ready::missing`). The map lies exactly under the plot, so a place in it is under the same place in a sample shown whole. An empty window offers Record and Load where the waveform will be.
+
+While a value is typed the shortcuts are off, so Backspace edits the number and not the sample. Space presses a control that Tab reached, and plays otherwise.
+
 ## Considered Options
 
 - **egui panels and `horizontal_wrapped`:** simpler, but the toolbar rewrapped at different widths and pushed the waveform around. Fixed rows keep the editing area stable.
