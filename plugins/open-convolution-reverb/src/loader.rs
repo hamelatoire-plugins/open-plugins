@@ -15,6 +15,9 @@ use std::sync::{Arc, Mutex};
 
 /// The most of a response Start and Length can use, and a little more, so long files load quickly.
 const LONGEST_SECONDS: f32 = (MAX_START_MS + MAX_LENGTH_MS) / 1000.0 + 0.05;
+/// The session rate at which Normalize gives a response an energy of 1. At any other, the response
+/// is as loud as it is at this one.
+const NORMALIZE_RATE: f32 = 48_000.0;
 /// Points per second in the waveform display's peaks, enough to zoom into a short cabinet.
 const PEAKS_PER_SECOND: f32 = 10_000.0;
 /// The most points in the display's peaks, since the editor goes through them for every frame.
@@ -74,8 +77,9 @@ impl Room {
     /// file with a higher rate keeps its highs when it's stretched.
     fn new(file: &Ir, size: f32, sample_rate: f32) -> Self {
         let keep = ((LONGEST_SECONDS / size * file.sample_rate) as usize).min(file.len());
-        // Twice as long is twice the energy, which would make it louder.
-        let gain = 1.0 / size.sqrt();
+        // Twice as long is twice the energy, which would make it louder. And at twice the rate twice as
+        // many samples add up, which would make it 6 dB louder than at the file's own.
+        let gain = file.sample_rate / sample_rate / size.sqrt();
         let stretch = |c: &Vec<f32>| {
             let mut out = ir::resample(&c[..keep], file.sample_rate / size, sample_rate);
             out.iter_mut().for_each(|v| *v *= gain);
@@ -176,7 +180,13 @@ impl Loader {
         let decayed = faster.as_ref().unwrap_or(&room.ir);
         let damped = damp(decayed, room.reverb_seconds * shape.decay, shape.start_ms, shape.damping);
         let whole = damped.as_ref().unwrap_or(decayed);
-        let shaped = ir::shape(whole, shape.start_ms, shape.length_ms, shape.normalize);
+        let mut shaped = ir::shape(whole, shape.start_ms, shape.length_ms, shape.normalize);
+        if shape.normalize {
+            // An energy of 1 is spread over more frequencies at a higher rate, but the response has
+            // nothing in the added ones, so what it has would come out louder.
+            let gain = (NORMALIZE_RATE / sample_rate).sqrt();
+            shaped.iter_mut().flatten().for_each(|v| *v *= gain);
+        }
         self.mailbox.post(Box::new(Engine::new(&shaped, bus_channels, block_for(sample_rate))));
 
         let peaks = (whole.seconds() * PEAKS_PER_SECOND).ceil().clamp(1.0, MAX_PEAKS) as usize;
