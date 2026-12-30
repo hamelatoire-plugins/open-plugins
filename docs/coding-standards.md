@@ -1,22 +1,21 @@
 # Coding standards
 
-How code and docs are written here. A plugin's own `AGENTS.md` can add rules for that plugin; it can't relax these. Most of them are what every plugin in the family already does.
+How code and docs are written here. A plugin's own `AGENTS.md` can add rules for that plugin; it can't relax these. [Design patterns](design-patterns.md) has the shapes we prefer for code that keeps them, with exemplars.
 
 ## Real-time code
 
-- **Everything on the audio thread is real-time safe:** it never allocates, locks, waits or does I/O. Buffers are sized when the sample rate is set (`initialize`, or a `prepare`/`new` taking the maximum block size). Every plugin keeps nice-plug's `assert_process_allocs` feature on, which makes a debug build fail when `process` allocates, and a test named `processing_never_allocates` (or `*_never_allocates` in a shared crate) runs `process` inside `nice_assert_no_alloc::assert_no_alloc`.
-- **Hand work to and from other threads without locking on the audio side:** atomics, a mailbox or a `try_lock` that skips the work when it fails. Things built off the audio thread are retired, not dropped, on it.
-- **No NaNs, infinities or denormals out.** Non-finite input is silence. Feedback paths and filter states are flushed. Each plugin has a test at extreme settings that checks every output sample is finite.
+- **Everything on the audio thread is real-time safe:** it never allocates, locks, waits or does I/O. Buffers are sized in `activate`, once the sample rate is known, or in a `new` or `prepare` it calls. The root `Cargo.toml` turns on nice-plug's `assert_process_allocs` for every plugin, which makes a debug build abort when `process` allocates.
+- **Hand work to and from other threads without locking on the audio side:** atomics, a `Mailbox` or a `try_lock` that skips the work when it fails. Things built off the audio thread are [retired](design-patterns.md#build-hand-over-retire), not dropped, on it.
+- **No NaNs, infinities or denormals out.** Non-finite input is silence. Feedback paths and filter states are flushed.
 - **No `unwrap`, `expect` or indexing that can panic in `process`.** A panic in a host takes the host down with it. Outside `process`, return errors to the caller; the editor shows them.
-- **Parameters are smoothed** where a jump would click. Footswitches fade.
-- **The host's block size never changes the sound.** What is recalculated every few samples counts them across blocks, in a field, and no processing depends on a whole block, such as its peak or its last value.
+- **Parameters are smoothed** where a jump would click, and [switches fade](design-patterns.md#fade-every-switch).
+- **The host's block size never changes the sound.** What is recalculated every few samples [counts them across blocks](design-patterns.md#a-control-rate-counter), and no processing depends on a whole block, such as its peak or its last value.
 - **Latency is reported**, and only what the plugin's ADRs allow adds any. In CLAP a change in latency is reported from `activate`, never mid-stream (Open Bass Pedalboard ADR 0078): `process` calls `request_restart` instead, as `latency_changed` in Open Limiter does.
 
 ## Saved identities
 
 - **Never rename, renumber or reuse** a parameter `#[id]`, an enum variant `#[id]`, an `id_prefix`, a persist key, a preset key, a `CLAP_ID`, a `VST3_CLASS_ID`, AU codes, an installer `AppId` or a package identifier. A replaced control keeps its id as a hidden, unused parameter, so old sessions load.
 - **Saved numbers in enums are explicit** and new variants go at the end.
-- Each plugin has a test that its parameter defaults match its engine's defaults, and one that the ids that were replaced still load.
 
 ## Shared crates
 
@@ -28,11 +27,9 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 ## Rust
 
 - **Edition 2021**, the stable toolchain. No nightly features.
-- **Format with rustfmt** using the root `rustfmt.toml` (`max_width = 140`, `use_small_heuristics = "Max"`, close to how the plugins are written now). A plugin is formatted in its own pull request after it moves, never in the move (ADR 0006).
-- **Clippy is clean** with `cargo clippy --all-targets -- -D warnings` for shared crates and new code. A plugin's existing warnings are fixed or allowed, with a reason, in its own pull request after it moves. `#[allow(...)]` names the lint and sits on the item, not the module.
-- **CI checks both** (`scripts/lint.py`, run by `lint.yml`) on `xtask`, every shared crate and the plugins in its `LINTED_PLUGINS`. The pull request that leaves a plugin clean adds it to the list.
+- **rustfmt and Clippy are clean,** with the root `rustfmt.toml` and every Clippy warning an error. `scripts/lint.py` runs what CI checks: `xtask`, every shared crate and the plugins in its `LINTED_PLUGINS`, which a new plugin joins in the pull request that creates it. `#[allow(...)]` names the lint and sits on the item, not the module, with a reason.
 - **`unsafe` only where nice-plug or an FFI needs it,** with a `// SAFETY:` comment saying why it holds.
-- **`f32` for audio, `f64` for coefficient maths** where precision matters (filter design, long phase accumulators), as `dsp.rs` does.
+- **`f32` for audio, `f64` for coefficient maths** where precision matters (filter design, long phase accumulators), as `Coeffs` in `crates/pedal-blocks` does.
 - **Units in names** when a value isn't obvious: `cutoff_hz`, `attack_ms`, `gain_db`, `delay_samples`.
 - **Module docs (`//!`) say what the file is for** and anything real-time about it ("nothing here allocates after construction").
 - **New dependencies** need a GPL-compatible licence (ADR 0002), go in `[workspace.dependencies]`, and are justified in the pull request. Prefer none.
@@ -42,8 +39,9 @@ How code and docs are written here. A plugin's own `AGENTS.md` can add rules for
 - **`cargo test -p <crate> --lib` runs without audio devices, files outside the repository or the network.**
 - **Test names are sentences** that state the behaviour: `every_pedal_off_is_a_bit_exact_bypass`, `changing_the_order_fades_instead_of_clicking`. A rule in an `AGENTS.md` names the test that holds it.
 - **Check signals by measuring them:** level in dB, pitch in cents, peak frequency, latency in samples. Tolerances are stated in the assertion, with a reason if they aren't obvious.
-- **Every plugin runs the conformance test,** `conformance::conforms!(<its plugin type>);` in its `src/lib.rs`, which checks the family rules a host can see (ADR 0014). Fix a rule it breaks rather than adding an exception.
-- **Every plugin keeps,** unless the conformance test covers it: the allocation test, the extreme-settings finite test, the defaults test, the old-ids test, and a bypass or mix-zero transparency test where it has a bypass or a mix.
+- **Every plugin runs the conformance test,** `conformance::conforms!(<its plugin type>);` in its `src/lib.rs`, which checks the family rules a host can see, such as finite output, no allocation and the same sound at any block size (ADR 0014). Fix a rule it breaks rather than adding an exception, and leave out a copy of a test it already makes.
+- **Every plugin also keeps** the tests it can't make: that the parameter defaults match the engine's, that replaced ids still load, and that a bypass or a mix of zero is transparent, each where the plugin has one.
+- **What it can't see gets its own allocation test:** a shared crate, code that runs only while the editor is open, and anything that depends on a file or saved state. Name it `*_never_allocates` and run the code inside `nice_assert_no_alloc::assert_no_alloc`.
 - **Tests don't replace a listening check or a look at the editor** in a host or the standalone, at the editor's minimum size.
 
 ## Editor
