@@ -808,6 +808,7 @@ dependencies = [
  "hound",
  "nice-assert-no-alloc",
  "realfft",
+ "rustfft",
 ]
 
 [[package]]
@@ -822,6 +823,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "realfft",
 ]
 
 [[package]]
@@ -2376,6 +2378,7 @@ version = "0.1.0"
 dependencies = [
  "egui",
  "look",
+ "nice-assert-no-alloc",
  "nice-plug",
  "png",
 ]

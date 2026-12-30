@@ -4,7 +4,7 @@
 use crate::shimmer::{round_db, rounds, send_db, wet_db, Settings};
 use crate::{Interval, Shared, ShimmerParams};
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2};
-use look::{choice, fill_to, header, mix, panel, panel_title, set, title, Axis, Falling, HzLabels, InOutMeters, Knob, Plot, Theme};
+use look::{choice, fill_to, header, legend, mix, panel, panel_title, set, title, Axis, Falling, HzLabels, InOutMeters, Knob, Plot, Theme};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -108,9 +108,7 @@ impl ShimmerEditor {
                 let sample_rate = shared.sample_rate.load(Ordering::Relaxed).max(8_000.0);
                 draw_climb(ui.painter(), climb, &settings, params.interval.value(), sample_rate, now);
                 draw_tone(ui.painter(), tone.with_min_x(tone.left() + GAP), &settings, sample_rate);
-                panel(ui.painter(), meters, THEME.panel);
-                let bars = Rect::from_min_max(meters.min + Vec2::new(6.0, 30.0), meters.max - Vec2::new(6.0, 28.0));
-                levels.show(ui.painter(), &THEME, bars, -60.0..=6.0, &shared.levels);
+                levels.show(ui.painter(), &THEME, meters, -60.0..=6.0, &shared.levels);
                 draw_controls(ui, controls, &gui.param_setter(), params);
             });
         });
@@ -121,21 +119,6 @@ impl ShimmerEditor {
 fn round_color(round: usize) -> Color32 {
     let t = if round == 0 { 0.0 } else { 0.25 + 0.75 * round as f32 / DRAWN_ROUNDS as f32 };
     mix(THEME.accent, SKY, t)
-}
-
-/// The names of what's drawn, each after its colour, from `left` along a graph's title line. One that
-/// wouldn't fit before `right` is left out.
-fn legend(painter: &Painter, rect: Rect, mut left: f32, right: f32, names: impl Iterator<Item = (String, Color32)>) {
-    for (name, color) in names {
-        let text = painter.layout_no_wrap(name, FontId::proportional(12.0), THEME.label);
-        let width = text.size().x;
-        if left + 10.0 + width > right {
-            break;
-        }
-        painter.circle_filled(Pos2::new(left + 3.0, rect.top() + 15.0), 3.5, color);
-        painter.galley(Pos2::new(left + 10.0, rect.top() + 8.0), text, THEME.label);
-        left += width + 22.0;
-    }
 }
 
 /// The part of a curve that's over a graph's floor, which is at `floor` down the screen.
@@ -187,7 +170,7 @@ fn draw_climb(painter: &Painter, rect: Rect, s: &Settings, interval: Interval, s
         1 => (format!("+{semitones:.0} semitones"), round_color(1)),
         _ => (format!("+{:.0}", semitones * round as f32), round_color(round)),
     });
-    legend(painter, rect, rect.left() + 52.0, rect.right() - 8.0, names);
+    legend(painter, &THEME, rect, 52.0, names);
 }
 
 /// What the cuts leave of the reverb, and the part of it that goes up again.
@@ -204,12 +187,12 @@ fn draw_tone(painter: &Painter, rect: Rect, s: &Settings, sample_rate: f32) {
         line_over(painter, line, inner.bottom(), color);
     };
     curve(&|hz| wet_db(s, hz, sample_rate), round_color(0), 0.10);
-    let mut names = vec![("reverb".to_owned(), round_color(0))];
+    let mut names = vec![("reverb", round_color(0))];
     if s.shimmer > 0.0 {
         curve(&|hz| send_db(s, hz, sample_rate), round_color(1), 0.16);
-        names.push(("goes up again".to_owned(), round_color(1)));
+        names.push(("goes up again", round_color(1)));
     }
-    legend(painter, rect, rect.left() + 56.0, rect.right() - 8.0, names.into_iter());
+    legend(painter, &THEME, rect, 56.0, names);
 }
 
 fn draw_controls(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &ShimmerParams) {

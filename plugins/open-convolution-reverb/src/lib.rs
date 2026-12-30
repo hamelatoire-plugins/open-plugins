@@ -2,6 +2,7 @@ use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
 use std::sync::{Arc, Mutex};
 
+pub mod damping;
 pub mod decay;
 mod editor;
 pub mod filters;
@@ -9,12 +10,16 @@ pub mod loader;
 pub mod predelay;
 
 use convolution::engine::{Engine, MAX_CHANNELS};
-use convolution::ir::{MAX_LENGTH_MS, MAX_START_MS, MIN_LENGTH_MS};
+use convolution::ir::{MAX_START_MS, MIN_LENGTH_MS};
 use decay::DECAY_MIN;
 use filters::{Biquad, Coefficients, HIGH_CUT_MAX_HZ, HIGH_CUT_MIN_HZ, LOW_CUT_MAX_HZ, LOW_CUT_MIN_HZ};
 use loader::Loader;
 use predelay::{PreDelay, MAX_PREDELAY_MS};
 
+/// The most of a response Length can keep: enough for a cathedral (ADR 0003).
+pub const MAX_LENGTH_MS: f32 = 10_000.0;
+/// How far Size can shrink or stretch the response.
+pub const SIZE_RANGE: (f32, f32) = (0.5, 2.0);
 /// How long a new response crossfades with the old one, in seconds.
 const CROSSFADE_SECONDS: f32 = 0.03;
 /// How often the filters' coefficients follow their smoothed cutoffs, in samples.
@@ -62,6 +67,37 @@ pub struct ConvolutionReverbParams {
     /// How far apart the reverb's left and right are: 0 is mono, 1 leaves them alone.
     #[id = "width"]
     pub width: FloatParam,
+    /// How large the room is, as a share of the response's own size.
+    #[id = "size"]
+    pub size: FloatParam,
+    /// How much sooner the highs die away than the lows.
+    #[id = "damping"]
+    pub damping: FloatParam,
+}
+
+/// The parameters the response is prepared with, rather than ones that act on the sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ResponseShape {
+    pub size: f32,
+    pub decay: f32,
+    pub damping: f32,
+    pub start_ms: f32,
+    pub length_ms: f32,
+    pub normalize: bool,
+}
+
+impl ConvolutionReverbParams {
+    /// How the response is to be prepared now. Real-time safe.
+    pub fn response_shape(&self) -> ResponseShape {
+        ResponseShape {
+            size: self.size.value(),
+            decay: self.decay.value(),
+            damping: self.damping.value(),
+            start_ms: self.start.value(),
+            length_ms: self.length.value(),
+            normalize: self.normalize.value(),
+        }
+    }
 }
 
 /// The text of a frequency. From 999.5 Hz it's in kHz, since it would round to "1000 Hz".
@@ -70,6 +106,27 @@ fn hertz_text(hz: f32) -> String {
         format!("{:.1} kHz", hz / 1000.0)
     } else {
         format!("{hz:.0} Hz")
+    }
+}
+
+/// The text of a length. From 999.5 ms it's in seconds, since it would round to "1000 ms".
+fn length_text(ms: f32) -> String {
+    if ms >= 999.5 {
+        format!("{:.2} s", ms / 1000.0)
+    } else {
+        format!("{ms:.0} ms")
+    }
+}
+
+/// The milliseconds in a text such as "340 ms", "2.5 s" or "340".
+fn length_from_text(text: &str) -> Option<f32> {
+    let text = text.trim().to_ascii_lowercase();
+    if let Some(ms) = text.strip_suffix("ms") {
+        return ms.trim().parse().ok();
+    }
+    match text.strip_suffix('s') {
+        Some(seconds) => seconds.trim().parse::<f32>().ok().map(|s| s * 1000.0),
+        None => text.parse().ok(),
     }
 }
 
@@ -132,8 +189,8 @@ impl Default for ConvolutionReverbParams {
                 MAX_LENGTH_MS,
                 FloatRange::Skewed { min: MIN_LENGTH_MS, max: MAX_LENGTH_MS, factor: FloatRange::skew_factor(-1.5) },
             )
-            .with_unit(" ms")
-            .with_value_to_string(Arc::new(|v| format!("{v:.0}"))),
+            .with_value_to_string(Arc::new(length_text))
+            .with_string_to_value(Arc::new(length_from_text)),
             normalize: BoolParam::new("Normalize", true),
             predelay: FloatParam::new(
                 "Pre-delay",
@@ -148,6 +205,19 @@ impl Default for ConvolutionReverbParams {
                 .with_string_to_value(formatters::s2v_f32_percentage()),
             width: FloatParam::new("Width", 1.0, FloatRange::Linear { min: 0.0, max: 2.0 })
                 .with_smoother(SmoothingStyle::Linear(30.0))
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
+            size: FloatParam::new(
+                "Size",
+                1.0,
+                // With 100% in the middle.
+                FloatRange::Skewed { min: SIZE_RANGE.0, max: SIZE_RANGE.1, factor: 0.5f32.ln() / (1.0f32 / 3.0).ln() },
+            )
+            .with_unit("%")
+            .with_value_to_string(formatters::v2s_f32_percentage(0))
+            .with_string_to_value(formatters::s2v_f32_percentage()),
+            damping: FloatParam::new("Damping", 0.0, FloatRange::Linear { min: 0.0, max: 1.0 })
                 .with_unit("%")
                 .with_value_to_string(formatters::v2s_f32_percentage(0))
                 .with_string_to_value(formatters::s2v_f32_percentage()),
@@ -167,8 +237,8 @@ pub struct ConvolutionReverb {
     fade_len: usize,
     /// An engine done with, waiting for the mailbox's retired slot to be free.
     to_retire: Option<Box<Engine>>,
-    /// Start, Length, Decay and Normalize as last seen, to notice when the engine needs rebuilding.
-    shape: (f32, f32, f32, bool),
+    /// As last seen, to notice when the engine needs rebuilding.
+    shape: ResponseShape,
     predelay: PreDelay,
     /// Samples until the filters next follow their cutoffs, counted across blocks.
     filter_wait: usize,
@@ -183,7 +253,6 @@ impl Default for ConvolutionReverb {
         let params = Arc::new(ConvolutionReverbParams::default());
         Self {
             loader: Arc::new(Loader::new(params.clone())),
-            params,
             editor_state: editor::default_state(),
             sample_rate: 48_000.0,
             engine: None,
@@ -191,22 +260,19 @@ impl Default for ConvolutionReverb {
             fade_pos: 0,
             fade_len: 1,
             to_retire: None,
-            shape: (0.0, MAX_LENGTH_MS, 1.0, true),
+            shape: params.response_shape(),
             predelay: PreDelay::new(48_000.0, 1),
             filter_wait: 0,
             low: [Biquad::default(); MAX_CHANNELS],
             high: [Biquad::default(); MAX_CHANNELS],
             low_coefficients: Coefficients::IDENTITY,
             high_coefficients: Coefficients::IDENTITY,
+            params,
         }
     }
 }
 
 impl ConvolutionReverb {
-    fn current_shape(&self) -> (f32, f32, f32, bool) {
-        (self.params.start.value(), self.params.length.value(), self.params.decay.value(), self.params.normalize.value())
-    }
-
     fn update_filters(&mut self) {
         let sr = self.sample_rate;
         self.low_coefficients = Coefficients::low_cut(self.params.low_cut.smoothed.next_step(FILTER_UPDATE as u32), sr);
@@ -292,7 +358,7 @@ impl Plugin for ConvolutionReverb {
         // Not on the audio thread, so build the engine here and start with it: a session that's
         // opening (whose state was restored before this) plays its response from the first block.
         self.loader.build();
-        self.shape = self.current_shape();
+        self.shape = self.params.response_shape();
         if let Some(engine) = self.loader.mailbox.take() {
             self.engine = Some(engine);
         }
@@ -321,7 +387,7 @@ impl Plugin for ConvolutionReverb {
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
-        let shape = self.current_shape();
+        let shape = self.params.response_shape();
         if shape != self.shape {
             self.shape = shape;
             self.loader.request(|| context.execute_background(Task::Load));
@@ -430,7 +496,7 @@ pub(crate) mod tests {
     use nice_plug::context::process::{SendEventError, Transport};
     use nice_plug::context::PluginApi;
 
-    const SR: f32 = 48_000.0;
+    pub const SR: f32 = 48_000.0;
 
     /// What the plugin sees of the host.
     struct Context(Transport);
@@ -612,6 +678,39 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn length_reads_in_milliseconds_and_then_seconds() {
+        for (ms, text) in [(10.0, "10 ms"), (340.0, "340 ms"), (999.6, "1.00 s"), (2_500.0, "2.50 s"), (MAX_LENGTH_MS, "10.00 s")] {
+            assert_eq!(length_text(ms), text);
+            assert!((length_from_text(text).unwrap() - ms).abs() < 0.5, "{text}");
+        }
+        assert_eq!(length_from_text("750"), Some(750.0));
+        assert_eq!(length_from_text("3S"), Some(3_000.0));
+        assert_eq!(length_from_text("long"), None);
+    }
+
+    #[test]
+    fn a_ten_second_response_rings_to_its_end() {
+        let path = std::env::temp_dir().join(format!("convolution-reverb-long-{}.wav", std::process::id()));
+        let mut response = vec![0.0; 10 * SR as usize];
+        for at in [0, 5 * SR as usize, response.len() - 1] {
+            response[at] = 0.5;
+        }
+        write_wav(&path, std::slice::from_ref(&response));
+        let mut host = Host { plugin: ConvolutionReverb::default(), context: Context(Transport::new(SR)), blocks: BLOCKS };
+        *host.plugin.params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+        set(&host.plugin.params.normalize, false);
+        host.activate();
+        std::fs::remove_file(&path).ok();
+        assert!(!host.plugin.loader.status.lock().unwrap().file_truncated);
+        let len = response.len() + 512;
+        let [left, _] = host.play(&[click(len), click(len)]);
+        for (i, y) in left.iter().enumerate() {
+            let expected = response.get(i).copied().unwrap_or(0.0);
+            assert!((y - expected).abs() < 1e-6, "{y} at {i}");
+        }
+    }
+
+    #[test]
     fn a_session_opens_with_its_response_at_its_decay() {
         let path = std::env::temp_dir().join(format!("convolution-reverb-test-{}.wav", std::process::id()));
         write_wav(&path, &[hall(1.0)]);
@@ -628,6 +727,77 @@ pub(crate) mod tests {
         std::fs::remove_file(&path).ok();
         assert!((full - 30.0).abs() < 2.0, "at 100% it falls by {full} dB");
         assert!((half - 60.0).abs() < 4.0, "at 50% it falls by {half} dB");
+    }
+
+    /// Loads `channels` as a file and gives the response as it's played on the left, prepared with `prepare`.
+    fn response_of(name: &str, channels: &[Vec<f32>], prepare: impl Fn(&ConvolutionReverbParams)) -> Vec<f32> {
+        let path = std::env::temp_dir().join(format!("convolution-reverb-{name}-{}.wav", std::process::id()));
+        write_wav(&path, channels);
+        let mut host = Host { plugin: ConvolutionReverb::default(), context: Context(Transport::new(SR)), blocks: BLOCKS };
+        *host.plugin.params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+        set(&host.plugin.params.normalize, false);
+        prepare(&host.plugin.params);
+        host.activate();
+        std::fs::remove_file(&path).ok();
+        let [left, _] = host.play(&[click(96_000), click(96_000)]);
+        left
+    }
+
+    #[test]
+    fn size_and_damping_change_nothing_at_their_defaults() {
+        let file = hall(1.0);
+        let played = response_of("defaults", std::slice::from_ref(&file), |_| ());
+        for (i, x) in file.iter().enumerate() {
+            assert!((played[i] - x).abs() < 1e-5, "{} at {i}, not {x}", played[i]);
+        }
+    }
+
+    #[test]
+    fn size_stretches_the_echoes_and_the_decay_at_the_same_loudness() {
+        // An echo 100 ms in, of a click wide enough to stay itself at any size.
+        let mut echo = vec![0.0; 24_000];
+        for i in 0..64 {
+            echo[4_768 + i] = 0.5 - 0.5 * (i as f32 / 64.0 * std::f32::consts::TAU).cos();
+        }
+        let energy = |x: &[f32]| x.iter().map(|v| v * v).sum::<f32>();
+        for size in [0.5, 0.8, 1.5, 2.0] {
+            let played = response_of(&format!("echo-{size}"), std::slice::from_ref(&echo), |p| set(&p.size, size));
+            let peak = (0..played.len()).max_by(|&a, &b| played[a].total_cmp(&played[b])).unwrap();
+            assert!((peak as f32 - 4_800.0 * size).abs() <= 1.0, "at {size} the echo comes at {peak}");
+            assert!((energy(&played) / energy(&echo) - 1.0).abs() < 0.01, "at {size} its energy is {}", energy(&played) / energy(&echo));
+
+            let room = response_of(&format!("hall-{size}"), &[hall(0.5)], |p| set(&p.size, size));
+            let measured = decay::reverb_seconds(&convolution::ir::Ir { channels: vec![room], sample_rate: SR });
+            assert!((measured / (0.5 * size) - 1.0).abs() < 0.07, "at {size} the hall rings for {measured} s");
+        }
+    }
+
+    /// How long the loader takes to prepare ten seconds of stereo again when a knob turns. Run with
+    /// `cargo test -p convolution_reverb --release --lib -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn time_to_prepare_ten_seconds() {
+        let path = std::env::temp_dir().join(format!("convolution-reverb-time-{}.wav", std::process::id()));
+        write_wav(&path, &[hall(10.0), hall(10.0)]);
+        let plugin = ConvolutionReverb::default();
+        *plugin.params.ir_path.lock().unwrap() = path.to_string_lossy().into_owned();
+        for sample_rate in [48_000.0, 192_000.0] {
+            plugin.loader.sample_rate.store(sample_rate, std::sync::atomic::Ordering::Relaxed);
+            let time = |what: &str| {
+                let start = std::time::Instant::now();
+                plugin.loader.build();
+                println!("{sample_rate} Hz, {what}: {:.0} ms", start.elapsed().as_secs_f32() * 1000.0);
+            };
+            set(&plugin.params.size, 1.0);
+            time("loading");
+            set(&plugin.params.decay, 0.9);
+            time("Decay");
+            set(&plugin.params.damping, 0.5);
+            time("Damping");
+            set(&plugin.params.size, 1.1);
+            time("Size");
+        }
+        std::fs::remove_file(&path).ok();
     }
 
     fn noise(len: usize) -> Vec<f32> {

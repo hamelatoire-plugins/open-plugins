@@ -78,7 +78,7 @@ impl Watch {
         if self.count >= self.step_samples {
             let step = shared.next.load(Ordering::Relaxed) % STEPS;
             shared.heard.set(step, self.range.take().unwrap_or_default());
-            shared.next.store((step + 1) % STEPS, Ordering::Relaxed);
+            shared.next.store((step + 1) % STEPS, Ordering::Release);
             self.count = 0;
         }
     }

@@ -20,3 +20,4 @@ png = { version = "0.18", optional = true }
 [dev-dependencies]
 egui = { workspace = true, features = ["default_fonts"] }
 look = { path = ".", features = ["headless"] }
+nice-assert-no-alloc = { workspace = true }

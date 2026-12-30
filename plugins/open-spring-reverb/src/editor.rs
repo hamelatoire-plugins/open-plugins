@@ -4,7 +4,7 @@
 use crate::spring::{echo_db, echo_ms, top_hz, Settings, DRIP_HZ, RATTLE, SPRINGS};
 use crate::{Shared, SpringParams};
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2};
-use look::{fill_to, header, mix, panel, panel_title, title, trace, Axis, Falling, InOutMeters, Knob, Plot, Theme, FLOOR_DB};
+use look::{fill_to, header, legend, mix, panel, panel_title, title, trace, Axis, Falling, InOutMeters, Knob, Plot, Theme, FLOOR_DB};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -146,9 +146,7 @@ impl SpringEditor {
                 let sample_rate = shared.sample_rate.load(Ordering::Relaxed).max(8_000.0);
                 draw_echoes(ui.painter(), echoes, &settings, sample_rate, push);
                 draw_level(ui.painter(), level.with_min_x(level.left() + GAP), settings.decay_s, history);
-                panel(ui.painter(), meters, THEME.panel);
-                let bars = Rect::from_min_max(meters.min + Vec2::new(6.0, 30.0), meters.max - Vec2::new(6.0, 28.0));
-                levels.show(ui.painter(), &THEME, bars, -60.0..=6.0, &shared.levels);
+                levels.show(ui.painter(), &THEME, meters, -60.0..=6.0, &shared.levels);
                 draw_controls(ui, controls, &gui.param_setter(), params);
             });
         });
@@ -157,15 +155,6 @@ impl SpringEditor {
 
 /// The springs' colours: those of the left side, and those of the right.
 const SIDES: [Color32; 2] = [THEME.accent, Color32::from_rgb(250, 228, 190)];
-
-/// The names of what's drawn, each after its colour, along a graph's title line.
-fn legend(painter: &Painter, rect: Rect, mut left: f32, names: &[(&str, Color32)]) {
-    for &(name, color) in names {
-        painter.circle_filled(Pos2::new(left + 3.0, rect.top() + 15.0), 3.5, color);
-        let at = Pos2::new(left + 10.0, rect.top() + 8.0);
-        left = painter.text(at, Align2::LEFT_TOP, name, FontId::proportional(12.0), THEME.label).right() + 12.0;
-    }
-}
 
 /// What the springs make of a click: each line is one echo from one spring, when each pitch of it
 /// arrives, and the fainter it is the quieter. The drip's pushes are lines of their own, which light
@@ -221,7 +210,7 @@ fn draw_echoes(painter: &Painter, rect: Rect, s: &Settings, sample_rate: f32, pu
         }
     }
     let names = [("left", SIDES[0]), ("right", SIDES[1]), ("drip", THEME.negative)];
-    legend(painter, rect, rect.left() + 128.0, &names[..if s.drip > 0.0 { 3 } else { 2 }]);
+    legend(painter, &THEME, rect, 128.0, names.into_iter().take(if s.drip > 0.0 { 3 } else { 2 }));
 }
 
 /// The input's level and the springs' over the last seconds, and how fast Decay lets them fall.
@@ -261,7 +250,7 @@ fn draw_level(painter: &Painter, rect: Rect, decay_s: f32, history: &VecDeque<Mo
     let end = decay_s.min(HISTORY_SECONDS);
     let slope = [plot.at(-HISTORY_SECONDS, 0.0), plot.at(end - HISTORY_SECONDS, -60.0 * end / decay_s)];
     painter.extend(Shape::dashed_line(&slope, Stroke::new(1.0, THEME.text), 4.0, 4.0));
-    legend(painter, rect, rect.left() + 58.0, &[("dry", THEME.label), ("springs", THEME.accent), ("decay", THEME.text)]);
+    legend(painter, &THEME, rect, 58.0, [("dry", THEME.label), ("springs", THEME.accent), ("decay", THEME.text)]);
 }
 
 fn draw_controls(ui: &mut Ui, area: Rect, setter: &ParamSetter, params: &SpringParams) {

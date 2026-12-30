@@ -1,6 +1,6 @@
 //! The meters beside a graph: the input's and the output's levels, the ducking and the mix.
 
-use crate::{level_bar, Theme};
+use crate::{level_bar, panel, Theme};
 use egui::{Align2, FontId, Painter, Pos2, Rect, Stroke, Vec2};
 use nice_plug::prelude::AtomicF32;
 use std::ops::RangeInclusive;
@@ -24,10 +24,7 @@ impl Peak {
     /// Keeps `gain`, a linear peak, if it's the loudest since the window last read it.
     pub fn store(&self, gain: f32) {
         let db = if gain > 0.0 { (20.0 * gain.log10()).max(FLOOR_DB) } else { FLOOR_DB };
-        // The window may take the old peak in between. The next block's then follows it.
-        if db > self.0.load(Ordering::Relaxed) {
-            self.0.store(db, Ordering::Relaxed);
-        }
+        self.0.fetch_max(db, Ordering::Relaxed);
     }
 
     /// The peak in dB, which starts again from silence.
@@ -99,8 +96,10 @@ impl InOutMeters {
         seconds
     }
 
-    /// Draws them side by side in `bars`, with their texts outside it as [`level_meter`] has them.
-    pub fn show(&self, painter: &Painter, theme: &Theme, bars: Rect, range: RangeInclusive<f32>, peaks: &InOutPeaks) {
+    /// Draws them side by side in a panel of their own, 116 points wide or more.
+    pub fn show(&self, painter: &Painter, theme: &Theme, rect: Rect, range: RangeInclusive<f32>, peaks: &InOutPeaks) {
+        panel(painter, rect, theme.panel);
+        let bars = Rect::from_min_max(rect.min + Vec2::new(6.0, 30.0), rect.max - Vec2::new(6.0, 28.0));
         let channels = peaks.channels.load(Ordering::Relaxed);
         let (input, output) = (self.input.map(|level| level.0), self.output.map(|level| level.0));
         in_out_meters(painter, theme, bars, range, &input[..channels], &output[..channels]);
@@ -174,6 +173,13 @@ mod tests {
         [0.1, 0.5, 0.0, f32::NAN, 0.25].into_iter().for_each(|gain| peak.store(gain));
         assert!((peak.take() + 6.02).abs() < 0.01);
         assert_eq!(peak.take(), FLOOR_DB);
+    }
+
+    #[test]
+    fn handing_over_peaks_never_allocates() {
+        let peaks = InOutPeaks::default();
+        nice_assert_no_alloc::assert_no_alloc(|| (0..100).for_each(|i| peaks.store([i as f32 * 0.01; 2], [0.5; 2])));
+        assert!(peaks.input[0].take() > -0.1);
     }
 
     #[test]

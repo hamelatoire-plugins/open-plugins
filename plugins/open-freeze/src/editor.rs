@@ -97,9 +97,7 @@ impl FreezeEditor {
                 let (wave, meters) = top.with_max_y(top.bottom() - GAP).split_left_right_at_x(top.right() - METERS_WIDTH);
 
                 draw_wave(ui.painter(), wave.with_max_x(wave.right() - GAP), params, shared);
-                panel(ui.painter(), meters, THEME.panel);
-                let bars = Rect::from_min_max(meters.min + Vec2::new(6.0, 30.0), meters.max - Vec2::new(6.0, 28.0));
-                levels.show(ui.painter(), &THEME, bars, -60.0..=6.0, &shared.levels);
+                levels.show(ui.painter(), &THEME, meters, -60.0..=6.0, &shared.levels);
                 draw_controls(ui, controls, &gui.param_setter(), params);
             });
         });
@@ -113,7 +111,7 @@ fn draw_wave(painter: &Painter, rect: Rect, params: &FreezeParams, shared: &Shar
     panel(painter, rect, THEME.graph);
     let inner = Rect::from_min_max(rect.min + Vec2::new(12.0, 34.0), rect.max - Vec2::new(12.0, 12.0));
     let holding = shared.holding.load(Ordering::Relaxed);
-    let wave = if holding { shared.held.from(0) } else { shared.heard.from(shared.next.load(Ordering::Relaxed)) };
+    let wave = if holding { shared.held.from(0) } else { shared.heard.from(shared.next.load(Ordering::Acquire)) };
     let peak = wave.iter().fold(0.0f32, |peak, &(low, high)| peak.max(-low).max(high));
     let title_line = |x: f32, align: Align2, text: String, color: Color32| {
         painter.text(Pos2::new(x, rect.top() + 8.0), align, text, FontId::proportional(12.0), color).right()

@@ -21,7 +21,7 @@ pub use controls::{
 };
 pub use drag::{drag_field, turn_with_drag};
 pub use file_row::{FileAction, FileRow};
-pub use graph::{fill_to, trace, waveform, Axis, HzLabels, Plot};
+pub use graph::{fill_to, legend, trace, waveform, Axis, HzLabels, Plot};
 pub use keyboard::{keep_arrows, key_step, turn_with_keys};
 pub use knob::{Knob, KNOB_SIZE};
 pub use meters::{duck_meter, in_out_meters, level_meter, mix_bar, Falling, InOutMeters, InOutPeaks, Peak, FLOOR_DB};

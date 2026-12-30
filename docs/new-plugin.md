@@ -31,7 +31,7 @@ Build it from `crates/look` ([ADR 0018](adr/0018-one-look-for-every-window.md)),
 | A file | `FileRow`, with `crates/file-picker` for its dialog |
 | Levels | `InOutPeaks` from the audio thread to `InOutMeters`, or `Peak` and `Falling` for one of your own; `in_out_meters`, `level_meter`, `level_bar`, `duck_meter`, `mix_bar` |
 | A graph's axes and grid | `Plot` with two `Axis`es, `y_lines` and `hz_lines` |
-| What's in a graph | `Plot::curve` for a response, `fill_to` under it, `trace` for a value over time, `waveform` for peaks |
+| What's in a graph | `Plot::curve` for a response, `fill_to` under it, `trace` for a value over time, `waveform` for peaks, `legend` for their names |
 | A control you draw yourself | `turn_with_drag` and `turn_with_keys` to turn it, `focus_outline`, and a `widget_info` with its name |
 
 A frequency response, on a graph 34 points in from the left and 20 up from the bottom for its labels:
