@@ -84,7 +84,7 @@ cargo build --release -p tuner-mic
 
 This writes `target/release/tuner-mic` (`tuner-mic.exe` on Windows).
 
-Each [release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest) has it too:
+Each [release](https://hamelatoire-plugins.github.io/open-guitar-tuner/#download) has it too:
 
 - **Windows:** unzip `open-guitar-tuner-app-windows.zip` and run `tuner-mic.exe`. If SmartScreen
   warns, choose "More info", then "Run anyway".
@@ -146,7 +146,7 @@ Without `AAX_SDK_URL`, the AAX steps are skipped.
 ### Installing on Windows with the wizard
 
 Download `open-guitar-tuner-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest) and run it. It asks for administrator rights, then has a
+[latest release](https://hamelatoire-plugins.github.io/open-guitar-tuner/#download) and run it. It asks for administrator rights, then has a
 checkbox for each format: VST3 goes to `C:\Program Files\Common Files\VST3` and CLAP to
 `C:\Program Files\Common Files\CLAP`. An installer built with a signed AAX also has an AAX
 checkbox. Run it again to update. A host with the plugin loaded
@@ -169,7 +169,7 @@ It writes the installer to `target/installers/open-guitar-tuner/`.
 ### Installing on macOS with the installer
 
 Download `open-guitar-tuner-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-guitar-tuner/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and from the next
 release `Tuner AUv3.app` goes to `/Applications`: open it once so macOS lists the extension. The
@@ -201,7 +201,7 @@ the package to `target/installers/open-guitar-tuner/`. See
 ### Installing on Linux with a package
 
 From the next release, each release has a package for each distribution family, on the
-[latest release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-guitar-tuner/#download):
 
 - Debian and Ubuntu: `open-guitar-tuner-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-guitar-tuner-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -232,7 +232,7 @@ strong harmonics, and check the pitch to within a cent.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-guitar-tuner/releases), add a label to
+To publish a [release](https://hamelatoire-plugins.github.io/open-guitar-tuner/patch-notes.html), add a label to
 the pull request before merging it:
 
 | Label           | Example         |

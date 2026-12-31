@@ -121,7 +121,7 @@ so a synced pre-delay is measured at 120 BPM.
 ### Installing on Windows with the wizard
 
 Download `open-reverb-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-reverb/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-reverb/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -140,7 +140,7 @@ It writes the installer to `target/installers/open-reverb/`.
 ### Installing on macOS with the installer
 
 Download `open-reverb-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-reverb/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-reverb/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
 so the installer asks for an administrator password. Open a newer one to update.
@@ -170,7 +170,7 @@ the package to `target/installers/open-reverb/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-reverb/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-reverb/#download):
 
 - Debian and Ubuntu: `open-reverb-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-reverb-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -213,7 +213,7 @@ when the window had two views still opens, and that processing never allocates.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-reverb/releases), add a
+To publish a [release](https://hamelatoire-plugins.github.io/open-reverb/patch-notes.html), add a
 label to the pull request before merging it:
 
 | Label           | Example         |

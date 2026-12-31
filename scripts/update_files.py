@@ -27,22 +27,55 @@ from release_plan import VERSION, gh_json, releases_in
 SOURCE = "open-plugins"
 INDEX = "releases.json"
 # Where each plugin is released (ADR 0020). One that isn't here is at "home": in its release home only.
-# "both" is its release home and this repository, "here" this repository only.
+# "both" is its release home and this repository, "here" this repository only. "archived" is this
+# repository only too, for a plugin whose archived release home still has its older releases.
 RELEASED = {
+    "open-auto-filter": "archived",
+    "open-auto-pitch": "archived",
     "open-bass-di-preamp": "here",
     "open-bass-pedalboard": "both",
+    "open-bitcrusher": "archived",
+    "open-channel-strip": "archived",
+    "open-chorus": "archived",
+    "open-compressor": "archived",
     "open-correlation-meter": "here",
-    "open-de-esser": "both",
-    "open-key-detector": "here",
-    "open-limiter": "here",
-    "open-lofi": "here",
+    "open-de-esser": "archived",
+    "open-delay": "archived",
+    "open-flanger": "archived",
+    "open-gate": "archived",
+    "open-guitar-tuner": "archived",
+    "open-ir-loader": "archived",
+    "open-key-detector": "archived",
+    "open-limiter": "archived",
+    "open-lofi": "archived",
+    "open-loudness-meter": "archived",
     "open-low-end-tools": "here",
     "open-metronome": "here",
+    "open-multiband-compressor": "archived",
+    "open-nam-player": "archived",
+    "open-pad-sampler": "archived",
+    "open-parametric-eq": "archived",
+    "open-phaser": "archived",
+    "open-pitch-shifter": "archived",
+    "open-pitch-to-midi": "archived",
+    "open-reverb": "archived",
+    "open-ring-modulator": "archived",
     "open-rotary-speaker": "here",
-    "open-step-sequencer": "both",
+    "open-saturator": "archived",
+    "open-spectrum-analyzer": "archived",
+    "open-step-sequencer": "archived",
+    "open-stereo-expander": "archived",
+    "open-stereo-scope": "archived",
+    "open-transient-shaper": "archived",
+    "open-tremolo": "archived",
+    "open-utility": "archived",
+    "open-vibrato": "archived",
+    "open-wave-editor": "archived",
 }
 # The repositories each of those reads. The first one with the newest version is where its file points.
-READS = {"home": ("home",), "both": ("here", "home"), "here": ("here",)}
+READS = {"home": ("home",), "both": ("here", "home"), "here": ("here",), "archived": ("here", "home")}
+# The repositories a new release of each goes to. An archived one can be read but takes no release.
+PUBLISHES = {**READS, "archived": ("here",)}
 # Lookups at a time. GitHub allows 100.
 WORKERS = 8
 

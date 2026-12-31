@@ -109,7 +109,7 @@ the saturator. If WASAPI complains about the buffer size, pass `--sample-rate` a
 ### Installing on Windows with the wizard
 
 Download `open-saturator-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-saturator/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-saturator/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -128,7 +128,7 @@ It writes the installer to `target/installers/open-saturator/`.
 ### Installing on macOS with the installer
 
 Download `open-saturator-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-saturator/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-saturator/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
 so the installer asks for an administrator password. Open a newer one to update.
@@ -158,7 +158,7 @@ the package to `target/installers/open-saturator/`. See
 ### Installing on Linux with the packages
 
 Download the package for your distribution from the
-[latest release](https://github.com/hamelatoire-plugins/open-saturator/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-saturator/#download):
 
 ```sh
 sudo apt install ./open-saturator-<version>-linux-amd64.deb        # Debian and Ubuntu
@@ -200,7 +200,7 @@ that the selected preset's name is saved with the session.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-saturator/releases), add a
+To publish a [release](https://hamelatoire-plugins.github.io/open-saturator/patch-notes.html), add a
 label to the pull request before merging it:
 
 | Label           | Example         |
