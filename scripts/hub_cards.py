@@ -26,8 +26,6 @@ from publish_site import ADDRESS, HERE, OWNER, ROOT, fetch
 
 PAGE = ROOT / "hub/index.html"
 RELEASES = "open-plugins/releases.json"
-# The owner keeps Open Lo-fi off the hub.
-SKIP = {"open-lofi"}
 
 ARTICLE = re.compile(r'<article class="plugin">.*?</article>', re.S)
 BADGE = re.compile(r'\s*<span class="badge">Coming soon</span>')
@@ -35,11 +33,11 @@ UNRELEASED_SENTENCE = re.compile(r"\s*[^.<>]*(?:Coming soon|isn't out yet|is not
 
 
 def released_plugins(served=fetch):
-    """{plugin: version} of every released plugin that belongs on the hub."""
+    """{plugin: version} of every released plugin."""
     versions = json.loads(served(RELEASES) or b"{}")
     if not versions:
         raise SystemExit(f"{ADDRESS}/{RELEASES} lists no plugin, which can't be right")
-    return {repo: version for repo, version in sorted(versions.items()) if repo not in SKIP}
+    return dict(sorted(versions.items()))
 
 
 def site_ready(repo, served=fetch):
