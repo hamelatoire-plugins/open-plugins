@@ -12,7 +12,7 @@ A moved plugin's repository, `hamelatoire-plugins/open-<name>`, keeps everything
 
 The release job uses a GitHub App installed on the organisation, with contents write access to the plugin repositories, through a secret here. A personal token would work, but would break when it expires and act as a person.
 
-A release home that still takes releases isn't archived: an archived repository can't take a new one. Since 30 December 2026 only open-bass-pedalboard's does ([ADR 0020](0020-publishing-releases-here.md)). Its ruleset blocks pushes to `main` and `history`, and only collaborators can open pull requests. They aren't turned off altogether, because GitHub [doesn't say](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-pull-requests) whether the old ones, which release notes link to, can still be read then. [Retiring a release home](#retiring-a-release-home) says how it gets there.
+A release home that still takes releases isn't archived: an archived repository can't take a new one. Since 30 December 2026 none does, and all of them are archived ([ADR 0020](0020-publishing-releases-here.md)). Before that, its ruleset blocks pushes to `main` and `history`, and only collaborators can open pull requests. They aren't turned off altogether, because GitHub [doesn't say](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/disabling-pull-requests) whether the old ones, which release notes link to, can still be read then. [Retiring a release home](#retiring-a-release-home) says how it gets there.
 
 ## Publishing the websites
 

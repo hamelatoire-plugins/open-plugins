@@ -282,7 +282,7 @@ time and the version you skipped ([ADR 0051](docs/adr/0051-update-notice-for-new
 
 ## Installing
 
-Each [release](https://github.com/hamelatoire-plugins/open-bass-pedalboard/releases/latest) has these files.
+Each [release](https://hamelatoire-plugins.github.io/open-bass-pedalboard/#download) has these files.
 
 ### Windows
 

@@ -33,7 +33,7 @@ RELEASED = {
     "open-auto-filter": "archived",
     "open-auto-pitch": "archived",
     "open-bass-di-preamp": "here",
-    "open-bass-pedalboard": "both",
+    "open-bass-pedalboard": "archived",
     "open-bitcrusher": "archived",
     "open-channel-strip": "archived",
     "open-chorus": "archived",
