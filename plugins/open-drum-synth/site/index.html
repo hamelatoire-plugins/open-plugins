@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Drum Synth: a free drum synth plugin, in development</title>
-  <meta name="description" content="A free, open-source drum synth with six synthesised drums, played from MIDI. In development, with no release yet.">
+  <title>Open Drum Synth: a free drum synth plugin with six MIDI drums</title>
+  <meta name="description" content="A free, open-source drum synth with six synthesised drums, each with Tune, Decay, Level and Pan controls in its own window. In development, with no release yet.">
   <meta property="og:title" content="Open Drum Synth">
-  <meta property="og:description" content="A free, open-source drum synth with six synthesised drums, played from MIDI. In development, with no release yet.">
+  <meta property="og:description" content="A free, open-source drum synth with six synthesised drums, each with Tune, Decay, Level and Pan controls in its own window. In development, with no release yet.">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -23,7 +23,7 @@
   </header>
 
   <main>
-    <div class="wrap hero no-shot">
+    <div class="wrap hero">
       <div>
         <h1>Open Drum Synth</h1>
         <p class="lede">A free drum synth for your DAW. Six drums, made from scratch rather than sampled, to
@@ -36,6 +36,11 @@
           <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-drum-synth">Source on GitHub</a>
         </div>
       </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="2400" height="1040"
+             alt="Open Drum Synth's six drum panels: kick, snare, clap, closed hat, open hat and tom, each with Tune, Decay, Level and Pan, plus the master Volume knob">
+        <figcaption>Each drum has its own controls, on its General MIDI note</figcaption>
+      </figure>
     </div>
 
     <section id="status">
@@ -44,9 +49,9 @@
         <p class="sub">There's nothing to download yet, and the controls can still change.</p>
         <div class="grid">
           <div class="card">
-            <h3>No window yet</h3>
-            <p>It has no window of its own. Your DAW shows its controls in the plain list or
-              panel it makes for any plugin.</p>
+            <h3>One window</h3>
+            <p>All six drums have their own Tune, Decay, Level and Pan controls. Set the master
+            Volume in its own Output panel.</p>
           </div>
           <div class="card">
             <h3>Try it from source</h3>

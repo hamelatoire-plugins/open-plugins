@@ -1261,9 +1261,13 @@ name = "drum_synth"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "pedal-blocks",
+ "update_notice",
 ]
 
 [[package]]
