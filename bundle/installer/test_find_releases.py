@@ -57,8 +57,8 @@ class Find(unittest.TestCase):
 
 
 class NewPlugins(unittest.TestCase):
-    def test_only_released_plugins_that_arent_listed_or_skipped_are_new(self):
-        released = {"open-c": "0.1.0", "open-a": "0.7.1", "open-lofi": "0.4.0", "open-b": "0.2.0"}
+    def test_every_released_plugin_that_isnt_listed_is_new(self):
+        released = {"open-c": "0.1.0", "open-a": "0.7.1", "open-plugins-bundle": "0.4.0", "open-b": "0.2.0"}
         self.assertEqual(find_new_plugins.new_plugins(released, {"open-a"}), [
             {"repo": "open-b", "tag": "v0.2.0"},
             {"repo": "open-c", "tag": "v0.1.0"},

@@ -34,6 +34,7 @@ Without `-Releases file.json` (`--releases` on macOS and Linux), a build looks u
 
 ## Rules for this repository
 
+- **Every released plugin is in `plugins.json`** (ADR 0006).
 - **Never change the `AppId`** in `bundle.iss` (ADR 0005).
 - **Don't hand-edit `build/`:** it's generated and ignored.
 - **The bundle reads plugin releases by contract**: `<repo>-plugins-windows.zip` with one `<Name>.vst3` folder and one `<Name>.clap` at the top (ADR 0007), `<repo>-plugins-macos-universal.zip` with one `.vst3`, one `.clap` and at most one `.component` bundle (ADR 0009), and `<repo>-plugins-linux.zip` with one `.vst3` folder and one `.clap` file at the top (ADR 0010), plus `<repo>-plugins-linux-arm64.zip` with the same layout for ARM64 (ADR 0012). If a plugin's release layout changes, change `build.ps1`, `build.sh` or `installer/linux/build.sh` to match.

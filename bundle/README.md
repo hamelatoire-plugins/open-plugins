@@ -24,6 +24,7 @@ One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages fo
 | [Open Transient Shaper](https://github.com/hamelatoire-plugins/open-transient-shaper) | Level-independent transient shaper |
 | [Open Saturator](https://github.com/hamelatoire-plugins/open-saturator) | Saturation and distortion with oversampling |
 | [Open Bitcrusher](https://github.com/hamelatoire-plugins/open-bitcrusher) | Bit depth and sample rate reduction |
+| [Open Lo-fi](https://github.com/hamelatoire-plugins/open-lofi) | Tape wobble, vinyl noise and bit reduction in one lo-fi effect |
 | [Open Channel Strip](https://github.com/hamelatoire-plugins/open-channel-strip) | Console channel strip with selectable sound colours |
 | [Open Auto Filter](https://github.com/hamelatoire-plugins/open-auto-filter) | Resonant filter swept by LFO and envelope |
 | [Open Multiband Compressor](https://github.com/hamelatoire-plugins/open-multiband-compressor) | Three-band compressor with phase-coherent crossovers |
@@ -40,7 +41,7 @@ One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages fo
 | [Open Bass Pedalboard](https://github.com/hamelatoire-plugins/open-bass-pedalboard) | Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order |
 | [Open Wave Editor](https://github.com/hamelatoire-plugins/open-wave-editor) | Wave editor and recorder with waveform and spectrogram views |
 
-A plugin joins the bundle with its first release. Each release's notes list the exact plugin versions inside.
+Every released plugin is in the bundle, from its first release on. Each release's notes list the exact plugin versions inside.
 
 ## Installing
 

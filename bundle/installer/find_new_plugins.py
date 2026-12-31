@@ -17,8 +17,8 @@ import json
 
 from find_releases import released_versions
 
-# Never in the bundle: this repository, and plugins kept private (Open Lo-fi).
-SKIP = {"open-plugins-bundle", "open-lofi"}
+# Not a plugin. Every released plugin belongs in the bundle, so none is listed here (ADR 0006).
+SKIP = {"open-plugins-bundle"}
 
 
 def new_plugins(released, listed):
