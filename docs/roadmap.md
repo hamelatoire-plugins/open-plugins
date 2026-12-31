@@ -116,6 +116,7 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - A second way to make the added side: scatter the phase of the mid instead of delaying it. It still cancels in mono, so the fold-down stays exactly the input's. Compare both by ear on a voice, a synth and a mix.
   - The window shows the stereo picture, a correlation meter and the left-right balance, before and after. open-stereo-scope and open-correlation-meter have all three, so share the parts rather than copy them.
   - The delay stays the default and sounds the same (ADR 0010).
+- [ ] Dither in Open Limiter, the last plugin on a master: noise added when the song is exported to 16 or 24 bits, so quiet endings fade smoothly instead of breaking up. Off by default, with a choice of bits and of noise shaping. `crates/crusher` has a plain dither to start from, without shaping. It comes after the ceiling, so check that the noise can't push a peak over it.
 
 ## Speed
 
@@ -237,3 +238,57 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
      - It's one note per string, on four or five strings, so it can only play what a bass can.
      - open-bass-synth follows a real bass and open-polysynth is a plain synth, so neither can stand in for one. The pickups come from the pickup changer, through a shared crate (ADR 0005).
      - Start with a prototype, not a plugin: a few bars rendered next to a real bass. It goes ahead only if the owner finds it convincing. Then an ADR: the string model, and which keys play which techniques.
+- [ ] Sixteen plugins for jobs that hosts often have an effect for and the family doesn't, found by comparing the two on 30 December 2026. The most useful come first. Each is a pull request of its own, and none has a name yet.
+  1. A note tool for MIDI, before a synth: it changes the notes that pass through it, where open-midi-humanizer only loosens them.
+     - Transpose, snap to a key and scale, and let through only a range of keys, velocities or channels.
+     - A velocity curve you draw, with a lowest and highest velocity. A chance knob drops or varies notes, the same way for the same seed.
+     - It clears up doubled notes and notes that never end. A note always ends on the key it started on, even if a setting changes while it's held.
+     - Look first at open-chord-generator and open-midi-humanizer for held notes, and at the `scale.rs` of open-auto-pitch, open-formant-shifter and open-step-sequencer, which could become one shared crate.
+  2. A drum trigger: it listens to a recorded drum and sends a MIDI note for each hit, to replace or double it with a sampler.
+     - A threshold, a frequency range to listen to, a shortest time between hits, and a velocity that follows how hard the drum was played. The window shows each hit it found on the waveform.
+     - The drum enhancer above makes its own sound and sends no notes. The two can share the hit detection.
+     - Look first at open-pitch-to-midi, for sending notes from sound, and at open-transient-shaper and open-wave-editor for finding hits.
+     - Start with an ADR: how much latency it takes to know a hit's level, and which hosts take MIDI from an effect.
+  3. A spectral dynamics plugin: a gate, a compressor or an expander working on each narrow band by itself, under a threshold curve you draw over the spectrum.
+     - It tames resonances and harshness that move around, where open-dynamic-eq has set bands and open-multiband-compressor has three.
+     - It can learn a steady noise and take it out. Decide first whether that belongs here or in the restoration plugin above, so only one of them does it.
+     - You can listen to only what it takes out.
+     - Start with an ADR: the FFT's size and latency, and how the bands are smoothed so the result doesn't warble.
+  4. A MIDI echo: it repeats notes in time with the song, each repeat with its own change of velocity and pitch. The synth plays every repeat afresh, which an audio delay can't do.
+     - A number of repeats, a time, a feel (straight, dotted or triplet) and a choice to keep the repeats in a scale. A repeat mode retriggers a held note instead, and a hold keeps notes sounding.
+     - Look first at open-midi-humanizer, which already sends notes late, and at open-arpeggiator's clock.
+  5. A controller tool for MIDI: knobs that send controllers, pitch bend and program changes to the instrument after it.
+     - It can turn one controller into another, through a curve, and move one with an LFO in time with the song.
+     - It can send a bank and a program when the project opens.
+     - Look first at `crates/lfo`. Start with an ADR: which of these each plugin format and host lets a plugin send. open-tap-tempo-midi-clock's ADR 0001 found a message VST3 can't carry.
+  6. A multi-tap delay: up to 16 echoes, each placed by hand on a grid of beats, with its own level, pan, filter and pitch.
+     - open-delay repeats one time, or one on each side, so it can't play a rhythm of echoes.
+     - The taps are drawn as bars you drag. The whole pattern can feed back.
+     - Look first at open-delay's loop and ducking.
+  7. A signal inspector: numbers about the sound that no meter here gives in one place.
+     - Which bits are in use, so a file that is really 16 bits shows itself; the DC offset; the peak, the average level and the distance between them; and how many samples clipped.
+     - A dynamic range figure for the whole song. Start with an ADR: which published method it follows.
+     - Loudness stays in open-loudness-meter and true peaks in open-correlation-meter.
+  8. A MIDI monitor: a list of every message that passes, with its time, channel and value, and a filter by kind. It changes nothing. It's also how we'd check the MIDI plugins above in a host.
+  9. A linked gain: one fader moves the level of several tracks that aren't routed together.
+     - One instance leads a group and the others follow, each keeping its own offset. The leader's automation moves them all.
+     - The multi-effect above needs linked instances too, and the same check first: whether they can reach each other in hosts that run each plugin in a process of its own. The followers have to give the same result in an offline bounce.
+  10. A channel mixer: a grid of inputs and outputs with a gain at each crossing, for tracks with more than two channels.
+      - It folds eight channels down to stereo, reorders them, copies one to several places and flips its polarity. It can also switch between inputs, with a short fade.
+      - open-utility does this for two channels only. Start with an ADR: the channel layouts each format and host offers.
+  11. A surround panner: it places a sound among more than two speakers, by dragging a point around a plan of the room.
+      - Common layouts from four speakers to eight, a spread, and a level for the low-frequency channel.
+      - It comes after the channel mixer, whose layouts it shares, and needs someone with the speakers to listen to it.
+  12. A spectral painter: you draw on a picture with time across and pitch up the side, and it plays as sound. It can also be a filter that lets the sound through only where you drew.
+      - The picture plays in time with the song, and can start from an image file.
+      - Look first at open-spectrum-analyzer's sonogram. It can share the FFT with the spectral dynamics plugin.
+  13. A timecode reader: it shows the time carried by an audio timecode track recorded beside a film or a concert, and by MIDI timecode where the host passes it on.
+      - It names the frame rate, and warns where the code drops out or jumps. It can also write a timecode track that follows the song.
+  14. An audio sender: it carries a track's sound, and its MIDI, to another instance in another host, on the same computer or the local network.
+      - Nothing is sent or received until the user turns it on. The network runs on its own thread, and the audio thread only reads and writes a buffer.
+      - Start with an ADR: how two computers' clocks are kept together, what a lost packet sounds like, how much latency that takes, and how strangers on the network are kept out.
+  15. A plugin to play with others over the internet, on the audio sender's network code. Delay between cities is too long to play together in time, so each player hears the others a whole number of bars late, in tempo.
+      - Start with an ADR: whether to follow an open protocol that has servers already, so there's no server to run ourselves.
+  16. A live streamer: it sends the master track to an internet radio server, as a compressed stream.
+      - Start with an ADR: the format, a GPL-compatible encoder, and where the server's password is kept, since a project file is often shared.
+      - Last because few people need it and streaming programs do it well.
