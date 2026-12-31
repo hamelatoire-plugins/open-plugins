@@ -1,11 +1,10 @@
-// Shows the downloads once there's a release, and points each link at its file.
+// Points each download link at its file in the newest release.
 //
-// Reads this plugin's latest.json, which names its newest release and that release's files
-// (ADR 0020). The page is written as unreleased, so it stays right until that file is there:
-// - No file yet, offline or a bad answer: nothing changes.
-// - A release: what's marked data-released is shown and data-unreleased is hidden. Each link
-//   with data-asset-pattern, a file name with its version, gets its file, and is hidden when the
-//   release has none, except data-fallback ones, which go to the release's page.
+// Reads this plugin's latest.json, which names that release and its files (ADR 0020):
+// - Links with data-asset-pattern, a pattern for the file's name, get the file's address. Links to
+//   files the release doesn't have are hidden, except data-fallback ones, which go to the
+//   release's page.
+// - No file, offline or a bad answer: the links are left as they are.
 (async () => {
   const repo = "open-convolution-reverb";
   const releases = `https://github.com/hamelatoire-plugins/open-plugins/releases?q=${repo}`;
@@ -42,7 +41,4 @@
   all.href = releases;
   all.textContent = "releases page";
   note.append(all, ".");
-
-  for (const element of document.querySelectorAll("[data-released]")) element.hidden = false;
-  for (const element of document.querySelectorAll("[data-unreleased]")) element.hidden = true;
 })();

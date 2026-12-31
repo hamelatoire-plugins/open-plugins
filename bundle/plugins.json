@@ -35,5 +35,8 @@
   { "repo": "open-pad-sampler", "name": "Open Pad Sampler", "description": "16-pad sampler instrument" },
   { "repo": "open-bass-pedalboard", "name": "Open Bass Pedalboard", "description": "Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order" },
   { "repo": "open-wave-editor", "name": "Open Wave Editor", "description": "Wave editor and recorder with waveform and spectrogram views" },
-  { "repo": "open-soundfont-player", "name": "Open SoundFont Player", "description": "SoundFont 2 bank player with reverb and chorus" }
+  { "repo": "open-soundfont-player", "name": "Open SoundFont Player", "description": "SoundFont 2 bank player with reverb and chorus" },
+  { "repo": "open-convolution-reverb", "name": "Open Convolution Reverb", "description": "Convolution reverb with built-in rooms, halls and plates" },
+  { "repo": "open-level-rider", "name": "Open Level Rider", "description": "Level rider for voice, bass and solos" },
+  { "repo": "open-oscilloscope", "name": "Open Oscilloscope", "description": "Oscilloscope held still by pitch, level or tempo" }
 ]

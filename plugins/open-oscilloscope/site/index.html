@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open Oscilloscope: a free oscilloscope plugin that holds the waveform still, in development</title>
-  <meta name="description" content="A free, open-source oscilloscope that holds the waveform still by its pitch, a level or the song's tempo, and draws the sidechain over the track. In development, with no release yet.">
+  <title>Open Oscilloscope: a free oscilloscope plugin that holds the waveform still</title>
+  <meta name="description" content="A free, open-source oscilloscope that holds the waveform still by its pitch, a level or the song's tempo, and draws the sidechain over the track.">
   <meta property="og:title" content="Open Oscilloscope">
-  <meta property="og:description" content="A free, open-source oscilloscope that holds the waveform still by its pitch, a level or the song's tempo, and draws the sidechain over the track. In development, with no release yet.">
+  <meta property="og:description" content="A free, open-source oscilloscope that holds the waveform still by its pitch, a level or the song's tempo, and draws the sidechain over the track.">
   <meta property="og:image" content="screenshots/plugin-pitch.png">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
@@ -18,7 +18,7 @@
       <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
       <a href="#features">Features</a>
       <a href="#formats">Formats</a>
-      <a href="#download" data-released hidden>Download</a>
+      <a href="#download">Download</a>
       <a class="notes" href="patch-notes.html">Patch notes</a>
       <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope">GitHub</a>
     </nav>
@@ -31,7 +31,6 @@
         <p class="lede">A free oscilloscope that holds the waveform still, so you can read it. It draws the sidechain
           over the track, in time with it, to compare two signals.</p>
         <ul class="tags">
-          <li data-unreleased>Not released yet</li>
           <li>VST3</li>
           <li>CLAP</li>
           <li>Audio Unit</li>
@@ -41,7 +40,7 @@
           <li>Free and open source (GPL)</li>
         </ul>
         <div class="actions">
-          <a class="button primary" href="#download" data-released hidden>Download</a>
+          <a class="button primary" href="#download">Download</a>
           <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope">Source on GitHub</a>
         </div>
       </div>
@@ -51,27 +50,6 @@
         <figcaption>Two takes of a bass note, held still by the pitch</figcaption>
       </figure>
     </div>
-
-    <section id="status" data-unreleased>
-      <div class="wrap">
-        <h2>Still in development</h2>
-        <p class="sub">There's nothing to download yet, and it can still change.</p>
-        <div class="grid">
-          <div class="card">
-            <h3>What's left</h3>
-            <p>Trying it in DAWs with a real bass, a voice and drums. So far it has been tested on made-up
-              signals only.</p>
-          </div>
-          <div class="card">
-            <h3>Try it from source</h3>
-            <p>You can <a
-              href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope#building">build
-              the development version</a> yourself. It can still change, so don't rely on it in
-              a project you want to keep.</p>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <section id="features">
       <div class="wrap">
@@ -162,9 +140,7 @@
       </div>
     </section>
 
-    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
-         what's marked data-unreleased, and points each link at its file. -->
-    <section id="download" data-released hidden>
+    <section id="download">
       <div class="wrap">
         <h2>Download</h2>
         <p class="sub">Every download comes from the plugin's
