@@ -38,4 +38,4 @@ Six drums, each on its General MIDI note, with the same four controls. The numbe
 - No latency, no lookahead and no oversampling. The hats' squares are band-limited, so their overtones don't fold back.
 - `src/voice/tests.rs` measures each drum's pitch, brightness, length, level and choke, and `src/tests.rs` the notes, their timing and the controls on a simulated host.
 - The sounds were set by measuring, not by ear. They need a listening check before a first release. `DRUM_EXAMPLES=<folder> cargo test -p drum_synth --lib listening_examples` saves one file per drum and two beats.
-- Still open: the window, which could be one strip per drum, and presets.
+- The window is six vertical strips, one per drum, with Tune, Decay, Level and Pan together, plus a separate Output panel for master Volume. There are no presets yet.

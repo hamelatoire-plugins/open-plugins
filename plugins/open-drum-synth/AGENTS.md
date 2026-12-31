@@ -15,7 +15,7 @@ DRUM_EXAMPLES=<folder> cargo test -p drum_synth --lib listening_examples   # WAV
 
 - `src/voice.rs`: the drums and their notes (`Drum`), and what they are built from: a hit, a decay, noise, and `Voice`, which plays, restarts and chokes one drum. Its tests, in `src/voice/tests.rs`, measure each drum's sound.
 - `src/swept.rs` (kick and tom), `src/snare.rs`, `src/hand_clap.rs`, `src/hat.rs`: how each drum sounds (ADR 0004).
-- `src/lib.rs`: the parameters, the notes coming in, the mix and the plugin type. `src/tests.rs` runs the whole plugin on a simulated host.
+- `src/lib.rs`: the parameters, the notes coming in, the mix and the plugin type. `src/editor.rs`: the six drum strips and their controls, using the shared look (root ADR 0018). `src/tests.rs` runs the whole plugin on a simulated host.
 
 ## Rules the code depends on
 

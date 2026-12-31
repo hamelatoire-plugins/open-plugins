@@ -3,9 +3,11 @@
 
 use nice_plug::midi::Key;
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
+mod editor;
 pub mod hand_clap;
 pub mod hat;
 pub mod snare;
@@ -124,6 +126,7 @@ impl Default for DrumSynthParams {
 
 pub struct DrumSynth {
     params: Arc<DrumSynthParams>,
+    editor_state: Arc<EguiEditorState>,
     /// In the order of [`Drum::ALL`].
     voices: [Voice; 6],
 }
@@ -134,7 +137,7 @@ fn voices(sample_rate: f32) -> [Voice; 6] {
 
 impl Default for DrumSynth {
     fn default() -> Self {
-        Self { params: Arc::new(DrumSynthParams::default()), voices: voices(48_000.0) }
+        Self { params: Arc::new(DrumSynthParams::default()), editor_state: editor::default_state(), voices: voices(48_000.0) }
     }
 }
 
@@ -185,7 +188,7 @@ impl Plugin for DrumSynth {
     const MIDI_INPUT: MidiConfig = MidiConfig::Basic;
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -194,8 +197,7 @@ impl Plugin for DrumSynth {
     }
 
     fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
-        // No window yet, so the host shows its own (ADR 0004).
-        None
+        editor::create(self.editor_state.clone(), self.params.clone())
     }
 
     fn activate(

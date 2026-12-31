@@ -4,7 +4,9 @@ A drum synth played from MIDI, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls and sounds can still
-change. It has no window yet, so the host shows its generic controls.
+change. Its window puts the six drums and their controls in one place.
+
+![Open Drum Synth's six drum panels, with Tune, Decay, Level and Pan for each, and the master Volume control](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -16,8 +18,8 @@ Six drums, synthesised rather than sampled, each on its own MIDI note, on any ch
 | Snare | 38 (D2) |
 | Clap | 39 (D#2) |
 | Closed hat | 42 (F#2) |
-| Tom | 45 (A2) |
 | Open hat | 46 (A#2) |
+| Tom | 45 (A2) |
 
 Middle C is C4 here; some hosts call it C3, and show these an octave lower. They are the General
 MIDI notes, so most drum patterns play the right drums. Other notes make no sound.
