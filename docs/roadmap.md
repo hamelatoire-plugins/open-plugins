@@ -188,6 +188,16 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
   - The stretching goes in a shared crate (ADR 0005), so open-looper, which keeps a loop's recorded length when the tempo changes, open-pad-sampler and open-wave-editor can use it too.
   - Look first at open-wave-editor's waveform, markers and hit detection, open-pad-sampler's chopping, open-looper's way of following the song, and `crates/samples`.
   - Start with an ADR: whether to write the full-mix mode ourselves or use a GPL-compatible library, how the markers are saved, and what stretching costs on the audio thread. Its name isn't chosen.
+- [ ] A song-chopping sampler, after the loop stretcher, whose stretching it shares: you load a whole song, spread moments of it over 16 pads, and play them in your project's key and tempo.
+  - It finds the song's tempo, first beat and key. Each can be corrected, and the tempo halved or doubled, in one click.
+  - Pads are filled by hand while the song plays, on every beat or bar, at the hits, or by a button that suggests 16 good spots.
+  - Tempo follows the host, and pitch moves apart from it, for the whole song or for one pad. Each pad has its start, end, level, pan, filter, attack, release and reverse, and plays as a one-shot, while held or in a loop.
+  - One pad can be played across the keyboard, with one voice or several. Pads can go to separate outputs.
+  - It's a plugin of its own: open-pad-sampler holds a kit with a sound on each pad, and this holds one song with 16 places in it.
+  - Separating a song into vocals, drums, bass and the rest is a later step. No model has been found whose trained weights clearly have a licence that lets us ship them, and they're large. Letting users add a model file of their own is one way round.
+  - `crates/samples` doesn't read MP3, which many songs come as, and open-key-detector listens live, so it has to learn to read a file. Finding the tempo and the beats is new.
+  - Look first at open-pad-sampler's pads, chopping and extra outputs, open-wave-editor's waveform and markers, open-key-detector's `chroma.rs` and `key.rs`, and `crates/sample-voice`.
+  - Start with an ADR: whether the project saves the whole song, only the parts the pads use or a path, what 16 stretched pads cost on the audio thread, and how the tempo is found. Its name isn't chosen.
 - [ ] A guitar synth: you play a synth with an electric guitar, from its normal pickup, on the guitar's own track.
   - Two ways to follow the guitar. One finds the note and plays it on oscillators, one note at a time. The other shapes the guitar's own sound, with octaves, filters and slow swells, so it can take chords.
   - The synth follows your hands: picking strength opens the filter, bends and vibrato carry over, and a note ends when you mute it. A hold keeps a note or a chord sounding while you play over it.
