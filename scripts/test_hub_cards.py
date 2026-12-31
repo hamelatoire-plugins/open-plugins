@@ -64,8 +64,9 @@ class Released(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "lists no plugin"):
                 released_plugins(lambda path: body)
 
-    def test_open_lofi_stays_off_the_hub(self):
-        self.assertEqual(released_plugins(lambda path: b'{"open-lofi": "1.0.0", "open-gate": "0.7.1"}'), {"open-gate": "0.7.1"})
+    def test_no_released_plugin_is_left_out(self):
+        released = {"open-gate": "0.7.1", "open-lofi": "1.0.0"}
+        self.assertEqual(released_plugins(lambda path: json.dumps(released).encode()), released)
 
 
 class Issues(unittest.TestCase):
