@@ -4,9 +4,9 @@ A drum synth played from MIDI, in VST3 and CLAP formats, written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
 **Status: unreleased.** There's nothing to download yet, and the controls and sounds can still
-change. Its window puts the six drums and their controls in one place.
+change.
 
-![Open Drum Synth's six drum panels, with Tune, Decay, Level and Pan for each, and the master Volume control](docs/screenshots/plugin.png)
+![Open Drum Synth's window: a pad for each of the six drums with its waveform on it and Tune, Decay, Level and Pan knobs below, and an output meter with a Volume knob. The tom's pad is lit](docs/screenshots/plugin.png)
 
 ## What it does
 
@@ -28,6 +28,12 @@ A drum gets louder with velocity and rings out by itself, however long the note 
 cuts an open one, and the other way round.
 
 It's an instrument with a stereo output and no audio input. No latency.
+
+## The window
+
+Each drum has a pad that shows its waveform. Click a pad to play it: the higher up you click, the
+louder it is. Tab reaches the pads too, and Space or Enter plays one. A pad lights while its drum
+sounds, and its waveform follows Tune and Decay.
 
 ## Controls
 

@@ -36,6 +36,11 @@ impl ProcessContext<DrumSynth> for Context {
 /// Plays `notes`, as a sample, a note and a velocity each, and returns the two sides.
 fn play(plugin: &mut DrumSynth, notes: &[(usize, u8, f32)], samples: usize, block: usize) -> [Vec<f32>; 2] {
     plugin.reset();
+    run(plugin, notes, samples, block)
+}
+
+/// As [`play`], from where the plugin is.
+fn run(plugin: &mut DrumSynth, notes: &[(usize, u8, f32)], samples: usize, block: usize) -> [Vec<f32>; 2] {
     let mut out = [Vec::new(), Vec::new()];
     for from in (0..samples).step_by(block) {
         let len = block.min(samples - from);
@@ -111,6 +116,24 @@ fn the_closed_hat_cuts_the_open_one_and_nothing_else_does() {
     assert_eq!(after(42), 0.0);
     for note in [36, 38, 39, 45] {
         assert!(after(note) > 0.05, "note {note} cut the open hat");
+    }
+}
+
+#[test]
+fn a_click_on_a_pad_plays_its_drum_once_and_shows_its_level() {
+    for drum in Drum::ALL {
+        let from_a_note = play(&mut DrumSynth::default(), &[(0, drum.note(), 0.7)], 9_600, 512);
+        let mut plugin = DrumSynth::default();
+        // `play` resets first, which forgets a click made while the plugin wasn't running.
+        plugin.shared.clicks[drum as usize].store(0.7, Ordering::Relaxed);
+        assert_eq!(peak(&play(&mut plugin, &[], 512, 512)[0]), 0.0);
+        plugin.shared.clicks[drum as usize].store(0.7, Ordering::Relaxed);
+        assert!(run(&mut plugin, &[], 9_600, 512) == from_a_note, "{drum:?} differs from its note");
+        for other in Drum::ALL {
+            let shown = plugin.shared.drum_peaks[other as usize].load(Ordering::Relaxed);
+            assert_eq!(shown > 0.0, other == drum, "{other:?} shows {shown} after {drum:?}");
+        }
+        assert_eq!(plugin.shared.output_peaks[0].load(Ordering::Relaxed), peak(&from_a_note[0]));
     }
 }
 
