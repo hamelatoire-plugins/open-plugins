@@ -86,6 +86,7 @@ jobs:
           persist-credentials: false
 
       - name: Test the scripts
+        if: github.event_name == 'pull_request'
         run: python3 -m unittest discover -s installer
 
       # The newest release of every plugin that has one. Every build job downloads exactly these

@@ -3,8 +3,8 @@ name: Pages
 # Publishes each plugin's website to the gh-pages branch of its own repository, its release home,
 # which serves it at the address it has always had (ADR 0007, ADR 0011). A merge publishes the
 # sites it changed; a manual run publishes the plugin it names. Never runs for a pull request.
-# After a build on main or a release tag, which may have released something, and once a day, for
-# release notes edited by hand, it publishes the sites whose patch notes page is out of date (ADR 0021).
+# After a release, when build.yml starts it with no plugin named, and once a day, for release notes
+# edited by hand, it publishes the sites whose patch notes page is out of date (ADR 0021).
 # scripts/publish_site.py does the work. The sites its HUB_SITES names are served by the hub
 # instead, so a change to one, or to the hub's page in hub/, starts the hub's own pages.yml (ADR 0016).
 
@@ -23,17 +23,12 @@ on:
       - scripts/publish_site.py
       # Makes the patch notes pages.
       - scripts/patch_notes.py
-  workflow_run:
-    workflows: [Build]
-    types: [completed]
-    branches: [main, 'open-*/v*']
   schedule:
     - cron: '30 5 * * *'
   workflow_dispatch:
     inputs:
       plugin:
-        description: The plugin whose site to publish, by repository name (open-lofi)
-        required: true
+        description: The plugin whose site to publish, by repository name (open-lofi). Empty publishes those whose patch notes are out of date.
         type: string
 
 defaults:
@@ -48,8 +43,7 @@ jobs:
   # that names an environment that doesn't exist creates it, with no protection.
   plan:
     name: Plan
-    # A pull request's build, such as one from a fork's own main, releases nothing.
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     outputs:
       sites: ${{ steps.plan.outputs.sites }}
@@ -68,7 +62,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PLUGIN: ${{ inputs.plugin }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ -n "$PLUGIN" ]]; then
             scripts/publish_site.py plan --plugin="$PLUGIN" --github-output
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             scripts/publish_site.py plan --base="$BEFORE" --github-output

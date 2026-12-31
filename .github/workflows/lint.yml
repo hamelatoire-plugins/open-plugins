@@ -4,10 +4,9 @@ name: Lint
 # formatting and Clippy warnings of the packages scripts/lint.py lists: xtask, the shared crates and the plugins cleaned up so far (ADR 0009).
 # Apart from build.yml, so a change here doesn't build every plugin and a complaint shows in a
 # minute. It has no path filter: a required check that never starts blocks its pull request.
+# It doesn't run again after the merge (ADR 0009).
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
