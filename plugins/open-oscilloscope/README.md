@@ -3,7 +3,7 @@
 An oscilloscope that holds the waveform still, in VST3 and CLAP formats (plus an Audio Unit on
 macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+**[Download](https://hamelatoire-plugins.github.io/open-oscilloscope/#download)** the latest release for Windows, macOS and Linux.
 
 ![Two takes of a bass note, held still by the pitch](docs/screenshots/plugin-pitch.png)
 
@@ -84,8 +84,9 @@ How the picture is held and drawn is in
 
 ## Releases
 
-There are none yet. Releases are built from this repository, by a release label on a merged pull
-request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
+[Every release](https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope) is
+built from this repository, by a release label on a merged pull request
+([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 

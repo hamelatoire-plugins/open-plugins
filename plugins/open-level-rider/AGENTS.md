@@ -1,6 +1,6 @@
 # Open Level Rider
 
-A level rider (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. It's unreleased. `README.md` covers the features and how to build it. Read the ADR in `docs/adr/` before changing what it covers.
+A level rider (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. `README.md` covers the features and how to build it. Read the ADR in `docs/adr/` before changing what it covers.
 
 ## Commands
 
