@@ -21,6 +21,7 @@ rustysynth = { workspace = true }
 convolution = { workspace = true }
 file_picker = { workspace = true }
 look = { workspace = true }
+pedal-blocks = { workspace = true }
 update_notice = { workspace = true }
 
 [dev-dependencies]

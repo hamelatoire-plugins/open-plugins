@@ -82,11 +82,12 @@ enum Bank<'a> {
 }
 
 impl<'a> Bank<'a> {
-    /// The loader names the file it finished with, loaded or not, so another name is an older one's.
-    fn of(path: &str, status: &'a Status) -> Self {
+    /// `requested` is the loader's count. Until its status answers that request for that path, what
+    /// it says is about an older one.
+    fn of(path: &str, requested: u32, status: &'a Status) -> Self {
         if path.is_empty() {
             Self::Empty
-        } else if status.name != file_name(Path::new(path)) {
+        } else if status.path != path || status.request != requested {
             Self::Loading
         } else {
             status.error.as_deref().map_or(Self::Ready, Self::Failed)
@@ -134,7 +135,7 @@ impl SoundFontEditor {
 
     /// Saves the path in the plugin's state and loads it on the background thread.
     fn load(&mut self, path: String) {
-        *lock(&self.params.path) = path;
+        self.loader.request(path);
         self.filter.clear();
         self.reveal = true;
         self.executor.execute_background(Task::Load);
@@ -167,7 +168,7 @@ impl SoundFontEditor {
         }
         let path = lock(&self.params.path).clone();
         let status = lock(&self.loader.status).clone();
-        let bank = Bank::of(&path, &status);
+        let bank = Bank::of(&path, self.loader.requested.load(Ordering::Acquire), &status);
 
         ResizableWindow::new("resize").min_size(Vec2::new(MIN_SIZE.width, MIN_SIZE.height)).show(ui, |ui| {
             egui::Frame::default().inner_margin(10.0).show(ui, |ui| {
@@ -424,13 +425,14 @@ mod tests {
             names.iter().zip(0..).map(|(name, program)| Preset { bank: 0, program, name: (*name).to_owned() }).collect();
         presets.push(Preset { bank: DRUM_BANK, program: 0, name: "Standard Drum Kit".to_owned() });
         *lock(&plugin.params.path) = "/banks/Example bank.sf2".to_owned();
-        *lock(&plugin.loader.status) = Status { name: "Example bank.sf2".to_owned(), error: None, presets };
+        let path = lock(&plugin.params.path).clone();
+        *lock(&plugin.loader.status) = Status { path, name: "Example bank.sf2".to_owned(), presets, ..Status::default() };
         plugin.params.preset.store(2, Ordering::Relaxed);
     }
 
     fn with_a_missing_bank(plugin: &SoundFontPlayer) {
-        *lock(&plugin.params.path) = "/banks/Gone.sf2".to_owned();
-        *lock(&plugin.loader.status) = Status { name: "Gone.sf2".to_owned(), error: Some("not found".to_owned()), presets: Vec::new() };
+        *lock(&plugin.params.path) = "/no such folder/Gone.sf2".to_owned();
+        plugin.loader.run();
     }
 
     #[test]
@@ -466,12 +468,22 @@ mod tests {
     }
 
     #[test]
-    fn a_bank_is_loading_until_the_loader_names_its_file() {
-        let mut status = Status { name: "old.sf2".to_owned(), ..Status::default() };
-        assert_eq!(Bank::of("", &status), Bank::Empty);
-        assert_eq!(Bank::of("/banks/new.sf2", &status), Bank::Loading);
-        assert_eq!(Bank::of("/banks/old.sf2", &status), Bank::Ready);
-        status.error = Some("not found".to_owned());
-        assert_eq!(Bank::of("/banks/old.sf2", &status), Bank::Failed("not found"));
+    fn a_bank_is_loading_until_the_loader_answers_its_request() {
+        let plugin = SoundFontPlayer::default();
+        let loader = &plugin.loader;
+        let is = |expected: fn(Bank) -> bool| {
+            let path = lock(&plugin.params.path).clone();
+            expected(Bank::of(&path, loader.requested.load(Ordering::Acquire), &lock(&loader.status)))
+        };
+        assert!(is(|bank| bank == Bank::Empty));
+        // The second has the first one's file name, and the third is a second try.
+        for path in ["/no such folder/Piano.sf2", "/another one/Piano.sf2", "/another one/Piano.sf2"] {
+            loader.request(path.to_owned());
+            assert!(is(|bank| bank == Bank::Loading), "{path} shows an older load");
+            loader.run();
+            assert!(is(|bank| matches!(bank, Bank::Failed(_))), "{path} isn't answered");
+        }
+        loader.request(String::new());
+        assert!(is(|bank| bank == Bank::Empty));
     }
 }

@@ -6,6 +6,7 @@ use nice_plug::prelude::AtomicF32;
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 use std::fs::File;
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// One selectable bank and program in the loaded SoundFont.
@@ -22,6 +23,10 @@ pub struct Preset {
 /// The status shown by the editor.
 #[derive(Clone, Debug, Default)]
 pub struct Status {
+    /// The path this is about, empty when nothing is loaded.
+    pub path: String,
+    /// The value of `Loader::requested` this answers.
+    pub request: u32,
     /// File name, or empty when nothing is loaded.
     pub name: String,
     /// Why the most recent load failed.
@@ -75,41 +80,63 @@ pub struct Loader {
     pub status: Mutex<Status>,
     /// Set by `activate` so a background load uses the host's rate.
     pub sample_rate: AtomicF32,
+    /// Counts the loads asked for, so one for the same path is told from the last.
+    pub requested: AtomicU32,
+    /// Held during a load, so two don't finish in the wrong order. The audio thread never takes it.
+    running: Mutex<()>,
 }
 
 impl Loader {
     /// Makes an empty loader for the plugin's saved bank path.
     pub fn new(params: Arc<SoundFontParams>) -> Self {
-        Self { params, mailbox: Mailbox::default(), status: Mutex::new(Status::default()), sample_rate: AtomicF32::new(48_000.0) }
+        Self {
+            params,
+            mailbox: Mailbox::default(),
+            status: Mutex::new(Status::default()),
+            sample_rate: AtomicF32::new(48_000.0),
+            requested: AtomicU32::new(0),
+            running: Mutex::new(()),
+        }
+    }
+
+    /// Saves the path to load, or an empty one to unload. `run` then does it.
+    pub fn request(&self, path: String) {
+        *lock(&self.params.path) = path;
+        self.requested.fetch_add(1, Ordering::Release);
     }
 
     /// Reads the saved path, parses the bank and builds the synth on a background thread.
     pub fn run(&self) {
+        let _running = lock(&self.running);
         self.mailbox.collect();
+        // Before the path, so a path that changes in between has a request still to answer.
+        let request = self.requested.load(Ordering::Acquire);
         let path = self.params.path.lock().map(|p| p.clone()).unwrap_or_default();
         if path.is_empty() {
             self.mailbox.post(Box::new(BankEngine::empty()));
-            *lock(&self.status) = Status::default();
+            *lock(&self.status) = Status { request, ..Status::default() };
             return;
         }
 
-        match load(&path, self.sample_rate.load(std::sync::atomic::Ordering::Relaxed)) {
+        match load(&path, self.sample_rate.load(Ordering::Relaxed)) {
             Ok((engine, presets)) => {
-                let selected = self.params.preset.load(std::sync::atomic::Ordering::Relaxed);
+                let selected = self.params.preset.load(Ordering::Relaxed);
                 let selection_exists = presets.iter().any(|preset| ((preset.bank as u32) << 8) | preset.program as u32 == selected);
                 if !selection_exists {
                     if let Some(preset) = presets.first() {
-                        self.params.preset.store(((preset.bank as u32) << 8) | preset.program as u32, std::sync::atomic::Ordering::Relaxed);
+                        self.params.preset.store(((preset.bank as u32) << 8) | preset.program as u32, Ordering::Relaxed);
                     }
                 }
                 self.mailbox.post(Box::new(engine));
-                *lock(&self.status) = Status { name: file_name(Path::new(&path)), error: None, presets };
+                *lock(&self.status) = Status { name: file_name(Path::new(&path)), path, request, error: None, presets };
             }
             Err(error) => {
                 let mut status = lock(&self.status);
                 status.name = file_name(Path::new(&path));
                 status.error = Some(error);
                 status.presets.clear();
+                status.path = path;
+                status.request = request;
             }
         }
     }

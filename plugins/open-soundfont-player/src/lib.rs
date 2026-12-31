@@ -4,6 +4,7 @@ use crate::loader::{BankEngine, Loader};
 use nice_plug::midi::{Channel, Key};
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
+use pedal_blocks::Fade;
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -12,6 +13,8 @@ mod editor;
 mod loader;
 #[cfg(test)]
 mod test_bank;
+#[cfg(test)]
+mod tests;
 
 /// The plugin's saved path and preset selection, plus its output level.
 #[derive(Params)]
@@ -86,7 +89,8 @@ pub struct SoundFontPlayer {
     loader: Arc<Loader>,
     editor_state: Arc<EguiEditorState>,
     engine: Option<Box<BankEngine>>,
-    retired: Option<Box<BankEngine>>,
+    /// The bank before this one, until it has faded out and the loader has room for it.
+    fading: Option<(Box<BankEngine>, Fade)>,
     last_preset: u32,
     last_sends: [i32; 2],
 }
@@ -99,7 +103,7 @@ impl Default for SoundFontPlayer {
             params,
             editor_state: editor::default_state(),
             engine: None,
-            retired: None,
+            fading: None,
             last_preset: u32::MAX,
             last_sends: NOT_SENT,
         }
@@ -107,21 +111,25 @@ impl Default for SoundFontPlayer {
 }
 
 impl SoundFontPlayer {
+    /// Takes a new bank from the loader once the last one it replaced is gone. The old one fades out
+    /// under the new one, which starts silent.
     fn swap_engine(&mut self) {
-        if let Some(old) = self.retired.take() {
-            if let Err(old) = self.loader.mailbox.retire(old) {
-                self.retired = Some(old);
+        if let Some((old, fade)) = self.fading.take() {
+            if !fade.off() {
+                self.fading = Some((old, fade));
+            } else if let Err(old) = self.loader.mailbox.retire(old) {
+                self.fading = Some((old, fade));
             }
         }
-        if self.retired.is_some() {
+        if self.fading.is_some() {
             return;
         }
         if let Some(new) = self.loader.mailbox.take() {
-            if let Some(old) = self.engine.replace(new) {
-                if let Err(old) = self.loader.mailbox.retire(old) {
-                    self.retired = Some(old);
-                }
-            }
+            self.fading = self.engine.replace(new).map(|old| {
+                let mut fade = Fade::new(true, self.loader.sample_rate.load(Ordering::Relaxed));
+                fade.set(false);
+                (old, fade)
+            });
             self.last_preset = u32::MAX;
             self.last_sends = NOT_SENT;
         }
@@ -159,32 +167,48 @@ impl SoundFontPlayer {
     }
 
     fn render(&mut self, buffer: &mut Buffer, from: usize, to: usize) {
-        let Some(engine) = self.engine.as_mut() else {
-            for channels in buffer.as_slice().iter_mut() {
-                channels[from..to].fill(0.0);
+        let [left, right, ..] = buffer.as_slice() else {
+            for channel in buffer.as_slice().iter_mut() {
+                channel[from..to].fill(0.0);
             }
             return;
         };
-        let channels = buffer.as_slice();
-        if channels.len() < 2 {
-            if let Some(left) = channels.first_mut() {
-                left[from..to].fill(0.0);
+        let (left, right) = (&mut left[from..to], &mut right[from..to]);
+        match self.engine.as_mut().and_then(|engine| engine.synth.as_mut()) {
+            Some(synth) => synth.render(left, right),
+            None => {
+                left.fill(0.0);
+                right.fill(0.0);
             }
+        }
+        if let Some((old, fade)) = self.fading.as_mut() {
+            add_fading(old, fade, left, right);
+        }
+        for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+            let gain = self.params.volume.smoothed.next();
+            *l *= gain;
+            *r *= gain;
+        }
+    }
+}
+
+/// Adds what is left of a replaced bank, a few samples at a time from the stack.
+fn add_fading(old: &mut BankEngine, fade: &mut Fade, left: &mut [f32], right: &mut [f32]) {
+    const CHUNK: usize = 64;
+    let (mut old_left, mut old_right) = ([0.0; CHUNK], [0.0; CHUNK]);
+    for (left, right) in left.chunks_mut(CHUNK).zip(right.chunks_mut(CHUNK)) {
+        if fade.off() {
             return;
         }
-        let (left, right) = channels.split_at_mut(1);
-        let left = &mut left[0][from..to];
-        let right = &mut right[0][from..to];
-        if let Some(synth) = engine.synth.as_mut() {
-            synth.render(left, right);
-            for (l, r) in left.iter_mut().zip(right.iter_mut()) {
-                let gain = self.params.volume.smoothed.next();
-                *l *= gain;
-                *r *= gain;
-            }
-        } else {
-            left.fill(0.0);
-            right.fill(0.0);
+        let (old_left, old_right) = (&mut old_left[..left.len()], &mut old_right[..right.len()]);
+        // An unloaded bank has no synth: its silence fades too.
+        if let Some(synth) = old.synth.as_mut() {
+            synth.render(old_left, old_right);
+        }
+        for (i, (l, r)) in left.iter_mut().zip(right).enumerate() {
+            let gain = fade.next();
+            *l += gain * old_left[i];
+            *r += gain * old_right[i];
         }
     }
 }
@@ -230,7 +254,7 @@ impl Plugin for SoundFontPlayer {
         // `activate` runs away from the audio thread. Load a restored bank here so the first
         // block can play even when the host never opens the editor.
         self.engine = None;
-        self.retired = None;
+        self.fading = None;
         self.loader.mailbox.collect();
         context.execute(Task::Load);
         self.engine = self.loader.mailbox.take();
@@ -243,6 +267,11 @@ impl Plugin for SoundFontPlayer {
     fn reset(&mut self) {
         if let Some(engine) = self.engine.as_mut() {
             engine.reset();
+        }
+        if let Some((old, fade)) = self.fading.as_mut() {
+            old.reset();
+            // Silent already, so the next block can hand it back.
+            *fade = Fade::new(false, self.loader.sample_rate.load(Ordering::Relaxed));
         }
         // The next block selects the instrument and sets the effects again.
         self.last_preset = u32::MAX;
@@ -327,75 +356,3 @@ nice_export_vst3!(SoundFontPlayer);
 
 #[cfg(test)]
 conformance::conforms!(SoundFontPlayer);
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_effects_start_at_the_synths_own_sends() {
-        assert_eq!(SoundFontParams::default().sends(), DEFAULT_SENDS);
-    }
-
-    /// The plugin with the test bank loaded and `preset` selected. `name` is the file's own, as the
-    /// tests run at the same time.
-    fn with_the_test_bank(name: &str, preset: u32) -> SoundFontPlayer {
-        let path = std::env::temp_dir().join(format!("soundfont-player-{name}-{}.sf2", std::process::id()));
-        std::fs::write(&path, test_bank::bytes()).unwrap();
-        let mut plugin = SoundFontPlayer::default();
-        *plugin.params.path.lock().unwrap() = path.to_str().unwrap().to_owned();
-        plugin.params.preset.store(preset, Ordering::Relaxed);
-        plugin.loader.run();
-        std::fs::remove_file(&path).unwrap();
-        assert_eq!(plugin.loader.status.lock().unwrap().error, None);
-        plugin.swap_engine();
-        plugin
-    }
-
-    /// A note from the first sample, rendered `block` samples at a time.
-    fn play(plugin: &mut SoundFontPlayer, left: &mut [f32], right: &mut [f32], block: usize) {
-        plugin.swap_engine();
-        plugin.apply_preset();
-        plugin.apply_sends();
-        let synth = plugin.engine.as_mut().unwrap().synth.as_mut().unwrap();
-        synth.process_midi_message(0, 0x90, 69, 100);
-        for (left, right) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
-            synth.render(left, right);
-        }
-    }
-
-    fn note(plugin: &mut SoundFontPlayer, block: usize) -> Vec<f32> {
-        let (mut left, mut right) = (vec![0.0; 9_600], vec![0.0; 9_600]);
-        play(plugin, &mut left, &mut right, block);
-        left
-    }
-
-    #[test]
-    fn a_reset_keeps_the_selected_instrument() {
-        let mut plugin = with_the_test_bank("reset", 5);
-        let before = note(&mut plugin, 512);
-        assert!(before.iter().any(|x| x.abs() > 0.01), "the bank is silent");
-        Plugin::reset(&mut plugin);
-        assert_eq!(note(&mut plugin, 512), before);
-        assert_ne!(note(&mut with_the_test_bank("other", 0), 512), before, "both instruments sound the same");
-    }
-
-    #[test]
-    fn a_bank_sounds_the_same_at_any_block_size() {
-        let whole = note(&mut with_the_test_bank("whole", 5), 512);
-        for block in [1, 37, 64, 4_096] {
-            assert_eq!(note(&mut with_the_test_bank(&format!("block-{block}"), 5), block), whole, "{block} samples at a time");
-        }
-    }
-
-    #[test]
-    fn playing_a_bank_never_allocates() {
-        let mut plugin = with_the_test_bank("allocations", 5);
-        let (mut left, mut right) = (vec![0.0; 9_600], vec![0.0; 9_600]);
-        nice_assert_no_alloc::assert_no_alloc(|| {
-            play(&mut plugin, &mut left, &mut right, 512);
-            Plugin::reset(&mut plugin);
-            play(&mut plugin, &mut left, &mut right, 512);
-        });
-    }
-}

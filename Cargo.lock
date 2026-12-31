@@ -4425,6 +4425,7 @@ dependencies = [
  "nice-assert-no-alloc",
  "nice-plug",
  "nice-plug-egui",
+ "pedal-blocks",
  "rustysynth",
  "update_notice",
 ]
