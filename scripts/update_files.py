@@ -62,6 +62,7 @@ RELEASED = {
     "open-ring-modulator": "archived",
     "open-rotary-speaker": "here",
     "open-saturator": "archived",
+    "open-soundfont-player": "here",
     "open-spectrum-analyzer": "archived",
     "open-step-sequencer": "archived",
     "open-stereo-expander": "archived",

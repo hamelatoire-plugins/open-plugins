@@ -1,0 +1,13 @@
+# What the shared packaging scripts need to know about this plugin (root ADR 0015).
+# The bundle name is in the root bundler.toml and the version in Cargo.toml.
+title = "Open SoundFont Player"
+summary = "A SoundFont 2 bank player (VST3 and CLAP)"
+description = "Plays the instruments of any SoundFont 2 bank from MIDI, with a searchable list of them, reverb, chorus and level. No bank is included."
+
+# Saved identities: never change them (root ADR 0010).
+au_type = "aumu"
+au_subtype = "Sfnt"
+au_identifier = "com.hamelatoire.soundfont-player"
+windows_app_id = "244864E4-58B0-4D3C-854E-83F7C23CF643"
+macos_package = "com.hamelatoire.open-soundfont-player"
+linux_package = "open-soundfont-player"

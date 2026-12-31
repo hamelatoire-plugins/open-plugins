@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open SoundFont Player: a free SoundFont 2 player plugin, in development</title>
+  <meta name="description" content="A free, open-source player for SoundFont 2 banks: load an .sf2 file, pick one of its instruments and play it from MIDI. In development, with no release yet.">
+  <meta property="og:title" content="Open SoundFont Player">
+  <meta property="og:description" content="A free, open-source player for SoundFont 2 banks: load an .sf2 file, pick one of its instruments and play it from MIDI. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin.png">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open SoundFont Player</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="#download" data-released hidden>Download</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open SoundFont Player</h1>
+        <p class="lede">A free player for SoundFont 2 banks. Load an .sf2 file, pick one of its
+          instruments and play it from MIDI.</p>
+        <ul class="tags">
+          <li data-unreleased>Not released yet</li>
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button primary" href="#download" data-released hidden>Download</a>
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin.png" width="1240" height="720"
+             alt="Open SoundFont Player's window: the loaded bank's name, its instruments in a list with Electric Piano selected and a filter above, the Reverb, Chorus and Level knobs, and a line on what MIDI does">
+        <figcaption>The window, with an example bank</figcaption>
+      </figure>
+    </div>
+
+    <section id="status" data-unreleased>
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can
+              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player#build">build
+              the development version</a> yourself. Its controls can still change, so
+              don't rely on it in a project you want to keep.</p>
+          </div>
+          <div class="card">
+            <h3>Playing your own samples?</h3>
+            <p><a href="https://hamelatoire-plugins.github.io/open-pad-sampler/">Open
+              Pad Sampler</a> puts a sample on each of its pads, and is released.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <p class="sub">Your banks, played as their files set them.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>Any SoundFont 2 bank</h3>
+            <p>Load an .sf2 file from your disk, or step through the others in its folder. No bank is
+              included.</p>
+          </div>
+          <div class="card">
+            <h3>Every instrument in a list</h3>
+            <p>Filter it by name or number, or go through it one by one. Each has its bank and program
+              number.</p>
+          </div>
+          <div class="card">
+            <h3>Played as the bank sets it</h3>
+            <p>Its key and velocity layers, loops, tuning, filters and envelopes.</p>
+          </div>
+          <div class="card">
+            <h3>MIDI</h3>
+            <p>It answers velocity, pitch bend, the mod wheel and the sustain pedal. A program change
+              picks an instrument for its own channel.</p>
+          </div>
+          <div class="card">
+            <h3>Drum kits</h3>
+            <p>The bank's drum kits play on MIDI channel 10, and its other instruments on the rest.</p>
+          </div>
+          <div class="card">
+            <h3>Reverb and Chorus</h3>
+            <p>Add to the amounts the bank sets for itself.</p>
+          </div>
+          <div class="card">
+            <h3>Small projects</h3>
+            <p>Your project saves where the bank is, not the bank. On another computer, load it again
+              from there.</p>
+          </div>
+          <div class="card">
+            <h3>Clear when it fails</h3>
+            <p>If a bank has moved or can't be read, the window says why and lets you try again.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">All three are the same instrument. VST3 and CLAP are for Windows, macOS and Linux.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
+         what's marked data-unreleased, and points each link at its file. -->
+    <section id="download" data-released hidden>
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the plugin's
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">latest release on GitHub</a>.</p>
+
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-soundfont-player-plugins-windows\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>VST3 and CLAP</strong><span>open-soundfont-player-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-macos\.pkg$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Installer</strong><span>Installs the VST3, CLAP and Audio Unit plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-soundfont-player-plugins-macos-universal\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-soundfont-player-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-amd64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-soundfont-player-plugins-linux\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>VST3 and CLAP</strong><span>open-soundfont-player-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>ARM64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-arm64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-soundfont-player-plugins-linux-arm64\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">
+                  <strong>VST3 and CLAP</strong><span>open-soundfont-player-plugins-linux-arm64.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-soundfont-player">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows and macOS, the installers put the plugins in the right folders for you. On Linux,
+            the packages install them system-wide: <code>sudo apt install ./<em>file</em>.deb</code>,
+            <code>sudo dnf install ./<em>file</em>.rpm</code> or <code>sudo pacman -U ./<em>file</em>.pkg.tar.zst</code>.
+            Otherwise, unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>/usr/lib/vst3</code> (packages) or <code>~/.vst3</code> (zip)</td><td><code>/usr/lib/clap</code> (packages) or <code>~/.clap</code> (zip)</td></tr>
+            </tbody>
+          </table>
+          <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+          <p>The macOS installer isn't signed yet either. On macOS 15 and later, open it once,
+            then choose Open Anyway under System Settings → Privacy &amp; Security. On earlier
+            versions, Control-click it and choose Open.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open SoundFont Player is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-soundfont-player/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>
