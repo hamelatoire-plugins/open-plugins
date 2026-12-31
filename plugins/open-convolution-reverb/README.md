@@ -5,7 +5,7 @@ Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/
 
 <img src="docs/screenshots/plugin.png" alt="Open Convolution Reverb with its built-in concert hall loaded: its waveform on a dB scale with the start and end markers, its frequency response with the filters drawn in, and the Pre-delay, Size, Decay, Damping, Start, Length, Low cut, High cut, Width, Mix and Output knobs with the Normalize switch" width="720">
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+**[Download](https://hamelatoire-plugins.github.io/open-convolution-reverb/#download)** the latest release for Windows, macOS and Linux.
 
 <img src="docs/screenshots/rooms-menu.png" alt="The menu of built-in rooms, open: Wooden room, Live room and Echo chamber under Rooms, Small hall, Concert hall and Cathedral under Halls, and Bright plate and Dark plate under Plates" width="720">
 
@@ -55,6 +55,9 @@ Loader](../open-ir-loader).
 - With nothing loaded, the sound passes through. **Output** still changes its level.
 - **Decay** can only shorten a response. For a longer reverb, turn **Size** up or load a longer one.
 - **Size** takes a moment to follow on a long response, so it isn't made for automation.
+- The update check is off by default. Turn on **Check for updates** in the **Updates** menu, and at
+  most once a day the plugin asks GitHub for the latest release, sending your IP address and the
+  plugin's version. It only links to the release page.
 - On Linux, the file dialog uses the XDG desktop portal, which GNOME, KDE and most other desktops
   provide.
 
@@ -88,8 +91,9 @@ The decisions behind the design are recorded in [`docs/adr/`](docs/adr).
 
 ## Releases
 
-There are none yet. Releases are built from this repository, by a release label on a merged pull
-request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
+[Every release](https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-convolution-reverb) is
+built from this repository, by a release label on a merged pull request
+([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 

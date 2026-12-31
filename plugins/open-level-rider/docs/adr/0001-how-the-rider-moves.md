@@ -6,7 +6,7 @@ status: accepted (built)
 
 Open Level Rider turns a voice, a bass or a solo up and down as a hand on the fader would. It works out one slow gain from how loud the track sounds and applies it to every channel alike. It never follows single notes, so it doesn't sound like a compressor.
 
-The tests play made-up phrases through it. It hasn't been heard on a real voice, bass or solo yet, only measured. That's due before the first release, which makes its parameters permanent.
+The tests play made-up phrases through it. It hasn't been heard on a real voice, bass or solo yet, only measured. That's still due. Its parameters are permanent from the first release.
 
 ## Decisions
 

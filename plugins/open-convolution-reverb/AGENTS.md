@@ -1,6 +1,6 @@
 # Open Convolution Reverb
 
-A convolution reverb with built-in rooms, that also loads any WAV impulse response (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. It's unreleased, and started from Open IR Loader: the convolution, the loading, the filters and the editor were copied from it. Pre-delay, Decay and Width (ADR 0012), Size and Damping (ADR 0013), and the built-in rooms (ADR 0014), are its own. `README.md` covers what it does today and how to build it. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. ADR numbers 0006 and 0007 are unused.
+A convolution reverb with built-in rooms, that also loads any WAV impulse response (VST3 and CLAP, plus an Audio Unit on macOS) in Rust, built with nice-plug and egui. It started from Open IR Loader: the convolution, the loading, the filters and the editor were copied from it. Pre-delay, Decay and Width (ADR 0012), Size and Damping (ADR 0013), and the built-in rooms (ADR 0014), are its own. `README.md` covers what it does today and how to build it. `docs/adr/` records why things are the way they are: read the ADR before changing what it covers. ADR numbers 0006 and 0007 are unused.
 
 ## Commands
 
@@ -20,6 +20,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
 - `src/decay.rs`: the response's reverb time and Decay. `src/damping.rs`: Damping (ADR 0013). `src/rooms.rs`: the built-in rooms, halls and plates (ADR 0014). `src/frames.rs`: the overlapping frames both use. `src/predelay.rs`: the delay line before the convolution (ADR 0012).
 - `src/filters.rs`: Low cut and High cut. `src/lib.rs`: parameters, the saved file path (ADR 0005), the engine swap and crossfade, and `process`. `src/editor.rs`: the window; its file dialog is `crates/file-picker`, at the root.
 - `crates/look`, at the root: the window's colours and controls, shared with other plugins (the root's ADR 0018). `every_control_is_reached_from_the_keyboard_at_the_smallest_size` draws the whole window, and saves a picture of it in the folder `LOOK_PICTURES` names.
+- `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).
 - `site/`: the website, whose downloads `download.js` shows once there's a release. Its screenshots are the README's, in `docs/screenshots/`: `plugin.png`, which `a_built_in_room_is_chosen_from_the_menu` draws as `convolution-reverb-room`, and `convolution-reverb-room-menu` for `rooms-menu.png`.
 - `packaging.toml`: what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0009), the Windows wizard (ADR 0008), the macOS package (ADR 0010) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0011) from (root ADR 0015).
 

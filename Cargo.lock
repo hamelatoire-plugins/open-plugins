@@ -825,6 +825,7 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "realfft",
+ "update_notice",
 ]
 
 [[package]]

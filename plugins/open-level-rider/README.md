@@ -2,7 +2,7 @@
 
 A level rider for a voice, a bass or a solo, in VST3 and CLAP formats (plus an Audio Unit on macOS), written in Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug).
 
-**Status: unreleased.** There's nothing to download yet, and the controls can still change.
+**[Download](https://hamelatoire-plugins.github.io/open-level-rider/#download)** the latest release for Windows, macOS and Linux.
 
 ![Open Level Rider's window: the loudness before and after against the target, the gain over the last 15 seconds, a fader that follows it, and the controls](docs/screenshots/plugin.png)
 
@@ -66,7 +66,7 @@ How it measures the level and moves the gain, and why, is in [`docs/adr/0001-how
 
 ## Releases
 
-There are none yet. Releases are built from this repository, by a release label on a merged pull request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
+[Every release](https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-level-rider) is built from this repository, by a release label on a merged pull request ([ADR 0008](../../docs/adr/0008-per-plugin-releases-from-one-repository.md)).
 
 ## Licence
 

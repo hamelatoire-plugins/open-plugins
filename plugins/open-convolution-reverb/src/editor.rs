@@ -13,11 +13,14 @@ use nice_plug_egui::{
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use update_notice::{Product, Updates};
 
 /// The family's look, in the family's blue (ADR 0018 at the root).
 const THEME: Theme = Theme::new(BLUE);
 const WARM: Color32 = Color32::from_rgb(240, 130, 70);
 
+/// What the update notice needs to know about this plugin.
+const PRODUCT: Product = Product { repo: "open-convolution-reverb", name: "OpenConvolutionReverb", version: env!("CARGO_PKG_VERSION") };
 const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 540.0);
 const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(920.0, 500.0);
 
@@ -51,6 +54,8 @@ pub struct ConvolutionReverbEditor {
     /// Only set while the window is open.
     gui: Option<GuiContext>,
     picker: FilePicker,
+    /// The opt-in update notice (ADR 0017 at the repository's root).
+    updates: Updates,
 }
 
 impl ConvolutionReverbEditor {
@@ -96,6 +101,8 @@ impl NiceEguiApp for ConvolutionReverbEditor {
     ) -> Result<(), nice_plug_egui::baseview::HandlerError> {
         THEME.apply(&ctx);
         self.gui = Some(gui);
+        // Only does anything if the user has turned the update check on.
+        self.updates.start();
         Ok(())
     }
 
@@ -110,7 +117,7 @@ impl NiceEguiApp for ConvolutionReverbEditor {
 
 impl ConvolutionReverbEditor {
     fn new(params: Arc<ConvolutionReverbParams>, loader: Arc<Loader>, executor: AsyncExecutor<ConvolutionReverb>) -> Self {
-        Self { params, loader, executor, gui: None, picker: FilePicker::default() }
+        Self { params, loader, executor, gui: None, picker: FilePicker::default(), updates: Updates::new(PRODUCT) }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -136,6 +143,7 @@ impl ConvolutionReverbEditor {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(RichText::new("zero latency").color(THEME.label))
                             .on_hover_text("The start of the response is convolved directly and the rest by FFT, so nothing is delayed");
+                        self.updates.menu(ui);
                     });
                 });
                 ui.add_space(6.0);

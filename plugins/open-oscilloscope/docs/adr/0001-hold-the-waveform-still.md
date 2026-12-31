@@ -60,4 +60,4 @@ It passes through bit for bit, with no latency. Only a NaN or an infinity is cha
 - Each instance keeps 1 MB for the ring, and 2 MB more at 48 kHz (8 MB at 192 kHz) once its window opens.
 - Closing the window forgets the picture.
 - The picture is of the past: at least two periods of the note in Pitch, and until the picture is complete in Level.
-- The defaults, the ranges, the hysteresis and the two waits were chosen on synthetic signals. They need a look with real sounds before the first release.
+- The defaults, the ranges, the hysteresis and the two waits were chosen on synthetic signals. They still need a look with real sounds.

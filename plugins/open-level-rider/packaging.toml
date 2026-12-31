@@ -4,7 +4,7 @@ title = "Open Level Rider"
 summary = "A level rider for voice, bass and solos (VST3 and CLAP)"
 description = "Turns a voice, a bass or a solo up and down as a hand on the fader would, to a set loudness or a set distance above the mix in its sidechain."
 
-# Saved identities: never change them once released (root ADR 0010).
+# Saved identities: never change them (root ADR 0010).
 au_type = "aufx"
 au_subtype = "LvRd"
 au_identifier = "com.hamelatoire.level-rider"

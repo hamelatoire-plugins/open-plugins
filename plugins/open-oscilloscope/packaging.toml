@@ -4,7 +4,7 @@ title = "Open Oscilloscope"
 summary = "An oscilloscope that holds still (VST3 and CLAP)"
 description = "The waveform over a few milliseconds or a few beats, held still by the pitch, a level or the tempo of the song, with the sidechain drawn over the track to compare two signals."
 
-# Saved identities: never change them once released (root ADR 0010).
+# Saved identities: never change them (root ADR 0010).
 au_type = "aufx"
 au_subtype = "Osci"
 au_identifier = "com.hamelatoire.oscilloscope"
