@@ -166,10 +166,11 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParam
     let knob_row = Rect::from_min_size(rect.min + Vec2::new(0.0, 8.0), Vec2::new(rect.width(), 52.0));
     let cell = knob_row.width() / 4.0;
     let bass_active = params.bass_mono.value();
+    let split = params.split_pan.value();
     // Each knob's arc lights from its neutral value: 0 dB, centre, 100% and the bottom.
     let knobs: [(&FloatParam, &str, f32, bool); 4] = [
         (&params.gain, "GAIN", 0.0, true),
-        (&params.pan, "PAN", 0.0, true),
+        (&params.pan, "PAN", 0.0, !split),
         (&params.width, "WIDTH", 1.0, !params.mono.value()),
         (&params.bass_mono_freq, "BASS MONO", crate::utility::BASS_MONO_MIN_HZ, bass_active),
     ];
@@ -183,6 +184,12 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParam
     let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(below));
     ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
 
+    // The split pan's knobs stand under the last two of the row above, beside the pan law they follow.
+    for (i, (param, label, neutral)) in [(&params.pan_left, "PAN L", -1.0), (&params.pan_right, "PAN R", 1.0)].into_iter().enumerate() {
+        let left = knob_row.left() + cell * (i + 2) as f32 + 10.0;
+        let area = Rect::from_min_size(Pos2::new(left, below.top()), Vec2::new(cell - 14.0, 48.0));
+        Knob::new(param, label).origin(neutral).active(split).beside().show(&mut ui, setter, &THEME, area);
+    }
     section(&mut ui, &THEME, "PAN LAW (level at the centre)");
     ui.horizontal(|ui| {
         choices(
@@ -196,6 +203,9 @@ fn controls_panel(ui: &mut egui::Ui, setter: &ParamSetter, params: &UtilityParam
                 (PanLaw::Linear, "Linear: L + R stays the same"),
             ],
         );
+        // Apart from the laws, so it doesn't read as one of them.
+        ui.add_space(8.0);
+        toggle(ui, setter, &THEME, &params.split_pan, "Split", "Pans the left and right channels apart, instead of together", THEME.accent);
     });
     ui.add_space(6.0);
 
@@ -311,7 +321,9 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["GAIN: ", "PAN: ", "WIDTH: ", "BASS MONO: ", "Mute", "0 dB", "Stereo", "Swap L/R", "Mono"] {
+            for control in
+                ["GAIN: ", "PAN: ", "PAN L: ", "PAN R: ", "Split", "WIDTH: ", "BASS MONO: ", "Mute", "0 dB", "Stereo", "Swap L/R", "Mono"]
+            {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }

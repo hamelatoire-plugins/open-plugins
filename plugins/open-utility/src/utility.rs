@@ -6,7 +6,7 @@
 //! 2. the channel matrix: phase inversion, L/R swap and the channel mode,
 //! 3. the width stage: mid/side, the side scaled by the width (or removed by mono), and with bass
 //!    mono, the side's lows removed below the crossover,
-//! 4. the output gains: gain, pan with its law, and mute.
+//! 4. the output matrix: gain, pan or split pan with its law, and mute.
 //!
 //! Every switch and knob reaches the audio as a coefficient that glides to its new value over
 //! `SMOOTHING_MS` (ADR 0004), so nothing clicks, including the switches.
@@ -104,6 +104,12 @@ pub struct Settings {
     /// From -1 (left) to 1 (right).
     pub pan: f32,
     pub pan_law: PanLaw,
+    /// Places L and R each on their own, with `pan_left` and `pan_right`, instead of `pan`.
+    pub split_pan: bool,
+    /// Where the left channel goes, from -1 (left) to 1 (right).
+    pub pan_left: f32,
+    /// Where the right channel goes, from -1 (left) to 1 (right).
+    pub pan_right: f32,
     /// From 0 (mono) through 1 (unchanged) to 2.
     pub width: f32,
     pub invert_left: bool,
@@ -123,6 +129,9 @@ impl Default for Settings {
             gain_db: 0.0,
             pan: 0.0,
             pan_law: PanLaw::Balance,
+            split_pan: false,
+            pan_left: -1.0,
+            pan_right: 1.0,
             width: 1.0,
             invert_left: false,
             invert_right: false,
@@ -166,14 +175,23 @@ pub fn side_scale(s: &Settings) -> f32 {
     }
 }
 
-/// The gains of L and R at the output: gain, pan and mute.
-pub fn output_gains(s: &Settings) -> (f32, f32) {
+/// The output stage's matrix: gain, pan or split pan, and mute.
+///
+/// The pan only sets a level per channel. The split pan places each channel in the field, so it
+/// can also send some of L to the right and some of R to the left (ADR 0017).
+pub fn output_matrix(s: &Settings) -> Matrix {
     if s.mute {
-        return (0.0, 0.0);
+        return [[0.0; 2]; 2];
     }
     let gain = db_to_gain(s.gain_db);
-    let (l, r) = s.pan_law.gains(s.pan);
-    (gain * l, gain * r)
+    if s.split_pan {
+        let (ll, rl) = s.pan_law.gains(s.pan_left);
+        let (lr, rr) = s.pan_law.gains(s.pan_right);
+        [[gain * ll, gain * lr], [gain * rl, gain * rr]]
+    } else {
+        let (l, r) = s.pan_law.gains(s.pan);
+        [[gain * l, 0.0], [0.0, gain * r]]
+    }
 }
 
 /// A one-pole glide towards a target.
@@ -208,6 +226,19 @@ impl Glide {
     fn jump(&mut self) {
         self.offset = 0.0;
     }
+}
+
+/// Points every coefficient of a gliding matrix at its new value.
+fn set_matrix(matrix: &mut [[Glide; 2]; 2], targets: Matrix) {
+    for (glide, target) in matrix.iter_mut().flatten().zip(targets.into_iter().flatten()) {
+        glide.set(target);
+    }
+}
+
+/// One sample of L and R through a gliding matrix.
+fn apply(matrix: &mut [[Glide; 2]; 2], keep: f32, l: f32, r: f32) -> (f32, f32) {
+    let [[ll, lr], [rl, rr]] = matrix;
+    (ll.next(keep) * l + lr.next(keep) * r, rl.next(keep) * l + rr.next(keep) * r)
 }
 
 /// A filter whose states are both under this (-400 dB) is cleared, so it decays to exact silence
@@ -270,7 +301,7 @@ pub struct Utility {
     /// Two Butterworth high passes in a row: a 24 dB/octave Linkwitz-Riley high pass on the side.
     bass_filters: [HighPass; 2],
     bass_hz: f32,
-    gains: [Glide; 2],
+    output: [[Glide; 2]; 2],
 }
 
 impl Utility {
@@ -286,7 +317,7 @@ impl Utility {
             bass_mono: Glide::new(0.0),
             bass_filters: [HighPass::default(); 2],
             bass_hz: 0.0,
-            gains: [Glide::new(1.0); 2],
+            output: [[Glide::new(0.0); 2]; 2],
         };
         utility.set(settings);
         utility.settle();
@@ -296,12 +327,7 @@ impl Utility {
     /// Takes new settings. The audio glides to them over the next few milliseconds.
     pub fn set(&mut self, s: &Settings) {
         self.dc_mix.set(if s.dc_filter { 1.0 } else { 0.0 });
-        let matrix = channel_matrix(s);
-        for (row, targets) in self.matrix.iter_mut().zip(matrix) {
-            for (glide, target) in row.iter_mut().zip(targets) {
-                glide.set(target);
-            }
-        }
+        set_matrix(&mut self.matrix, channel_matrix(s));
         self.side.set(side_scale(s));
         self.bass_mono.set(if s.bass_mono { 1.0 } else { 0.0 });
         let hz = s.bass_mono_hz.clamp(BASS_MONO_MIN_HZ, BASS_MONO_MAX_HZ);
@@ -311,9 +337,7 @@ impl Utility {
                 filter.set(self.sample_rate, hz);
             }
         }
-        let (l, r) = output_gains(s);
-        self.gains[0].set(l);
-        self.gains[1].set(r);
+        set_matrix(&mut self.output, output_matrix(s));
     }
 
     /// Jumps every coefficient to its target, for a fresh start.
@@ -322,7 +346,7 @@ impl Utility {
         self.matrix.iter_mut().flatten().for_each(Glide::jump);
         self.side.jump();
         self.bass_mono.jump();
-        self.gains.iter_mut().for_each(Glide::jump);
+        self.output.iter_mut().flatten().for_each(Glide::jump);
     }
 
     /// Clears the filters' memory.
@@ -346,11 +370,7 @@ impl Utility {
         }
 
         // 2. Polarity, swap and channel mode.
-        let mut next = |row: usize| {
-            let [a, b] = &mut self.matrix[row];
-            a.next(keep) * input[0] + b.next(keep) * input[1]
-        };
-        let (l, r) = (next(0), next(1));
+        let (l, r) = apply(&mut self.matrix, keep, input[0], input[1]);
 
         // 3. Width, mono and bass mono, on the side.
         let mid = (l + r) / 2.0;
@@ -361,8 +381,8 @@ impl Utility {
         let side = (side + (highs - side) * bass_mono) * self.side.next(keep);
         let (l, r) = (mid + side, mid - side);
 
-        // 4. Gain, pan and mute.
-        (l * self.gains[0].next(keep), r * self.gains[1].next(keep))
+        // 4. Gain, pan or split pan, and mute.
+        apply(&mut self.output, keep, l, r)
     }
 }
 
@@ -486,6 +506,44 @@ mod tests {
                 last = now;
             }
         }
+    }
+
+    const LAWS: [PanLaw; 4] = [PanLaw::Balance, PanLaw::ConstantPower, PanLaw::Compromise, PanLaw::Linear];
+
+    #[test]
+    fn a_split_pan_at_its_defaults_changes_nothing() {
+        for pan_law in LAWS {
+            // The pan is off while the split pan is on, so its position doesn't matter.
+            let mut u = settled(Settings { split_pan: true, pan: 0.7, pan_law, ..Default::default() });
+            assert_pair(run(&mut u, 0.3, -0.2), (0.3, -0.2));
+        }
+        let mut u = settled(Settings { split_pan: true, ..Default::default() });
+        assert_eq!(run(&mut u, 0.5, -0.25), (0.5, -0.25));
+    }
+
+    #[test]
+    fn a_split_pan_places_each_channel_by_the_pan_law() {
+        for pan_law in LAWS {
+            for (pan_left, pan_right) in [(-0.5, 0.5), (0.0, 1.0), (-1.0, -0.2), (1.0, -1.0)] {
+                let mut u = settled(Settings { split_pan: true, pan_left, pan_right, pan_law, ..Default::default() });
+                assert_pair(run(&mut u, 1.0, 0.0), pan_law.gains(pan_left));
+                assert_pair(run(&mut u, 0.0, 1.0), pan_law.gains(pan_right));
+            }
+        }
+    }
+
+    #[test]
+    fn a_split_pan_crossed_over_swaps_and_centred_with_the_linear_law_is_mono() {
+        let mut u = settled(Settings { split_pan: true, pan_left: 1.0, pan_right: -1.0, ..Default::default() });
+        assert_pair(run(&mut u, 0.3, 0.2), (0.2, 0.3));
+        let mut u = settled(Settings { split_pan: true, pan_left: 0.0, pan_right: 0.0, pan_law: PanLaw::Linear, ..Default::default() });
+        assert_pair(run(&mut u, 0.4, -0.2), (0.1, 0.1));
+    }
+
+    #[test]
+    fn a_split_pan_does_nothing_while_it_is_off() {
+        let mut u = settled(Settings { pan_left: 0.3, pan_right: -0.6, ..Default::default() });
+        assert_eq!(run(&mut u, 0.5, -0.25), (0.5, -0.25));
     }
 
     #[test]
@@ -627,6 +685,8 @@ mod tests {
             Settings { mode: ChannelMode::Right, ..base },
             Settings { pan_law: PanLaw::Linear, pan: 0.0, ..base },
             Settings { pan: 1.0, ..base },
+            Settings { split_pan: true, pan_left: 1.0, pan_right: -1.0, ..base },
+            Settings { split_pan: true, pan_left: 0.0, pan_right: 0.0, ..base },
             Settings { gain_db: -40.0, ..base },
             Settings { gain_db: 36.0, ..base },
             Settings { width: 0.0, ..base },

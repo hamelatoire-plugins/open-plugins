@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Pan is a balance, with a selectable pan law
 
-The pan gives one gain to each channel of the stereo signal: L's gain falls as the pan moves right, and R's as it moves left. It doesn't fold a stereo signal to mono before placing it; Mono or the channel modes do that, before the pan.
+The pan gives one gain to each channel of the stereo signal: L's gain falls as the pan moves right, and R's as it moves left. It doesn't fold a stereo signal to mono before placing it; Mono or the channel modes do that, before the pan. To place L and R apart, there's the split pan ([ADR 0017](0017-a-separate-pan-for-left-and-right.md)).
 
 The pan law is the level of each channel at the centre, relative to a hard pan, which is 0 dB on the side panned to and silence on the other (`PanLaw::gains`):
 
