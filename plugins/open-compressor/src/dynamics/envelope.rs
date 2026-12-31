@@ -60,6 +60,12 @@ impl Ballistics {
         self.slow = 0.0;
     }
 
+    /// Carries on from another envelope's reduction, in dB.
+    pub fn start_from(&mut self, reduction_db: f32) {
+        self.fast = reduction_db;
+        self.slow = reduction_db;
+    }
+
     /// Follows the gain reduction the gain computer asks for, and returns the smoothed one.
     pub fn process(&mut self, target_db: f32) -> f32 {
         if !self.auto_release {

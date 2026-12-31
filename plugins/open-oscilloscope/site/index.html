@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Oscilloscope: a free oscilloscope plugin that holds the waveform still, in development</title>
+  <meta name="description" content="A free, open-source oscilloscope that holds the waveform still by its pitch, a level or the song's tempo, and draws the sidechain over the track. In development, with no release yet.">
+  <meta property="og:title" content="Open Oscilloscope">
+  <meta property="og:description" content="A free, open-source oscilloscope that holds the waveform still by its pitch, a level or the song's tempo, and draws the sidechain over the track. In development, with no release yet.">
+  <meta property="og:image" content="screenshots/plugin-pitch.png">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span>Open Oscilloscope</a>
+    <nav>
+      <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="#download" data-released hidden>Download</a>
+      <a class="notes" href="patch-notes.html">Patch notes</a>
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap hero">
+      <div>
+        <h1>Open Oscilloscope</h1>
+        <p class="lede">A free oscilloscope that holds the waveform still, so you can read it. It draws the sidechain
+          over the track, in time with it, to compare two signals.</p>
+        <ul class="tags">
+          <li data-unreleased>Not released yet</li>
+          <li>VST3</li>
+          <li>CLAP</li>
+          <li>Audio Unit</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>Free and open source (GPL)</li>
+        </ul>
+        <div class="actions">
+          <a class="button primary" href="#download" data-released hidden>Download</a>
+          <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope">Source on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="screenshots/plugin-pitch.png" width="1800" height="1120"
+             alt="Open Oscilloscope held by the pitch, 55 Hz: two periods of a bass note over 40 ms, with the sidechain in orange just behind the track in blue, and the controls above">
+        <figcaption>Two takes of a bass note, held still by the pitch</figcaption>
+      </figure>
+    </div>
+
+    <section id="status" data-unreleased>
+      <div class="wrap">
+        <h2>Still in development</h2>
+        <p class="sub">There's nothing to download yet, and it can still change.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>What's left</h3>
+            <p>Trying it in DAWs with a real bass, a voice and drums. So far it has been tested on made-up
+              signals only.</p>
+          </div>
+          <div class="card">
+            <h3>Try it from source</h3>
+            <p>You can <a
+              href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope#building">build
+              the development version</a> yourself. It can still change, so don't rely on it in
+              a project you want to keep.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>What it does</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Held by the pitch</h3>
+            <p>The picture starts at the same place in every period of the note. It follows one note at a time,
+              from 25&nbsp;Hz to 1.5&nbsp;kHz.</p>
+          </div>
+          <div class="card">
+            <h3>Held by a level</h3>
+            <p>It starts where the sound crosses a level you set, rising or falling, for drums and other hits.
+              A hit stays until the next one, for up to 2&nbsp;seconds.</p>
+          </div>
+          <div class="card">
+            <h3>Held by the tempo</h3>
+            <p>Every beat is drawn at its place in the song, over the last time round. See from a quarter of a
+              beat to 8&nbsp;beats.</p>
+          </div>
+          <div class="card">
+            <h3>Two signals</h3>
+            <p>Send a second track to the sidechain to compare a DI and an amp, a kick and a bass, or a sound
+              before and after an effect. Drawn apart, they're apart in time.</p>
+          </div>
+          <div class="card">
+            <h3>From 1&nbsp;ms to 1&nbsp;s</h3>
+            <p>See one wave, or a whole kick and its tail, when the pitch or a level holds the picture.</p>
+          </div>
+          <div class="card">
+            <h3>No peak is missed</h3>
+            <p>A click of a single sample shows at any range.</p>
+          </div>
+          <div class="card">
+            <h3>Mid, left, right or side</h3>
+            <p>Choose which part of a stereo signal is drawn, and magnify the track and the sidechain by up to
+              48&nbsp;dB each.</p>
+          </div>
+          <div class="card">
+            <h3>It says what holds it</h3>
+            <p>A line over the picture names what holds it, or why nothing does. With drums, noise or a chord,
+              the pitch can't hold it, so it moves more.</p>
+          </div>
+          <div class="card">
+            <h3>Pause</h3>
+            <p>Freezes the picture while the sound goes on.</p>
+          </div>
+          <div class="card">
+            <h3>It only shows</h3>
+            <p>The sound passes through unchanged, with no latency, on mono and stereo tracks.</p>
+          </div>
+          <div class="card">
+            <h3>Free, for good</h3>
+            <p>Licensed GPL-3.0-or-later. Read it, build it, change it.</p>
+          </div>
+        </div>
+        <figure class="shot wide">
+          <img src="screenshots/plugin-level.png" width="1800" height="1120"
+               alt="The window held by a level of 30%, over 200 ms: a drum hit in blue starting where it crosses the level, with a bass in orange over it">
+          <figcaption>A drum hit, held by the level it crosses</figcaption>
+        </figure>
+        <figure class="shot wide">
+          <img src="screenshots/plugin-tempo.png" width="1800" height="1120"
+               alt="The window held by the song's tempo, over four beats: drums in blue and a bass in orange, with a line moving across and the time before dimmer to its right">
+          <figcaption>Drums and a bass over four beats, held by the song's tempo</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="formats">
+      <div class="wrap">
+        <h2>Formats</h2>
+        <p class="sub">All three show the same picture. VST3 and CLAP are for Windows, macOS and Linux.</p>
+        <div class="grid">
+          <div class="card">
+            <h3>VST3</h3>
+            <p>For most DAWs: Ableton Live, Cubase, Studio One, Reaper, FL Studio, Bitwig and more.</p>
+          </div>
+          <div class="card">
+            <h3>CLAP</h3>
+            <p>For DAWs with CLAP support, such as Bitwig, Reaper and Studio One.</p>
+          </div>
+          <div class="card">
+            <h3>Audio Unit</h3>
+            <p>For Logic Pro and GarageBand on macOS.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
+         what's marked data-unreleased, and points each link at its file. -->
+    <section id="download" data-released hidden>
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Every download comes from the plugin's
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">latest release on GitHub</a>.</p>
+
+        <div class="grid">
+          <div class="card platform">
+            <h3>Windows <small>64-bit</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-windows-setup\.exe$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Installer</strong><span>Installs the VST3 and CLAP plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-oscilloscope-plugins-windows\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>VST3 and CLAP</strong><span>open-oscilloscope-plugins-windows.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>macOS <small>Apple Silicon and Intel</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-macos\.pkg$" data-fallback
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Installer</strong><span>Installs the VST3, CLAP and Audio Unit plugins</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-oscilloscope-plugins-macos-universal\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>VST3, CLAP and Audio Unit</strong><span>open-oscilloscope-plugins-macos-universal.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>x86-64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-amd64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-oscilloscope-plugins-linux\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>VST3 and CLAP</strong><span>open-oscilloscope-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <div class="card platform">
+            <h3>Linux <small>ARM64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-arm64\.deb$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.rpm$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Fedora</strong><span>.rpm package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.pkg\.tar\.zst$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="^open-oscilloscope-plugins-linux-arm64\.zip$"
+                   href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">
+                  <strong>VST3 and CLAP</strong><span>open-oscilloscope-plugins-linux-arm64.zip</span></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="release-note" id="release-note">Can't find your file? See
+          <a href="https://github.com/hamelatoire-plugins/open-plugins/releases?q=open-oscilloscope">all releases</a>.</p>
+
+        <div class="install">
+          <h3>Installing the plugins</h3>
+          <p>On Windows and macOS, the installers put the plugins in the right folders for you. On Linux,
+            the packages install them system-wide: <code>sudo apt install ./<em>file</em>.deb</code>,
+            <code>sudo dnf install ./<em>file</em>.rpm</code> or <code>sudo pacman -U ./<em>file</em>.pkg.tar.zst</code>.
+            Otherwise, unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
+            folders, then rescan plugins in your DAW. On macOS, the Audio Unit
+            (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
+          <table>
+            <thead>
+              <tr><th>System</th><th>VST3</th><th>CLAP</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+              <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+              <tr><td>Linux</td><td><code>/usr/lib/vst3</code> (packages) or <code>~/.vst3</code> (zip)</td><td><code>/usr/lib/clap</code> (packages) or <code>~/.clap</code> (zip)</td></tr>
+            </tbody>
+          </table>
+          <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
+            clear the quarantine flag with <code>xattr -dr com.apple.quarantine</code> on each
+            bundle.</p>
+          <p>The macOS installer isn't signed yet either. On macOS 15 and later, open it once,
+            then choose Open Anyway under System Settings → Privacy &amp; Security. On earlier
+            versions, Control-click it and choose Open.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Open Oscilloscope is free software under the
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/blob/main/plugins/open-oscilloscope/COPYING">GPL-3.0-or-later</a>.
+      Source and build instructions are on
+      <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-oscilloscope">GitHub</a>.
+      It's one of the free <a href="https://hamelatoire-plugins.github.io/">Hamelatoire audio plugins</a>.
+      VST is a trademark of Steinberg Media Technologies GmbH.
+    </div>
+  </footer>
+
+  <script src="download.js" defer></script>
+</body>
+</html>

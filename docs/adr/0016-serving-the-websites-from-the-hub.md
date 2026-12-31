@@ -169,7 +169,7 @@ The last addresses were on the hub within about 10 minutes, the life of GitHub's
 
 Later the same day, 18 plugins with no release yet got their first websites, by joining `HUB_SITES`. Nothing had to be set in their release homes.
 
-Any one site that a release home served before can go back as [the trial](#the-trial) describes. Open Convolution Reverb's site isn't live and isn't on the list: its page needs its download section first.
+Any one site that a release home served before can go back as [the trial](#the-trial) describes. Open Convolution Reverb's joined them on 30 December 2026, once its page had a download section.
 
 ## What the owner settled
 

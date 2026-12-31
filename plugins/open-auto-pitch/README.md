@@ -106,7 +106,7 @@ latency, so its output is about 40 ms late.
 ### Installing on Windows with the wizard
 
 Download `open-auto-pitch-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-auto-pitch/releases/latest) and run
+[latest release](https://hamelatoire-plugins.github.io/open-auto-pitch/#download) and run
 it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -125,7 +125,7 @@ It writes the installer to `target/installers/open-auto-pitch/`.
 ### Installing on macOS with the installer
 
 Download `open-auto-pitch-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-auto-pitch/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-auto-pitch/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and the AUv3 app to
 `/Applications` (open it once so macOS lists its extension),
@@ -156,7 +156,7 @@ the package to `target/installers/open-auto-pitch/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-auto-pitch/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-auto-pitch/#download):
 
 - Debian and Ubuntu: `open-auto-pitch-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-auto-pitch-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -192,7 +192,7 @@ saved with the old simple and advanced views still open.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-auto-pitch/releases), add a
+To publish a [release](https://hamelatoire-plugins.github.io/open-auto-pitch/patch-notes.html), add a
 label to the pull request before merging it:
 
 | Label           | Example         |

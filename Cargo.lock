@@ -775,6 +775,7 @@ dependencies = [
  "conformance",
  "dynamics",
  "egui",
+ "k-weighting",
  "look",
  "nice-assert-no-alloc",
  "nice-plug",
@@ -1226,6 +1227,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
 dependencies = [
  "litrs",
+]
+
+[[package]]
+name = "doubler"
+version = "0.1.0"
+dependencies = [
+ "conformance",
+ "egui",
+ "look",
+ "nice-plug",
+ "nice-plug-egui",
+ "pedal-blocks",
+ "reverb-blocks",
+ "update_notice",
+ "user_presets",
 ]
 
 [[package]]
@@ -1900,8 +1916,11 @@ name = "granular_delay"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "reverb-blocks",
 ]
 
@@ -2680,7 +2699,7 @@ dependencies = [
 [[package]]
 name = "nice-log"
 version = "0.3.1"
-source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=6d9a72dffb38f1f3f41395a032e6a0da1bac41a5#6d9a72dffb38f1f3f41395a032e6a0da1bac41a5"
+source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=e3b68debe83118b34ef2e3f5b0659096ce224a77#e3b68debe83118b34ef2e3f5b0659096ce224a77"
 dependencies = [
  "tracing-appender",
  "windows",
@@ -2689,7 +2708,7 @@ dependencies = [
 [[package]]
 name = "nice-plug"
 version = "0.4.2"
-source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=6d9a72dffb38f1f3f41395a032e6a0da1bac41a5#6d9a72dffb38f1f3f41395a032e6a0da1bac41a5"
+source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=e3b68debe83118b34ef2e3f5b0659096ce224a77#e3b68debe83118b34ef2e3f5b0659096ce224a77"
 dependencies = [
  "anyhow",
  "anymap3",
@@ -2729,7 +2748,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-core"
 version = "0.4.2"
-source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=6d9a72dffb38f1f3f41395a032e6a0da1bac41a5#6d9a72dffb38f1f3f41395a032e6a0da1bac41a5"
+source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=e3b68debe83118b34ef2e3f5b0659096ce224a77#e3b68debe83118b34ef2e3f5b0659096ce224a77"
 dependencies = [
  "atomic_float",
  "atomic_refcell",
@@ -2750,7 +2769,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-derive"
 version = "0.1.2"
-source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=6d9a72dffb38f1f3f41395a032e6a0da1bac41a5#6d9a72dffb38f1f3f41395a032e6a0da1bac41a5"
+source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=e3b68debe83118b34ef2e3f5b0659096ce224a77#e3b68debe83118b34ef2e3f5b0659096ce224a77"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2760,7 +2779,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-egui"
 version = "0.6.0"
-source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=6d9a72dffb38f1f3f41395a032e6a0da1bac41a5#6d9a72dffb38f1f3f41395a032e6a0da1bac41a5"
+source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=e3b68debe83118b34ef2e3f5b0659096ce224a77#e3b68debe83118b34ef2e3f5b0659096ce224a77"
 dependencies = [
  "crossbeam",
  "egui",
@@ -2774,7 +2793,7 @@ dependencies = [
 [[package]]
 name = "nice-plug-xtask"
 version = "0.1.1"
-source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=6d9a72dffb38f1f3f41395a032e6a0da1bac41a5#6d9a72dffb38f1f3f41395a032e6a0da1bac41a5"
+source = "git+https://github.com/hamelatoire-plugins/nice-plug.git?rev=e3b68debe83118b34ef2e3f5b0659096ce224a77#e3b68debe83118b34ef2e3f5b0659096ce224a77"
 dependencies = [
  "anyhow",
  "cargo_metadata",
@@ -4873,8 +4892,11 @@ name = "trance-gate"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
 ]
 
 [[package]]
@@ -4942,7 +4964,6 @@ dependencies = [
  "nice-plug",
  "nice-plug-egui",
  "pitch-detect",
- "realfft",
  "update_notice",
 ]
 
@@ -5138,8 +5159,11 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "crossover",
+ "egui",
+ "look",
  "nice-assert-no-alloc",
  "nice-plug",
+ "nice-plug-egui",
  "reverb-blocks",
 ]
 

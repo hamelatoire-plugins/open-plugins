@@ -63,18 +63,35 @@ impl DelayLine {
     /// At a whole number of samples it returns that sample exactly.
     #[inline]
     pub fn read(&self, delay: f32) -> f32 {
-        // Written so a NaN delay lands on 1 sample too.
-        let delay = if delay >= 1.0 { delay.min(self.max_delay()) } else { 1.0 };
-        let whole = delay.floor();
-        let t = delay - whole;
-        let i = whole as usize;
-        // x0 is the sample `i` back; xm1 is one newer, x1 and x2 older.
-        let xm1 = self.at(i - 1);
-        let x0 = self.at(i);
-        let x1 = self.at(i + 1);
-        let x2 = self.at(i + 2);
+        let ([xm1, x0, x1, x2], t) = self.around(delay);
         hermite(xm1, x0, x1, x2, t)
     }
+
+    /// What `read` interpolates between: the samples around `delay`, newest first, and how far it is
+    /// from the second to the third.
+    #[inline]
+    fn around(&self, delay: f32) -> ([f32; 4], f32) {
+        // Written so a NaN delay lands on 1 sample too.
+        let delay = if delay >= 1.0 { delay.min(self.max_delay()) } else { 1.0 };
+        let i = delay as usize;
+        ([self.at(i - 1), self.at(i), self.at(i + 1), self.at(i + 2)], delay - i as f32)
+    }
+
+    /// How many samples it holds. After this many zeros in a row it's empty.
+    pub fn capacity(&self) -> usize {
+        self.buffer.len()
+    }
+}
+
+/// Reads many places at once: `line(i)` at `delays[i]`, each as [`DelayLine::read`] does. The
+/// interpolation is a loop of its own over plain arrays, so the compiler can do several at a time.
+#[inline]
+pub fn read_all<'a, const N: usize>(line: impl Fn(usize) -> &'a DelayLine, delays: &[f32; N]) -> [f32; N] {
+    let (mut xm1, mut x0, mut x1, mut x2, mut t) = ([0.0; N], [0.0; N], [0.0; N], [0.0; N], [0.0; N]);
+    for i in 0..N {
+        ([xm1[i], x0[i], x1[i], x2[i]], t[i]) = line(i).around(delays[i]);
+    }
+    std::array::from_fn(|i| hermite(xm1[i], x0[i], x1[i], x2[i], t[i]))
 }
 
 /// The 4-point, 3rd-order Hermite (Catmull-Rom) interpolation between `x0` (t = 0) and `x1`

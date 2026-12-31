@@ -122,7 +122,7 @@ An empty `--midi-output` lists the MIDI outputs. Pass one of the names to play a
 ### Installing on Windows with the wizard
 
 Download `open-step-sequencer-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-step-sequencer/releases/latest) and
+[latest release](https://hamelatoire-plugins.github.io/open-step-sequencer/#download) and
 run it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -141,7 +141,7 @@ It writes the installer to `target/installers/open-step-sequencer/`.
 ### Installing on macOS with the installer
 
 Download `open-step-sequencer-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-step-sequencer/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-step-sequencer/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit),
 so the installer asks for an administrator password. Open a newer one to update.
@@ -171,7 +171,7 @@ the package to `target/installers/open-step-sequencer/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-step-sequencer/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-step-sequencer/#download):
 
 - Debian and Ubuntu: `open-step-sequencer-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-step-sequencer-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -206,7 +206,7 @@ hanging; that the saved pattern bank restores exactly; and that processing never
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-step-sequencer/releases),
+To publish a [release](https://hamelatoire-plugins.github.io/open-step-sequencer/patch-notes.html),
 add a label to the pull request before merging it:
 
 | Label           | Example         |

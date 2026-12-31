@@ -36,8 +36,9 @@ set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "" FORCE)
 # A plugin with an AUv3 has both its Audio Units built from a patched clap-wrapper, and the others
 # from the original (ADR 0015).
 # - clap-wrapper-main-thread.patch makes the CLAP thread check answer for AppKit's main thread only.
-# - clap-wrapper-stepped-values.patch keeps a host's value for a stepped parameter through a state
-#   restore, which auval checks.
+# - clap-wrapper-stepped-values.patch keeps the value a host set, which auval checks: through a state
+#   restore for a stepped or rounded parameter, and when the plugin's values were read before the
+#   host's change had reached it.
 # Each is applied once: a build folder that already holds it skips it.
 set(patches "")
 if (NOT PLUGIN_AUV3_SUBTYPE STREQUAL "")

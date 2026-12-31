@@ -7,7 +7,7 @@
 // - No file, offline or a bad answer: the links are left as they are.
 (async () => {
   const repo = "open-gate";
-  const releases = `https://github.com/hamelatoire-plugins/${repo}/releases`;
+  const releases = "patch-notes.html"; // Links to every release.
 
   let latest;
   try {
@@ -44,6 +44,6 @@
   note.textContent = `Latest: v${latest.version}. Older versions are on the `;
   const all = document.createElement("a");
   all.href = releases;
-  all.textContent = "releases page";
+  all.textContent = "patch notes page";
   note.append(all, ".");
 })();

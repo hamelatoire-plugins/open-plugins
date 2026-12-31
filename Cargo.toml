@@ -12,9 +12,9 @@ license = "GPL-3.0-or-later"
 # One pin for every plugin (ADR 0001). A plugin takes these with `nice-plug.workspace = true`
 # and adds features of its own with `features = [...]` beside it. nice-plug is a temporary fork.
 [workspace.dependencies]
-nice-plug = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "6d9a72dffb38f1f3f41395a032e6a0da1bac41a5", features = ["assert_process_allocs", "standalone"] }
-nice-plug-egui = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "6d9a72dffb38f1f3f41395a032e6a0da1bac41a5" }
-nice-plug-xtask = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "6d9a72dffb38f1f3f41395a032e6a0da1bac41a5" }
+nice-plug = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "e3b68debe83118b34ef2e3f5b0659096ce224a77", features = ["assert_process_allocs", "standalone"] }
+nice-plug-egui = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "e3b68debe83118b34ef2e3f5b0659096ce224a77" }
+nice-plug-xtask = { git = "https://github.com/hamelatoire-plugins/nice-plug.git", rev = "e3b68debe83118b34ef2e3f5b0659096ce224a77" }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
 egui = { version = "0.37", default-features = false }
 # The allocator nice-plug's `assert_process_allocs` installs, so tests can make the same check.

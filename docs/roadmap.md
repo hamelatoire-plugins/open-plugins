@@ -6,13 +6,14 @@ The plan for bringing every `open-*` plugin into this repository. The ADRs say w
 
 Reviewed on 30 December 2026. Every plugin is here. What's left is mostly releasing:
 
-1. **The released plugins that haven't had a release with the new update check,** in batches, each heard first where its sound changed (ADR 0020). 15 of the 35 that waited for Open De-Esser v0.7.2 are out or being released since 29 December 2026: open-auto-filter, open-auto-pitch, open-bitcrusher, open-channel-strip, open-chorus, open-compressor, open-flanger, open-gate, open-ir-loader, open-loudness-meter, open-ring-modulator, open-spectrum-analyzer, open-stereo-scope, open-transient-shaper and open-utility. The other 20 have the check in their code:
-   - **Nothing new to hear:** open-delay, open-guitar-tuner, open-parametric-eq and open-wave-editor, whose new window hasn't been opened in a host.
-   - **Try both Audio Units in Logic first:** open-key-detector and open-limiter, for their new AUv3 (pull request 208).
-   - **Listen first to what's new, off by default:** open-multiband-compressor (auto release), open-nam-player (clean lows), open-pad-sampler (pitch and filter envelopes), open-phaser (JFET stages), open-pitch-shifter (Follow note), open-pitch-to-midi (octave guard and fine tuning), open-reverb (Trails), open-saturator (clean lows), open-stereo-expander (mono lows), open-tremolo (optical response and steady lows) and open-vibrato (bucket brigade). open-nam-player also needs the long cabinet of stage 1, and open-pitch-shifter its MIDI and Audio Unit tried in Logic.
+1. **The two released plugins still without the new update check.** The other 34 are out with it (30 December 2026). These have the check in their code and wait for the owner:
    - **Listen first to what changed:** open-bass-pedalboard, for its pitch shifter an octave down and the long cabinet of stage 1.
-   - **Not before their own items below:** open-lofi and open-step-sequencer.
-2. **Open De-Esser's next release,** the first to be published here as well as in its release home (stage 6), then checked.
+   - **Not before its own item below:** open-step-sequencer.
+2. **What the owner released on 30 December 2026 without the listening and host checks.** A fault found now is fixed in a later version:
+   - **Try both Audio Units in Logic:** open-key-detector and open-limiter, for their new AUv3 (pull request 208).
+   - **Listen to what's new:** open-lofi, its new modules, noises and 20 factory presets (its item below).
+   - **Listen to what's new, off by default:** open-multiband-compressor (auto release), open-nam-player (clean lows, and the long cabinet of stage 1), open-pad-sampler (pitch and filter envelopes), open-phaser (JFET stages), open-pitch-shifter (Follow note, and its MIDI and Audio Unit in Logic), open-pitch-to-midi (octave guard and fine tuning), open-reverb (Trails), open-saturator (clean lows), open-stereo-expander (mono lows), open-tremolo (optical response and steady lows) and open-vibrato (bucket brigade).
+   - **Open the new window in a host:** open-de-esser, open-pad-sampler and open-wave-editor.
 3. **The first new plugin** (stage 1): Open Rotary Speaker, released here only. It's ready but for its listening check.
 
 ## 0. Before the first plugin
@@ -23,11 +24,10 @@ Done: the repository, its labels and ruleset; the workspace; `build.yml` with ea
 
 Prove the workspace, CI and the release mirror on plugins with little to lose (ADR 0006).
 
-Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open-metronome, open-bass-di-preamp and open-low-end-tools (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah. Built here: open-formant-shifter's formant control and harmoniser, open-arpeggiator's notes (its ADR 0001), open-shimmer-reverb's reverb and shimmer (its ADR 0002), open-spring-reverb's springs (its ADR 0002), open-tap-tempo-midi-clock's clock, which VST3 can't carry (its ADR 0001), open-drum-synth's other drums (its ADR 0004), open-midi-humanizer's timing and note length (its ADR 0003), open-trance-gate's patterns and slicer (its ADRs 0001 and 0002), open-correlation-meter's readings and window (its ADR 0001), open-looper's loop and undo (its ADRs 0001 and 0002), open-vocoder's vocoder (its ADR 0001), open-amp-drive's 2x oversampling (its ADR 0001), open-phase-alignment's automatic search (its ADR 0001), open-convolution-reverb's pre-delay, decay and width (its ADR 0012), open-ab-comparator's A and B, the track and its sidechain (its ADR 0001), and open-granular-delay's grains (its ADR 0002). Websites, online before the first release, for all of them but open-convolution-reverb (ADR 0016). Settled while unreleased: the bundle names of open-bass-synth and open-bass-overdrive, the VST3 IDs of open-cabinet-simulator, open-arpeggiator, open-vocoder and open-ab-comparator, and the copied AU codes of open-midi-humanizer and open-convolution-reverb.
+Done: open-amp-drive, open-octaver, open-correlation-meter, open-tape-stop, open-metronome, open-bass-di-preamp and open-low-end-tools (created here), open-ab-comparator, open-arpeggiator, open-auto-gain, open-band-splitter, open-bass-overdrive, open-bass-synth, open-cabinet-simulator, open-chord-generator, open-clipper, open-comb-filter, open-convolution-reverb, open-drum-synth, open-dynamic-eq, open-exciter, open-formant-shifter, open-freeze, open-frequency-shifter, open-fuzz, open-granular-delay, open-looper, open-midi-humanizer, open-phase-alignment, open-polysynth, open-rotary-speaker, open-shimmer-reverb, open-sidechain-ducker, open-spring-reverb, open-stutter, open-tap-tempo-midi-clock, open-test-tone, open-tilt-eq, open-trance-gate, open-vocoder, open-wah. Built here: open-formant-shifter's formant control and harmoniser, open-arpeggiator's notes (its ADR 0001), open-shimmer-reverb's reverb and shimmer (its ADR 0002), open-spring-reverb's springs (its ADR 0002), open-tap-tempo-midi-clock's clock, which VST3 can't carry (its ADR 0001), open-drum-synth's other drums (its ADR 0004), open-midi-humanizer's timing and note length (its ADR 0003), open-trance-gate's patterns and slicer (its ADRs 0001 and 0002), open-correlation-meter's readings and window (its ADR 0001), open-looper's loop and undo (its ADRs 0001 and 0002), open-vocoder's vocoder (its ADR 0001), open-amp-drive's 2x oversampling (its ADR 0001), open-phase-alignment's automatic search (its ADR 0001), open-convolution-reverb's pre-delay, decay and width (its ADR 0012), open-ab-comparator's A and B, the track and its sidechain (its ADR 0001), and open-granular-delay's grains (its ADR 0002). Websites, online before the first release, for all of them (ADR 0016). Settled while unreleased: the bundle names of open-bass-synth and open-bass-overdrive, the VST3 IDs of open-cabinet-simulator, open-arpeggiator, open-vocoder and open-ab-comparator, and the copied AU codes of open-midi-humanizer and open-convolution-reverb.
 
-- [ ] A window, then screenshots, for the 28 unreleased plugins without one: all but open-ab-comparator, open-bass-di-preamp, open-convolution-reverb, open-correlation-meter, open-formant-shifter, open-freeze, open-looper, open-low-end-tools, open-metronome, open-phase-alignment, open-rotary-speaker, open-shimmer-reverb and open-spring-reverb.
-- [ ] Put open-convolution-reverb's website online: it's written but not in `HUB_SITES`.
-- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice, a `packaging.toml`, and a download section with a `download.js` on its site, which shows itself once there's a release. open-rotary-speaker, open-bass-di-preamp, open-correlation-meter, open-low-end-tools and open-metronome have all but the listening check, and open-oscilloscope all but that and a website. Of the others, open-chord-generator, open-convolution-reverb, open-formant-shifter and open-midi-humanizer have a `packaging.toml`, and none has the rest.
+- [ ] A window, then screenshots, for the 25 unreleased plugins without one: all but open-ab-comparator, open-bass-di-preamp, open-convolution-reverb, open-correlation-meter, open-formant-shifter, open-freeze, open-granular-delay, open-looper, open-low-end-tools, open-metronome, open-phase-alignment, open-rotary-speaker, open-shimmer-reverb, open-spring-reverb, open-trance-gate and open-vocoder.
+- [ ] Before each one's first release, which makes its parameters permanent (ADR 0010): a listening check, the update notice, a `packaging.toml`, and a download section with a `download.js` on its site, which shows itself once there's a release. open-rotary-speaker, open-bass-di-preamp, open-correlation-meter, open-low-end-tools, open-metronome, open-oscilloscope and open-level-rider have all but the listening check. Of the others, open-chord-generator, open-convolution-reverb, open-formant-shifter and open-midi-humanizer have a `packaging.toml`, open-convolution-reverb has the download section too, and none has the rest.
 - [ ] Listening checks already due: open-looper with a real bass in a host and in the standalone, undo and redo included (its ADR 0002), open-granular-delay with a real bass (its ADR 0002), open-shimmer-reverb and open-spring-reverb with a real bass and a guitar (each one's ADR 0002), open-vocoder with a real bass and a voice (its ADR 0001), open-rotary-speaker with a real bass (the checklist is in pull request 150), open-formant-shifter with a real bass and a voice (its ADR 0015), open-low-end-tools (pull request 142), and open-amp-drive, open-phase-alignment, open-convolution-reverb and open-ab-comparator (pull requests 194, 197, 200 and 202), and open-phase-alignment's phase control with a real DI and amp (pull request 239), open-convolution-reverb's eight built-in rooms on drums, a voice and a guitar, its Size and Damping, and a recorded hall and church longer than two seconds (its ADRs 0003, 0013 and 0014).
 - [ ] A listening check of a cabinet response longer than 0.11 s in open-ir-loader, open-nam-player and open-bass-pedalboard, before each one's next release: `crates/convolution` now plays the far end of it in larger partitions (open-convolution-reverb's ADR 0003). The tests find only rounding between the two.
 - [ ] First release of one of them, open-rotary-speaker, published here only (ADR 0020, step 7: the release job does it, but hasn't yet), checked: `latest.json`, the site's download button, the bundle's next daily run.
@@ -52,8 +52,8 @@ Done: `identities_are_unique`, with the identity registry, now `packaging/identi
 
 - [ ] Now that the packaging scripts are shared, as ADR 0015 settled: no file access for the four AUv3s that don't seem to use it, once their presets are tried in a host.
 - [ ] Try Open Pitch Shifter's MIDI in Logic, and the main-thread patch on an AUv2 without an AUv3 (ADR 0015).
-- [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults, and archive the fork (ADR 0001). Its issue 110 is only one of the two.
-- [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. It accepts the commit that removed `dependabot.yml` from their `main` after the move. Four are retired (29 December 2026): open-gate, open-de-esser, open-loudness-meter and open-stereo-scope. Their releases, update addresses and websites are as they were. The others follow as their plugins are released from here, when the owner decides. Then the `update-nice-plug` workflow goes too.
+- [ ] Go back from our nice-plug fork to nice-plug, once it has a fix for both background worker faults and baseview has one for the lost redraws on macOS, and archive the fork (ADR 0001). Its issue 110 is only one of the three.
+- [ ] Retire each release home with its plugin's first release from here: `main` becomes the pointer README and `COPYING`, the old `main` is kept as `history`, its workflows and `dependabot.yml` go, and its ruleset blocks pushes (ADR 0007, ADR 0013). `scripts/retire_home.py` does it and says which are ready. It accepts the commit that removed `dependabot.yml` from their `main` after the move. 34 of the 36 are retired (30 December 2026), with their releases, update addresses and websites as they were. open-step-sequencer's was archived without it. Left: open-bass-pedalboard, which waits for its release from here ("What comes first"). Then the `update-nice-plug` workflow goes too.
 
 ## 6. Archiving the release homes
 
@@ -61,9 +61,9 @@ The goal: this repository is the only one with code, and the release homes are a
 
 Done: every live website served from the hub at the same addresses (ADR 0016); the hub's own page, now `hub/` here, its repository emptied to its Pages workflow and a README, and issues for the cards a release changes, in place of its release bot (ADR 0016); the 32 repositories of plugins that were never released, archived (ADR 0013).
 
-- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Its step 2, the new update check, is out in Open De-Esser v0.7.2 (29 December 2026): v0.7.1's check and the new one both offer it, and v0.7.2 shows no notice. Its step 3, publishing here too, is built. Next: Open De-Esser's next release is the first in both places, then the checks in the ADR's "After the first release in both places".
+- [ ] Releases published here, tagged `<repo>/vX.Y.Z`, with each plugin's `latest.json` at an address that needs no repository per plugin. The design and the order of work, for this item and the next, are in [ADR 0020](adr/0020-publishing-releases-here.md) (accepted). Its step 1, `scripts/update_files.py` and `updates.yml`, is done: this repository's Pages is on, and all 36 served files name their plugin's latest release (28 December 2026). Its step 2, the new update check, is out in Open De-Esser v0.7.2 (29 December 2026): v0.7.1's check and the new one both offer it, and v0.7.2 shows no notice. Its step 3, publishing here too, is out: Open De-Esser v0.8.0 is the first release in both places (30 December 2026). The checks in the ADR's "After the first release in both places" passed, but for the notice in an installed copy, which is left. Every released plugin but open-bass-pedalboard, listed as `both`, is now published here only. Immutable releases are on, since 30 December 2026: a mistake in a published release's files now means a new version. Left in it: a check of the first release of a plugin listed as `archived`, and open-bass-pedalboard's next release.
 - [ ] The update check in every plugin reads that address and accepts downloads from this repository, and the bundle reads the same. The bundle, the hub's cards and the sites' download buttons do (ADR 0020, steps 4 and 5); each released plugin gets the check with its next release, and "What comes first" lists those still to go.
-- [ ] Archive the release home of each released plugin, its README saying where the plugin is now: a year after the plugin's first release with the new check for the 12 that shipped the old one, and for the others once nothing else reads the release home (ADR 0020).
+- [ ] Archive open-bass-pedalboard's release home, the last one. First its next release, in both places: its last one has only the old update check. Its repository also has three branches never merged there, `claude/research-headphones`, `claude/v07-oversampling-cpu` and `next-0.7`, to make here or drop. The other 35 are archived, since 30 December 2026 (ADR 0013, ADR 0020).
 
 ## Plugin features
 
@@ -75,10 +75,10 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
   1. Done: volume wear and dropouts, as on worn tape, in a Wear module of their own (its ADR 0018).
   2. Done: random movement in every module, with a Drift knob each (its ADR 0019).
-  3. A choice of noises with a character of their own, starting with vinyl: louder and more varied crackle, the rumble the Vinyl preset's description already promises, and scratches that come round once per turn. Noise can also duck under the input, not only follow it. The design is in [its ADR 0020](../plugins/open-lofi/docs/adr/0020-noises-with-a-character-of-their-own.md) (accepted): it stays synthesised, in kinds. Done: Duck, Record with Rumble and Scratches, and Radio. Left: whether to add Tape, which the owner decides by ear, best before the next release.
+  3. A choice of noises with a character of their own, starting with vinyl: louder and more varied crackle, the rumble the Vinyl preset's description already promises, and scratches that come round once per turn. Noise can also duck under the input, not only follow it. The design is in [its ADR 0020](../plugins/open-lofi/docs/adr/0020-noises-with-a-character-of-their-own.md) (accepted): it stays synthesised, in kinds. Done: Duck, Record with Rumble and Scratches, and Radio. Left: whether to add Tape, which the owner decides by ear. The kinds are out since v0.5.0 (30 December 2026), so adding it now moves saved VST3 automation of the choice (its ADR 0020).
   4. Done: more kinds of distortion in Saturate, a broken speaker and a cassette four-track (its ADR 0021).
   5. Done: 20 more factory presets, five for each target (its ADR 0010). Left: the owner's listening check of them, and a default sound that shows what the plugin does.
-  6. The sound of the record itself, not only its noise: what cutting and playing one does to the music. One control moves the needle from the outer edge to the centre, and the highs dull and distort more on the way in. A choice of cartridge, from clean to a worn DJ one, changes the tone. Decide first whether it's a fourth kind in Saturate or a control of its own: a kind added after the next release would move saved VST3 automation (its ADR 0020 explains why).
+  6. The sound of the record itself, not only its noise: what cutting and playing one does to the music. One control moves the needle from the outer edge to the centre, and the highs dull and distort more on the way in. A choice of cartridge, from clean to a worn DJ one, changes the tone. Decide first whether it's a fourth kind in Saturate or a control of its own: the three kinds are out since v0.5.0, so a fourth would move saved VST3 automation (its ADR 0020 explains why).
   7. Squash: a heavy, coloured compressor that pulls loud sounds down and quiet ones up, as cheap recorders with automatic level did. Nothing in the plugin does this yet. Decide first whether it's a module of its own, since the window has little room for an eighth (its ADR 0021).
   8. An old sampler in Degrade, beside today's bare rate and bits: 12 bits, an input that clips when it's pushed, and the steep filters such samplers had before and after the converter. A control lets some of the aliasing back in. open-bitcrusher has the filters already, and a Drive that clips, so share them through `crates/crusher` rather than copy them. Open Lo-fi's ADR 0007 left the filters out on purpose, so today's sound stays the default.
 
@@ -95,13 +95,17 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - `knob_row`, which also takes knobs with their names beside them: open-auto-pitch, open-rotary-speaker, open-spectrum-analyzer, open-stereo-expander, open-stereo-scope.
   - `focus_outline`: open-auto-filter, open-channel-strip, open-compressor, open-lofi, open-parametric-eq.
   - Then share what waited for those windows, with its first two users: a graph's title line, the host tempo in a header, a round step for a time axis, and the analyzers' finer frequency grid and spectrum curve.
-- [ ] An AUv3 for the 21 released plugins without one (ADR 0015). Done: open-key-detector and open-limiter, whose first release with it needs a check in a host. Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
+- [ ] An AUv3 for the 21 released plugins without one (ADR 0015). Done: open-key-detector and open-limiter, released with it on 30 December 2026 and still to be checked in a host. Settle open-pitch-to-midi first: it has no Audio Unit at all, for the reasons in its ADR 0009.
 - [ ] A curve you draw in Open Saturator: a seventh choice beside its six, made by dragging points on the transfer curve its window already shows. The six keep their IDs and sound (ADR 0010). Decide first how the points are saved, how the curve keeps unity gain for quiet signals as the others do, and what Drive and Bias do to it.
-- [ ] Characters for Open Compressor: a choice of ways to compress, in the manner of the classic kinds (optical, FET, VCA and valve), beside today's clean one.
-  - Each has its own attack and release behaviour, knee and saturation. An amount of saturation is a control of its own.
-  - One Compression knob turns up how much it compresses while the loudness stays about the same.
-  - Clean stays the default and sounds the same (ADR 0010). The names describe a kind and never a brand or a model, as in Open Channel Strip's ADR 0009.
-  - Start with an ADR: its ADR 0003 chose to measure the input and not the output, which some of these kinds do the other way round. Then see whether Open Multiband Compressor should have them for each band.
+- [ ] Characters for Open Compressor: optical, FET, VCA and valve beside the clean one, with Saturation and a Compression knob that holds the loudness. Built, off by default ([its ADR 0023](../plugins/open-compressor/docs/adr/0023-characters.md)). Left: the owner listens before its next release, while the numbers and the parameters can still change.
+  - Each character against Clean at the same settings, on a voice, a bass, drums and a mix. Are they different enough, and is each like its kind?
+  - Optical and valve after a long loud part: does the release linger well, or hold the next quiet part down too long?
+  - FET with an attack under 1 ms and a short release on a low bass: gritty, or too distorted?
+  - Saturation from 0 to 100% for each: the right amount at the top, and bright sounds such as cymbals clean of aliases.
+  - Compression turned slowly from 0 to 100% and back while a song plays: does the loudness hold, and can its movement be heard, above all where a quiet part meets a loud one?
+  - The four new presets: Optical Voice, FET Drums, VCA Punch and Valve Glue.
+  - The window in a host at its smallest size.
+  - Then the characters and saturation for Open Multiband Compressor, one choice for all its bands.
 - [ ] Harmonics from the whole low end in Open Low-End Tools, beside the ones it makes from one tracked note: built, with all its controls ([its ADR 0003](../plugins/open-low-end-tools/docs/adr/0003-harmonics-from-the-whole-low-end.md)). Left: the owner compares both kinds by ear on a bass, a kick and a mix, before its first release, while its parameters can still change.
 - [ ] A voice's size and a fixed note in Open Pitch Shifter, for its Follow note mode. Today the formants go up with the pitch and stay put when it goes down, with no control over either.
   - A Formant control makes a voice or an instrument sound larger or smaller at the same pitch, and another sets how far the formants follow the shift. `crates/psola` already moves the two apart. Its ADR 0015 says what keeping them in place costs in level on the way up, so solve that first.
@@ -112,15 +116,27 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - A second way to make the added side: scatter the phase of the mid instead of delaying it. It still cancels in mono, so the fold-down stays exactly the input's. Compare both by ear on a voice, a synth and a mix.
   - The window shows the stereo picture, a correlation meter and the left-right balance, before and after. open-stereo-scope and open-correlation-meter have all three, so share the parts rather than copy them.
   - The delay stays the default and sounds the same (ADR 0010).
+- [ ] Dither in Open Limiter, the last plugin on a master: noise added when the song is exported to 16 or 24 bits, so quiet endings fade smoothly instead of breaking up. Off by default, with a choice of bits and of noise shaping. `crates/crusher` has a plain dither to start from, without shaping. It comes after the ceiling, so check that the noise can't push a peak over it.
+
+## Speed
+
+Less CPU for the same sound. On 30 December 2026 all 77 plugins here then were timed, at 48 kHz on one machine: 70 take under 1% of a core at their defaults, and half take under 0.2%, so only the slow loops are worth changing. They can be done at any time.
+
+Done: a quicker FFT in `crates/pitch-detect`, whose lengths had large prime factors (open-pitch-to-midi, open-guitar-tuner, open-nam-player, open-bass-pedalboard, open-formant-shifter, open-pitch-shifter and open-oscilloscope), a faster start of every response in `crates/convolution` (open-ir-loader, open-convolution-reverb, open-nam-player and open-bass-pedalboard), springs that run in four segments side by side in open-spring-reverb (its ADR 0002), and a stretch fit in `crates/pitch-detect` that listens at about 12 kHz, for a quarter of the time at 48 kHz (open-guitar-tuner, whose own copy is gone, and open-bass-pedalboard). open-reverb takes a third less at its defaults, for the same samples (its ADR 0003). The timing is kept too, as an ignored test in every plugin (ADR 0014).
+
+- [ ] Look into open-lofi, at 2% of a core at its defaults, 8% at 192 kHz and 4% at its costliest settings (`takes_this_long`, ADR 0014). Keep the sound exactly.
+- [ ] Time open-nam-player, open-bass-pedalboard and the convolution plugins with a real file loaded, which `takes_this_long` can't do.
+- [ ] Try newer vector instructions on x86-64, chosen at run time, in the heaviest loops: `crates/nam` and `crates/convolution`. The builds use only what every such processor has. A first try in `crates/nam` came out slower, because its layers weren't inlined (open-nam-player's ADR 0003), so this one needs explicit vector code. Measure on an x86-64 machine, and keep it only if the gain is worth a second path to test.
 
 ## New plugins
 
 Plugins to create here, following `docs/new-plugin.md`. They aren't part of the move and can be done at any time.
 
-Done: open-level-rider and open-oscilloscope (each one's ADR 0001).
+Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001).
 
-- [ ] open-level-rider, before its first release: a listening check in a host with a real voice, bass and solo, at a set level and above a mix with a break and an ending. Then its starting values, and how fast it turns down, are settled (its ADR 0001). The name can still change until then. It also needs a website with a download section, and its card on the hub (`docs/new-plugin.md`).
-- [ ] open-oscilloscope, before its first release: a look in a host with a real bass, a voice and drums, a sidechain, and a song that loops, jumps and stops, at the smallest window size too. Then its default time, its hysteresis and its two waits are settled (its ADR 0001). The name can still change until then. It also needs a website and its card on the hub (`docs/new-plugin.md`).
+- [ ] open-doubler, before its first release: a listening check in a host with a real lead voice, a picked and a strummed guitar, in stereo and in mono. Listen for attacks heard twice, at 10 cents and at 50, and for whether the drift sounds like a second take. Then its starting sound, its presets and how fast it drifts are settled (its ADRs 0002 and 0004). Bounce the same bars twice, and try a mono take on a stereo track in each host. The name can still change until then. It also needs a website with a download section, and its card on the hub (`docs/new-plugin.md`).
+- [ ] open-level-rider, before its first release: a listening check in a host with a real voice, bass and solo, at a set level and above a mix with a break and an ending. Then its starting values, and how fast it turns down, are settled (its ADR 0001).
+- [ ] open-oscilloscope, before its first release: a look in a host with a real bass, a voice and drums, a sidechain, and a song that loops, jumps and stops, at the smallest window size too. Then its default time, its hysteresis and its two waits are settled (its ADR 0001).
 - [ ] A multi-effect: one plugin where you build a chain from the family's own effects, in any order, and move them with curves you draw, in time with the song. Its name isn't chosen.
   - The effects to start from: volume, pan, stereo width, filter, drive, bitcrush, time (stutters, reverse and tape-style slowdowns), pitch, reverb, flanger and noise.
   - Any setting can follow a curve of its own, drawn in the window over the sound it's shaping. The curve follows the song's beats and bars, or restarts on a hit in the input or the sidechain. An LFO or an envelope follower can move a setting too, and a few macro knobs each move several at once.
@@ -148,11 +164,6 @@ Done: open-level-rider and open-oscilloscope (each one's ADR 0001).
   - A few large knobs for brightness, attack and decay come first, so a sound can be changed without knowing FM.
   - It answers pitch bend, the mod wheel and the sustain pedal, which open-polysynth ignores.
   - Start with an ADR: how many voices and operators, how aliasing is kept down, and whether it can load the sound files of older FM synths.
-- [ ] A doubler: up to four copies of a voice or a guitar, each a little late, a little out of tune and in its own place, so one take sounds like several.
-  - Each voice has a delay up to 100 ms, a detune up to a semitone either way, a level and a pan, dragged in one picture of the stereo field. Its timing and pitch can drift at random, as a second take would.
-  - The voices share a low and a high cut. The dry sound stays in the middle with no added latency.
-  - open-chorus sweeps its voices with an LFO and can't detune one steadily, open-pitch-shifter makes one copy, and open-formant-shifter's two voices have no delay.
-  - Look first at open-pitch-shifter's grains for the detune, and check what the result does in mono.
 - [ ] A restoration plugin for old and damaged recordings, starting with crackle and clicks from records. It's the opposite of the noise open-lofi adds.
   - It finds each click, by a threshold, and rebuilds the few samples under it from the sound on both sides, so the rest of the recording is untouched.
   - You can listen to only what it takes out, to hear when it starts taking music, and the window shows where it's working.
@@ -169,3 +180,115 @@ Done: open-level-rider and open-oscilloscope (each one's ADR 0001).
   - No bank ships with it unless its licence allows that in a GPL plugin.
   - Look first at `crates/sample-voice`, `crates/samples` and `crates/file-picker`, and at open-pad-sampler's extra outputs.
   - Start with an ADR: whether the bank is saved in the project or only its path, since some are hundreds of megabytes, whether to read the format ourselves or with a GPL-compatible crate, and how much of its modulation the first version follows.
+- [ ] A loop stretcher: you load or record a loop, and it plays in time with the song at any tempo, without changing pitch.
+  - You drag markers on the waveform to pin a moment in the sound to a beat. The sound between two markers stretches to fit, so a loose take can be tightened or given another feel.
+  - It holds the loop itself. An effect on a track can't do this to the host's own clips, because it gets the sound at the song's speed and can't read ahead. The extension some hosts have for that is for later, if nice-plug can support it.
+  - A drum mode cuts at the hits and moves the pieces. A mode for full mixes stretches the whole sound. A mode for single notes can come later. Pitch has a control of its own, apart from the tempo.
+  - In the first version you type the loop's tempo or its number of bars. Guessing them comes later, with a way to correct the guess and to halve or double it.
+  - It follows the host when it jumps, loops or changes tempo. The loop and its markers are saved in the project.
+  - The stretching goes in a shared crate (ADR 0005), so open-looper, which keeps a loop's recorded length when the tempo changes, open-pad-sampler and open-wave-editor can use it too.
+  - Look first at open-wave-editor's waveform, markers and hit detection, open-pad-sampler's chopping, open-looper's way of following the song, and `crates/samples`.
+  - Start with an ADR: whether to write the full-mix mode ourselves or use a GPL-compatible library, how the markers are saved, and what stretching costs on the audio thread. Its name isn't chosen.
+- [ ] A song-chopping sampler, after the loop stretcher, whose stretching it shares: you load a whole song, spread moments of it over 16 pads, and play them in your project's key and tempo.
+  - It finds the song's tempo, first beat and key. Each can be corrected, and the tempo halved or doubled, in one click.
+  - Pads are filled by hand while the song plays, on every beat or bar, at the hits, or by a button that suggests 16 good spots.
+  - Tempo follows the host, and pitch moves apart from it, for the whole song or for one pad. Each pad has its start, end, level, pan, filter, attack, release and reverse, and plays as a one-shot, while held or in a loop.
+  - One pad can be played across the keyboard, with one voice or several. Pads can go to separate outputs.
+  - It's a plugin of its own: open-pad-sampler holds a kit with a sound on each pad, and this holds one song with 16 places in it.
+  - Separating a song into vocals, drums, bass and the rest is a later step. No model has been found whose trained weights clearly have a licence that lets us ship them, and they're large. Letting users add a model file of their own is one way round.
+  - `crates/samples` doesn't read MP3, which many songs come as, and open-key-detector listens live, so it has to learn to read a file. Finding the tempo and the beats is new.
+  - Look first at open-pad-sampler's pads, chopping and extra outputs, open-wave-editor's waveform and markers, open-key-detector's `chroma.rs` and `key.rs`, and `crates/sample-voice`.
+  - Start with an ADR: whether the project saves the whole song, only the parts the pads use or a path, what 16 stretched pads cost on the audio thread, and how the tempo is found. Its name isn't chosen.
+- [ ] A guitar synth: you play a synth with an electric guitar, from its normal pickup, on the guitar's own track.
+  - Two ways to follow the guitar. One finds the note and plays it on oscillators, one note at a time. The other shapes the guitar's own sound, with octaves, filters and slow swells, so it can take chords.
+  - The synth follows your hands: picking strength opens the filter, bends and vibrato carry over, and a note ends when you mute it. A hold keeps a note or a chord sounding while you play over it.
+  - A few large knobs for the sound, a blend with the dry guitar, and presets for leads, pads, organs and basses.
+  - Finding a low note takes time: about 36 ms from a guitar's low D in open-pitch-to-midi. The guitar's own attack can cover the gap.
+  - open-bass-synth follows one note up to 500 Hz, too low for a guitar's upper frets, and its voices are made for a bass. open-pitch-to-midi needs a second plugin for the sound, and a host that takes MIDI from an effect.
+  - Look first at open-bass-synth's voices, open-polysynth's oscillators and filter, `crates/pitch-detect`, open-pitch-to-midi's plucks, open-octaver and open-freeze.
+  - Start with an ADR: which of the two ways the first version has, how the delay on low notes is hidden, and whether finding the separate notes of a chord is worth trying later. Its name isn't chosen.
+- [ ] Six plugins for bass guitar, in this order, each a pull request of its own. The family has the effects a bass goes through. These cover the playing, the instrument itself and the writing of a line. None has a name yet.
+  1. A timing trainer: it shows how early or late each note is against the beat, on a bass played live or already recorded.
+     - Each pluck is a dot on a grid of beats, a few milliseconds early or late. Beside it are the average, the spread and which beats drift, over the last bars or the whole take.
+     - It also shows note lengths, since a line can start in time and still drag. A swing setting moves the grid, so a shuffle isn't marked late.
+     - The sound passes untouched. An offset, measured by playing along to the click, takes out the delay of the audio interface.
+     - Look first at open-pitch-to-midi's plucks (its `analyzer.rs`) and open-metronome's clock. Test it with notes placed at known times.
+  2. A pickup changer: it makes a bass sound as if it had other pickups, in other places, before any amp or pedal.
+     - You set where your pickup is and drag a new one along a drawing of the string. A second pickup can be blended in, and tone and volume knobs dull the sound as passive ones do.
+     - A pickup's place is a comb filter whose notches depend on the string and not on the fret, so each string needs its own. Start with an ADR: how the string is guessed from the note, or one compromise for all of them.
+     - What your own pickup didn't hear can't be brought back, so the boost in its notches has a limit.
+     - It's judged against recordings of one bass with two pickups, each recorded alone.
+  3. A fretboard display: it shows what you play on the neck of a bass, live, from audio or MIDI.
+     - Four, five or six strings, in any tuning, right- or left-handed. A key and a scale, or the notes of a chord, can be lit behind what you play.
+     - Audio can't tell which string a note was played on, so it picks the place nearest the last one and shows the others dimmed.
+     - Writing the line down as tablature comes later.
+     - Look first at `crates/pitch-detect`, open-guitar-tuner's tunings and open-pitch-to-midi's tracker.
+  4. A bass line writer: you hold chords, and it plays a bass line under them as MIDI, in time with the song.
+     - Styles to start from: roots, root and fifth, octaves, walking, and a line that lands on the kick, from a MIDI kick part. Knobs set how busy it is, how much it leads into the next chord, and how loud its quiet notes are.
+     - It stays within a real bass's range. The same seed writes the same line every time.
+     - A walking line has to know the next chord to lead into it, and a plugin can't see ahead. Start with an ADR: chords typed into the window, or played one bar early.
+     - open-arpeggiator repeats the held notes and open-chord-generator makes chords from a bass note, the other way round. Look at both for reading held keys and following the host.
+  5. A note evener: it brings the notes of a line to one level where the bass itself is uneven, such as a dead spot on the neck or a weak low string.
+     - It learns how loud each pitch is over a take, and shows one bar per note. Each note then gets its own fixed gain, which you can change by hand and which the project saves.
+     - Loud and soft playing stay as they were, since the gain follows the pitch and not the level. That is what a compressor and a level rider can't do.
+     - A low B takes about 86 ms to recognise. Start with an ADR: report that as latency, or let the pluck through before the gain changes.
+     - The same pitch on two strings gets one gain. Check by ear whether that matters.
+  6. A bass guitar played from MIDI, made by modelling the string and not from samples.
+     - Fingers, a pick, slap and muted notes, with where the string is plucked and how old it is. Slides, hammer-ons and dead notes can be played from the keyboard. A fretless neck is a switch.
+     - It's one note per string, on four or five strings, so it can only play what a bass can.
+     - open-bass-synth follows a real bass and open-polysynth is a plain synth, so neither can stand in for one. The pickups come from the pickup changer, through a shared crate (ADR 0005).
+     - Start with a prototype, not a plugin: a few bars rendered next to a real bass. It goes ahead only if the owner finds it convincing. Then an ADR: the string model, and which keys play which techniques.
+- [ ] Sixteen plugins for jobs that hosts often have an effect for and the family doesn't, found by comparing the two on 30 December 2026. The most useful come first. Each is a pull request of its own, and none has a name yet.
+  1. A note tool for MIDI, before a synth: it changes the notes that pass through it, where open-midi-humanizer only loosens them.
+     - Transpose, snap to a key and scale, and let through only a range of keys, velocities or channels.
+     - A velocity curve you draw, with a lowest and highest velocity. A chance knob drops or varies notes, the same way for the same seed.
+     - It clears up doubled notes and notes that never end. A note always ends on the key it started on, even if a setting changes while it's held.
+     - Look first at open-chord-generator and open-midi-humanizer for held notes, and at the `scale.rs` of open-auto-pitch, open-formant-shifter and open-step-sequencer, which could become one shared crate.
+  2. A drum trigger: it listens to a recorded drum and sends a MIDI note for each hit, to replace or double it with a sampler.
+     - A threshold, a frequency range to listen to, a shortest time between hits, and a velocity that follows how hard the drum was played. The window shows each hit it found on the waveform.
+     - The drum enhancer above makes its own sound and sends no notes. The two can share the hit detection.
+     - Look first at open-pitch-to-midi, for sending notes from sound, and at open-transient-shaper and open-wave-editor for finding hits.
+     - Start with an ADR: how much latency it takes to know a hit's level, and which hosts take MIDI from an effect.
+  3. A spectral dynamics plugin: a gate, a compressor or an expander working on each narrow band by itself, under a threshold curve you draw over the spectrum.
+     - It tames resonances and harshness that move around, where open-dynamic-eq has set bands and open-multiband-compressor has three.
+     - It can learn a steady noise and take it out. Decide first whether that belongs here or in the restoration plugin above, so only one of them does it.
+     - You can listen to only what it takes out.
+     - Start with an ADR: the FFT's size and latency, and how the bands are smoothed so the result doesn't warble.
+  4. A MIDI echo: it repeats notes in time with the song, each repeat with its own change of velocity and pitch. The synth plays every repeat afresh, which an audio delay can't do.
+     - A number of repeats, a time, a feel (straight, dotted or triplet) and a choice to keep the repeats in a scale. A repeat mode retriggers a held note instead, and a hold keeps notes sounding.
+     - Look first at open-midi-humanizer, which already sends notes late, and at open-arpeggiator's clock.
+  5. A controller tool for MIDI: knobs that send controllers, pitch bend and program changes to the instrument after it.
+     - It can turn one controller into another, through a curve, and move one with an LFO in time with the song.
+     - It can send a bank and a program when the project opens.
+     - Look first at `crates/lfo`. Start with an ADR: which of these each plugin format and host lets a plugin send. open-tap-tempo-midi-clock's ADR 0001 found a message VST3 can't carry.
+  6. A multi-tap delay: up to 16 echoes, each placed by hand on a grid of beats, with its own level, pan, filter and pitch.
+     - open-delay repeats one time, or one on each side, so it can't play a rhythm of echoes.
+     - The taps are drawn as bars you drag. The whole pattern can feed back.
+     - Look first at open-delay's loop and ducking.
+  7. A signal inspector: numbers about the sound that no meter here gives in one place.
+     - Which bits are in use, so a file that is really 16 bits shows itself; the DC offset; the peak, the average level and the distance between them; and how many samples clipped.
+     - A dynamic range figure for the whole song. Start with an ADR: which published method it follows.
+     - Loudness stays in open-loudness-meter and true peaks in open-correlation-meter.
+  8. A MIDI monitor: a list of every message that passes, with its time, channel and value, and a filter by kind. It changes nothing. It's also how we'd check the MIDI plugins above in a host.
+  9. A linked gain: one fader moves the level of several tracks that aren't routed together.
+     - One instance leads a group and the others follow, each keeping its own offset. The leader's automation moves them all.
+     - The multi-effect above needs linked instances too, and the same check first: whether they can reach each other in hosts that run each plugin in a process of its own. The followers have to give the same result in an offline bounce.
+  10. A channel mixer: a grid of inputs and outputs with a gain at each crossing, for tracks with more than two channels.
+      - It folds eight channels down to stereo, reorders them, copies one to several places and flips its polarity. It can also switch between inputs, with a short fade.
+      - open-utility does this for two channels only. Start with an ADR: the channel layouts each format and host offers.
+  11. A surround panner: it places a sound among more than two speakers, by dragging a point around a plan of the room.
+      - Common layouts from four speakers to eight, a spread, and a level for the low-frequency channel.
+      - It comes after the channel mixer, whose layouts it shares, and needs someone with the speakers to listen to it.
+  12. A spectral painter: you draw on a picture with time across and pitch up the side, and it plays as sound. It can also be a filter that lets the sound through only where you drew.
+      - The picture plays in time with the song, and can start from an image file.
+      - Look first at open-spectrum-analyzer's sonogram. It can share the FFT with the spectral dynamics plugin.
+  13. A timecode reader: it shows the time carried by an audio timecode track recorded beside a film or a concert, and by MIDI timecode where the host passes it on.
+      - It names the frame rate, and warns where the code drops out or jumps. It can also write a timecode track that follows the song.
+  14. An audio sender: it carries a track's sound, and its MIDI, to another instance in another host, on the same computer or the local network.
+      - Nothing is sent or received until the user turns it on. The network runs on its own thread, and the audio thread only reads and writes a buffer.
+      - Start with an ADR: how two computers' clocks are kept together, what a lost packet sounds like, how much latency that takes, and how strangers on the network are kept out.
+  15. A plugin to play with others over the internet, on the audio sender's network code. Delay between cities is too long to play together in time, so each player hears the others a whole number of bars late, in tempo.
+      - Start with an ADR: whether to follow an open protocol that has servers already, so there's no server to run ourselves.
+  16. A live streamer: it sends the master track to an internet radio server, as a compressed stream.
+      - Start with an ADR: the format, a GPL-compatible encoder, and where the server's password is kept, since a project file is often shared.
+      - Last because few people need it and streaming programs do it well.

@@ -8,14 +8,14 @@ A reverb can be played through live, so the plugin should add no latency, and a 
 
 | Part of the response | At 48 kHz | How |
 | --- | --- | --- |
-| `0` to `B` | the first 2.7 ms | Directly, one sample at a time |
+| `0` to `B` | the first 2.7 ms | Directly, one sample at a time, in sixteen running sums so the compiler can use vectors |
 | `B` to `16 B` | to 43 ms | Partitions of `B`, uniform overlap-save, all at once every `B` samples |
 | `16 B` to `128 B` | to 0.34 s | Partitions of `8 B`, work spread out |
 | `128 B` on | to 10 s | Partitions of `64 B`, work spread out |
 
 - **Partitions of `B`:** every `B` input samples, one forward FFT goes into a frequency-domain delay line, each partition's spectrum multiplies the input spectrum from that many blocks ago, and one inverse FFT gives the next `B` samples. The part starts `B` samples in, so that one block of delay is exactly what it needs.
 - **Larger partitions** (`src/spread.rs`): a block of input is worked on while the next one fills, and played while the one after does. That takes two blocks, so each size starts two of its own partitions into the response, and the sum still has no latency.
-- **The work is spread evenly.** Four times every `B` samples, each size does its share of a block's work, in small pieces with a known cost. The large FFTs are cut up too, as a matrix of small ones, so there's no single step that's slow. A size is only used when there's more than three partitions for it, where it's worth its FFTs. Otherwise the size before it goes on to the end: at 48 kHz, the largest is used from 0.85 s, and a response under 0.11 s is convolved as it was before there were any.
+- **The work is spread evenly.** Four times every `B` samples, each size does its share of a block's work, in small pieces with a known cost. The large FFTs are cut up too, as a matrix of small ones, so there's no single step that's slow. A size is only used when there's more than three partitions for it, where it's worth its FFTs. Otherwise the size before it goes on to the end: at 48 kHz, the largest is used from 0.85 s, and a response under 0.11 s uses none.
 
 **Length goes up to 10 s,** and that's permanent from the first release. Concert halls ring for two to three seconds and cathedrals for five to ten, so it holds nearly every space people record. What a longer limit costs is memory and loading time, more than CPU: a ten-second stereo response takes about 16 MB at 48 kHz and 62 MB at 192 kHz, and twice that while it crossfades.
 
@@ -23,12 +23,12 @@ A stereo response, on one core of an Apple silicon Mac with other builds running
 
 | Rate, length | Average, before | Average, now | Worst 16-sample buffer, before | Worst 16-sample buffer, now |
 | --- | --- | --- | --- | --- |
-| 48 kHz, 0.05 s | 0.7% | 0.7% | 1.4% | 1.5% |
-| 48 kHz, 0.5 s | 1.3% | 0.9% | 6.8% | 1.8% |
-| 48 kHz, 2 s | 3.6% | 1.0% | 25% | 2.3% |
-| 48 kHz, 10 s | 16.5% | 1.3% | 133% | 2.9% |
-| 96 kHz, 2 s | 9.3% | 3.6% | 109% | 9.9% |
-| 96 kHz, 10 s | 33% | 4.2% | 497% | 12% |
+| 48 kHz, 0.05 s | 0.7% | 0.25% | 1.4% | 1.2% |
+| 48 kHz, 0.5 s | 1.3% | 0.4% | 6.8% | 1.4% |
+| 48 kHz, 2 s | 3.6% | 0.5% | 25% | 1.7% |
+| 48 kHz, 10 s | 16.5% | 0.8% | 133% | 2.3% |
+| 96 kHz, 2 s | 9.3% | 1.2% | 109% | 7.3% |
+| 96 kHz, 10 s | 33% | 1.8% | 497% | 9.6% |
 
 ## Considered Options
 

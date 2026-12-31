@@ -1,11 +1,16 @@
-//! Open Granular Delay: the parameters and the plugin. The engine is in `grains.rs` (ADR 0002).
+//! Open Granular Delay: the parameters and the plugin. The engine is in `grains.rs` (ADR 0002),
+//! and the window in `editor.rs`.
 
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::sync::Arc;
 
+mod editor;
 pub mod grains;
+mod view;
 
 use grains::{GranularDelay, Settings, MAX_CHANNELS};
+use view::{History, Shared};
 
 #[derive(Params)]
 pub struct GranularParams {
@@ -73,12 +78,22 @@ impl Default for GranularParams {
 
 pub struct OpenGranularDelay {
     params: Arc<GranularParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
+    /// What's on its way to the window's picture of the buffer.
+    history: History,
     engine: Option<GranularDelay>,
 }
 
 impl Default for OpenGranularDelay {
     fn default() -> Self {
-        Self { params: Arc::new(GranularParams::default()), engine: None }
+        Self {
+            params: Arc::new(GranularParams::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            history: History::default(),
+            engine: None,
+        }
     }
 }
 
@@ -103,8 +118,7 @@ impl Plugin for OpenGranularDelay {
 
     const SAMPLE_ACCURATE_AUTOMATION: bool = false;
 
-    // No editor yet: the stompbox panel comes in its own pull request (ADR 0002).
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -112,14 +126,21 @@ impl Plugin for OpenGranularDelay {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
     fn activate(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // Only the wet signal is delayed.
         context.set_latency_samples(0);
+        self.shared.set_channels(audio_io_layout.main_input_channels.map_or(2, |c| c.get() as usize));
+        self.history = History::new(buffer_config.sample_rate);
+        self.shared.clear();
         // Every buffer is allocated here, never in `process`.
         self.engine = Some(GranularDelay::new(buffer_config.sample_rate));
         true
@@ -128,6 +149,7 @@ impl Plugin for OpenGranularDelay {
     fn reset(&mut self) {
         if let Some(engine) = self.engine.as_mut() {
             engine.reset();
+            self.shared.clear();
         }
     }
 
@@ -144,6 +166,7 @@ impl Plugin for OpenGranularDelay {
             delay_s: params.delay.value(),
             ..Settings::default()
         };
+        let (mut input, mut output) = ([0.0f32; MAX_CHANNELS], [0.0f32; MAX_CHANNELS]);
         for mut channels in buffer.iter_samples() {
             settings.mix = params.mix.smoothed.next();
             settings.feedback = params.feedback.smoothed.next();
@@ -153,11 +176,16 @@ impl Plugin for OpenGranularDelay {
             for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
                 *x = *sample;
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
             engine.process(&settings, &mut frame[..count]);
+            output = std::array::from_fn(|c| output[c].max(frame[c].abs()));
+            self.history.push(&self.shared, engine.written());
             for (x, sample) in frame.iter().zip(channels) {
                 *sample = *x;
             }
         }
+        self.shared.levels.store(input, output);
+        self.shared.tell(engine);
         // The grains go on after the input stops, so never report silence.
         ProcessStatus::KeepAlive
     }

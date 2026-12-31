@@ -1,10 +1,15 @@
-//! Open Vocoder: the parameters and the plugin. The engine is in `vocoder.rs` (ADR 0001).
+//! Open Vocoder: the parameters and the plugin. The engine is in `vocoder.rs` (ADR 0001), and the
+//! window in `editor.rs`.
 
 use nice_plug::prelude::*;
+use nice_plug_egui::EguiEditorState;
 use std::sync::Arc;
 
+mod editor;
+mod view;
 pub mod vocoder;
 
+use view::Shared;
 use vocoder::{Settings, Vocoder, Wave, MAX_CHANNELS};
 
 /// What the carrier is made of. The ids are saved in sessions.
@@ -105,12 +110,19 @@ impl Default for VocoderParams {
 
 pub struct OpenVocoder {
     params: Arc<VocoderParams>,
+    editor_state: Arc<EguiEditorState>,
+    shared: Arc<Shared>,
     engine: Option<Vocoder>,
 }
 
 impl Default for OpenVocoder {
     fn default() -> Self {
-        Self { params: Arc::new(VocoderParams::default()), engine: None }
+        Self {
+            params: Arc::new(VocoderParams::default()),
+            editor_state: editor::default_state(),
+            shared: Arc::new(Shared::default()),
+            engine: None,
+        }
     }
 }
 
@@ -137,8 +149,7 @@ impl Plugin for OpenVocoder {
     const MIDI_INPUT: MidiConfig = MidiConfig::None;
     const SAMPLE_ACCURATE_AUTOMATION: bool = true;
 
-    /// No editor yet: the window is a later pull request.
-    type Editor = ();
+    type Editor = editor::Editor;
     type SysExMessage = ();
     type BackgroundTask = ();
 
@@ -146,14 +157,19 @@ impl Plugin for OpenVocoder {
         self.params.clone()
     }
 
+    fn editor(&mut self, _async_executor: AsyncExecutor<Self>) -> Option<Self::Editor> {
+        editor::create(self.editor_state.clone(), self.params.clone(), self.shared.clone())
+    }
+
     fn activate(
         &mut self,
-        _audio_io_layout: &AudioIOLayout,
+        audio_io_layout: &AudioIOLayout,
         buffer_config: &BufferConfig,
         context: &mut impl ActivateContext<Self>,
     ) -> bool {
         // Nothing looks ahead, so there is no latency to report (ADR 0001).
         context.set_latency_samples(0);
+        self.shared.levels.set_channels(audio_io_layout.main_input_channels.map_or(2, |c| c.get() as usize));
         self.engine = Some(Vocoder::new(buffer_config.sample_rate));
         true
     }
@@ -169,6 +185,7 @@ impl Plugin for OpenVocoder {
             return ProcessStatus::Normal;
         };
         let params = &*self.params;
+        let (mut input, mut output) = ([0.0f32; MAX_CHANNELS], [0.0f32; MAX_CHANNELS]);
         for mut channels in buffer.iter_samples() {
             let settings = Settings {
                 mix: params.mix.smoothed.next(),
@@ -184,11 +201,15 @@ impl Plugin for OpenVocoder {
             for (x, sample) in frame.iter_mut().zip(channels.iter_mut()) {
                 *x = *sample;
             }
+            input = std::array::from_fn(|c| input[c].max(frame[c].abs()));
             engine.process(&settings, &mut frame[..count]);
+            output = std::array::from_fn(|c| output[c].max(frame[c].abs()));
             for (x, sample) in frame.iter().zip(channels) {
                 *sample = *x;
             }
         }
+        self.shared.levels.store(input, output);
+        self.shared.tell(engine);
         // The bands go on closing after the input stops, so never report silence.
         ProcessStatus::KeepAlive
     }

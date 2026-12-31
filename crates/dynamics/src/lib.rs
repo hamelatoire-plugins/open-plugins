@@ -2,12 +2,14 @@
 //!
 //! - [`detector`]: how loud a signal is, in decibels (peak or RMS), and stereo linking.
 //! - [`gain_computer`]: the static curve, from a level to the gain reduction it calls for.
+//! - [`shaper`]: a saturation curve with odd and even harmonics, antialiased.
 //!
 //! The attack and release differ between the plugins, so each keeps its own `envelope.rs`, built
 //! on [`coefficient`]. Nothing here allocates.
 
 pub mod detector;
 pub mod gain_computer;
+pub mod shaper;
 
 /// The quietest level the detector reports, in dB. Silence reads as this rather than -∞.
 pub const FLOOR_DB: f32 = -120.0;

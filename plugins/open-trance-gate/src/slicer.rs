@@ -54,7 +54,7 @@ impl Order {
     }
 
     /// How many slices back the bar's slice `n` looks.
-    fn back(self, n: usize) -> usize {
+    pub fn back(self, n: usize) -> usize {
         let n = n % SLICES;
         n.saturating_sub(self.slices()[n])
     }
@@ -69,6 +69,9 @@ pub struct Slicer {
     playing: Option<(usize, Order)>,
     /// The delay to move to, in samples, once no crossfade is running.
     wanted: usize,
+    /// The order last played, and a bit for each of the bar's slices that had to pass the live sound
+    /// the last time it came round. Only the window reads it.
+    missed: (Order, u32),
     delay: usize,
     /// The delay a crossfade comes from, and how many samples of it are left.
     from: usize,
@@ -85,6 +88,7 @@ impl Slicer {
             heard: 0,
             playing: None,
             wanted: 0,
+            missed: (Order::Off, 0),
             delay: 0,
             from: 0,
             fade_left: 0,
@@ -97,7 +101,14 @@ impl Slicer {
             channel.fill(0.0);
         }
         (self.write, self.heard, self.playing) = (0, 0, None);
+        self.missed = (Order::Off, 0);
         (self.wanted, self.delay, self.from, self.fade_left) = (0, 0, 0, 0);
+    }
+
+    /// The bar's slices that passed the live sound the last time they came round, though the order has an
+    /// earlier one there. One bit each, for the first 32.
+    pub fn missed(&self) -> u32 {
+        self.missed.1
     }
 
     /// Plays one sample of each channel, in place. `place` is `None` while the host is stopped, when the
@@ -116,6 +127,11 @@ impl Slicer {
                     let delay = (order.back(slice) as f64 * SLICE_BEATS / beats_per_sample).round() as usize;
                     // What wasn't heard, or no longer fits, can't be played: the sound passes instead.
                     self.wanted = if delay <= self.heard && delay < self.ring[0].len() { delay } else { 0 };
+                    if self.missed.0 != order {
+                        self.missed = (order, 0);
+                    }
+                    let bit = 1u32.checked_shl(slice as u32).unwrap_or(0);
+                    self.missed.1 = if delay > 0 && self.wanted == 0 { self.missed.1 | bit } else { self.missed.1 & !bit };
                 }
             }
             None => (self.heard, self.playing, self.wanted) = (0, None, 0),

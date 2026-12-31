@@ -4,11 +4,15 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
 
 pub mod accessibility;
+pub mod characters;
 pub mod compressor;
 pub mod dynamics;
 mod editor;
+pub mod matching;
 pub mod presets;
+pub mod saturation;
 
+use crate::characters::{Character, Curve};
 use crate::dynamics::detector::Detection;
 use crate::dynamics::gain_computer::GainComputer;
 use crate::dynamics::{gain_to_db, FLOOR_DB};
@@ -87,6 +91,38 @@ pub enum DetectionParam {
     Rms,
 }
 
+/// The kinds of compressor (ADR 0023).
+#[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharacterParam {
+    #[id = "clean"]
+    #[name = "Clean"]
+    Clean,
+    #[id = "optical"]
+    #[name = "Optical"]
+    Optical,
+    #[id = "fet"]
+    #[name = "FET"]
+    Fet,
+    #[id = "vca"]
+    #[name = "VCA"]
+    Vca,
+    #[id = "valve"]
+    #[name = "Valve"]
+    Valve,
+}
+
+impl CharacterParam {
+    pub fn character(self) -> Character {
+        match self {
+            CharacterParam::Clean => Character::Clean,
+            CharacterParam::Optical => Character::Optical,
+            CharacterParam::Fet => Character::Fet,
+            CharacterParam::Vca => Character::Vca,
+            CharacterParam::Valve => Character::Valve,
+        }
+    }
+}
+
 #[derive(Params)]
 pub struct CompressorParams {
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
@@ -132,6 +168,15 @@ pub struct CompressorParams {
     pub listen: BoolParam,
     #[id = "lookahead"]
     pub lookahead: FloatParam,
+    /// The kind of compressor.
+    #[id = "character"]
+    pub character: EnumParam<CharacterParam>,
+    /// How much of the character's harmonics.
+    #[id = "saturation"]
+    pub saturation: FloatParam,
+    /// Compresses more at about the same loudness.
+    #[id = "compression"]
+    pub compression: FloatParam,
 }
 
 fn percent(name: &str, default: f32) -> FloatParam {
@@ -230,21 +275,24 @@ impl Default for CompressorParams {
             lookahead: FloatParam::new("Lookahead", 0.0, FloatRange::Linear { min: 0.0, max: MAX_LOOKAHEAD_MS })
                 .with_step_size(0.1)
                 .with_unit(" ms"),
+            character: EnumParam::new("Character", CharacterParam::Clean),
+            saturation: percent("Saturation", 0.0),
+            compression: percent("Compression", 0.0),
         }
     }
 }
 
 impl CompressorParams {
-    /// The static curve the knobs set, without smoothing.
-    pub fn curve(&self) -> GainComputer {
-        GainComputer { threshold_db: self.threshold.value(), ratio: ratio_value(self.ratio.value()), knee_db: self.knee.value() }
+    /// The static curve that is applied, without smoothing.
+    pub fn curve(&self) -> Curve {
+        self.settings().applied_curve()
     }
 
-    /// The settings for the next sample, with the smoothed values advanced by one.
-    fn next_settings(&self) -> Settings {
+    /// The settings the knobs are at, without smoothing.
+    pub fn settings(&self) -> Settings {
         Settings {
             curve: GainComputer {
-                threshold_db: self.threshold.smoothed.next(),
+                threshold_db: self.threshold.value(),
                 ratio: ratio_value(self.ratio.value()),
                 knee_db: self.knee.value(),
             },
@@ -255,13 +303,30 @@ impl CompressorParams {
                 DetectionParam::Peak => Detection::Peak,
                 DetectionParam::Rms => Detection::Rms,
             },
-            makeup_db: self.makeup.smoothed.next(),
+            makeup_db: self.makeup.value(),
             auto_makeup: self.auto_makeup.value(),
-            mix: self.mix.smoothed.next(),
-            link: self.link.smoothed.next(),
+            mix: self.mix.value(),
+            link: self.link.value(),
             sidechain_hpf_hz: self.sidechain_hpf.value().then(|| self.sidechain_hpf_freq.value()),
             listen: self.listen.value(),
             lookahead_ms: self.lookahead.value(),
+            character: self.character.value().character(),
+            saturation: self.saturation.value(),
+            compression: self.compression.value(),
+        }
+    }
+
+    /// The settings for the next sample, with the smoothed values advanced by one.
+    fn next_settings(&self) -> Settings {
+        let settings = self.settings();
+        Settings {
+            curve: GainComputer { threshold_db: self.threshold.smoothed.next(), ..settings.curve },
+            makeup_db: self.makeup.smoothed.next(),
+            mix: self.mix.smoothed.next(),
+            link: self.link.smoothed.next(),
+            saturation: self.saturation.smoothed.next(),
+            compression: self.compression.smoothed.next(),
+            ..settings
         }
     }
 }
@@ -383,6 +448,8 @@ impl Plugin for OpenCompressor {
         let mut compressor = Compressor::new(self.sample_rate);
         self.lookahead_ms = self.params.lookahead.value();
         compressor.set(&self.params.next_settings());
+        // Starts with the saturation and the Compression knob's match where they are, not on their way.
+        compressor.reset();
         self.wanted_lookahead = compressor.latency();
         self.restart_requested = compressor.latency();
         self.wanted_for = 0;
@@ -504,6 +571,8 @@ nice_export_vst3!(OpenCompressor);
 conformance::conforms!(OpenCompressor);
 
 #[cfg(test)]
+mod character_tests;
+#[cfg(test)]
 mod host_tests;
 
 #[cfg(test)]
@@ -560,7 +629,7 @@ mod tests {
         for preset in &presets::PRESETS {
             let params = CompressorParams::default();
             load(&params, preset);
-            for p in [&params.threshold, &params.makeup, &params.mix, &params.link] {
+            for p in [&params.threshold, &params.makeup, &params.mix, &params.link, &params.saturation, &params.compression] {
                 p.smoothed.reset(p.value());
             }
             let mut compressor = Compressor::new(48_000.0);
@@ -610,6 +679,21 @@ mod tests {
         }
         set_plain(&params.threshold, -33.3);
         assert!(user_presets::current(&presets::PRESETS, &params, &presets::KEPT).is_none());
+    }
+
+    #[test]
+    fn the_parameters_defaults_are_the_engines() {
+        assert_eq!(CompressorParams::default().settings(), Settings::default());
+    }
+
+    /// Hosts save these, so they never change (ADR 0010 at the root). A user preset saves the index.
+    #[test]
+    fn the_saved_ids_of_the_characters_stay() {
+        assert_eq!(CharacterParam::ids(), Some(&["clean", "optical", "fet", "vca", "valve"][..]));
+        let map = CompressorParams::default().param_map();
+        for id in ["character", "saturation", "compression"] {
+            assert!(map.iter().any(|(i, _, _)| i == id), "{id}");
+        }
     }
 
     #[test]

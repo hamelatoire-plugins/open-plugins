@@ -6,12 +6,12 @@ status: accepted (built)
 
 A cabinet impulse response is played live, so the plugin should add no latency, and a two-second reverb response at 96 kHz has to fit in a small share of one core. `crates/convolution` splits the response at one partition of `B` samples:
 
-- **The head, `h[0..B]`, is convolved directly**, one sample at a time. That's `B` multiplies per sample, cheap for `B` = 128.
+- **The head, `h[0..B]`, is convolved directly**, one sample at a time. That's `B` multiplies per sample, cheap for `B` = 128. They go into sixteen running sums, not one, so the compiler can use vectors.
 - **The tail, `h[B..]`, uses uniform partitioned overlap-save** with FFTs of `2B`: every `B` input samples, one forward FFT goes into a frequency-domain delay line, each partition's spectrum multiplies the input spectrum from that many blocks ago, and one inverse FFT gives the tail's next `B` samples. Since the tail starts `B` samples into the response, that one block of delay is exactly what it needs.
 
 The sum has no latency, so the plugin reports none. `B` is 128 at 44.1 and 48 kHz and doubles with each doubling of the rate (`engine::block_for`), which keeps the tail's cost per second about the same. The FFTs come from realfft (on rustfft), with the inverse transform's scale folded into the stored spectra.
 
-In a response longer than 0.11 s (at 48 kHz), the far end of a response is in larger partitions, with their work spread out. They were added for Open Convolution Reverb, whose [ADR 0003](../../../open-convolution-reverb/docs/adr/0003-zero-latency-partitioned-convolution.md) describes them. Shorter responses, which most cabinets are, are convolved as before. A two-second stereo response at 48 kHz takes about 1% of one core in a release build, where it took 3.6%, and its worst 16-sample buffer 2.3% against 25% (`cpu_use_on_average_and_in_the_worst_buffer`, an ignored test).
+In a response longer than 0.11 s (at 48 kHz), the far end of a response is in larger partitions, with their work spread out. They were added for Open Convolution Reverb, whose [ADR 0003](../../../open-convolution-reverb/docs/adr/0003-zero-latency-partitioned-convolution.md) describes them. Shorter responses, which most cabinets are, have none. At 48 kHz in a release build, a stereo response of 0.05 s takes about 0.25% of one core and one of two seconds 0.5%, with 1.7% in its worst 16-sample buffer (`cpu_use_on_average_and_in_the_worst_buffer`, an ignored test).
 
 ## Considered Options
 

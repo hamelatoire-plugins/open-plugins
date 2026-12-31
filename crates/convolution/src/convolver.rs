@@ -30,6 +30,8 @@ const LARGER_SIZES: usize = 2;
 /// The fewest partitions worth a size of their own. With fewer, their FFTs would cost more than
 /// what they save.
 const WORTHWHILE: usize = 4;
+/// How many running sums the head's convolution keeps. It divides every block.
+const SUMS: usize = 16;
 /// How many slices of a block the larger partitions' work is spread over.
 const SLICES: usize = 4;
 
@@ -54,7 +56,7 @@ impl Kernel {
     /// Prepares `ir` for convolution in blocks of `block` samples (a power of two, 16 or more). Allocates and
     /// runs FFTs, so call it off the audio thread.
     pub fn new(ir: &[f32], block: usize) -> Self {
-        assert!(block.is_power_of_two() && block >= 16);
+        assert!(block.is_power_of_two() && block >= SUMS);
         let size = 2 * block;
         let bins = block + 1;
         let mut planner = RealFftPlanner::<f32>::new();
@@ -107,6 +109,20 @@ impl Kernel {
     pub fn block(&self) -> usize {
         self.block
     }
+}
+
+/// The sum of the products of `a` and `b`, whose length is a multiple of [`SUMS`]. One running sum
+/// would have to add the products in order, so the compiler couldn't use vectors.
+#[inline]
+fn dot(a: &[f32], b: &[f32]) -> f32 {
+    debug_assert!(a.len() == b.len() && a.len().is_multiple_of(SUMS));
+    let mut sums = [0.0; SUMS];
+    for (a, b) in a.as_chunks::<SUMS>().0.iter().zip(b.as_chunks::<SUMS>().0) {
+        for ((sum, a), b) in sums.iter_mut().zip(a).zip(b) {
+            *sum += a * b;
+        }
+    }
+    sums.iter().sum()
 }
 
 /// One channel's convolution state for a [`Kernel`].
@@ -180,7 +196,7 @@ impl Convolver {
         self.history[self.pos] = x;
         self.history[self.pos + block] = x;
         let recent = &self.history[self.pos + 1..self.pos + 1 + block];
-        let mut y = recent.iter().zip(kernel.head_reversed.iter()).map(|(a, b)| a * b).sum::<f32>();
+        let mut y = dot(recent, &kernel.head_reversed);
 
         if kernel.partitions == 0 {
             return y;
@@ -283,6 +299,22 @@ mod tests {
             let worst = expected.iter().zip(&got).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
             let peak = expected.iter().fold(0.0f32, |m, v| m.max(v.abs()));
             assert!(worst < 1e-4 * peak.max(1.0), "IR {ir_len}, block {block}: error {worst}");
+        }
+    }
+
+    /// A click at every place in the head, for every block the plugins use and the smallest one.
+    #[test]
+    fn the_head_keeps_every_sample_of_the_response() {
+        for block in [16, 128, 256, 512] {
+            for at in 0..block {
+                let mut h = vec![0.0; block];
+                h[at] = 0.5;
+                let mut x = vec![0.0; 2 * block];
+                x[3] = 1.0;
+                let got = convolve(&x, &h, block);
+                let expected: Vec<f32> = (0..x.len()).map(|n| if n == at + 3 { 0.5 } else { 0.0 }).collect();
+                assert_eq!(got, expected, "a click at {at}, block {block}");
+            }
         }
     }
 

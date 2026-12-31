@@ -10,12 +10,20 @@
 //! ```
 //!
 //! An exception whose rule holds fails the test, so the exceptions can only shrink.
+//!
+//! It also makes an ignored test that prints what the plugin costs, without judging it:
+//!
+//! ```sh
+//! cargo test --release -p <crate> --lib takes_this_long -- --ignored --nocapture
+//! ```
+//!
 //! Test-only: a plugin has this as a dev-dependency.
 
 mod alloc;
 mod host;
 mod signal;
 pub mod sound;
+pub mod timing;
 
 pub use host::Host;
 use nice_plug::prelude::*;
@@ -181,8 +189,10 @@ fn play<P: Plugin>(at: &str, values: &[f32], defaults: &[f32], layout: AudioIOLa
         } else if let Some(n) = after.non_finite {
             broken.add(Rule::BrokenInput, format!("{at}: sample {n} after a broken input isn't finite"));
         } else if !after.sound
-            && !host.play(Signal::Music, recovery).sound
-            && sounds_without_a_broken_input::<P>(values, defaults, layout, sample_rate, silent)
+            // Settings that are silent anyway have nothing to recover, so they're ruled out first. A
+            // child only looks for allocations, so it plays on without asking.
+            && (alloc::is_child() || sounds_without_a_broken_input::<P>(values, defaults, layout, sample_rate, silent))
+            && !host.sounds_within(Signal::Music, recovery)
         {
             broken.add(Rule::BrokenInput, format!("{at}: still silent {RECOVERY_SECONDS} seconds after a broken input"));
         }
@@ -246,7 +256,7 @@ fn sounds_without_a_broken_input<P: Plugin>(
     }
     host.play(Signal::Music, STRETCH);
     host.play(Signal::Music, STRETCH);
-    host.play(Signal::Music, (sample_rate * RECOVERY_SECONDS) as usize).sound
+    host.sounds_within(Signal::Music, (sample_rate * RECOVERY_SECONDS) as usize)
 }
 
 /// Plays every case, a few at a time. What broke is in the cases' order, whichever finished first.
@@ -338,7 +348,7 @@ pub fn check<P: Plugin>(test: &str, except: &[(Rule, &str)]) -> Result<(), Strin
     }
 }
 
-/// Adds the test `conforms_to_the_family_rules` for a plugin type. Use it at the crate's root, under
+/// Adds the test `conforms_to_the_family_rules` for a plugin type, and the ignored `takes_this_long`. Use it at the crate's root, under
 /// `#[cfg(test)]`. After `except:`, a list of the rules it may break, each with the reason.
 #[macro_export]
 macro_rules! conforms {
@@ -353,6 +363,13 @@ macro_rules! conforms {
             if let Err(report) = $crate::check::<$plugin>("conforms_to_the_family_rules", &[$(($rule, $reason)),*]) {
                 panic!("{report}");
             }
+        }
+
+        /// Prints the plugin's cost. Needs `--release`.
+        #[test]
+        #[ignore]
+        fn takes_this_long() {
+            $crate::timing::print::<$plugin>();
         }
     };
 }

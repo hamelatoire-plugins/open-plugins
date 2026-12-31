@@ -15,13 +15,13 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `nam` (built) | `nam/`, `resample.rs`, and the engines in `engine.rs` | Open NAM Player, Open Bass Pedalboard |
 | `convolution` (built) | `convolver.rs`, `ir.rs`, and the `Engine` and `Mailbox` of `engine.rs` | Open NAM Player, Open IR Loader, Open Convolution Reverb, Open Bass Pedalboard |
 | `crusher` (built) | `crusher.rs`, `quantize.rs`, `filter.rs` | Open Bitcrusher, Open Bass Pedalboard, Open Lo-fi (the quantizer) |
-| `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, and the decibel conversions and `coefficient` they use | Open Compressor, Open Multiband Compressor, Open Channel Strip |
+| `dynamics` (built) | `dynamics/detector.rs`, `dynamics/gain_computer.rs`, the decibel conversions and `coefficient` they use, and the saturation curve of Open Channel Strip's `colour.rs` | Open Compressor, Open Multiband Compressor, Open Channel Strip |
 | `pedal-blocks` (built) | `dsp.rs`, the octaver's note tracker, the tremolo's photocell, the phaser's JFET stage, the chorus's bucket brigade and Open Delay's bypass with a tail | Open Bass Pedalboard, Open Amp Drive, Open Octaver, Open Cabinet Simulator, Open Low-End Tools, Open Tremolo (the photocell), Open Phaser (the JFET stage), Open Vibrato (the bucket brigade), Open Drum Synth, Open Delay and Open Reverb (the bypass) |
 | `di-preamp` (built) | the DI preamp of `effects.rs` | Open Bass Pedalboard, Open Bass DI Preamp |
 | `cabinet` (built) | `cabinet.rs` | Open Cabinet Simulator, Open Bass Pedalboard |
 | `crossover` (built) | `crossover.rs` | Open Band Splitter, Open Multiband Compressor, Open Formant Shifter, Open Low-End Tools (the two-way split), Open NAM Player and Open Saturator (`CleanLows`) |
 | `hilbert` (built) | `hilbert.rs` | Open Ring Modulator, Open Frequency Shifter |
-| `k-weighting` (built) | the loudness filter of `meter.rs` | Open Loudness Meter, Open Limiter, Open Level Rider |
+| `k-weighting` (built) | the loudness filter of `meter.rs` | Open Loudness Meter, Open Limiter, Open Level Rider, Open Compressor |
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer, Open Formant Shifter |
 | `update-notice` (built, as the crate `update_notice`) | `update_check.rs`, and the update menu in each `editor.rs` ([ADR 0017](0017-one-update-notice-for-every-plugin.md)) | the 13 plugins that had it, from Open Bass Pedalboard, then the 23 other released plugins with a window |

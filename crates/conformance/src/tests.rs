@@ -180,3 +180,12 @@ fn an_exception_that_isnt_needed_fails() {
         assert!(result.unwrap_err().contains("no longer breaks BrokenInput"));
     }
 }
+
+#[test]
+fn the_timing_counts_every_block_and_names_the_plugin() {
+    let mut host = Host::<Gain<NONE>>::new(Gain::<NONE>::AUDIO_IO_LAYOUTS[0], 48_000.0).with_blocks(&[64]);
+    assert!(host.activate());
+    assert_eq!(host.time(Signal::Music, 6_400).len(), 100);
+    let report = timing::report::<Gain<NONE>>();
+    assert!(report.starts_with("timing: Gain: ") && report.contains("% at 192 kHz"), "{report}");
+}

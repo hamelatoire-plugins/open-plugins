@@ -8,7 +8,7 @@
 
 use user_presets::Preset;
 
-pub const PRESETS: [Preset; 7] = [
+pub const PRESETS: [Preset; 11] = [
     Preset {
         name: "Vocal Leveler",
         description: "Evens out a voice: RMS detection, a wide knee and auto release ride the phrases without grabbing the consonants",
@@ -93,6 +93,64 @@ pub const PRESETS: [Preset; 7] = [
         description:
             "Leaves everything alone except the loudest peaks, which a fast attack and 2 ms of lookahead catch before they get through",
         values: &[("threshold", -6.0), ("ratio", 20.0), ("knee", 2.0), ("attack", 0.1), ("release", 50.0), ("lookahead", 2.0)],
+    },
+    // The characters (ADR 0023), each with the times and the ratio its kind is known for.
+    Preset {
+        name: "Optical Voice",
+        description: "A soft optical compressor that levels a voice and lets go slowly after long phrases, with a little warmth",
+        values: &[
+            ("character", 1.0),
+            ("threshold", -28.0),
+            ("ratio", 3.0),
+            ("attack", 10.0),
+            ("release", 80.0),
+            ("makeup", 8.0),
+            ("sc_hpf", 1.0),
+            ("sc_hpf_freq", 90.0),
+            ("saturation", 0.25),
+        ],
+    },
+    Preset {
+        name: "FET Drums",
+        description: "A fast, gritty FET compressor that grabs every hit and brings the room up, blended with the dry kit",
+        values: &[
+            ("character", 2.0),
+            ("threshold", -24.0),
+            ("ratio", 8.0),
+            ("attack", 0.5),
+            ("release", 70.0),
+            ("makeup", 9.0),
+            ("mix", 0.7),
+            ("saturation", 0.35),
+        ],
+    },
+    Preset {
+        name: "VCA Punch",
+        description: "A tight VCA compressor with an attack slow enough for the front of each hit, for drums, bass and guitars",
+        values: &[
+            ("character", 3.0),
+            ("threshold", -24.0),
+            ("ratio", 4.0),
+            ("attack", 20.0),
+            ("release", 100.0),
+            ("makeup", 5.0),
+            ("saturation", 0.2),
+        ],
+    },
+    Preset {
+        name: "Valve Glue",
+        description: "A valve compressor that barely touches the quiet parts and leans on the loud ones, to hold a mix together",
+        values: &[
+            ("character", 4.0),
+            ("threshold", -20.0),
+            ("ratio", 3.0),
+            ("attack", 25.0),
+            ("release", 250.0),
+            ("makeup", 4.0),
+            ("sc_hpf", 1.0),
+            ("sc_hpf_freq", 60.0),
+            ("saturation", 0.3),
+        ],
     },
 ];
 

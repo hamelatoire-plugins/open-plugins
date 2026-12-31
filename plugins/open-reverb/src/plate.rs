@@ -75,8 +75,8 @@ impl Allpass {
 
     /// The tank's state `back` samples into the allpass, for the output taps.
     #[inline]
-    fn tap(&self, back: f32) -> f32 {
-        self.line.read(back)
+    fn tap(&self, back: usize) -> f32 {
+        self.line.tap(back)
     }
 
     fn reset(&mut self) {
@@ -93,7 +93,7 @@ pub struct Plate {
     /// The lengths in samples at the current size: per half, the four parts.
     lengths: [[f32; 4]; 2],
     /// Where each output tap reads, in samples at the current size.
-    taps: [[f32; 7]; 2],
+    taps: [[usize; 7]; 2],
     excursion: f32,
     gain: f32,
     pole: f32,
@@ -102,6 +102,9 @@ pub struct Plate {
     feedback: [f32; 2],
     phase: [f32; 2],
     phase_step: f32,
+    /// How many samples in a row put nothing but zeros in the tank, and how many empty it.
+    silent_for: usize,
+    empty_after: usize,
 }
 
 /// The longest size scale the buffers are made for.
@@ -118,7 +121,7 @@ impl Plate {
             second: [Allpass::new(len(LENGTHS[0][2])), Allpass::new(len(LENGTHS[1][2]))],
             delay2: [DelayLine::new(len(LENGTHS[0][3])), DelayLine::new(len(LENGTHS[1][3]))],
             lengths: LENGTHS,
-            taps: [[0.0; 7]; 2],
+            taps: [[1; 7]; 2],
             excursion: 0.0,
             gain: 0.5,
             pole: 0.0,
@@ -126,7 +129,11 @@ impl Plate {
             feedback: [0.0; 2],
             phase: [0.0, 0.25],
             phase_step: 0.0,
+            silent_for: 0,
+            empty_after: 0,
         };
+        plate.empty_after = plate.lines().map(DelayLine::capacity).max().unwrap_or(0);
+        plate.silent_for = plate.empty_after;
         plate.set(1.0, 2.0, 2.0, 1.0, 0.0);
         plate
     }
@@ -142,7 +149,7 @@ impl Plate {
                 *length = (reference * ratio).round().max(2.0);
             }
             for (t, tap) in TAPS[h].iter().enumerate() {
-                self.taps[h][t] = (tap.2 * ratio).round().max(1.0);
+                self.taps[h][t] = (tap.2 * ratio).round().max(1.0) as usize;
             }
         }
         self.excursion = EXCURSION * sr / REFERENCE_RATE * mod_depth.clamp(0.0, 2.0);
@@ -166,6 +173,18 @@ impl Plate {
         }
         self.damp_state = [0.0; 2];
         self.feedback = [0.0; 2];
+        self.silent_for = self.empty_after;
+    }
+
+    /// Every line in the tank.
+    fn lines(&self) -> impl Iterator<Item = &DelayLine> {
+        let allpasses = self.first.iter().chain(&self.second).map(|a| &a.line);
+        allpasses.chain(&self.delay1).chain(&self.delay2)
+    }
+
+    /// Whether the last sample left only zeros behind.
+    fn is_silent(&self) -> bool {
+        self.damp_state == [0.0; 2] && self.feedback == [0.0; 2] && self.lines().all(|line| line.tap(0) == 0.0)
     }
 
     /// Runs the ring one sample with each half's input, already diffused, and returns the left
@@ -173,15 +192,30 @@ impl Plate {
     /// the wandering.
     #[inline]
     pub fn process(&mut self, input: [f32; 2], freeze: f32) -> [f32; 2] {
+        for phase in &mut self.phase {
+            *phase += self.phase_step;
+            if *phase >= 1.0 {
+                *phase -= 1.0;
+            }
+        }
+        // An empty tank with nothing coming in stays empty, as it does in every other mode.
+        if input != [0.0; 2] {
+            self.silent_for = 0;
+        } else if self.silent_for >= self.empty_after {
+            return [0.0; 2];
+        }
+        let out = self.run(input, freeze);
+        self.silent_for = if input == [0.0; 2] && self.is_silent() { self.silent_for + 1 } else { 0 };
+        out
+    }
+
+    #[inline]
+    fn run(&mut self, input: [f32; 2], freeze: f32) -> [f32; 2] {
         let open = 1.0 - freeze;
         let gain = self.gain + (1.0 - self.gain) * freeze;
         let pole = self.pole * open;
         let mut ends = [0.0f32; 2];
         for h in 0..2 {
-            self.phase[h] += self.phase_step;
-            if self.phase[h] >= 1.0 {
-                self.phase[h] -= 1.0;
-            }
             let wander = if open > 0.0 { self.excursion * open * (std::f32::consts::TAU * self.phase[h]).sin() } else { 0.0 };
             // Each half takes the input plus what the other half's end gave a sample ago.
             let x = input[h] + self.feedback[1 - h];
@@ -205,14 +239,38 @@ impl Plate {
             for (t, &(h, part, _, sign)) in taps.iter().enumerate() {
                 let back = self.taps[side][t];
                 let v = match part {
-                    1 => self.delay1[h].read(back),
+                    1 => self.delay1[h].tap(back),
                     2 => self.second[h].tap(back),
-                    _ => self.delay2[h].read(back),
+                    _ => self.delay2[h].tap(back),
                 };
                 sum += sign * v;
             }
             out[side] = OUTPUT_GAIN * sum;
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two bursts, far enough apart for the tank to empty. One plate may skip it then, and the other
+    /// runs it on every sample.
+    #[test]
+    fn an_empty_tank_that_is_skipped_sounds_as_one_that_runs() {
+        let [mut skips, mut runs] = [(); 2].map(|()| {
+            let mut plate = Plate::new(48_000.0);
+            plate.set(0.5, 0.2, 0.1, 2.0, 1.0);
+            plate
+        });
+        let mut skipped = 0;
+        for n in 0..150_000 {
+            let x = if n % 140_000 < 4_800 { (n as f32 * 0.37).sin() } else { 0.0 };
+            skipped += usize::from(n > 4_800 && skips.silent_for >= skips.empty_after);
+            runs.silent_for = 0;
+            assert_eq!(skips.process([x, -x], 0.0), runs.process([x, -x], 0.0), "sample {n}");
+        }
+        assert!(skipped > 0, "the tank never emptied");
     }
 }

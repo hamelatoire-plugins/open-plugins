@@ -3289,6 +3289,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "a measurement, not a check"]
     fn the_period_finder_timing() {
         // Run with --ignored --nocapture: the switch-on cost is one search over the window.
         let mut finder = PeriodFinder::new(SR);

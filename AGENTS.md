@@ -19,6 +19,7 @@ Run from the root. A crate's name is in its `Cargo.toml` and often differs from 
 ```sh
 cargo test -p <crate> --lib                      # one plugin's or shared crate's tests
 cargo xtask bundle -p <crate> -p <crate> --release   # bundles into target/bundled/
+cargo test --release -p <crate> --lib takes_this_long -- --ignored --nocapture   # what a plugin costs
 python3 -m unittest discover -s scripts          # the scripts' tests, and that no identity is shared or changed
 actionlint .github/workflows/*.yml               # the workflows
 scripts/lint.py                                  # rustfmt and Clippy, on what CI checks
@@ -54,8 +55,8 @@ Each script's docstring and each workflow's opening comment say what it does and
 - **Presets are `crates/presets`** (the crate `user_presets`), shared by 26 plugins; a plugin's own `src/presets.rs` holds only its factory presets and its `KEPT` list. User presets are in the crate too: keep plugin-specific code out of it, and never change its file format, folders or the `user-preset` key. Open Pad Sampler has a version of its own. To add it to another plugin, follow the steps in `plugins/open-lofi/docs/adr/0016-user-presets.md`.
 - **One nice-plug pin** in the root `Cargo.toml`, for every plugin (ADR 0001).
 - **Shared DSP crates don't depend on nice-plug** (ADR 0005).
-- **Releases go to the plugin's own repository, its release home,** tagged `vX.Y.Z`, with `latest.json` and the asset names the bundle reads (ADR 0007). A plugin listed as `both` in `RELEASED`, in `scripts/update_files.py`, is published here as well, and one listed as `here` only here (ADR 0020). Once a plugin is released from here, only this repository releases it (ADR 0013).
-- **Release homes stay live:** installed plugins check them for updates. They are never deleted, and archived only at roadmap stage 6. The repository of a plugin that was never released can be archived before that, when the owner decides (ADR 0013).
+- **Releases are published here,** tagged `<repo>/vX.Y.Z`, with the asset names the bundle reads. `RELEASED`, in `scripts/update_files.py`, says so for each plugin: `archived` if its release home is archived and keeps its older releases, `here` if it has none, and `both` for open-bass-pedalboard, which is still published in its release home too (ADR 0020). Once a plugin is released from here, only this repository releases it (ADR 0013).
+- **Release homes are archived, never deleted:** old copies and links still read them (ADR 0013). Only open-bass-pedalboard's is live, until its next release.
 - **Tags here are `<repo>/vX.Y.Z`.** A release label releases every plugin whose directory the pull request changed; `release:all-affected` also releases the users of a changed shared crate, except those never released (ADR 0008). Leave release labels and `build:all` to the user unless they name one.
 - **Website addresses never change:** each plugin's site stays at `hamelatoire-plugins.github.io/<repo>/` (ADR 0011).
 - **A move is its own pull request**, with history, and changes no code beyond the workspace wiring (ADR 0006).

@@ -122,7 +122,7 @@ interface, such as `--sample-rate 44100 --period-size 1024`.
 ### Installing on Windows with the wizard
 
 Download `open-gate-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-gate/releases/latest) and run it.
+[latest release](https://hamelatoire-plugins.github.io/open-gate/#download) and run it.
 It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -141,7 +141,7 @@ It writes the installer to `target/installers/open-gate/`.
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-gate/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-gate/#download):
 
 - Debian and Ubuntu: `open-gate-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-gate-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -177,7 +177,7 @@ NaNs, and is recognised until a knob moves.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-gate/releases), add a label
+To publish a [release](https://hamelatoire-plugins.github.io/open-gate/patch-notes.html), add a label
 to the pull request before merging it:
 
 | Label           | Example         |

@@ -584,7 +584,7 @@ jobs:
   # vX.Y.Z, with the same asset names as before, so installed plugins' update check, each site's
   # download button and the bundle keep working (ADR 0007), then tags this repository <repo>/vX.Y.Z
   # (ADR 0008). A plugin that RELEASED in scripts/update_files.py lists as "both" is then published
-  # here too, on that tag, and one it lists as "here" is published here only (ADR 0020). The GitHub
+  # here too, on that tag, and one it lists as "here" or "archived" is published here only (ADR 0020). The GitHub
   # App's key is only in the release environment, which only main and release tags can use. Every step can be run again (scripts/publish_release.py). A label and a
   # pushed tag run in different workflow groups, so one plugin's release jobs share a group here.
   release:

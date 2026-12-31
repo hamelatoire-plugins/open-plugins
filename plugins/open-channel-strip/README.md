@@ -133,7 +133,7 @@ to match the interface, such as `--sample-rate 44100 --period-size 1024`.
 ### Installing on Windows with the wizard
 
 Download `open-channel-strip-<version>-windows-setup.exe` from the
-[latest release](https://github.com/hamelatoire-plugins/open-channel-strip/releases/latest) and
+[latest release](https://hamelatoire-plugins.github.io/open-channel-strip/#download) and
 run it. It asks for administrator rights, then has a checkbox for each format: VST3 goes to
 `C:\Program Files\Common Files\VST3` and CLAP to `C:\Program Files\Common Files\CLAP`. Run it
 again to update. The installer isn't signed, so SmartScreen may warn about it. Choose
@@ -152,7 +152,7 @@ It writes the installer to `target/installers/open-channel-strip/`.
 ### Installing on macOS with the installer
 
 Download `open-channel-strip-<version>-macos.pkg` from the
-[latest release](https://github.com/hamelatoire-plugins/open-channel-strip/releases/latest) and open it.
+[latest release](https://hamelatoire-plugins.github.io/open-channel-strip/#download) and open it.
 Choose **Customize** to untick formats. The plugin (universal: Apple Silicon and Intel) goes to
 `/Library/Audio/Plug-Ins/VST3`, `.../CLAP` and `.../Components` (the Audio Unit), and the
 AUv3 app goes to `/Applications` (open it once),
@@ -183,7 +183,7 @@ the package to `target/installers/open-channel-strip/`. See
 ### Installing on Linux with a package
 
 Each release has a package for each distribution family, from the
-[latest release](https://github.com/hamelatoire-plugins/open-channel-strip/releases/latest):
+[latest release](https://hamelatoire-plugins.github.io/open-channel-strip/#download):
 
 - Debian and Ubuntu: `open-channel-strip-<version>-linux-amd64.deb`, with `sudo apt install ./<file>`
 - Fedora: `open-channel-strip-<version>-linux-x86_64.rpm`, with `sudo dnf install ./<file>`
@@ -224,7 +224,7 @@ shapes the EQ's Q and the compressor's knee.
 
 ## Releases
 
-To publish a [release](https://github.com/hamelatoire-plugins/open-channel-strip/releases), add
+To publish a [release](https://hamelatoire-plugins.github.io/open-channel-strip/patch-notes.html), add
 a label to the pull request before merging it:
 
 | Label           | Example         |

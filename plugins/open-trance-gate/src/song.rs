@@ -45,6 +45,16 @@ impl Block {
         }
     }
 
+    /// The tempo it goes by, the host's or not, for a sample rate in Hz.
+    pub fn tempo_bpm(&self, sample_rate: f32) -> f64 {
+        self.beats_per_sample * 60.0 * sample_rate as f64
+    }
+
+    /// A bar's length, in quarter notes.
+    pub fn bar_beats(&self) -> f64 {
+        self.bar_beats
+    }
+
     pub fn beats_per_sample(&self) -> f64 {
         self.beats_per_sample
     }

@@ -359,8 +359,17 @@ class Dry(unittest.TestCase):
         self.assertEqual([a["name"] for a in new["assets"]], ["a.zip"])
         self.assertFalse((self.stub / "open-a.json").exists())
 
+    def test_an_archived_release_home_takes_no_release(self):
+        before = self.home("open-a")
+        with mock.patch.dict(publish_release.RELEASED, {"open-a": "archived"}):
+            self.assertIn("this repository only", self.refused(self.publish, "open-a", "0.1.1"))
+        self.tag("open-a", "0.1.1")
+        self.assertEqual(self.here("open-a", "0.1.1", where="archived"), 0)
+        self.assertEqual([r["tag_name"] for r in self.home("open-plugins")], ["open-a/v0.1.1"])
+        self.assertEqual(self.home("open-a"), before)
+
     def test_the_check_says_whether_there_is_a_release_home_to_publish_in(self):
-        for where, home in (("home", "true"), ("both", "true"), ("here", "false")):
+        for where, home in (("home", "true"), ("both", "true"), ("here", "false"), ("archived", "false")):
             output = self.tmp / where
             with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
                 self.here("open-a", "0.1.1", "--check", "--github-output", where=where)

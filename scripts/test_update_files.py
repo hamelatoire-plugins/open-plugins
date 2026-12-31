@@ -7,7 +7,7 @@ import unittest
 
 from publish_site import OWNER, ROOT
 from test_publish_site import Temporary, write
-from update_files import READS, RELEASED, build, by_version, check
+from update_files import PUBLISHES, READS, RELEASED, build, by_version, check
 
 HOME, HERE = "open-gate", "open-plugins"
 
@@ -87,6 +87,14 @@ class Build(Temporary):
         self.build([release("v0.8.0"), release("v0.7.1")], [here("0.8.0", prerelease=True)], "both", served={HOME: "0.8.0"})
         self.assertEqual(self.latest()["tag"], "v0.7.1")
 
+    def test_an_archived_release_homes_releases_still_count(self):
+        self.build([release("v0.7.1")], [], "archived")
+        self.assertEqual(self.latest()["tag"], "v0.7.1")
+
+    def test_a_release_here_follows_an_archived_release_homes(self):
+        self.build([release("v0.7.1")], [here("0.8.0")], "archived", served={HOME: "0.7.1"})
+        self.assertEqual(self.latest()["tag"], "open-gate/v0.8.0")
+
     def test_here_needs_no_release_home(self):
         self.build(at_hub=[here("0.1.0")], where="here", homes=())
         self.assertEqual(self.latest()["tag"], "open-gate/v0.1.0")
@@ -133,6 +141,7 @@ class Build(Temporary):
         for repo, where in RELEASED.items():
             self.assertTrue((ROOT / "plugins" / repo / "Cargo.toml").is_file(), repo)
             self.assertIn(where, READS)
+            self.assertIn(where, PUBLISHES)
 
 
 class Check(Temporary):

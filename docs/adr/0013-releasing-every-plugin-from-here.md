@@ -27,6 +27,8 @@ A release home can only be archived once nothing needs to write to it. In order:
 
 Until step 3, every release home stays live and takes each plugin's releases, as above.
 
+The owner dropped the wait of step 4 on 30 December 2026. The last release in each release home already has the new check, so an old copy is still offered it, and once updated hears of every newer one. What it loses is one step: it's sent to that release first, not to the newest. Open Bass Pedalboard's last release doesn't have the new check, so its release home stays live until its next one.
+
 ### A plugin that was never released can go first
 
 No installed copy, download link or bundle reads the repository of a plugin that never had a release, so it doesn't wait for the steps above. The owner decided this on 28 December 2026. Before the archive:
