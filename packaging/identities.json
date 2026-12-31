@@ -605,6 +605,17 @@
     "clap_id": "com.hamelatoire.sidechain-ducker",
     "vst3_class_id": "HamelatoireSdck_"
   },
+  "open-soundfont-player": {
+    "clap_id": "com.hamelatoire.soundfont-player",
+    "vst3_class_id": "HamelatoireSf2__",
+    "au_identifier": "com.hamelatoire.soundfont-player",
+    "windows_app_id": "244864E4-58B0-4D3C-854E-83F7C23CF643",
+    "linux_package": "open-soundfont-player",
+    "au_code": "aumu Hmlt Sfnt",
+    "macos_package_vst3": "com.hamelatoire.open-soundfont-player.vst3",
+    "macos_package_clap": "com.hamelatoire.open-soundfont-player.clap",
+    "macos_package_au": "com.hamelatoire.open-soundfont-player.au"
+  },
   "open-spectrum-analyzer": {
     "clap_id": "com.hamelatoire.spectrum-analyzer",
     "vst3_class_id": "HamelatoireSpctr",
