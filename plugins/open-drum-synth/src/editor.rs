@@ -1,7 +1,7 @@
 //! The GUI for the six MIDI drums. Nothing here runs on the audio thread.
 
 use crate::voice::Drum;
-use crate::{DrumParams, DrumSynth, DrumSynthParams};
+use crate::{DrumParams, DrumSynthParams};
 use egui::{self, Align2, FontId, Pos2, Rect, RichText, Sense, Vec2};
 use look::{at_right, header, panel, panel_title, title, Knob, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
@@ -29,7 +29,7 @@ pub fn create(editor_state: Arc<EguiEditorState>, params: Arc<DrumSynthParams>) 
         editor_state,
         RepaintNotifier::new(),
         EguiNiceSettings::new().with_resize_hint(ResizeHint::resizable().with_min_logical_size(MIN_SIZE)),
-        DrumEditor { params, gui: None, updates: Updates::new(PRODUCT) },
+        DrumEditor::new(params),
     )
 }
 
@@ -158,6 +158,7 @@ fn drum_name_and_note(drum: Drum) -> (&'static str, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::DrumSynth;
     use look::headless::Headless;
 
     #[test]
