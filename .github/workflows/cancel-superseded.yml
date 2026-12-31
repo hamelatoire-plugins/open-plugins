@@ -1,9 +1,10 @@
 name: Cancel superseded builds
 
 # After a merge, cancels the builds it leaves pointless (ADR 0009): the merged pull request's own, and
-# the tests of earlier merges to main. scripts/release_plan.py --superseded says which. It never names
-# a run that releases something, a nightly or weekly run, or a manual run. The bundle's builds after a
-# merge are cancelled by bundle.yml, which knows when it starts a newer one.
+# the unfinished runs of earlier merges to main, which build nothing. scripts/release_plan.py
+# --superseded says which. It never names a run that releases something, a nightly or weekly run, or a
+# manual run. The bundle's builds after a merge are cancelled by bundle.yml, which knows when it starts
+# a newer one.
 
 on:
   push:

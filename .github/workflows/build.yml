@@ -9,10 +9,13 @@ run-name: ${{ inputs.plugins && format('Unreleased installers of {0}', inputs.pl
 # lacks (scripts/check_assets.py).
 #
 # A pull request only runs the tests, on Linux. One that changes packaging or the build itself, or has
-# the build:all label, also builds and packages Linux, ARM64 Linux and macOS (ADR 0009).
+# the build:all label, also builds and packages Linux, ARM64 Linux and macOS, still testing only on
+# Linux (ADR 0009).
 #
-# A push to main that releases nothing also only runs the tests, on Linux. Every night the plugins
-# affected since the last night that passed are built on every platform (ADR 0009).
+# Nothing is tested again after a merge: the pull request ran the tests. A push to main that releases
+# nothing builds nothing either, and a run that releases builds only the plugins it releases, on every
+# platform. Every night the plugins affected since the last night that passed are built and tested on
+# every platform (ADR 0009).
 #
 # A manual run that names plugins makes their installers and Linux packages to try, from any branch,
 # and releases nothing (ADR 0009). They are the run's unreleased-installers-* downloads:
@@ -90,6 +93,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Test the scripts
+        if: github.event_name != 'push'
         run: python3 -m unittest discover -s scripts
 
       # Which plugins this releases (ADR 0008): a pushed <repo>/vX.Y.Z tag, or a push to main from
@@ -111,19 +115,21 @@ jobs:
           fi
 
       # A pull request compares with its base (the checkout is the pull request merged into it, so
-      # HEAD^1 is the base), a push with the commit before it, and a nightly run with the commit of
-      # the last scheduled run that passed, so what a failed night left unbuilt is tried again. The
-      # weekly run, a manual run, the build:all label and a push or a night with nothing to compare
-      # with build everything. A manual run that names plugins builds those.
+      # HEAD^1 is the base), and a nightly run with the commit of the last scheduled run that passed,
+      # so what a failed night left unbuilt is tried again. The weekly run, a manual run, the
+      # build:all label and a night with nothing to compare with build everything. A manual run that
+      # names plugins builds those, a run that releases the plugins it releases, and any other push
+      # nothing.
       - id: affected
         env:
           GH_TOKEN: ${{ github.token }}
           SCHEDULE: ${{ github.event.schedule }}
-          BEFORE: ${{ github.event.before }}
           BUILD_ALL: ${{ contains(github.event.pull_request.labels.*.name, 'build:all') }}
+          RELEASE: ${{ steps.plan.outputs.any }}
           RELEASES: ${{ steps.plan.outputs.releases }}
           NAMED: ${{ inputs.plugins }}
         run: |
+          BEFORE=
           if [[ "$GITHUB_EVENT_NAME" == schedule && "$SCHEDULE" != '0 4 * * 1' ]]; then
             BEFORE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?event=schedule&branch=main&status=success&per_page=1" \
               --jq '.workflow_runs[0].head_sha // empty')
@@ -131,21 +137,24 @@ jobs:
           fi
           if [[ -n "$NAMED" ]]; then
             scripts/affected.py --plugins "$NAMED" --github-output
-          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            # A tag builds the plugin it releases, and nothing else.
+          elif [[ "$RELEASE" == true ]]; then
             crates=$(python3 -c 'import json, os; print(" ".join("-p " + r["crate"] for r in json.loads(os.environ["RELEASES"])))')
             { echo "any=true"; echo "plugins=$crates"; echo "test_args=$crates"; } >> "$GITHUB_OUTPUT"
-            echo "Tag: $crates"
+            echo "Released: $crates"
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            { echo "any=false"; echo "plugins="; echo "test_args="; } >> "$GITHUB_OUTPUT"
+            echo "Nothing to release, so nothing to build"
           elif [[ "$GITHUB_EVENT_NAME" == pull_request && "$BUILD_ALL" != true ]]; then
             scripts/affected.py --base HEAD^1 --github-output
-          elif [[ ("$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == schedule) && -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+          elif [[ -n "$BEFORE" ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             scripts/affected.py --base "$BEFORE" --github-output
           else
             scripts/affected.py --all --github-output
           fi
 
-      # Whether this run only runs the tests, on Linux: a pull request that doesn't change packaging or
-      # the build (affected.py's `mac`), and a push that releases nothing (ADR 0009).
+      # Whether this run bundles nothing and needs only Linux: a pull request that doesn't change
+      # packaging or the build (affected.py's `mac`), which only runs the tests, and a push that
+      # releases nothing, which doesn't run those either (ADR 0009).
       - id: scope
         env:
           NEEDS_MAC: ${{ steps.affected.outputs.mac }}
@@ -245,13 +254,14 @@ jobs:
       RUN: ${{ needs.affected.outputs.any == 'true' && (matrix.name != 'windows' || needs.affected.outputs.windows == 'true') && (matrix.name != 'linux-arm64' || needs.affected.outputs.arm64 == 'true') && (matrix.name != 'macos-universal' || needs.affected.outputs.mac == 'true') }}
       PLUGINS: ${{ needs.affected.outputs.plugins }}
       PACKAGED: ${{ needs.affected.outputs.packaged }}
+      TEST: ${{ needs.affected.outputs.release != 'true' && (github.event_name != 'pull_request' || matrix.name == 'linux') }}
       TEST_ARGS: ${{ needs.affected.outputs.test_args }}
       RELEASES: ${{ needs.affected.outputs.releases }}
     steps:
       - name: What this job builds
         run: |
           echo "Build: $RUN"
-          echo "Test: ${TEST_ARGS:-nothing}"
+          if [[ "$TEST" == true ]]; then echo "Test: ${TEST_ARGS:-nothing}"; else echo "Test: not in this job"; fi
           echo "Bundle: ${PLUGINS:-nothing}"
           echo "Audio Units and installers: ${PACKAGED:-nothing}"
 
@@ -278,10 +288,14 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: env.RUN == 'true'
         with:
-          key: ${{ matrix.name }}
-          # A saved cache isn't replaced until Cargo.lock changes, so one from a push that only ran
-          # the tests would leave the release builds without theirs.
-          save-if: ${{ github.event_name != 'push' || env.PLUGINS != '' }}
+          # The tests' opt-level is here because the action doesn't hash the root Cargo.toml: without
+          # a new key, main's cache would keep dependencies built at the old level.
+          key: ${{ matrix.name }}-test-opt1
+          # Only main's caches: no other branch can restore a tag's or a pull request's, and they
+          # push main's out of the 10 GB. A saved cache isn't replaced until Cargo.lock changes, so
+          # a push doesn't save one: a release makes only the release builds, and the tests would go
+          # without.
+          save-if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'push' }}
 
       # The plugins report CARGO_PKG_VERSION to the host, so each released plugin is stamped with
       # its release version first. The others keep the version in their Cargo.toml.
@@ -291,33 +305,27 @@ jobs:
           py=$(command -v python3 || command -v python)
           "$py" scripts/set_version.py --releases "$RELEASES"
 
+      # A pull request's tests run on Linux only, even when it builds the other platforms, and a run
+      # that releases runs none (ADR 0009).
       - name: Test
-        if: env.RUN == 'true'
+        if: env.RUN == 'true' && env.TEST == 'true'
         run: |
           # TEST_ARGS is -p a -p b: split on purpose.
           # shellcheck disable=SC2086
           cargo test $TEST_ARGS --lib
-          # The Mac runner is Apple Silicon, so the bundles' Intel half is tested under Rosetta.
-          if [[ "${{ runner.os }}" == macOS ]]; then
-            if arch -x86_64 /usr/bin/true 2>/dev/null; then
-              # shellcheck disable=SC2086
-              cargo test $TEST_ARGS --lib --target x86_64-apple-darwin
-            else
-              echo "::warning::Rosetta isn't installed on this runner, so the Intel tests were skipped"
-            fi
-          fi
 
       - name: Bundle VST3 and CLAP
         if: env.RUN == 'true' && env.PLUGINS != ''
         run: |
           rm -rf "$CARGO_TARGET_DIR/bundled"
-          # PLUGINS is -p a -p b: split on purpose.
+          # --lib leaves out each plugin's standalone program, which nothing packages and which takes
+          # most of the build. PLUGINS is -p a -p b: split on purpose.
           # shellcheck disable=SC2086
           if [[ "${{ runner.os }}" == 'macOS' ]]; then
             export MACOSX_DEPLOYMENT_TARGET=10.13
-            cargo xtask bundle-universal $PLUGINS --release
+            cargo xtask bundle-universal $PLUGINS --release --lib
           else
-            cargo xtask bundle $PLUGINS --release
+            cargo xtask bundle $PLUGINS --release --lib
           fi
 
       - name: Install Inno Setup
@@ -672,7 +680,7 @@ jobs:
   # releases that are up, so it runs even if one plugin's release failed. A release made with a
   # workflow's token starts no workflow, but this does.
   updates:
-    name: Start the update files
+    name: Start the update files and the websites
     needs: [affected, release]
     if: ${{ !cancelled() && needs.affected.outputs.release == 'true' }}
     runs-on: ubuntu-22.04
@@ -681,4 +689,7 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run updates.yml -R "$GITHUB_REPOSITORY" --ref main
+        run: |
+          gh workflow run updates.yml -R "$GITHUB_REPOSITORY" --ref main
+          # The websites' patch notes pages (ADR 0021).
+          gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main

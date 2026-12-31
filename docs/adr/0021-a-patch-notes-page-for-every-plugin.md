@@ -14,9 +14,9 @@ A plugin's website has a page, `https://hamelatoire-plugins.github.io/<repo>/pat
 
 ## How it stays right after a release
 
-`pages.yml` runs `publish_site.py plan --stale` after every build on `main` or a release tag, and once a day. It makes each page again and compares it with the one the website serves. It publishes the sites that differ, and only those. So:
+`pages.yml` runs `publish_site.py plan --stale` after every release, when `build.yml` starts it, and once a day. It makes each page again and compares it with the one the website serves. It publishes the sites that differ, and only those. So:
 
-- a new release shows within minutes of its build finishing;
+- a new release shows within minutes of being published;
 - a release edited, withdrawn or published by hand shows within a day, or at once with `gh workflow run pages.yml -f plugin=<repo>`;
 - a missed run is repaired by the next one.
 
@@ -41,7 +41,7 @@ Most releases are only GitHub's list of merged pull requests, so the page tidies
 - **Made in the visitor's browser,** as `download.js` finds the downloads: always up to date, but GitHub allows 60 requests an hour for each internet address, shared with `download.js`. It shows nothing without JavaScript, and needs the same script copied to every site.
 - **A `CHANGELOG.md` in each plugin:** better wording, but someone has to write it for every release, and it can disagree with the release.
 - **A link to GitHub's releases page:** nothing to build, but it's a developer's page, with the files of every release and none of the site around it.
-- **`build.yml` starting `pages.yml` after a release:** sooner by a few minutes at most, but it needs one more permission there, and a release edited by hand would still be missed.
+- **Running after every build on `main`,** as at first: it needs nothing in `build.yml`, but most merges release nothing, and each started a run. `build.yml` already starts `updates.yml` after a release, with the permission this needs, and the daily run finds a release edited by hand.
 
 ## Consequences
 
