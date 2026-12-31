@@ -4,7 +4,7 @@ status: accepted (built)
 
 # Trapezoidal state-variable filters, with coefficients that glide every sample
 
-Each band is up to four second-order sections. Each section is a state-variable filter integrated with the trapezoidal rule (the topology-preserving transform, after Andrew Simper's write-ups), whose low-pass and band-pass outputs are mixed with the input into the band's shape. With the cutoff prewarped, its response is exactly the bilinear transform of the analog prototype, which is what RBJ's Audio EQ Cookbook biquads are too: the bell, shelves, notch, band-pass and cuts have the cookbook's magnitude response, and the tests check every type against the analytic formula.
+Each band is up to eight second-order sections. Each section is a state-variable filter integrated with the trapezoidal rule (the topology-preserving transform, after Andrew Simper's write-ups), whose low-pass and band-pass outputs are mixed with the input into the band's shape. With the cutoff prewarped, its response is exactly the bilinear transform of the analog prototype, which is what RBJ's Audio EQ Cookbook biquads are too: the bell, shelves, notch, band-pass and cuts have the cookbook's magnitude response, and the tests check every type against the analytic formula.
 
 What the structure buys over a direct-form biquad is behaviour while the coefficients change. Its states are integrator outputs rather than past samples, so it stays stable for any positive cutoff and damping, and moving the coefficients doesn't kick it into transients or blow-ups. So:
 

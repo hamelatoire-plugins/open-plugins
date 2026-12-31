@@ -9,8 +9,9 @@
 //! matches it.
 //!
 //! The choice indices, in the order the enums list them:
-//! - type: 0 bell, 1 low shelf, 2 high shelf, 3 low cut, 4 high cut, 5 notch, 6 band-pass
-//! - slope: 0 6 dB/oct, 1 12, 2 24, 3 48
+//! - type: 0 bell, 1 low shelf, 2 high shelf, 3 low cut, 4 high cut, 5 notch, 6 band-pass, 7 tilt,
+//!   8 all-pass
+//! - slope: 0 6 dB/oct, 1 12, 2 24, 3 48, 4 18, 5 36, 6 72, 7 96
 //! - place: 0 stereo, 1 mid, 2 side, 3 left, 4 right
 //!
 //! Band 1 is a low cut and band 8 a high cut by default, both off.
@@ -149,9 +150,9 @@ pub const PRESETS: [Preset; 8] = [
     },
 ];
 
-/// The parameters a preset doesn't set itself: the output gain and the display settings, which
-/// stay where the user put them.
-pub const KEPT: [&str; 3] = ["output", "analyzer", "range"];
+/// The parameters a preset doesn't set itself: the output gain, auto gain and the display
+/// settings, which stay where the user put them.
+pub const KEPT: [&str; 4] = ["output", "auto_gain", "analyzer", "range"];
 
 #[cfg(test)]
 mod tests {
@@ -179,7 +180,7 @@ mod tests {
             load(&params, preset);
             let mut eq = Equalizer::new(48_000.0);
             for (i, band) in params.bands.iter().enumerate().take(BANDS) {
-                eq.set_band(i, band.settings(), band.enabled.value(), band.placement.value().placement());
+                eq.set_band(i, band.settings(1.0), band.enabled.value(), band.placement.value().placement());
             }
             let mut heard = false;
             for n in 0..48_000 {

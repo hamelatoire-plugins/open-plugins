@@ -1,5 +1,5 @@
 //! The filters: a trapezoidal (TPT) state-variable filter whose outputs are mixed into each EQ
-//! shape, and the design of each band type as up to four of these stages in series.
+//! shape, and the design of each band type as up to eight of these stages in series.
 //!
 //! A stage computes a low-pass `v2` and a band-pass `v1` of its input `v0`, and outputs
 //! `m0·v0 + m1·v1 + m2·v2`. In the analog prototype, normalised so the cutoff is 1, that is
@@ -17,8 +17,8 @@
 
 use std::f64::consts::PI;
 
-/// The most stages a band uses: a 48 dB/oct cut is four second-order sections.
-pub const MAX_STAGES: usize = 4;
+/// The most stages a band uses: a 96 dB/oct cut is eight second-order sections.
+pub const MAX_STAGES: usize = 8;
 /// The highest cutoff, as a fraction of the sample rate, so `tan` stays finite.
 const MAX_CUTOFF: f64 = 0.49;
 
@@ -31,12 +31,16 @@ pub enum FilterType {
     HighCut,
     Notch,
     BandPass,
+    /// Turns the highs up by the gain and the lows down by as much, around the frequency.
+    Tilt,
+    /// Leaves the level alone and turns the phase, by 180° at the frequency.
+    AllPass,
 }
 
 impl FilterType {
     /// Whether the band's gain does anything for this type.
     pub fn has_gain(self) -> bool {
-        matches!(self, Self::Bell | Self::LowShelf | Self::HighShelf)
+        matches!(self, Self::Bell | Self::LowShelf | Self::HighShelf | Self::Tilt)
     }
 
     /// Whether the band's slope does anything for this type.
@@ -50,18 +54,26 @@ impl FilterType {
 pub enum Slope {
     Db6,
     Db12,
+    Db18,
     Db24,
+    Db36,
     Db48,
+    Db72,
+    Db96,
 }
 
 impl Slope {
-    /// The filter's order: 1, 2, 4 or 8.
+    /// The filter's order: 6 dB/oct each.
     pub fn order(self) -> usize {
         match self {
             Self::Db6 => 1,
             Self::Db12 => 2,
+            Self::Db18 => 3,
             Self::Db24 => 4,
+            Self::Db36 => 6,
             Self::Db48 => 8,
+            Self::Db72 => 12,
+            Self::Db96 => 16,
         }
     }
 }
@@ -73,7 +85,7 @@ pub struct BandSettings {
     pub slope: Slope,
     /// In Hz.
     pub freq: f32,
-    /// In dB. Only bells and shelves use it.
+    /// In dB. Only bells, shelves and tilts use it.
     pub gain_db: f32,
     pub q: f32,
 }
@@ -119,12 +131,13 @@ pub fn warp(freq: f32, sample_rate: f32) -> f64 {
     (PI * f).tan()
 }
 
-/// The Q of each second-order section of a Butterworth filter of `order` (even), from the
-/// lowest to the highest.
+/// The Q of each second-order section of a Butterworth filter of `order`, from the lowest to
+/// the highest. An odd order also has a first-order section.
 fn butterworth_qs(order: usize, out: &mut [f64; MAX_STAGES]) -> usize {
     let pairs = order / 2;
     for (i, q) in out.iter_mut().take(pairs).enumerate() {
-        let theta = (2 * i + 1) as f64 * PI / (2 * order) as f64;
+        // An odd order's poles sit half a step further round, with one on the real axis.
+        let theta = (2 * i + 1 + order % 2) as f64 * PI / (2 * order) as f64;
         *q = 1.0 / (2.0 * theta.cos());
     }
     pairs
@@ -157,29 +170,52 @@ pub fn design(settings: &BandSettings, sample_rate: f32) -> [Coefs; MAX_STAGES] 
         FilterType::Notch => stages[0] = stage(g0, k, 1.0, -k, 0.0),
         // (s/Q) / (s² + s/Q + 1), 0 dB at the centre.
         FilterType::BandPass => stages[0] = stage(g0, k, 0.0, k, 0.0),
+        // A high shelf of twice the gain, brought down by the gain. In terms of the high shelf's
+        // own A, which is a² here, that divides its mix by A.
+        FilterType::Tilt => {
+            let a = a * a;
+            stages[0] = stage(g0 * a.sqrt(), k, a, k * (1.0 - a), 1.0 / a - a);
+        }
+        // (s² - s/Q + 1) / (s² + s/Q + 1)
+        FilterType::AllPass => stages[0] = stage(g0, k, 1.0, -2.0 * k, 0.0),
         FilterType::LowCut | FilterType::HighCut => {
             let high_pass = settings.kind == FilterType::LowCut;
-            match settings.slope {
-                // A first-order filter is s/(s + 1) or 1/(s + 1). With k = 2 the denominator is
-                // (s + 1)², so multiply the numerator by (s + 1) too.
-                Slope::Db6 => {
-                    stages[0] = if high_pass { stage(g0, 2.0, 1.0, -1.0, -1.0) } else { stage(g0, 2.0, 0.0, 1.0, 1.0) };
-                }
-                slope => {
-                    let mut qs = [std::f64::consts::FRAC_1_SQRT_2; MAX_STAGES];
-                    let n = butterworth_qs(slope.order(), &mut qs);
-                    // Q sets the resonance of the sharpest section: at Q = 0.707 the cut is a
-                    // plain Butterworth.
-                    qs[n - 1] *= q / std::f64::consts::FRAC_1_SQRT_2;
-                    for (s, &q) in stages.iter_mut().zip(&qs[..n]) {
-                        let k = 1.0 / q;
-                        *s = if high_pass { stage(g0, k, 1.0, -k, -1.0) } else { stage(g0, k, 0.0, 0.0, 1.0) };
-                    }
-                }
+            let order = settings.slope.order();
+            let mut next = 0;
+            // A first-order section is s/(s + 1) or 1/(s + 1). With k = 2 the denominator is
+            // (s + 1)², so multiply the numerator by (s + 1) too.
+            if order % 2 == 1 {
+                stages[0] = if high_pass { stage(g0, 2.0, 1.0, -1.0, -1.0) } else { stage(g0, 2.0, 0.0, 1.0, 1.0) };
+                next = 1;
+            }
+            let mut qs = [std::f64::consts::FRAC_1_SQRT_2; MAX_STAGES];
+            let pairs = butterworth_qs(order, &mut qs);
+            for (i, (s, &section_q)) in stages[next..].iter_mut().zip(&qs[..pairs]).enumerate() {
+                // Q sets the resonance of the sharpest section: at Q = 0.707 the cut is a plain
+                // Butterworth.
+                let sharpest = i == pairs - 1;
+                let k = 1.0 / if sharpest { section_q * q / std::f64::consts::FRAC_1_SQRT_2 } else { section_q };
+                *s = if high_pass { stage(g0, k, 1.0, -k, -1.0) } else { stage(g0, k, 0.0, 0.0, 1.0) };
             }
         }
     }
     stages
+}
+
+/// The part of the spectrum a band works on, as one stage with 0 dB where it passes: what the
+/// band's dynamics measure and what listening to the band plays (ADR 0016).
+pub fn design_region(settings: &BandSettings, sample_rate: f32) -> Coefs {
+    let g = warp(settings.freq, sample_rate) as f32;
+    let flat = std::f32::consts::SQRT_2;
+    match settings.kind {
+        // The side a shelf moves, and the side a cut removes.
+        FilterType::LowShelf | FilterType::LowCut => Coefs { g, k: flat, m0: 0.0, m1: 0.0, m2: 1.0 },
+        FilterType::HighShelf | FilterType::HighCut | FilterType::Tilt => Coefs { g, k: flat, m0: 1.0, m1: -flat, m2: -1.0 },
+        FilterType::Bell | FilterType::Notch | FilterType::BandPass | FilterType::AllPass => {
+            let k = 1.0 / settings.q.max(0.01);
+            Coefs { g, k, m0: 0.0, m1: k, m2: 0.0 }
+        }
+    }
 }
 
 /// The gain in dB of a chain of stages at `freq`.
@@ -189,6 +225,11 @@ pub fn response_db(stages: &[Coefs], freq: f32, sample_rate: f32) -> f32 {
 
 /// The gain in dB of a chain of stages at the prewarped frequency `w`.
 pub fn response_db_at_w(stages: &[Coefs], w: f64) -> f32 {
+    (10.0 * power_at_w(stages, w).max(1e-30).log10()) as f32
+}
+
+/// The gain of a chain of stages at the prewarped frequency `w`, as a power.
+pub fn power_at_w(stages: &[Coefs], w: f64) -> f64 {
     let mut power = 1.0;
     for stage in stages {
         if !stage.is_passthrough() {
@@ -196,7 +237,7 @@ pub fn response_db_at_w(stages: &[Coefs], w: f64) -> f32 {
             power *= re * re + im * im;
         }
     }
-    (10.0 * power.max(1e-30).log10()) as f32
+    power
 }
 
 /// The precomputed per-sample factors of a stage.
@@ -301,6 +342,12 @@ mod tests {
                 let b = a.sqrt() / q;
                 20.0 * a.log10() + ratio(&[a, b, 1.0], &[1.0, b, a])
             }
+            FilterType::Tilt => {
+                // A high shelf of twice the gain, less the gain.
+                let (a, b) = (a * a, a / q);
+                ratio(&[a, b, 1.0], &[1.0, b, a])
+            }
+            FilterType::AllPass => ratio(&[1.0, -1.0 / q, 1.0], &[1.0, 1.0 / q, 1.0]),
             FilterType::Notch => ratio(&[1.0, 0.0, 1.0], &[1.0, 1.0 / q, 1.0]),
             FilterType::BandPass => ratio(&[1.0 / q, 0.0], &[1.0, 1.0 / q, 1.0]),
             FilterType::LowCut | FilterType::HighCut => {
@@ -311,9 +358,14 @@ mod tests {
                 }
                 // Butterworth poles, with the sharpest pair's Q scaled by Q/√½.
                 let pairs = order / 2;
-                let mut total = 0.0;
+                // An odd order starts with a first-order section.
+                let mut total = match (order % 2 == 1, high) {
+                    (false, _) => 0.0,
+                    (true, true) => ratio(&[1.0, 0.0], &[1.0, 1.0]),
+                    (true, false) => ratio(&[1.0], &[1.0, 1.0]),
+                };
                 for i in 0..pairs {
-                    let theta = (2 * i + 1) as f64 * PI / (2 * order) as f64;
+                    let theta = (2 * i + 1 + order % 2) as f64 * PI / (2 * order) as f64;
                     let mut pair_q = 1.0 / (2.0 * theta.cos());
                     if i == pairs - 1 {
                         pair_q *= q * std::f64::consts::SQRT_2;
@@ -326,21 +378,23 @@ mod tests {
         }
     }
 
+    const SLOPES: [Slope; 8] = [Slope::Db6, Slope::Db12, Slope::Db18, Slope::Db24, Slope::Db36, Slope::Db48, Slope::Db72, Slope::Db96];
+
     /// Every type at a spread of settings.
     fn cases() -> Vec<BandSettings> {
         use FilterType::*;
         let mut cases = Vec::new();
         for &(freq, q) in &[(100.0, 0.707), (1000.0, 2.0), (6000.0, 0.4), (15_000.0, 6.0)] {
             for &gain_db in &[-18.0, -6.0, 3.0, 12.0] {
-                for kind in [Bell, LowShelf, HighShelf] {
+                for kind in [Bell, LowShelf, HighShelf, Tilt] {
                     cases.push(BandSettings { kind, slope: Slope::Db12, freq, gain_db, q });
                 }
             }
-            for kind in [Notch, BandPass] {
+            for kind in [Notch, BandPass, AllPass] {
                 cases.push(BandSettings { kind, slope: Slope::Db12, freq, gain_db: 0.0, q });
             }
             for kind in [LowCut, HighCut] {
-                for slope in [Slope::Db6, Slope::Db12, Slope::Db24, Slope::Db48] {
+                for slope in SLOPES {
                     cases.push(BandSettings { kind, slope, freq, gain_db: 0.0, q });
                 }
             }
@@ -430,13 +484,25 @@ mod tests {
         let high = BandSettings { kind: FilterType::HighShelf, ..low };
         assert!((at(high, 1000.0) + 6.0).abs() < 1e-3);
         // Butterworth cuts are 3 dB down at their frequency, and fall at 6 dB/oct per order.
-        for slope in [Slope::Db6, Slope::Db12, Slope::Db24, Slope::Db48] {
+        for slope in SLOPES {
             let cut = BandSettings { kind: FilterType::LowCut, slope, q: std::f32::consts::FRAC_1_SQRT_2, ..base };
             assert!((at(cut, 1000.0) + 3.01).abs() < 0.01, "{slope:?}");
-            let per_octave = at(cut, 62.5) - at(cut, 31.25);
+            // Low enough to be on the straight part, and above the -300 dB floor.
+            let top = if slope.order() > 8 { 250.0 } else { 62.5 };
+            let per_octave = at(cut, top) - at(cut, top / 2.0);
             let want = 6.02 * slope.order() as f32;
             assert!((per_octave - want).abs() < 0.1, "{slope:?}: {per_octave} dB/oct");
         }
+        // A tilt is at 0 dB at its frequency, up by its gain above and down by it below.
+        let tilt = BandSettings { kind: FilterType::Tilt, gain_db: 6.0, q: 0.707, ..base };
+        assert!(at(tilt, 1000.0).abs() < 1e-3);
+        assert!((at(tilt, 20.0) + 6.0).abs() < 0.05);
+        assert!((at(tilt, 20_000.0) - 6.0).abs() < 0.05);
+        // An all-pass leaves every level alone and turns the phase over at its frequency.
+        let all_pass = BandSettings { kind: FilterType::AllPass, ..base };
+        assert!(probe_freqs().iter().all(|&f| at(all_pass, f).abs() < 1e-3));
+        let (re, im) = design(&all_pass, SR)[0].response_at_w(warp(1000.0, SR));
+        assert!((re + 1.0).abs() < 1e-4 && im.abs() < 1e-4, "{re} {im}");
         // A notch is silent at its frequency; a band-pass passes it at 0 dB.
         let notch = BandSettings { kind: FilterType::Notch, ..base };
         assert!(at(notch, 1000.0) < -100.0);
@@ -446,7 +512,7 @@ mod tests {
 
     #[test]
     fn flat_settings_are_flat() {
-        for kind in [FilterType::Bell, FilterType::LowShelf, FilterType::HighShelf] {
+        for kind in [FilterType::Bell, FilterType::LowShelf, FilterType::HighShelf, FilterType::Tilt] {
             let s = BandSettings { kind, slope: Slope::Db12, freq: 500.0, gain_db: 0.0, q: 3.0 };
             for freq in probe_freqs() {
                 assert!(response_db(&design(&s, SR), freq, SR).abs() < 1e-4);

@@ -3506,6 +3506,7 @@ name = "parametric_eq"
 version = "0.1.0"
 dependencies = [
  "conformance",
+ "dynamics",
  "egui",
  "look",
  "nice-plug",

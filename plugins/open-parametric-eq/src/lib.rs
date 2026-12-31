@@ -1,17 +1,21 @@
 use nice_plug::prelude::*;
 use nice_plug_egui::EguiEditorState;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 pub mod display;
 mod editor;
 pub mod eq;
 pub mod filter;
+pub mod makeup;
 pub mod presets;
+pub mod region;
 pub mod spectrum;
 
+pub use eq::MAX_GAIN;
 use eq::{Equalizer, Placement, BANDS};
 use filter::{BandSettings, FilterType, Slope};
+use region::Dynamics;
 use spectrum::SpectrumAnalyzer;
 
 /// How often the parameters are read and the bands redesigned, in samples. The coefficients
@@ -40,7 +44,14 @@ pub struct Shared {
     pub sample_rate: AtomicF32,
     /// The highest output sample since the editor last took it, as a gain.
     pub output_peak: AtomicF32,
+    /// What each band's dynamics add to its gain, in dB.
+    pub offsets: [AtomicF32; BANDS],
+    /// The band the editor listens to, or `NOT_LISTENING`. Never saved.
+    pub listen: AtomicUsize,
 }
+
+/// `Shared::listen` when the whole sound plays.
+pub const NOT_LISTENING: usize = usize::MAX;
 
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BandType {
@@ -65,6 +76,12 @@ pub enum BandType {
     #[id = "band_pass"]
     #[name = "Band Pass"]
     BandPass,
+    #[id = "tilt"]
+    #[name = "Tilt"]
+    Tilt,
+    #[id = "all_pass"]
+    #[name = "All Pass"]
+    AllPass,
 }
 
 impl BandType {
@@ -77,10 +94,13 @@ impl BandType {
             Self::HighCut => FilterType::HighCut,
             Self::Notch => FilterType::Notch,
             Self::BandPass => FilterType::BandPass,
+            Self::Tilt => FilterType::Tilt,
+            Self::AllPass => FilterType::AllPass,
         }
     }
 }
 
+/// In the order they were added, as hosts and presets count them. The editor lists `BY_STEEPNESS`.
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BandSlope {
     #[id = "6"]
@@ -95,15 +115,33 @@ pub enum BandSlope {
     #[id = "48"]
     #[name = "48 dB/oct"]
     Db48,
+    #[id = "18"]
+    #[name = "18 dB/oct"]
+    Db18,
+    #[id = "36"]
+    #[name = "36 dB/oct"]
+    Db36,
+    #[id = "72"]
+    #[name = "72 dB/oct"]
+    Db72,
+    #[id = "96"]
+    #[name = "96 dB/oct"]
+    Db96,
 }
 
 impl BandSlope {
+    pub const BY_STEEPNESS: [Self; 8] = [Self::Db6, Self::Db12, Self::Db18, Self::Db24, Self::Db36, Self::Db48, Self::Db72, Self::Db96];
+
     pub fn slope(self) -> Slope {
         match self {
             Self::Db6 => Slope::Db6,
             Self::Db12 => Slope::Db12,
             Self::Db24 => Slope::Db24,
             Self::Db48 => Slope::Db48,
+            Self::Db18 => Slope::Db18,
+            Self::Db36 => Slope::Db36,
+            Self::Db72 => Slope::Db72,
+            Self::Db96 => Slope::Db96,
         }
     }
 }
@@ -192,11 +230,15 @@ pub struct BandParams {
     pub q: FloatParam,
     #[id = "place"]
     pub placement: EnumParam<BandPlacement>,
+    /// How far the band's gain moves when its part of the input is loud. 0 for a static band.
+    #[id = "dyn"]
+    pub dynamics: FloatParam,
+    #[id = "thresh"]
+    pub threshold: FloatParam,
 }
 
 pub const MIN_FREQ: f32 = 20.0;
 pub const MAX_FREQ: f32 = 20_000.0;
-pub const MAX_GAIN: f32 = 24.0;
 pub const MIN_Q: f32 = 0.1;
 pub const MAX_Q: f32 = 18.0;
 /// The bands' starting frequencies and types, spread like a console EQ.
@@ -258,30 +300,47 @@ impl BandParams {
             .with_smoother(SmoothingStyle::Logarithmic(20.0))
             .with_value_to_string(Arc::new(|q| format!("{q:.2}"))),
             placement: EnumParam::new(format!("Band {n} Placement"), BandPlacement::Stereo),
+            dynamics: FloatParam::new(format!("Band {n} Dynamics"), 0.0, FloatRange::Linear { min: -MAX_GAIN, max: MAX_GAIN })
+                .with_step_size(0.1)
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            threshold: FloatParam::new(format!("Band {n} Threshold"), -30.0, FloatRange::Linear { min: -80.0, max: 0.0 })
+                .with_step_size(0.1)
+                .with_unit(" dB")
+                .with_value_to_string(formatters::v2s_f32_rounded(1)),
         }
     }
 
-    /// The band's settings at their unsmoothed values, as the editor draws them.
-    pub fn settings(&self) -> BandSettings {
+    /// The band's settings at their unsmoothed values, as the editor draws them, with the gain
+    /// scaled by `scale`.
+    pub fn settings(&self, scale: f32) -> BandSettings {
         BandSettings {
             kind: self.kind.value().filter(),
             slope: self.slope.value().slope(),
             freq: self.freq.value(),
-            gain_db: self.gain.value(),
+            gain_db: scaled(self.gain.value(), scale),
             q: self.q.value(),
         }
     }
 
     /// The smoothed settings, `steps` samples on.
-    fn smoothed_settings(&self, steps: u32) -> BandSettings {
+    fn smoothed_settings(&self, steps: u32, scale: f32) -> BandSettings {
         BandSettings {
-            kind: self.kind.value().filter(),
-            slope: self.slope.value().slope(),
             freq: self.freq.smoothed.next_step(steps),
-            gain_db: self.gain.smoothed.next_step(steps),
+            gain_db: scaled(self.gain.smoothed.next_step(steps), scale),
             q: self.q.smoothed.next_step(steps),
+            ..self.settings(scale)
         }
     }
+
+    pub fn dynamics(&self, scale: f32) -> Dynamics {
+        Dynamics { range_db: scaled(self.dynamics.value(), scale), threshold_db: self.threshold.value() }
+    }
+}
+
+/// A gain in dB with the gain scale applied, within what a band can do.
+fn scaled(gain_db: f32, scale: f32) -> f32 {
+    (gain_db * scale).clamp(-MAX_GAIN, MAX_GAIN)
 }
 
 #[derive(Params)]
@@ -291,6 +350,14 @@ pub struct EqParams {
 
     #[id = "output"]
     pub output: FloatParam,
+
+    /// Multiplies every band's gain and dynamics, in dB (ADR 0017).
+    #[id = "scale"]
+    pub scale: FloatParam,
+
+    /// Turns the output down by what the curve adds, or up by what it takes (ADR 0017).
+    #[id = "auto_gain"]
+    pub auto_gain: BoolParam,
 
     /// What the analyzer behind the curve shows.
     #[id = "analyzer"]
@@ -315,6 +382,13 @@ impl Default for EqParams {
                 .with_step_size(0.1)
                 .with_unit(" dB")
                 .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            scale: FloatParam::new("Gain Scale", 1.0, FloatRange::Linear { min: 0.0, max: 2.0 })
+                .with_smoother(SmoothingStyle::Linear(20.0))
+                .with_step_size(0.01)
+                .with_unit("%")
+                .with_value_to_string(formatters::v2s_f32_percentage(0))
+                .with_string_to_value(formatters::s2v_f32_percentage()),
+            auto_gain: BoolParam::new("Auto Gain", false),
             analyzer: EnumParam::new("Analyzer", AnalyzerMode::PrePost).non_automatable(),
             range: EnumParam::new("Display Range", DisplayRange::Db12).non_automatable(),
             user_preset: Arc::new(RwLock::new(String::new())),
@@ -334,6 +408,8 @@ pub struct EqPlugin {
     output_peak: f32,
     /// Samples since the last control update. Kept between blocks, so a glide takes as long at any block size.
     since_update: usize,
+    /// The host is rendering, so listening to a band is ignored and never ends up in the file.
+    rendering: bool,
 }
 
 impl Default for EqPlugin {
@@ -345,6 +421,8 @@ impl Default for EqPlugin {
                 generation: AtomicU64::new(0),
                 sample_rate: AtomicF32::new(48_000.0),
                 output_peak: AtomicF32::new(0.0),
+                offsets: std::array::from_fn(|_| AtomicF32::new(0.0)),
+                listen: AtomicUsize::new(NOT_LISTENING),
             }),
             editor_state: editor::default_state(),
             eq: None,
@@ -352,6 +430,7 @@ impl Default for EqPlugin {
             post: None,
             output_peak: 0.0,
             since_update: CONTROL_BLOCK,
+            rendering: false,
         }
     }
 }
@@ -362,9 +441,15 @@ impl EqPlugin {
         let Some(eq) = self.eq.as_mut() else {
             return;
         };
+        let scale = self.params.scale.smoothed.next_step(steps);
         for (i, band) in self.params.bands.iter().enumerate() {
-            eq.set_band(i, band.smoothed_settings(steps), band.enabled.value(), band.placement.value().placement());
+            eq.set_band(i, band.smoothed_settings(steps, scale), band.enabled.value(), band.placement.value().placement());
+            eq.set_dynamics(i, band.dynamics(scale));
+            self.shared.offsets[i].store(eq.offset_db(i), Ordering::Relaxed);
         }
+        eq.set_auto_gain(self.params.auto_gain.value());
+        let listen = self.shared.listen.load(Ordering::Relaxed);
+        eq.listen_to((listen < BANDS && !self.rendering).then_some(listen));
     }
 
     fn publish(&mut self) {
@@ -442,7 +527,11 @@ impl Plugin for EqPlugin {
         self.pre = Some(pre);
         self.post = Some(SpectrumAnalyzer::new(sample_rate));
         // Jump straight to the saved settings rather than gliding there from flat.
+        self.rendering = buffer_config.process_mode == ProcessMode::Offline;
         self.update_bands(0);
+        if let Some(eq) = self.eq.as_mut() {
+            eq.reset();
+        }
         true
     }
 
@@ -547,11 +636,24 @@ mod tests {
     }
 
     #[test]
+    fn a_session_saved_before_the_dynamics_sounds_the_same() {
+        let params = EqParams::default();
+        for band in &params.bands {
+            assert_eq!(band.dynamics(params.scale.value()).range_db, 0.0);
+            assert_eq!(band.settings(params.scale.value()).gain_db, band.gain.value());
+        }
+        assert!(!params.auto_gain.value());
+        // Presets and automation count the choices, so the old ones keep their places.
+        assert_eq!(BandSlope::variants()[..4], ["6 dB/oct", "12 dB/oct", "24 dB/oct", "48 dB/oct"]);
+        assert_eq!(BandType::variants()[6], "Band Pass");
+    }
+
+    #[test]
     fn band_parameter_ids_are_numbered() {
         let params = EqParams::default();
         let ids: Vec<String> = params.param_map().into_iter().map(|(id, _, _)| id).collect();
         for n in 1..=BANDS {
-            for name in ["on", "type", "slope", "freq", "gain", "q", "place"] {
+            for name in ["on", "type", "slope", "freq", "gain", "q", "place", "dyn", "thresh"] {
                 assert!(ids.contains(&format!("{name}_{n}")), "{name}_{n} missing from {ids:?}");
             }
         }

@@ -4,17 +4,22 @@ An eight-band parametric EQ plugin in the style of a stock DAW EQ, in VST3 and C
 (plus Audio Unit on macOS), written in Rust with
 [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui.
 
-<img src="docs/screenshots/plugin-eq.png" alt="Open Parametric EQ with the Vocal Presence preset: a low cut, a low-mid dip and a presence and air lift on the curve, over the live spectrum before and after it, and under it each band's number, placement, type, frequency, gain or slope, and Q" width="780">
+<img src="docs/screenshots/plugin-eq.png" alt="Open Parametric EQ with a curve built on the Vocal Presence preset: a low cut, a low-mid dip and a presence and air lift on the curve, over the live spectrum before and after it, with the presence band turned down for now by its dynamics and a dashed line showing how far they go, and under it each band's number, listen button, placement, type, frequency, gain or slope, Q, dynamics and threshold" width="780">
 
 The picture shows the next release, with every control in one window. The last one has a simple and
 an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
 
 - **Eight bands**, each with its own on/off, type, frequency (20 Hz to 20 kHz), gain (±24 dB)
   and Q (0.1 to 18).
-- **Types:** bell, low and high shelf, low and high cut at **6, 12, 24 or 48 dB/oct**, notch
-  and band-pass. The steep cuts are Butterworth, and Q adds resonance at the corner.
+- **Dynamic bands:** a bell, shelf or tilt can turn itself down, or up, when its own part of the
+  sound gets loud. Dyn sets how far it goes and Thr the level where it starts.
+- **Listen to a band:** the headphones play only the part of the input that band works on.
+- **Types:** bell, low and high shelf, tilt, low and high cut at **6 to 96 dB/oct** in eight
+  steps, notch, band-pass and all-pass. The steep cuts are Butterworth, and Q adds resonance at the corner.
 - **Stereo placement per band:** both channels, mid, side, left or right, so one instance can
   work on the mid and the side separately.
+- **Gain scale and auto gain:** make the whole curve gentler or stronger, from 0 to 200%, and keep
+  the loudness about the same as you change it.
 - **Interactive curve:** drag a band's handle to set its frequency and gain, scroll over it
   (or anywhere, with a band selected) to change its Q, double-click it to switch it on or off,
   and double-click an empty spot to add a bell there. The selected band's own curve is filled
@@ -22,7 +27,7 @@ an advanced view ([ADR 0022](../../docs/adr/0022-one-window-with-every-control.m
 - **Eight factory presets** in the header: Clean Up, Vocal Presence, Kick Punch, Bass Clarity,
   Acoustic Sparkle, Telephone, Master Air and Mono Lows, Wide Top. They're moderate starting
   points (hover one for what it does and what to adjust), they're undoable like any knob move,
-  and they leave the output gain and the display settings alone. The menu reads "Custom" once
+  and they leave the output gain, auto gain and the display settings alone. The menu reads "Custom" once
   you change a band.
 - **User presets:** save the current settings under a name, load them from the same menu and
   delete them. Each is a JSON file in `Documents/Hamelatoire/Open Parametric EQ/Presets`, with a

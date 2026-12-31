@@ -1,10 +1,12 @@
 use crate::display::{self, Smoother};
 use crate::eq::BANDS;
-use crate::filter::{design, response_db_at_w, warp};
+use crate::filter::{design, response_db_at_w, warp, BandSettings};
 use crate::presets::{KEPT, PRESETS};
-use crate::{AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ};
+use crate::{
+    AnalyzerMode, BandParams, BandPlacement, BandSlope, BandType, EqParams, EqPlugin, Shared, MAX_FREQ, MAX_GAIN, MIN_FREQ, NOT_LISTENING,
+};
 use egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, RichText, Role, Sense, Shape, Stroke, UiBuilder, Vec2, WidgetInfo};
-use look::{at_right, drag_field, header, panel, set, title, together, Theme, BLUE};
+use look::{at_right, drag_field, focus_outline, header, panel, set, title, together, toggle, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{
     create_egui_editor, resizable_window::ResizableWindow, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier,
@@ -39,12 +41,12 @@ const SPECTRUM_FLOOR_DB: f32 = -96.0;
 const SPECTRUM_SLOPE: f32 = 4.5;
 const SPECTRUM_SMOOTHING: f32 = 1.0 / 6.0;
 const NODE_RADIUS: f32 = 9.0;
-/// The band strip's height: five rows.
-const STRIP_HEIGHT: f32 = 142.0;
+/// The band strip's height: seven rows.
+const STRIP_HEIGHT: f32 = 194.0;
 
 /// The window's size when it first opens.
-const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1040.0, 620.0);
-const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(940.0, 520.0);
+const WINDOW_SIZE: LogicalSize<f32> = LogicalSize::new(1080.0, 680.0);
+const MIN_SIZE: LogicalSize<f32> = LogicalSize::new(1000.0, 572.0);
 
 pub type Editor = EguiEditor<EqEditor>;
 
@@ -76,6 +78,8 @@ struct State {
     warped_rate: f32,
     bands: [Vec<f32>; BANDS],
     total: Vec<f32>,
+    /// The focused band's curve with its dynamics all the way in.
+    reach: Vec<f32>,
     pre_curve: Vec<f32>,
     post_curve: Vec<f32>,
 
@@ -132,6 +136,8 @@ impl NiceEguiApp for EqEditor {
     fn editor_closed(&mut self) {
         self.gui = None;
         self.state.dragging = None;
+        // Nothing would show that a band is still being listened to.
+        self.shared.listen.store(NOT_LISTENING, Ordering::Relaxed);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut nice_plug_egui::Frame) {
@@ -174,7 +180,7 @@ impl EqEditor {
                 let graph_rect = Rect::from_min_max(full.min, Pos2::new(full.right(), full.bottom() - STRIP_HEIGHT - 8.0));
                 let strip_rect = Rect::from_min_max(Pos2::new(full.left(), graph_rect.bottom() + 8.0), full.max);
                 graph(ui, graph_rect, setter, params, shared, state);
-                band_strip(ui, strip_rect, setter, params, state);
+                band_strip(ui, strip_rect, setter, params, shared, state);
                 ui.allocate_rect(full, Sense::hover());
             });
         });
@@ -188,18 +194,37 @@ fn combo<E: Enum + PartialEq + Copy + 'static>(
     id: impl std::hash::Hash + std::fmt::Debug,
     width: f32,
 ) {
+    combo_of(ui, setter, param, (0..E::variants().len()).map(E::from_index), id, width);
+}
+
+/// The slopes from the gentlest to the steepest, which isn't the order they're saved in.
+fn slope_combo(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    param: &EnumParam<BandSlope>,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    width: f32,
+) {
+    combo_of(ui, setter, param, BandSlope::BY_STEEPNESS.into_iter(), id, width);
+}
+
+fn combo_of<E: Enum + PartialEq + Copy + 'static>(
+    ui: &mut egui::Ui,
+    setter: &ParamSetter,
+    param: &EnumParam<E>,
+    options: impl Iterator<Item = E>,
+    id: impl std::hash::Hash + std::fmt::Debug,
+    width: f32,
+) {
     let current = param.value();
-    egui::ComboBox::from_id_salt(egui::Id::unique(id)).selected_text(E::variants()[current.to_index()]).width(width).truncate().show_ui(
-        ui,
-        |ui| {
-            for (i, name) in E::variants().iter().enumerate() {
-                let option = E::from_index(i);
-                if ui.selectable_label(option == current, *name).clicked() {
-                    set(setter, param, option);
-                }
+    let name = |option: E| E::variants()[option.to_index()];
+    egui::ComboBox::from_id_salt(egui::Id::unique(id)).selected_text(name(current)).width(width).truncate().show_ui(ui, |ui| {
+        for option in options {
+            if ui.selectable_label(option == current, name(option)).clicked() {
+                set(setter, param, option);
             }
-        },
-    );
+        }
+    });
 }
 
 fn top_bar(
@@ -228,8 +253,8 @@ fn top_bar(
             drag_field(ui, setter, &THEME, &params.output, "Output", "Output", field, THEME.accent);
         });
     });
-    // The display settings only change what's drawn, so they come after the header, on a row of
-    // their own.
+    // The display settings only change what's drawn, so they come after the header, on a row with
+    // what acts on the whole curve.
     ui.add_space(6.0);
     ui.horizontal(|ui| {
         ui.label(RichText::new("Analyzer").color(THEME.label));
@@ -237,6 +262,12 @@ fn top_bar(
         ui.add_space(12.0);
         ui.label(RichText::new("Range").color(THEME.label));
         combo(ui, setter, &params.range, "range", 70.0);
+        at_right(ui, |ui| {
+            let hover = "Keeps the loudness about the same as you change the curve";
+            toggle(ui, setter, &THEME, &params.auto_gain, "Auto gain", hover, THEME.accent);
+            let (field, _) = ui.allocate_exact_size(Vec2::new(150.0, 24.0), Sense::hover());
+            drag_field(ui, setter, &THEME, &params.scale, "Gain scale", "Gain scale", field, THEME.accent);
+        });
     });
 }
 
@@ -267,11 +298,17 @@ fn spectrum_y(plot: Rect, db: f32) -> f32 {
     plot.top() + t * plot.height()
 }
 
-/// Where a band's handle sits: at its gain for bells and shelves, otherwise on the 0 dB line.
-fn node_pos(plot: Rect, band: &BandParams, range: f32) -> Pos2 {
-    let kind = band.kind.value().filter();
-    let db = if kind.has_gain() { band.gain.value() } else { 0.0 };
-    Pos2::new(x_of(plot, band.freq.value()), y_of(plot, db, range))
+/// The gain that puts a band's handle at `y`, with the gain scale undone.
+fn gain_at(plot: Rect, y: f32, range: f32, scale: f32) -> f32 {
+    let db = (db_of(plot, y, range) / scale.max(0.01)).clamp(-MAX_GAIN, MAX_GAIN);
+    (db * 10.0).round() / 10.0
+}
+
+/// Where a band's handle sits: at its scaled gain for the types with one, otherwise on the 0 dB line.
+fn node_pos(plot: Rect, band: &BandParams, range: f32, scale: f32) -> Pos2 {
+    let settings = band.settings(scale);
+    let db = if settings.kind.has_gain() { settings.gain_db } else { 0.0 };
+    Pos2::new(x_of(plot, settings.freq), y_of(plot, db, range))
 }
 
 fn grid(painter: &egui::Painter, rect: Rect, plot: Rect, range: f32) {
@@ -354,7 +391,9 @@ fn fill_to(painter: &egui::Painter, points: &[Pos2], zero: f32, color: Color32) 
     painter.add(Shape::mesh(mesh));
 }
 
-fn update_curves(state: &mut State, params: &EqParams, sample_rate: f32, columns: usize) {
+fn update_curves(state: &mut State, params: &EqParams, shared: &Shared, focus: Option<usize>, columns: usize) {
+    let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
+    let scale = params.scale.value();
     if state.freqs.len() != columns || state.warped_rate != sample_rate {
         state.freqs = (0..columns).map(|i| display::freq_at(i as f32 / (columns - 1) as f32)).collect();
         state.warped = state.freqs.iter().map(|&f| warp(f, sample_rate)).collect();
@@ -362,9 +401,20 @@ fn update_curves(state: &mut State, params: &EqParams, sample_rate: f32, columns
     }
     state.total.clear();
     state.total.resize(columns, 0.0);
-    for (band, curve) in params.bands.iter().zip(&mut state.bands) {
+    state.reach.clear();
+    for (i, (band, curve)) in params.bands.iter().zip(&mut state.bands).enumerate() {
         curve.clear();
-        let stages = design(&band.settings(), sample_rate);
+        let settings = band.settings(scale);
+        let moved = |db: f32| BandSettings { gain_db: (settings.gain_db + db).clamp(-MAX_GAIN, MAX_GAIN), ..settings };
+        let dynamics = band.dynamics(scale);
+        let dynamic = band.enabled.value() && dynamics.range_db != 0.0 && settings.kind.has_gain();
+        if dynamic && focus == Some(i) {
+            let stages = design(&moved(dynamics.range_db), sample_rate);
+            state.reach.extend(state.warped.iter().map(|&w| response_db_at_w(&stages, w)));
+        }
+        // Where the band is now, as you hear it.
+        let offset = if dynamic { shared.offsets[i].load(Ordering::Relaxed) } else { 0.0 };
+        let stages = design(&moved(offset), sample_rate);
         curve.extend(state.warped.iter().map(|&w| response_db_at_w(&stages, w)));
         if band.enabled.value() {
             for (total, db) in state.total.iter_mut().zip(curve.iter()) {
@@ -378,6 +428,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
     let plot = plot_area(rect);
     let response = ui.interact(plot, egui::Id::unique("graph"), Sense::click_and_drag());
     let range = params.range.value().db();
+    let scale = params.scale.value();
     let pointer = ui.ctx().pointer_latest_pos();
 
     // Which band the pointer is over, nearest first.
@@ -386,7 +437,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
             .bands
             .iter()
             .enumerate()
-            .map(|(i, band)| (i, node_pos(plot, band, range).distance(p)))
+            .map(|(i, band)| (i, node_pos(plot, band, range, scale).distance(p)))
             .filter(|&(_, d)| d <= NODE_RADIUS + 4.0)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| i)
@@ -406,8 +457,7 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
         if response.dragged() {
             setter.set_parameter(&band.freq, freq_of(plot, p.x));
             if band.kind.value().filter().has_gain() {
-                let db = db_of(plot, p.y, range).clamp(-MAX_GAIN, MAX_GAIN);
-                setter.set_parameter(&band.gain, (db * 10.0).round() / 10.0);
+                setter.set_parameter(&band.gain, gain_at(plot, p.y, range, scale));
             }
         }
     }
@@ -434,7 +484,8 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
                     let band = &params.bands[i];
                     set(setter, &band.kind, BandType::Bell);
                     set(setter, &band.freq, freq_of(plot, p.x));
-                    set(setter, &band.gain, db_of(plot, p.y, range).clamp(-MAX_GAIN, MAX_GAIN));
+                    set(setter, &band.gain, gain_at(plot, p.y, range, scale));
+                    set(setter, &band.dynamics, 0.0);
                     set(setter, &band.enabled, true);
                     state.selected = Some(i);
                 }
@@ -461,8 +512,8 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
 
     let columns = plot.width().max(2.0) as usize;
     let x_at = |i: usize| plot.left() + i as f32 / (columns - 1) as f32 * plot.width();
-    let sample_rate = shared.sample_rate.load(Ordering::Relaxed);
-    update_curves(state, params, sample_rate, columns);
+    let focus = state.dragging.or(hovered).or(state.selected);
+    update_curves(state, params, shared, focus, columns);
 
     // The analyzer, behind the curves.
     let mode = params.analyzer.value();
@@ -480,7 +531,6 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
 
     // The highlighted band's own curve, filled to 0 dB.
     let zero = y_of(plot, 0.0, range);
-    let focus = state.dragging.or(hovered).or(state.selected);
     for (i, band) in params.bands.iter().enumerate() {
         if !band.enabled.value() {
             continue;
@@ -495,13 +545,19 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
         }
     }
 
+    // How far the focused band's dynamics can take it.
+    if let Some(i) = focus {
+        let points: Vec<Pos2> = state.reach.iter().enumerate().map(|(c, &db)| Pos2::new(x_at(c), y_of(plot, db, range))).collect();
+        painter.extend(Shape::dashed_line(&points, Stroke::new(1.0_f32, BAND_COLORS[i]), 4.0, 4.0));
+    }
+
     // The sum of all bands.
     let points: Vec<Pos2> = state.total.iter().enumerate().map(|(c, &db)| Pos2::new(x_at(c), y_of(plot, db, range))).collect();
     painter.add(Shape::line(points, Stroke::new(2.5_f32, CURVE)));
 
     // The handles.
     for (i, band) in params.bands.iter().enumerate() {
-        let pos = node_pos(plot, band, range);
+        let pos = node_pos(plot, band, range, scale);
         let color = BAND_COLORS[i];
         let on = band.enabled.value();
         let hot = focus == Some(i);
@@ -529,14 +585,28 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
         }
     }
 
+    let listening = shared.listen.load(Ordering::Relaxed);
+    if listening < BANDS {
+        painter.text(
+            plot.left_top() + Vec2::new(8.0, 6.0),
+            Align2::LEFT_TOP,
+            format!("Listening to band {}", listening + 1),
+            FontId::proportional(13.0),
+            BAND_COLORS[listening],
+        );
+    }
+
     // What the focused band is set to.
     if let Some(i) = state.dragging.or(hovered) {
         let band = &params.bands[i];
-        let pos = node_pos(plot, band, range);
+        let pos = node_pos(plot, band, range, scale);
         let kind = band.kind.value();
         let mut text = format!("{}  {}", BandType::variants()[kind.to_index()], band.freq);
         if kind.filter().has_gain() {
             text += &format!("  {}", band.gain);
+            if band.dynamics.value() != 0.0 {
+                text += &format!("  Dyn {}", band.dynamics);
+            }
         }
         if kind.filter().has_slope() {
             text += &format!("  {}", BandSlope::variants()[band.slope.value().to_index()]);
@@ -566,10 +636,10 @@ fn graph(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams,
     }
 }
 
-/// One column per band: its number and placement, its type, then the frequency, the gain or the
-/// slope, and Q. A cut has a slope and no gain, and the shelves and the bell the other way round, so
-/// the two share a row.
-fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams, state: &mut State) {
+/// One column per band: its number, a listen button and its placement, its type, then the
+/// frequency, the gain or the slope, Q, and its dynamics. A cut has a slope and no gain, and the
+/// shelves and the bell the other way round, so the two share a row.
+fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqParams, shared: &Shared, state: &mut State) {
     panel(ui.painter(), rect, THEME.panel);
     let cell = rect.width() / BANDS as f32;
     for (i, band) in params.bands.iter().enumerate() {
@@ -611,10 +681,34 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
             painter.rect_stroke(toggle, 4.0, Stroke::new(1.5, Color32::WHITE), egui::StrokeKind::Outside);
         }
 
-        let combo_width = column.width() - 26.0;
-        let beside = Rect::from_min_size(head.min + Vec2::new(26.0, 0.0), Vec2::new(combo_width, row));
+        // Plays only the part of the input this band works on.
+        let listening = shared.listen.load(Ordering::Relaxed) == i;
+        let ear = Rect::from_min_size(head.min + Vec2::new(25.0, 0.0), Vec2::new(20.0, row));
+        let response = ui
+            .interact(ear, egui::Id::unique(("listen", i)), Sense::click())
+            .on_hover_text("Listen to only the part of the input this band works on");
+        if response.clicked() {
+            shared.listen.store(if listening { NOT_LISTENING } else { i }, Ordering::Relaxed);
+            state.selected = Some(i);
+        }
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, listening, format!("Listen {}", i + 1)));
+        let painter = ui.painter();
+        painter.rect_filled(ear, 4.0, if listening { color } else { Color32::from_gray(40) });
+        painter.text(
+            ear.center(),
+            Align2::CENTER_CENTER,
+            "🎧",
+            FontId::proportional(13.0),
+            if listening { Color32::from_gray(15) } else { THEME.label },
+        );
+        focus_outline(ui, &response, ear, 4.0);
+
+        let combo_width = column.width() - 48.0;
+        let beside = Rect::from_min_size(head.min + Vec2::new(48.0, 0.0), Vec2::new(combo_width, row));
         let tint = if on { color } else { Color32::from_gray(90) };
         ui.scope_builder(UiBuilder::new().max_rect(beside), |ui| {
+            // Room for "Stereo" at the smallest size.
+            ui.spacing_mut().button_padding.x = 4.0;
             combo(ui, setter, &band.placement, ("place", i), combo_width);
         });
         ui.scope_builder(UiBuilder::new().max_rect(at(1)), |ui| {
@@ -627,18 +721,31 @@ fn band_strip(ui: &mut egui::Ui, rect: Rect, setter: &ParamSetter, params: &EqPa
             drag_field(ui, setter, &THEME, &band.gain, "Gain", &format!("Gain {number}"), at(3), tint);
         } else if filter.has_slope() {
             ui.scope_builder(UiBuilder::new().max_rect(at(3)), |ui| {
-                combo(ui, setter, &band.slope, ("slope", i), column.width());
+                slope_combo(ui, setter, &band.slope, ("slope", i), column.width());
             });
         } else {
             ui.painter().rect_filled(at(3), 4.0, Color32::from_gray(30));
         }
         drag_field(ui, setter, &THEME, &band.q, "Q", &format!("Q {number}"), at(4), tint);
+        // Only a band with a gain has one to move.
+        if filter.has_gain() {
+            drag_field(ui, setter, &THEME, &band.dynamics, "Dyn", &format!("Dynamics {number}"), at(5), tint);
+            // The threshold does nothing until the band is dynamic.
+            let tint = if band.dynamics.value() != 0.0 { tint } else { Color32::from_gray(90) };
+            drag_field(ui, setter, &THEME, &band.threshold, "Thr", &format!("Threshold {number}"), at(6), tint);
+        } else {
+            for n in [5, 6] {
+                ui.painter().rect_filled(at(n), 4.0, Color32::from_gray(30));
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::eq::Equalizer;
+    use crate::spectrum::SpectrumAnalyzer;
     use look::headless::Headless;
 
     #[test]
@@ -653,9 +760,99 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
             let names = window.tab_through(|ui| editor.draw(ui));
-            for control in ["Band 1", "Freq 1: ", "Gain 2: ", "Q 8: ", "Output: "] {
+            for control in [
+                "Band 1",
+                "Freq 1: ",
+                "Gain 2: ",
+                "Q 8: ",
+                "Output: ",
+                "Listen 1",
+                "Dynamics 2: ",
+                "Threshold 2: ",
+                "Gain scale: ",
+                "Auto gain",
+            ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }
         }
+    }
+
+    /// Two seconds of noise that falls by 3 dB an octave, like most music, a little louder at the end.
+    fn noise() -> impl Iterator<Item = f32> {
+        let (mut seed, mut slow) = (1u32, [0.0f32; 3]);
+        (0..96_000).map(move |n| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            let white = seed as f32 / u32::MAX as f32 * 2.0 - 1.0;
+            // Paul Kellet's three-pole approximation of pink noise.
+            slow[0] = 0.99765 * slow[0] + white * 0.0990460;
+            slow[1] = 0.96300 * slow[1] + white * 0.2965164;
+            slow[2] = 0.57000 * slow[2] + white * 1.0526913;
+            (slow.iter().sum::<f32>() + white * 0.1848) * if n < 72_000 { 0.06 } else { 0.09 }
+        })
+    }
+
+    /// Plays noise through a preset with one band made dynamic, and draws the window as it is then. Its
+    /// picture is the one in the README and on the website.
+    #[test]
+    fn a_dynamic_band_is_drawn_where_the_sound_has_taken_it() {
+        let plugin = crate::EqPlugin::default();
+        let (params, shared) = (&plugin.params, &plugin.shared);
+        let map = params.param_map();
+        for &(id, value) in PRESETS[1].values.iter().chain(&[("dyn_6", -6.0), ("thresh_6", -24.0)]) {
+            let (_, ptr, _) = map.iter().find(|(name, _, _)| name == id).unwrap();
+            // SAFETY: the parameters outlive the call, and nothing else reads them meanwhile.
+            unsafe { ptr._internal_set_normalized_value(ptr.preview_normalized(value)) };
+        }
+
+        let mut eq = Equalizer::new(48_000.0);
+        let (mut pre, mut post) = (SpectrumAnalyzer::new(48_000.0), SpectrumAnalyzer::new(48_000.0));
+        for (i, band) in params.bands.iter().enumerate() {
+            eq.set_band(i, band.settings(1.0), band.enabled.value(), band.placement.value().placement());
+            eq.set_dynamics(i, band.dynamics(1.0));
+        }
+        let mut peak = 0.0f32;
+        for x in noise() {
+            let (y, _) = eq.process(x, x);
+            pre.push(x, crate::ANALYZER_AVERAGING);
+            post.push(y, crate::ANALYZER_AVERAGING);
+            peak = peak.max(y.abs());
+        }
+        shared.output_peak.store(peak, Ordering::Relaxed);
+        for (i, offset) in shared.offsets.iter().enumerate() {
+            offset.store(eq.offset_db(i), Ordering::Relaxed);
+        }
+        *shared.spectrum.lock().unwrap() = crate::SpectrumFrame {
+            pre: pre.averaged().to_vec(),
+            post: post.averaged().to_vec(),
+            bins: post.bins(),
+            bin_hz: post.bin_hz(),
+            generation: 1,
+        };
+
+        let mut editor = EqEditor::new(params.clone(), shared.clone());
+        editor.state.selected = Some(5);
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        editor.gui = Some(window.gui());
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.picture("plugin-eq");
+
+        let offset = eq.offset_db(5);
+        assert!((-5.9..-0.5).contains(&offset), "{offset} dB isn't partway");
+        let at_3k = editor.state.freqs.iter().position(|&f| f >= 3_000.0).unwrap();
+        assert!((editor.state.bands[5][at_3k] - (2.5 + offset)).abs() < 0.05);
+        assert!((editor.state.reach[at_3k] - (2.5 - 6.0)).abs() < 0.05);
+    }
+
+    #[test]
+    fn closing_the_window_stops_listening_to_a_band() {
+        let plugin = crate::EqPlugin::default();
+        let mut editor = EqEditor::new(plugin.params.clone(), plugin.shared.clone());
+        plugin.shared.listen.store(2, Ordering::Relaxed);
+        editor.editor_closed();
+        assert_eq!(plugin.shared.listen.load(Ordering::Relaxed), NOT_LISTENING);
     }
 }

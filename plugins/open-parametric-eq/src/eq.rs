@@ -1,15 +1,22 @@
 //! The equalizer: eight bands in series, each on both channels, the mid, the side or one
-//! channel, with coefficients that glide every sample toward what the parameters ask for.
+//! channel, with coefficients that glide every sample toward what the parameters ask for. A band's
+//! gain can also follow its own part of the input, and that part can be played alone (ADR 0016).
 
-use crate::filter::{design, BandSettings, Coefs, Svf, Tick, MAX_STAGES};
+use crate::filter::{design, design_region, BandSettings, Coefs, Svf, Tick, MAX_STAGES};
+use crate::makeup::Makeup;
+use crate::region::{Dynamics, Region};
 
 pub const BANDS: usize = 8;
+/// The most a band turns up or down, in dB, with its dynamics and the gain scale counted in.
+pub const MAX_GAIN: f32 = 24.0;
 /// The time constant of the coefficient glide, in seconds. Long enough that a jump in a
 /// parameter is a sweep rather than a click, short enough that automation follows closely.
 pub const GLIDE_SECONDS: f32 = 0.004;
 /// A coefficient this close to its target, relative to it, has arrived. Much closer and an f32
 /// glide stalls short of the target, as each step rounds away.
 const SETTLED: f32 = 1e-4;
+/// A fade this close to its end has arrived.
+const FADED: f32 = 1e-4;
 
 /// Which part of the stereo signal a band shapes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +30,7 @@ pub enum Placement {
 
 /// One stage's coefficients now and where they're headed.
 #[derive(Clone, Copy, Debug)]
-struct Stage {
+pub(crate) struct Stage {
     now: Coefs,
     target: Coefs,
     tick: Tick,
@@ -31,8 +38,30 @@ struct Stage {
 }
 
 impl Stage {
-    fn new(c: Coefs) -> Self {
+    pub(crate) fn new(c: Coefs) -> Self {
         Self { now: c, target: c, tick: Tick::new(&c), moving: false }
+    }
+
+    pub(crate) fn tick(&self) -> &Tick {
+        &self.tick
+    }
+
+    /// Glides to `target` from here.
+    pub(crate) fn aim(&mut self, target: Coefs) {
+        self.target = target;
+        self.moving = self.now != target;
+    }
+
+    /// Goes straight to the target.
+    pub(crate) fn jump(&mut self) {
+        *self = Self::new(self.target);
+    }
+
+    #[inline]
+    pub(crate) fn advance(&mut self, alpha: f32) {
+        if self.moving {
+            self.glide(alpha);
+        }
     }
 
     fn glide(&mut self, alpha: f32) {
@@ -67,15 +96,61 @@ struct Band {
     /// Per channel (left or mid, then right or side), per stage.
     svf: [[Svf; MAX_STAGES]; 2],
     placement: Placement,
+    /// What the band was last set to, so an unchanged one isn't redesigned.
+    set: Option<(BandSettings, bool)>,
+    dynamics: Dynamics,
+    region: Region,
+    /// How far the band is faded in as the one listened to, from 0 to 1.
+    listening: f32,
+    /// Every stage is idle, and cleared.
+    quiet: bool,
+    /// `Makeup` hasn't read the band's curve since it changed.
+    unread: bool,
 }
 
 impl Band {
-    fn new() -> Self {
+    fn new(sample_rate: f32) -> Self {
         Self {
             stages: [Stage::new(Coefs::passthrough(0.1, 1.0)); MAX_STAGES],
             svf: [[Svf::default(); MAX_STAGES]; 2],
             placement: Placement::Stereo,
+            set: None,
+            dynamics: Dynamics::default(),
+            region: Region::new(sample_rate),
+            listening: 0.0,
+            quiet: false,
+            unread: true,
         }
+    }
+
+    /// Whether the band's gain follows the sound.
+    fn is_dynamic(&self) -> bool {
+        self.dynamics.range_db != 0.0 && self.set.is_some_and(|(settings, enabled)| enabled && settings.kind.has_gain())
+    }
+
+    /// Points the stages at the band's settings, with what its dynamics add to the gain now.
+    fn retarget(&mut self, sample_rate: f32, jump: bool) {
+        let Some((mut settings, enabled)) = self.set else {
+            return;
+        };
+        if self.region.offset_db() != 0.0 {
+            settings.gain_db = (settings.gain_db + self.region.offset_db()).clamp(-MAX_GAIN, MAX_GAIN);
+        }
+        for (stage, mut target) in self.stages.iter_mut().zip(design(&settings, sample_rate)) {
+            if !enabled {
+                target = Coefs::passthrough(target.g, target.k);
+            }
+            if jump {
+                *stage = Stage::new(target);
+            } else {
+                if stage.idle() {
+                    // Nothing audible yet: start from the new cutoff and only fade the mix in.
+                    *stage = Stage::new(Coefs::passthrough(target.g, target.k));
+                }
+                stage.aim(target);
+            }
+        }
+        self.quiet = false;
     }
 
     #[inline]
@@ -90,11 +165,12 @@ impl Band {
 
     #[inline]
     fn process(&mut self, left: f32, right: f32, alpha: f32) -> (f32, f32) {
+        if self.quiet {
+            return (left, right);
+        }
         let mut any = false;
         for (i, stage) in self.stages.iter_mut().enumerate() {
-            if stage.moving {
-                stage.glide(alpha);
-            }
+            stage.advance(alpha);
             if stage.idle() {
                 // Start from silence when it comes back, rather than from stale state.
                 self.svf[0][i].reset();
@@ -104,6 +180,7 @@ impl Band {
             }
         }
         if !any {
+            self.quiet = true;
             return (left, right);
         }
         let out = match self.placement {
@@ -128,8 +205,11 @@ pub struct Equalizer {
     sample_rate: f32,
     alpha: f32,
     bands: [Band; BANDS],
-    /// What each band was last set to, so unchanged bands aren't redesigned.
-    last: [Option<(BandSettings, bool)>; BANDS],
+    /// The band listened to on its own.
+    listen: Option<usize>,
+    makeup: Makeup,
+    makeup_gain: f32,
+    makeup_target: f32,
 }
 
 impl Equalizer {
@@ -137,8 +217,11 @@ impl Equalizer {
         Self {
             sample_rate,
             alpha: 1.0 - (-1.0 / (GLIDE_SECONDS * sample_rate)).exp(),
-            bands: std::array::from_fn(|_| Band::new()),
-            last: [None; BANDS],
+            bands: std::array::from_fn(|_| Band::new(sample_rate)),
+            listen: None,
+            makeup: Makeup::new(sample_rate),
+            makeup_gain: 1.0,
+            makeup_target: 1.0,
         }
     }
 
@@ -146,16 +229,17 @@ impl Equalizer {
         self.sample_rate
     }
 
-    /// Clears the filters' memory and jumps every band to its target.
+    /// Clears the filters' memory and jumps everything to its target.
     pub fn reset(&mut self) {
-        for band in &mut self.bands {
-            for stage in &mut band.stages {
-                *stage = Stage::new(stage.target);
-            }
+        for (i, band) in self.bands.iter_mut().enumerate() {
+            band.region.stop();
+            band.retarget(self.sample_rate, true);
             for svf in band.svf.iter_mut().flatten() {
                 svf.reset();
             }
+            band.listening = if self.listen == Some(i) { 1.0 } else { 0.0 };
         }
+        self.makeup_gain = self.makeup_target;
     }
 
     /// Points a band at new settings. It glides there over the next few milliseconds, unless
@@ -167,45 +251,102 @@ impl Equalizer {
             for svf in band.svf.iter_mut().flatten() {
                 svf.reset();
             }
+            band.region.stop();
+            band.unread = true;
         }
-        let first = self.last[index].is_none();
-        if self.last[index] == Some((settings, enabled)) {
+        if band.set == Some((settings, enabled)) {
             return;
         }
-        self.last[index] = Some((settings, enabled));
-        let mut targets = design(&settings, self.sample_rate);
-        if !enabled {
-            for t in &mut targets {
-                *t = Coefs::passthrough(t.g, t.k);
-            }
+        let first = band.set.is_none();
+        band.set = Some((settings, enabled));
+        band.unread = true;
+        band.region.aim(design_region(&settings, self.sample_rate));
+        band.retarget(self.sample_rate, first);
+    }
+
+    /// Sets how a band's gain follows its part of the input.
+    pub fn set_dynamics(&mut self, index: usize, dynamics: Dynamics) {
+        self.bands[index].dynamics = dynamics;
+    }
+
+    /// What a band's dynamics add to its gain now, in dB.
+    pub fn offset_db(&self, index: usize) -> f32 {
+        self.bands[index].region.offset_db()
+    }
+
+    /// Plays only the part of the input one band works on, or everything again with `None`.
+    pub fn listen_to(&mut self, band: Option<usize>) {
+        self.listen = band;
+    }
+
+    /// Turns auto gain on or off. Call it after the bands are set, as it reads their curves.
+    pub fn set_auto_gain(&mut self, on: bool) {
+        if !on {
+            self.makeup_target = 1.0;
+            return;
         }
-        for (stage, target) in band.stages.iter_mut().zip(targets) {
-            if first {
-                *stage = Stage::new(target);
-            } else if stage.idle() {
-                // Nothing audible yet: start from the new cutoff and only fade the mix in.
-                stage.now = Coefs::passthrough(target.g, target.k);
-                stage.target = target;
-                stage.moving = stage.now != target;
-                stage.tick = Tick::new(&stage.now);
-            } else {
-                stage.target = target;
-                stage.moving = stage.now != target;
-            }
+        let mut changed = self.makeup_target == 1.0;
+        for (i, band) in self.bands.iter_mut().enumerate().filter(|(_, band)| band.unread) {
+            band.unread = false;
+            changed = true;
+            // The settings and not the stages, so a band's dynamics don't move it.
+            let stages = band.set.filter(|(_, enabled)| *enabled).map(|(settings, _)| design(&settings, self.sample_rate));
+            self.makeup.set_band(i, stages.as_ref().map(|stages| stages.as_slice()), band.placement);
+        }
+        if changed {
+            self.makeup_target = self.makeup.gain();
         }
     }
 
     #[inline]
-    pub fn process(&mut self, mut left: f32, mut right: f32) -> (f32, f32) {
-        for band in &mut self.bands {
-            (left, right) = band.process(left, right, self.alpha);
+    pub fn process(&mut self, left: f32, right: f32) -> (f32, f32) {
+        let (mut out_l, mut out_r) = (left, right);
+        let (mut heard_l, mut heard_r, mut heard) = (0.0, 0.0, 0.0);
+        for (i, band) in self.bands.iter_mut().enumerate() {
+            fade(&mut band.listening, if self.listen == Some(i) { 1.0 } else { 0.0 }, self.alpha);
+            let dynamic = band.is_dynamic();
+            if dynamic || band.listening > 0.0 {
+                let (l, r) = band.region.process(left, right, band.placement, self.alpha);
+                heard_l += band.listening * l;
+                heard_r += band.listening * r;
+                heard += band.listening;
+            }
+            if dynamic {
+                if band.region.follow(&band.dynamics) {
+                    band.retarget(self.sample_rate, false);
+                }
+            } else if band.region.offset_db() != 0.0 {
+                // The dynamics were just switched off: glide back to the band's own gain.
+                band.region.stop();
+                band.retarget(self.sample_rate, false);
+            } else if band.listening == 0.0 {
+                band.region.stop();
+            }
+            (out_l, out_r) = band.process(out_l, out_r, self.alpha);
         }
-        (left, right)
+        fade(&mut self.makeup_gain, self.makeup_target, self.alpha);
+        (out_l, out_r) = (out_l * self.makeup_gain, out_r * self.makeup_gain);
+        if heard > 0.0 {
+            let rest = (1.0 - heard).max(0.0);
+            (out_l, out_r) = (rest * out_l + heard_l, rest * out_r + heard_r);
+        }
+        (out_l, out_r)
     }
 
     /// Whether any band is still gliding.
     pub fn is_moving(&self) -> bool {
         self.bands.iter().flat_map(|b| &b.stages).any(|s| s.moving)
+    }
+}
+
+/// Moves `now` a sample's glide toward `target`, and onto it once it's close.
+#[inline]
+fn fade(now: &mut f32, target: f32, alpha: f32) {
+    if *now != target {
+        *now += alpha * (target - *now);
+        if (target - *now).abs() < FADED {
+            *now = target;
+        }
     }
 }
 
@@ -319,6 +460,12 @@ mod tests {
             |eq: &mut Equalizer| eq.set_band(0, bell(440.0, 18.0), true, Placement::Stereo),
             |eq: &mut Equalizer| eq.set_band(0, bell(200.0, 18.0), true, Placement::Stereo),
             |eq: &mut Equalizer| eq.set_band(0, bell(200.0, 0.0), false, Placement::Stereo),
+            |eq: &mut Equalizer| eq.set_dynamics(0, Dynamics { range_db: 18.0, threshold_db: -60.0 }),
+            |eq: &mut Equalizer| eq.listen_to(Some(0)),
+            |eq: &mut Equalizer| {
+                eq.set_band(0, bell(200.0, -18.0), true, Placement::Stereo);
+                eq.set_auto_gain(true);
+            },
         ];
         let bound = 0.25 * TAU * 440.0 / SR * 8.0;
         for (i, jump) in jumps.iter().enumerate() {
@@ -335,5 +482,71 @@ mod tests {
         let (l, _) = sine_gain(&mut eq, 2000.0, 0.1, 0.1);
         assert!((l - 9.0).abs() < 0.05, "{l}");
         assert!(!eq.is_moving());
+    }
+
+    #[test]
+    fn a_dynamic_band_moves_with_the_level_and_leaves_a_quiet_signal_alone() {
+        let run = |range_db: f32, amp: f32| {
+            let mut eq = flat_eq();
+            eq.set_band(0, bell(1000.0, 3.0), true, Placement::Stereo);
+            eq.set_dynamics(0, Dynamics { range_db, threshold_db: -30.0 });
+            sine_gain(&mut eq, 1000.0, amp, amp).0
+        };
+        // -40 dB is under the threshold, so the band is at its own gain.
+        assert!((run(-6.0, 0.01) - 3.0).abs() < 0.05);
+        // -24 dB is 6 dB over, which moves it by 4, and at -6 dB it's stopped by the range.
+        assert!((run(-6.0, 10f32.powf(-24.0 / 20.0)) + 1.0).abs() < 0.2);
+        assert!((run(-6.0, 0.5) + 3.0).abs() < 0.05);
+        assert!((run(6.0, 0.5) - 9.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn a_dynamic_band_only_hears_its_own_frequencies() {
+        let mut eq = flat_eq();
+        eq.set_band(0, BandSettings { q: 4.0, ..bell(5000.0, 0.0) }, true, Placement::Stereo);
+        eq.set_dynamics(0, Dynamics { range_db: -12.0, threshold_db: -30.0 });
+        sine_gain(&mut eq, 100.0, 0.5, 0.5);
+        assert_eq!(eq.offset_db(0), 0.0);
+        sine_gain(&mut eq, 5000.0, 0.5, 0.5);
+        assert!((eq.offset_db(0) + 12.0).abs() < 0.01);
+        // Switched off, it goes back to its own gain.
+        eq.set_dynamics(0, Dynamics::default());
+        assert!(sine_gain(&mut eq, 5000.0, 0.5, 0.5).0.abs() < 0.01);
+    }
+
+    #[test]
+    fn listening_plays_the_bands_part_of_the_input_and_nothing_else() {
+        let mut eq = flat_eq();
+        eq.set_band(0, BandSettings { q: 4.0, ..bell(1000.0, 12.0) }, true, Placement::Stereo);
+        eq.listen_to(Some(0));
+        // The input there, without the band's own boost.
+        assert!(sine_gain(&mut eq, 1000.0, 0.25, 0.25).0.abs() < 0.05);
+        assert!(sine_gain(&mut eq, 100.0, 0.25, 0.25).0 < -30.0);
+        eq.listen_to(None);
+        assert!((sine_gain(&mut eq, 1000.0, 0.25, 0.25).0 - 12.0).abs() < 0.05);
+        // On the side, a mono signal has nothing to hear.
+        eq.set_band(0, bell(1000.0, 12.0), true, Placement::Side);
+        eq.listen_to(Some(0));
+        assert!(sine_gain(&mut eq, 1000.0, 0.25, 0.25).0 < -60.0);
+    }
+
+    #[test]
+    fn auto_gain_puts_back_what_a_curve_adds() {
+        let level = |settings: BandSettings, placement| {
+            let mut eq = flat_eq();
+            eq.set_band(0, settings, true, placement);
+            eq.set_auto_gain(true);
+            eq.reset();
+            20.0 * eq.makeup_gain.log10()
+        };
+        assert_eq!(level(bell(1000.0, 0.0), Placement::Stereo), 0.0);
+        // A shelf far below everything it reads lifts the whole spectrum, or half of the sound.
+        let lift = BandSettings { kind: FilterType::HighShelf, freq: 20.0, gain_db: 6.0, q: 0.707, ..bell(20.0, 6.0) };
+        assert!((level(lift, Placement::Stereo) + 6.0).abs() < 0.3);
+        assert!((level(lift, Placement::Left) + 3.96).abs() < 0.3);
+        assert_eq!(level(lift, Placement::Side), 0.0);
+        // It never turns up by more than its limit.
+        let narrow = BandSettings { kind: FilterType::BandPass, q: 18.0, ..bell(1000.0, 0.0) };
+        assert!((level(narrow, Placement::Stereo) - crate::makeup::MAX_MAKEUP_DB).abs() < 0.01);
     }
 }
