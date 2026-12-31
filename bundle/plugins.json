@@ -19,6 +19,7 @@
   { "repo": "open-transient-shaper", "name": "Open Transient Shaper", "description": "Level-independent transient shaper" },
   { "repo": "open-saturator", "name": "Open Saturator", "description": "Saturation and distortion with oversampling" },
   { "repo": "open-bitcrusher", "name": "Open Bitcrusher", "description": "Bit depth and sample rate reduction" },
+  { "repo": "open-lofi", "name": "Open Lo-fi", "description": "Tape wobble, vinyl noise and bit reduction in one lo-fi effect" },
   { "repo": "open-channel-strip", "name": "Open Channel Strip", "description": "Console channel strip with selectable sound colours" },
   { "repo": "open-auto-filter", "name": "Open Auto Filter", "description": "Resonant filter swept by LFO and envelope" },
   { "repo": "open-multiband-compressor", "name": "Open Multiband Compressor", "description": "Three-band compressor with phase-coherent crossovers" },

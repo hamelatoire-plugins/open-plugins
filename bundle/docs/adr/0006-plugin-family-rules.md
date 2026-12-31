@@ -15,7 +15,7 @@ The plugins share one stack and one repository layout, so CI, releases, installe
 - **GitHub settings:** labels `release:patch`, `release:minor` and `release:major`; the "Protect main" ruleset (pull request required, no force push or deletion) requiring `Build windows`, `Build linux` and `Build macos-universal`; auto-merge allowed; Pages built by the workflow. Copy the labels and the ruleset from the newest sibling with `gh api`.
 - **Commits** use the GitHub noreply address. No personal email, local paths or credentials in a public repository.
 - **Website:** each plugin gets a card on the hub, `hamelatoire-plugins/hamelatoire-plugins.github.io`, added through a pull request. An unreleased plugin gets the "Coming soon" badge and a "Follow on GitHub" button.
-- **Bundle:** each new plugin is added to `plugins.json` here when it's created; it joins the installer with its first release.
+- **Bundle:** each new plugin is added to `plugins.json` here when it's created; it joins the installer with its first release. Every released plugin belongs in the bundle, with no exceptions (the owner's decision, 31 December 2026), and the daily run opens an issue for one that's missing (ADR 0011).
 
 ## Consequences
 
