@@ -40,6 +40,7 @@ One installer for Windows, one for macOS and `.deb`, `.rpm` and Arch packages fo
 | [Open Pad Sampler](https://github.com/hamelatoire-plugins/open-pad-sampler) | 16-pad sampler instrument |
 | [Open Bass Pedalboard](https://github.com/hamelatoire-plugins/open-bass-pedalboard) | Bass pedalboard: any seven of seventeen bass effects, from compressor and amp drive to tuner, synth and reverb, in any order |
 | [Open Wave Editor](https://github.com/hamelatoire-plugins/open-wave-editor) | Wave editor and recorder with waveform and spectrogram views |
+| [Open SoundFont Player](https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player) | SoundFont 2 bank player with reverb and chorus |
 
 Every released plugin is in the bundle, from its first release on. Each release's notes list the exact plugin versions inside.
 
