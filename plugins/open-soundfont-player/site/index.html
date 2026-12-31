@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open SoundFont Player: a free SoundFont 2 player plugin, in development</title>
-  <meta name="description" content="A free, open-source player for SoundFont 2 banks: load an .sf2 file, pick one of its instruments and play it from MIDI. In development, with no release yet.">
+  <title>Open SoundFont Player: a free SoundFont 2 player plugin</title>
+  <meta name="description" content="A free, open-source player for SoundFont 2 banks: load an .sf2 file, pick one of its instruments and play it from MIDI.">
   <meta property="og:title" content="Open SoundFont Player">
-  <meta property="og:description" content="A free, open-source player for SoundFont 2 banks: load an .sf2 file, pick one of its instruments and play it from MIDI. In development, with no release yet.">
+  <meta property="og:description" content="A free, open-source player for SoundFont 2 banks: load an .sf2 file, pick one of its instruments and play it from MIDI.">
   <meta property="og:image" content="screenshots/plugin.png">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
@@ -18,7 +18,7 @@
       <a class="hub" href="https://hamelatoire-plugins.github.io/">&larr; All plugins</a>
       <a href="#features">Features</a>
       <a href="#formats">Formats</a>
-      <a href="#download" data-released hidden>Download</a>
+      <a href="#download">Download</a>
       <a class="notes" href="patch-notes.html">Patch notes</a>
       <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player">GitHub</a>
     </nav>
@@ -31,7 +31,6 @@
         <p class="lede">A free player for SoundFont 2 banks. Load an .sf2 file, pick one of its
           instruments and play it from MIDI.</p>
         <ul class="tags">
-          <li data-unreleased>Not released yet</li>
           <li>VST3</li>
           <li>CLAP</li>
           <li>Audio Unit</li>
@@ -41,7 +40,7 @@
           <li>Free and open source (GPL)</li>
         </ul>
         <div class="actions">
-          <a class="button primary" href="#download" data-released hidden>Download</a>
+          <a class="button primary" href="#download">Download</a>
           <a class="button" href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player">Source on GitHub</a>
         </div>
       </div>
@@ -51,27 +50,6 @@
         <figcaption>The window, with an example bank</figcaption>
       </figure>
     </div>
-
-    <section id="status" data-unreleased>
-      <div class="wrap">
-        <h2>Still in development</h2>
-        <p class="sub">There's nothing to download yet, and the controls can still change.</p>
-        <div class="grid">
-          <div class="card">
-            <h3>Try it from source</h3>
-            <p>You can
-              <a href="https://github.com/hamelatoire-plugins/open-plugins/tree/main/plugins/open-soundfont-player#build">build
-              the development version</a> yourself. Its controls can still change, so
-              don't rely on it in a project you want to keep.</p>
-          </div>
-          <div class="card">
-            <h3>Playing your own samples?</h3>
-            <p><a href="https://hamelatoire-plugins.github.io/open-pad-sampler/">Open
-              Pad Sampler</a> puts a sample on each of its pads, and is released.</p>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <section id="features">
       <div class="wrap">
@@ -143,9 +121,7 @@
       </div>
     </section>
 
-    <!-- Hidden until there's a release: download.js shows what's marked data-released and hides
-         what's marked data-unreleased, and points each link at its file. -->
-    <section id="download" data-released hidden>
+    <section id="download">
       <div class="wrap">
         <h2>Download</h2>
         <p class="sub">Every download comes from the plugin's
