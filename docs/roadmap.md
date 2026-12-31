@@ -117,6 +117,14 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
   - The window shows the stereo picture, a correlation meter and the left-right balance, before and after. open-stereo-scope and open-correlation-meter have all three, so share the parts rather than copy them.
   - The delay stays the default and sounds the same (ADR 0010).
 - [ ] Dither in Open Limiter, the last plugin on a master: noise added when the song is exported to 16 or 24 bits, so quiet endings fade smoothly instead of breaking up. Off by default, with a choice of bits and of noise shaping. `crates/crusher` has a plain dither to start from, without shaping. It comes after the ceiling, so check that the noise can't push a peak over it.
+- [ ] Open Polysynth, grown into a full subtractive synth before its first release, while its parameters can still change. Today it has one oscillator, one envelope and a filter that nothing moves.
+  - Two oscillators, a sub and noise; an envelope and an LFO for the filter; glide; and several detuned voices per note.
+  - Pitch bend, the mod wheel and the sustain pedal, which it ignores now.
+- [ ] A carrier you play in Open Vocoder: notes and chords from MIDI, or another track through the sidechain, beside the fixed saw and noise it has. Do it before its first release, while its parameters can still change.
+- [ ] Upward compression in Open Multiband Compressor: quiet parts of a band come up while loud ones come down, for a dense, bright sound. Its ADR 0011 says there's none today. Off by default, and the ratios there now keep their sound (ADR 0010).
+- [ ] A linear-phase mode in Open Parametric EQ, for mastering and parallel tracks. Its ADR 0003 left this out for its latency, its pre-ringing and its CPU, so change that ADR first. The mode today stays the default, with no latency.
+- [ ] Chords of your own in Open Chord Generator: play a chord to teach it one, and give each key a different one. Today every key gets the same shape, from a list of eight.
+- [ ] A separate pan for the left and right channels in Open Utility, to narrow or shift a stereo sound without folding it to mono first. At its defaults it still passes the signal bit for bit.
 
 ## Speed
 
@@ -258,7 +266,7 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
      - A number of repeats, a time, a feel (straight, dotted or triplet) and a choice to keep the repeats in a scale. A repeat mode retriggers a held note instead, and a hold keeps notes sounding.
      - Look first at open-midi-humanizer, which already sends notes late, and at open-arpeggiator's clock.
   5. A controller tool for MIDI: knobs that send controllers, pitch bend and program changes to the instrument after it.
-     - It can turn one controller into another, through a curve, and move one with an LFO in time with the song.
+     - It can turn one controller into another, through a curve, and move one with an LFO in time with the song or with the level of the sound that comes in.
      - It can send a bank and a program when the project opens.
      - Look first at `crates/lfo`. Start with an ADR: which of these each plugin format and host lets a plugin send. open-tap-tempo-midi-clock's ADR 0001 found a message VST3 can't carry.
   6. A multi-tap delay: up to 16 echoes, each placed by hand on a grid of beats, with its own level, pan, filter and pitch.
@@ -292,3 +300,35 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
   16. A live streamer: it sends the master track to an internet radio server, as a compressed stream.
       - Start with an ADR: the format, a GPL-compatible encoder, and where the server's password is kept, since a project file is often shared.
       - Last because few people need it and streaming programs do it well.
+- [ ] Twenty-two more, found the same day by comparing the family with what five other hosts include. They come after the sixteen above, the most useful first. Each is a pull request of its own, and none has a name yet.
+  1. A guitar pedalboard with an amp: open-bass-pedalboard for a six-string guitar, with an order you choose.
+     - A few amps from clean to heavy, a cabinet, and the pedals a guitar needs: a boost, an overdrive, a distortion, a fuzz, a wah, modulation, delay and reverb.
+     - Look first at open-bass-pedalboard, `crates/pedal-blocks`, `crates/nam` and `crates/cabinet`. Start with an ADR: whether it's a second plugin or a guitar voicing of the first, and whether the amps are modelled or captured.
+  2. A wavetable synth: oscillators that move through a row of waveforms, for sounds that change shape while a note is held.
+     - Two oscillators, a sub, noise, a filter, envelopes and LFOs that can move any setting, and several detuned voices per note.
+     - You can load a table of your own from an audio file. Start with an ADR: how aliasing is kept down, and which tables ship with it.
+  3. A bass synth played from MIDI, one note at a time, with slides, accents and a small pattern sequencer inside, for squelching lines. open-bass-synth follows a real bass and takes no notes. Look first at its filter and at open-step-sequencer.
+  4. A timing tool for MIDI, for what the note tool above doesn't change: when notes start and stop.
+     - It can pull late or early playing towards the grid, give every note one length, hold notes until the next one, and strum a chord up or down.
+     - A note can only be moved later as it's played, so start with an ADR: report latency to allow earlier notes, or not.
+  5. A chord resonator: several tuned resonators that ring with whatever comes in, set to a chord or played from MIDI. open-comb-filter rings at one note. A second mode has the ring of an object, such as a tube, a plate or a drum skin.
+  6. A sound splitter: it separates a sound into two or three parts, each with its own level and, where the host allows it, its own output.
+     - Parts can be attacks and what follows them, notes and noise, or loud and quiet. open-band-splitter splits only by frequency, and has no outputs of its own.
+     - The parts always add up to the input. It can share the FFT with the spectral dynamics plugin and the hit detection with the drum trigger.
+  7. A spectral delay: each part of the spectrum has its own delay time and feedback, drawn as a curve. It can also blur a sound into a held cloud. Look first at open-granular-delay and open-freeze.
+  8. A granular synth: it plays a cloud of short grains from a sample, across the keyboard, with controls for position, size, density, pitch and spread. open-granular-delay does this to live sound only. Look first at it and at `crates/sample-voice`.
+  9. An electric piano, made by modelling and not from samples: the tine, the reed and the struck string of a funk keyboard, with a pickup, a tremolo and a small amp. Velocity changes the tone, not only the level.
+  10. A drawbar organ: nine drawbars, percussion, key click, a scanner vibrato and two manuals with pedals. Its speaker is open-rotary-speaker's, through a shared crate (ADR 0005).
+  11. A modelled string and percussion instrument: plucked, bowed and struck strings, bars, plates and skins, each with a material, a size and the place where it's hit. It can share the string with the modelled bass guitar above, so decide after that one's prototype.
+  12. An additive synth: it builds a sound from many sine waves, and can take a recording apart and play it back as such, so it can be stretched or morphed. Start with an ADR: how many partials a voice can afford on the audio thread.
+  13. A mastering assistant: it listens to the whole song, then suggests an EQ curve, a width and a loudness, each of which you can see, change and switch off.
+      - The matcher above does this against a reference. Build that first: this one is the same engine with a built-in target. Decide then whether it's a plugin of its own.
+  14. A headphone panner: it places a sound around the listener's head, in front, behind, above or far away, for headphones. Start with an ADR: which measured head responses have a licence we can ship. Look first at `crates/convolution`.
+  15. A rhythm generator: it sends notes in patterns it works out itself. It spreads a number of hits evenly over a number of steps, or lets each note bounce like a ball. Several rows of different lengths run at once, and the same seed gives the same pattern. open-step-sequencer plays only the steps you draw.
+  16. A DJ-style EQ: three bands that can each be turned down to silence, with a button to cut and bring back each one. The bands add up flat when nothing is turned. Look first at `crates/crossover`.
+  17. A graphic EQ with 10 or 31 fixed bands, for a quick correction. open-bass-pedalboard has a seven-band one to start from.
+  18. A tuner for synths: it retunes MIDI notes to other scales than the usual twelve equal steps, from a list or a tuning file. Start with an ADR: per-note pitch bend, which few synths take, or a shared tuning standard.
+  19. A script plugin: a short text script changes the notes that pass through, for jobs no other plugin does. Start with an ADR: a GPL-compatible language that never allocates or stalls on the audio thread, and how a script from a stranger is kept from doing harm.
+  20. A control voltage sender: it turns notes, a clock, an LFO or an envelope into a voltage on an audio output, for modular synths. It needs an interface that passes direct current, and a warning before a steady voltage can reach a speaker.
+  21. A speaking synth: it speaks or sings the words you type, on the notes you play, in a plain robotic voice. Start with an ADR: how text becomes sounds, and in which languages.
+  22. A notepad: text saved in the project, such as lyrics or settings, with a large clock showing the bar and the time. The sound passes untouched.
