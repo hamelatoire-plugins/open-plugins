@@ -6,7 +6,7 @@ status: accepted (built)
 
 The editor has a preset menu with twelve factory presets for the jobs a utility is reached for: Init, Mono Check, Mid Only, Side Only, Left Only, Right Only, Swap L/R, Polarity Flip, Bass Mono 120 Hz, Headroom -6 dB, Wide 150% and Narrow 50%. A preset is a list of parameter IDs and plain values in `src/presets.rs`; any parameter it leaves out goes back to its default, so applying a preset always lands on the same settings.
 
-The exception is the track's own level and position: gain, pan, pan law and mute. A preset leaves them where they are unless it names them, so checking a mix in mono or soloing the side doesn't undo the trim and pan the track already had. Init and Headroom -6 dB name the gain, and Init names all four, so Init is a full reset to unity.
+The exception is the track's own level and position: gain, pan, pan law, split pan with its two knobs, and mute. A preset leaves them where they are unless it names them, so checking a mix in mono or soloing the side doesn't undo the trim and pan the track already had. Init and Headroom -6 dB name the gain, and Init names them all, so Init is a full reset to unity.
 
 Applying a preset sets each parameter through the host like a knob move, so it's undoable and recorded by automation, and it glides like any other change (ADR 0004). The only thing saved with the session for presets is the name of the selected user preset (ADR 0015), not a factory preset: the menu shows a factory preset's name for as long as every parameter matches it, and "Custom" once something moves. At the defaults the menu shows Init.
 

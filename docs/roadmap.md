@@ -66,7 +66,7 @@ Done: every live website served from the hub at the same addresses (ADR 0016); t
 
 New features for plugins already here. They aren't part of the move and can be done at any time.
 
-Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005); a phase control in Open Phase Alignment (its ADR 0002); responses of up to ten seconds, Size and Damping, and eight built-in rooms, halls and plates in Open Convolution Reverb (its ADRs 0003, 0013 and 0014); the simple and advanced views, dropped from every plugin but open-pad-sampler, whose one window would be crowded ([ADR 0022](adr/0022-one-window-with-every-control.md)).
+Done: whether a sample finder is worth building: not yet (ADR 0019); the window parts that plugins copied from each other, now in `crates/look`, `crates/presets` and `crates/file-picker` (ADR 0018, ADR 0005); a phase control in Open Phase Alignment (its ADR 0002); responses of up to ten seconds, Size and Damping, and eight built-in rooms, halls and plates in Open Convolution Reverb (its ADRs 0003, 0013 and 0014); the simple and advanced views, dropped from every plugin but open-pad-sampler, whose one window would be crowded ([ADR 0022](adr/0022-one-window-with-every-control.md)); a separate pan for the left and right channels in Open Utility (its ADR 0017).
 
 - [ ] Open Step Sequencer can load samples and play them from rows of steps, one sample per row, so a pattern makes sound without a synth after it. The design and the order of work are in [its ADR 0016](../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md) (accepted). It's built, with the window. It's out in v0.4.0, which the owner released before the checks by hand its step 6 lists, with real drum hits and in Reaper, Bitwig, Ableton Live and Logic. Those are next.
 - [ ] Make Open Lo-fi good enough to reach for. It has the right modules, but it loads sounding timid, its noise is generic and little in it changes over time. Work from four targets, a dusty record, a worn cassette, an old sampler and a cheap radio, each judged by ear against recordings of the real thing. In this order, each step a pull request of its own:
@@ -121,7 +121,6 @@ Done: whether a sample finder is worth building: not yet (ADR 0019); the window 
 - [ ] Upward compression in Open Multiband Compressor: quiet parts of a band come up while loud ones come down, for a dense, bright sound. Its ADR 0011 says there's none today. Off by default, and the ratios there now keep their sound (ADR 0010).
 - [ ] A linear-phase mode in Open Parametric EQ, for mastering and parallel tracks. Its ADR 0003 left this out for its latency, its pre-ringing and its CPU, so change that ADR first. The mode today stays the default, with no latency.
 - [ ] Chords of your own in Open Chord Generator: play a chord to teach it one, and give each key a different one. Today every key gets the same shape, from a list of eight.
-- [ ] A separate pan for the left and right channels in Open Utility, to narrow or shift a stereo sound without folding it to mono first. At its defaults it still passes the signal bit for bit.
 
 ## Speed
 

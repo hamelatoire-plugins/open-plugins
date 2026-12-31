@@ -13,7 +13,7 @@ pub const PRESETS: [Preset; 12] = [
     Preset {
         name: "Init",
         description: "Unity: everything back to its default, so the signal passes through untouched",
-        values: &[("gain", 0.0), ("pan", 0.0), ("pan-law", 0.0), ("mute", 0.0)],
+        values: &[("gain", 0.0), ("pan", 0.0), ("pan-law", 0.0), ("mute", 0.0), ("split-pan", 0.0), ("pan-left", -1.0), ("pan-right", 1.0)],
     },
     Preset {
         name: "Mono Check",
@@ -54,4 +54,4 @@ pub const PRESETS: [Preset; 12] = [
 
 /// The parameters a preset leaves where they are unless it names them: the track's level,
 /// position and mute, which a "Mono Check" shouldn't undo.
-pub const KEPT: [&str; 4] = ["gain", "pan", "pan-law", "mute"];
+pub const KEPT: [&str; 7] = ["gain", "pan", "pan-law", "mute", "split-pan", "pan-left", "pan-right"];

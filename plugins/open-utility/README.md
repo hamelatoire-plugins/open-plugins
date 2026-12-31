@@ -10,6 +10,8 @@ nothing clicks.
 - **Gain** from -36 dB to +36 dB in 0.1 dB steps, and `-inf` at the bottom of the knob.
 - **Pan** with a choice of **pan law**: the level at the centre is 0 dB (a balance, the
   default), -3 dB (constant power), -4.5 dB or -6 dB (linear).
+- **Split pan**: a separate pan for the left and the right channel, to narrow or shift a stereo
+  sound without folding it to mono first (ADR 0017).
 - **Width** of the side from 0% (mono) to 200%.
 - **Mono**, and **Bass Mono**, which makes only the lows mono below a frequency from 20 to
   500 Hz.
@@ -38,7 +40,7 @@ nothing clicks.
 
 `src/utility.rs` runs on the audio thread. `Utility` runs four stages in a fixed order: the DC
 filter, a 2×2 channel matrix that holds the phase, swap and channel mode, the width stage on mid
-and side with the bass mono high pass, and the output gains for gain, pan and mute (ADR 0003).
+and side with the bass mono high pass, and the output matrix for gain, pan and mute (ADR 0003).
 Each stage is a set of coefficients that glide to their targets (ADR 0004), so switches crossfade
 instead of jumping. `PeakMeter` keeps the output's peaks. `src/lib.rs` holds the parameters and
 hands them to the utility every 16 samples. `src/presets.rs` holds the factory presets (ADR 0013),
@@ -170,7 +172,7 @@ cargo test --lib
 
 The tests feed synthetic signals to the utility and check the gain in dB and its `-inf` bottom,
 every pan law's level at the centre and at the hard pans (with constant power and constant sum),
-phase inversion per channel, the swap carrying each channel's polarity, mono and every channel
+the split pan placing each channel by the pan law, phase inversion per channel, the swap carrying each channel's polarity, mono and every channel
 mode, the width keeping the mid, bass mono removing only the low side, the DC filter and the
 mute. They also check that the defaults pass the signal through unchanged, that no setting makes
 the output jump from one sample to the next, and that every glide lands exactly on its target.

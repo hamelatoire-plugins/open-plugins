@@ -64,6 +64,14 @@ pub struct UtilityParams {
     pub dc_filter: BoolParam,
     #[id = "mute"]
     pub mute: BoolParam,
+    /// Places L and R each on their own, instead of with `pan` (ADR 0017).
+    #[id = "split-pan"]
+    pub split_pan: BoolParam,
+    /// From -1 (left) to 1 (right), as `pan`.
+    #[id = "pan-left"]
+    pub pan_left: FloatParam,
+    #[id = "pan-right"]
+    pub pan_right: FloatParam,
     /// The user preset last loaded or saved, so the menu still shows it after the editor or
     /// the project is reopened (ADR 0016).
     #[persist = "user-preset"]
@@ -114,6 +122,13 @@ fn string_to_pan(text: &str) -> Option<f32> {
     number.trim().parse::<f32>().ok().map(|p| (sign * p / 100.0).clamp(-1.0, 1.0))
 }
 
+fn pan_param(name: &str, default: f32) -> FloatParam {
+    FloatParam::new(name, default, FloatRange::Linear { min: -1.0, max: 1.0 })
+        .with_step_size(0.01)
+        .with_value_to_string(Arc::new(pan_to_string))
+        .with_string_to_value(Arc::new(string_to_pan))
+}
+
 impl Default for UtilityParams {
     fn default() -> Self {
         Self {
@@ -121,10 +136,7 @@ impl Default for UtilityParams {
                 .with_step_size(0.1)
                 .with_value_to_string(Arc::new(gain_to_string))
                 .with_string_to_value(Arc::new(string_to_gain)),
-            pan: FloatParam::new("Pan", 0.0, FloatRange::Linear { min: -1.0, max: 1.0 })
-                .with_step_size(0.01)
-                .with_value_to_string(Arc::new(pan_to_string))
-                .with_string_to_value(Arc::new(string_to_pan)),
+            pan: pan_param("Pan", 0.0),
             pan_law: EnumParam::new("Pan Law", PanLaw::Balance),
             width: FloatParam::new("Width", 1.0, FloatRange::Linear { min: 0.0, max: 2.0 })
                 .with_unit("%")
@@ -146,6 +158,9 @@ impl Default for UtilityParams {
             channel_mode: EnumParam::new("Channel Mode", ChannelMode::Stereo),
             dc_filter: BoolParam::new("DC Filter", false),
             mute: BoolParam::new("Mute", false),
+            split_pan: BoolParam::new("Split Pan", false),
+            pan_left: pan_param("Pan Left", -1.0),
+            pan_right: pan_param("Pan Right", 1.0),
             user_preset: Arc::new(RwLock::new(String::new())),
         }
     }
@@ -159,6 +174,9 @@ impl UtilityParams {
             gain_db: self.gain.value(),
             pan: self.pan.value(),
             pan_law: self.pan_law.value(),
+            split_pan: self.split_pan.value(),
+            pan_left: self.pan_left.value(),
+            pan_right: self.pan_right.value(),
             width: self.width.value(),
             invert_left: self.invert_left.value(),
             invert_right: self.invert_right.value(),
@@ -325,6 +343,12 @@ mod tests {
     }
 
     #[test]
+    fn the_defaults_match_the_engines() {
+        let params = UtilityParams::default();
+        assert_eq!(params.settings(params.bass_mono_freq.value()), Settings::default());
+    }
+
+    #[test]
     fn pan_text_round_trips() {
         assert_eq!(pan_to_string(0.0), "C");
         assert_eq!(pan_to_string(-0.5), "50L");
@@ -390,12 +414,20 @@ mod tests {
         load(&params, &PRESETS[0]);
         set_plain(&params.gain, -3.0);
         set_plain(&params.pan, 0.5);
+        set_plain(&params.split_pan, true);
+        set_plain(&params.pan_left, -0.5);
         load(&params, &PRESETS[1]);
         assert_eq!(params.gain.value(), -3.0);
         assert_eq!(params.pan.value(), 0.5);
+        assert!(params.split_pan.value());
+        assert_eq!(params.pan_left.value(), -0.5);
         assert_eq!(current(&PRESETS, &params, &KEPT).map(|p| p.name), Some("Mono Check"));
         set_plain(&params.width, 0.7);
         assert!(current(&PRESETS, &params, &KEPT).is_none());
+        // Init is a full reset, the split pan included.
+        load(&params, &PRESETS[0]);
+        // The bass mono frequency's skewed range brings 120 Hz back a rounding error away.
+        assert_eq!(params.settings(120.0), Settings::default());
     }
 
     #[test]
