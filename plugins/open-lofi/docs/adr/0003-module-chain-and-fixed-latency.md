@@ -17,5 +17,6 @@ Switching fades a module in or out over 10 ms. A module that's off, or whose amo
 
 ## Consequences
 
+- **What depends only on the settings is worked out again only when they move.** The parameters are read once a block while no knob is gliding (`next_settings` in `lib.rs`), and each module keeps its last gains and filter coefficients (`memo.rs`). With the oversampler's change ([ADR 0008](0008-tape-saturation-oversampled.md)), the plugin takes about a third less processing time at its defaults, for the same samples.
 - The plugin always reports some latency (about 6.8 ms at 48 kHz with 2x oversampling). Hosts compensate for it.
 - Turning a module back on clears its state first, so a room or filter doesn't come back with a stale tail.

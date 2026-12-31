@@ -10,6 +10,7 @@
 
 use super::delay::flush;
 use super::distortion::{four_track_curve, speaker_curve, FourTrack, FourTrackCoefficients, Push, Speaker, SpeakerCoefficients};
+use super::memo::Memo;
 use super::movement::Wander;
 use super::oversampling::{Factor, Oversampler};
 
@@ -81,16 +82,24 @@ impl SaturateSettings {
 /// The shaped sample at `drive` (a gain), level-compensated.
 #[inline]
 pub fn shape(x: f32, drive: f32) -> f32 {
-    // Small signals come out `drive / norm` louder, full scale `tape(drive) / norm`: the
-    // norm sits between them.
-    let norm = (drive * tape(drive)).sqrt();
-    tape(drive * x) / norm
+    tape(drive * x) / norm(drive)
+}
+
+/// What `shape` divides by. Small signals come out `drive / norm` louder, full scale
+/// `tape(drive) / norm`: the norm sits between them.
+#[inline]
+fn norm(drive: f32) -> f32 {
+    (drive * tape(drive)).sqrt()
 }
 
 #[derive(Debug, Clone)]
 pub struct Saturate {
     sample_rate: f32,
-    oversamplers: [Oversampler; MAX_CHANNELS],
+    oversampler: Oversampler,
+    /// The drive as a gain, and its `norm`, for a drive in dB.
+    drive: Memo<f32, (f32, f32)>,
+    /// The speaker's and the four-track's push, for a drive as a gain.
+    pushes: Memo<f32, (Push, Push)>,
     /// How much of each kind is heard, in `Kind::ALL` order: one at 1, but while the kind changes.
     levels: [f32; 3],
     speakers: [Speaker; MAX_CHANNELS],
@@ -106,7 +115,9 @@ impl Saturate {
         let rate = sample_rate * factor.ratio() as f32;
         Self {
             sample_rate,
-            oversamplers: std::array::from_fn(|_| Oversampler::new(factor)),
+            oversampler: Oversampler::new(factor),
+            drive: Memo::default(),
+            pushes: Memo::default(),
             levels: [1.0, 0.0, 0.0],
             speakers: Default::default(),
             speaker: SpeakerCoefficients::new(rate),
@@ -117,17 +128,15 @@ impl Saturate {
     }
 
     pub fn latency(&self) -> usize {
-        self.oversamplers[0].latency()
+        self.oversampler.latency()
     }
 
     pub fn factor(&self) -> Factor {
-        self.oversamplers[0].factor()
+        self.oversampler.factor()
     }
 
     pub fn set_factor(&mut self, factor: Factor) {
-        for o in &mut self.oversamplers {
-            o.set_factor(factor);
-        }
+        self.oversampler.set_factor(factor);
         let rate = self.sample_rate * factor.ratio() as f32;
         self.speaker = SpeakerCoefficients::new(rate);
         self.four_track = FourTrackCoefficients::new(rate);
@@ -142,9 +151,7 @@ impl Saturate {
 
     /// Starts from silence, already at `kind`.
     pub fn reset(&mut self, kind: Kind) {
-        for o in &mut self.oversamplers {
-            o.reset();
-        }
+        self.oversampler.reset();
         self.clear();
         self.loose.reset();
         self.levels = Kind::ALL.map(|k| if k == kind { 1.0 } else { 0.0 });
@@ -153,36 +160,48 @@ impl Saturate {
     /// Saturates one frame in place.
     #[inline]
     pub fn process(&mut self, s: &SaturateSettings, frame: &mut [f32]) {
-        let drive = 10f32.powf(s.drive_db.clamp(0.0, MAX_DRIVE_DB) / 20.0);
+        let (drive, norm) = self.drive.get(s.drive_db.clamp(0.0, MAX_DRIVE_DB), |db| {
+            let drive = 10f32.powf(db / 20.0);
+            (drive, norm(drive))
+        });
         let amount = s.amount.clamp(0.0, 1.0);
         self.fade_to(s.kind);
-        if self.levels == [1.0, 0.0, 0.0] {
-            for (x, o) in frame.iter_mut().zip(&mut self.oversamplers) {
-                // The oversampler's filters can leave a denormal behind a very quiet signal.
-                *x = flush(o.process(*x, |v| v + amount * (shape(v, drive) - v)));
-            }
-            return;
-        }
-        let total: f32 = self.levels.iter().sum();
-        let [tape, speaker, four_track] = self.levels.map(|level| level / total);
-        let [loose] = self.loose.step();
-        let (speaker_push, four_track_push) = (Push::speaker(drive), Push::four_track(drive));
-        let (speaker_c, four_track_c) = (&self.speaker, &self.four_track);
-        let channels = self.oversamplers.iter_mut().zip(&mut self.speakers).zip(&mut self.four_tracks);
-        for (x, ((o, torn), recorder)) in frame.iter_mut().zip(channels) {
-            let y = o.process(*x, |v| {
-                let mut shaped = 0.0;
-                if tape > 0.0 {
-                    shaped += tape * shape(v, drive);
+        let channels = frame.len().min(MAX_CHANNELS);
+        let mut x = [0.0; MAX_CHANNELS];
+        x[..channels].copy_from_slice(&frame[..channels]);
+        let y = if self.levels == [1.0, 0.0, 0.0] {
+            self.oversampler.process(x, |samples| {
+                for v in samples.as_flattened_mut() {
+                    *v += amount * (tape(drive * *v) / norm - *v);
                 }
-                if speaker > 0.0 {
-                    shaped += speaker * torn.process(v, &speaker_push, loose, speaker_c);
+            })
+        } else {
+            let total: f32 = self.levels.iter().sum();
+            let [tape_level, speaker, four_track] = self.levels.map(|level| level / total);
+            let [loose] = self.loose.step();
+            let (speaker_push, four_track_push) = self.pushes.get(drive, |drive| (Push::speaker(drive), Push::four_track(drive)));
+            let (speaker_c, four_track_c) = (&self.speaker, &self.four_track);
+            let (speakers, four_tracks) = (&mut self.speakers, &mut self.four_tracks);
+            self.oversampler.process(x, |samples| {
+                for (c, (torn, recorder)) in speakers.iter_mut().zip(four_tracks).enumerate().take(channels) {
+                    for v in samples.iter_mut().map(|frame| &mut frame[c]) {
+                        let mut shaped = 0.0;
+                        if tape_level > 0.0 {
+                            shaped += tape_level * (tape(drive * *v) / norm);
+                        }
+                        if speaker > 0.0 {
+                            shaped += speaker * torn.process(*v, &speaker_push, loose, speaker_c);
+                        }
+                        if four_track > 0.0 {
+                            shaped += four_track * recorder.process(*v, &four_track_push, four_track_c);
+                        }
+                        *v += amount * (shaped - *v);
+                    }
                 }
-                if four_track > 0.0 {
-                    shaped += four_track * recorder.process(v, &four_track_push, four_track_c);
-                }
-                v + amount * (shaped - v)
-            });
+            })
+        };
+        for (x, y) in frame.iter_mut().zip(y) {
+            // The oversampler's filters can leave a denormal behind a very quiet signal.
             *x = flush(y);
         }
     }

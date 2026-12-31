@@ -4,7 +4,8 @@
 //! The amount slides the cutoffs from the edges of hearing (20 Hz and 20 kHz) to the knobs'
 //! on a log scale, and the tilt from flat to the knob's.
 
-use super::filters::{Pass, Svf, SvfCoefficients, Tilt, BUTTERWORTH_4_K};
+use super::filters::{Pass, Svf, SvfCoefficients, Tilt, TiltCoefficients};
+use super::memo::Memo;
 use super::movement::move_octaves;
 
 pub const MAX_CHANNELS: usize = 2;
@@ -19,7 +20,7 @@ pub const DRIFT_LOW_CUT_OCTAVES: f32 = 0.7;
 pub const DRIFT_HIGH_CUT_OCTAVES: f32 = 1.0;
 
 /// The module's settings, already smoothed and scaled by the macro.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ToneSettings {
     /// 0 to 1.
     pub amount: f32,
@@ -60,6 +61,10 @@ pub struct Tone {
     low_cut: [[Svf; 2]; MAX_CHANNELS],
     high_cut: [[Svf; 2]; MAX_CHANNELS],
     tilt: [Tilt; MAX_CHANNELS],
+    effective: Memo<ToneSettings, (f32, f32, f32)>,
+    lows: Memo<f32, [SvfCoefficients; 2]>,
+    highs: Memo<f32, [SvfCoefficients; 2]>,
+    tilts: Memo<f32, TiltCoefficients>,
 }
 
 impl Tone {
@@ -68,7 +73,11 @@ impl Tone {
             sample_rate,
             low_cut: [[Svf::default(); 2]; MAX_CHANNELS],
             high_cut: [[Svf::default(); 2]; MAX_CHANNELS],
-            tilt: [Tilt::new(); MAX_CHANNELS],
+            tilt: [Tilt::default(); MAX_CHANNELS],
+            effective: Memo::default(),
+            lows: Memo::default(),
+            highs: Memo::default(),
+            tilts: Memo::default(),
         }
     }
 
@@ -85,18 +94,18 @@ impl Tone {
     /// Filters one frame in place.
     #[inline]
     pub fn process(&mut self, s: &ToneSettings, frame: &mut [f32]) {
-        let (low, high, tilt) = s.effective();
         let sr = self.sample_rate;
-        let lows = BUTTERWORTH_4_K.map(|k| SvfCoefficients::new(low, k, sr));
-        let highs = BUTTERWORTH_4_K.map(|k| SvfCoefficients::new(high, k, sr));
+        let (low, high, tilt) = self.effective.get(*s, |s| s.effective());
+        let lows = self.lows.get(low, |hz| SvfCoefficients::butterworth_4(hz, sr));
+        let highs = self.highs.get(high, |hz| SvfCoefficients::butterworth_4(hz, sr));
+        let tilt = self.tilts.get(tilt, |db| TiltCoefficients::new(db, TILT_PIVOT_HZ, sr));
         for (c, x) in frame.iter_mut().enumerate().take(MAX_CHANNELS) {
             let mut y = *x;
             for i in 0..2 {
                 y = self.low_cut[c][i].process(y, &lows[i], Pass::High);
                 y = self.high_cut[c][i].process(y, &highs[i], Pass::Low);
             }
-            self.tilt[c].set(tilt, TILT_PIVOT_HZ, sr);
-            *x = self.tilt[c].process(y);
+            *x = self.tilt[c].process(y, &tilt);
         }
     }
 }

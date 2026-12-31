@@ -5,6 +5,7 @@
 //! the knob's (fractional bits in between, so the slide is smooth), and the held rate from the
 //! host's down to the knob's on a log scale.
 
+use super::memo::Memo;
 use super::movement::move_octaves;
 use crusher::quantize::{quantize, QuantizeMode};
 
@@ -20,7 +21,7 @@ pub const DRIFT_BITS: f32 = 2.0;
 pub const DRIFT_RATE_OCTAVES: f32 = 1.0;
 
 /// The module's settings, already smoothed and scaled by the macro.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct DegradeSettings {
     /// 0 to 1.
     pub amount: f32,
@@ -65,11 +66,12 @@ pub struct Degrade {
     /// How far through the current hold, in held samples. A new sample is taken whenever it
     /// passes 1.
     phase: f64,
+    ratio: Memo<DegradeSettings, f64>,
 }
 
 impl Degrade {
     pub fn new(sample_rate: f32) -> Self {
-        Self { sample_rate, held: [0.0; MAX_CHANNELS], phase: 1.0 }
+        Self { sample_rate, held: [0.0; MAX_CHANNELS], phase: 1.0, ratio: Memo::default() }
     }
 
     pub fn reset(&mut self) {
@@ -88,7 +90,8 @@ impl Degrade {
                 self.held[c] = quantize(frame[c] as f64, bits, QuantizeMode::MidTread) as f32;
             }
         }
-        self.phase = (self.phase + s.effective_ratio(self.sample_rate)).min(2.0);
+        let ratio = self.ratio.get(*s, |s| s.effective_ratio(self.sample_rate));
+        self.phase = (self.phase + ratio).min(2.0);
         frame[..channels].copy_from_slice(&self.held[..channels]);
     }
 }

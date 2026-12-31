@@ -6,6 +6,7 @@
 //! give the same wear every time. Linked, both channels use the left's.
 
 use super::delay::flush;
+use super::memo::Memo;
 use super::wobble::SmoothRandom;
 use crusher::quantize::Noise;
 
@@ -154,11 +155,13 @@ pub struct Wear {
     link: f32,
     /// What each channel lost at the last sample, in dB, for the editor.
     loss_db: [f32; MAX_CHANNELS],
+    /// The last loss as a gain.
+    gain: Memo<f32, f32>,
 }
 
 impl Wear {
     pub fn new(sample_rate: f32) -> Self {
-        Self { sample_rate, sources: Self::sources(), link: 1.0, loss_db: [0.0; MAX_CHANNELS] }
+        Self { sample_rate, sources: Self::sources(), link: 1.0, loss_db: [0.0; MAX_CHANNELS], gain: Memo::default() }
     }
 
     fn sources() -> [Source; MAX_CHANNELS] {
@@ -193,7 +196,8 @@ impl Wear {
         for (x, &loss) in frame.iter_mut().zip(&self.loss_db) {
             // No loss leaves the sample as it is, bit for bit.
             if loss > 0.0 {
-                *x = flush(*x * (-loss * std::f32::consts::LN_10 / 20.0).exp());
+                // Linked channels lose the same.
+                *x = flush(*x * self.gain.get(loss, |loss| (-loss * std::f32::consts::LN_10 / 20.0).exp()));
             }
         }
     }

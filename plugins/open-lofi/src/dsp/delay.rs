@@ -47,8 +47,9 @@ impl DelayLine {
         self.buffer[self.write] = x;
     }
 
+    /// The sample pushed `back` samples ago, 0 for the last one.
     #[inline]
-    fn at(&self, back: usize) -> f32 {
+    pub fn at(&self, back: usize) -> f32 {
         self.buffer[self.write.wrapping_sub(back) & self.mask]
     }
 

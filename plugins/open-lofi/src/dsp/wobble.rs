@@ -136,7 +136,7 @@ impl Wobble {
         let channels = input.len().min(MAX_CHANNELS);
         for c in 0..channels {
             self.lines[c].push(input[c]);
-            still[c] = self.lines[c].read(self.center);
+            still[c] = self.lines[c].at(self.center as usize);
         }
         if !active {
             self.last_delay = [self.center; MAX_CHANNELS];

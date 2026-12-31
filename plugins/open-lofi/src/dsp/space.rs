@@ -76,7 +76,8 @@ impl Line {
     #[inline]
     fn push(&mut self, x: f32) {
         self.buffer[self.pos] = x;
-        self.pos = (self.pos + 1) % self.buffer.len();
+        // Quicker than a remainder.
+        self.pos = if self.pos + 1 == self.buffer.len() { 0 } else { self.pos + 1 };
     }
 
     fn reset(&mut self) {

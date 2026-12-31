@@ -18,7 +18,7 @@ Check changes to the editor in a host or the standalone, since the tests only co
   - `engine.rs`: the chain, the module fades, the dry delay and the latency (ADR 0003).
   - `wobble.rs` (ADR 0005), `saturate.rs` (ADR 0008) with its other kinds in `distortion.rs` (ADR 0021), `wear.rs` (ADR 0018), `degrade.rs` (ADR 0007), `noise.rs` (ADR 0006, ADR 0020; `record.rs` is its record and `radio.rs` its radio), `tone.rs` and `space.rs` (ADR 0009): one module each.
   - `movement.rs`: the random movement behind the Drift knobs of Saturate, Degrade, Noise, Tone and Space (ADR 0019). How far it moves each setting is in the `drifted` function of the module's settings.
-  - `delay.rs` (Open Chorus's Hermite delay line, plus a whole-sample delay), `oversampling.rs` (Open Saturator's), `filters.rs` (state-variable cuts and the tilt).
+  - `delay.rs` (Open Chorus's Hermite delay line, plus a whole-sample delay), `oversampling.rs` (Open Saturator's, with both channels side by side, ADR 0008), `filters.rs` (state-variable cuts and the tilt), `memo.rs` (keeps a costly result until its settings move, ADR 0003).
   - Degrade's quantizer and the noise source are `crates/crusher`, at the root, shared with Open Bitcrusher (ADR 0007).
 - `src/lib.rs`: parameters, the macro scaling (ADR 0004), the latency report and what the editor reads. `src/presets.rs`: the factory presets (ADR 0010). `crates/presets`: user presets, shared by the family (ADR 0016). `src/editor.rs`: the window. `src/tests.rs`: tests across the whole chain and the parameters.
 - `crates/update-notice`, at the root: the opt-in update notice (the root's ADR 0017).

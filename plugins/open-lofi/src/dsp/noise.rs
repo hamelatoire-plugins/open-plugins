@@ -262,8 +262,6 @@ impl NoiseSource {
         let crackle = s.crackle.clamp(0.0, 1.0);
 
         self.hum_phase = (self.hum_phase + s.mains.hz() / self.sample_rate as f64).fract();
-        let p = TAU * self.hum_phase;
-        let hum = (p.sin() + 0.3 * (2.0 * p).sin() + 0.45 * (3.0 * p).sin()) as f32 / 1.4;
         let hiss = s.hiss.clamp(0.0, 1.0).powi(2) * HISS_GAIN;
 
         // One fades in as fast as another fades out, so the shares never add up to more than 1.
@@ -291,9 +289,16 @@ impl NoiseSource {
             self.record.next(&settings, &mut kinds);
         }
         // The radio has a hum of its own, and its noise is the same on both channels.
-        let mut hum = hum;
+        let mut hum = 0.0;
+        // At zero its sines would be worked out for nothing.
+        if s.hum > 0.0 {
+            let p = TAU * self.hum_phase;
+            hum = (p.sin() + 0.3 * (2.0 * p).sin() + 0.45 * (3.0 * p).sin()) as f32 / 1.4;
+            if self.received > 0.0 {
+                hum += (supply_hum(self.hum_phase) - hum) * self.received;
+            }
+        }
         if self.received > 0.0 {
-            hum += (supply_hum(self.hum_phase) - hum) * self.received;
             let radio = self.radio.next(&RadioSettings { crackle, density, hiss: s.hiss });
             kinds.iter_mut().for_each(|y| *y += radio * self.received);
         }
