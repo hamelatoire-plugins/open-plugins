@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open Lo-fi: a free all-in-one lo-fi plugin</title>
-  <meta name="description" content="A free, open-source all-in-one lo-fi plugin: tape wow and flutter, vinyl crackle, hiss and hum, bit and sample-rate reduction, tape saturation, a radio-band filter and a small dark room, with one Lo-fi knob, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta name="description" content="A free, open-source all-in-one lo-fi plugin: tape wobble, wear and dropouts, record and radio noise, bit and sample-rate reduction, three kinds of distortion, a radio-band filter and a small dark room, with one Lo-fi knob, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
   <meta property="og:title" content="Open Lo-fi">
-  <meta property="og:description" content="A free, open-source all-in-one lo-fi plugin: tape wow and flutter, vinyl crackle, hiss and hum, bit and sample-rate reduction, tape saturation, a radio-band filter and a small dark room, with one Lo-fi knob, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
+  <meta property="og:description" content="A free, open-source all-in-one lo-fi plugin: tape wobble, wear and dropouts, record and radio noise, bit and sample-rate reduction, three kinds of distortion, a radio-band filter and a small dark room, with one Lo-fi knob, in VST3 and CLAP formats for Windows, macOS and Linux, and as an Audio Unit on macOS.">
   <meta property="og:image" content="screenshots/plugin.png">
   <link rel="stylesheet" href="look.css">
   <link rel="stylesheet" href="style.css">
@@ -29,7 +29,7 @@
         <h1>Open Lo-fi</h1>
         <p class="lede">A free lo-fi plugin for your DAW. Warp it like an old cassette,
           dust it like a worn record, squeeze it through an old radio or crunch it like an early
-          sampler: six character modules in one, and one knob to wear it all in.</p>
+          sampler: seven character modules in one, and one knob to wear it all in.</p>
         <ul class="tags">
           <li>VST3</li>
           <li>CLAP</li>
@@ -61,16 +61,20 @@
             <p>Tape wow, flutter and a random drift bend the pitch, with a stereo knob to let each side wander its own way.</p>
           </div>
           <div class="card">
-            <h3>Noise</h3>
-            <p>Vinyl crackle and pops, tape hiss and 50 or 60&nbsp;Hz hum. Follow makes the noise ride the music and stop in the gaps.</p>
+            <h3>Saturate</h3>
+            <p>Three kinds of distortion with up to 24&nbsp;dB of drive: soft tape, a broken speaker that rattles on loud low notes, and a cassette four-track turned up too far. Each is kept at about the same level, and oversampled to keep aliasing down.</p>
+          </div>
+          <div class="card">
+            <h3>Wear</h3>
+            <p>A worn tape&rsquo;s uneven level: slow drift, a faster tremble and sudden dropouts, on both channels together or each its own way.</p>
           </div>
           <div class="card">
             <h3>Degrade</h3>
             <p>A lower sample rate that aliases on purpose, and a bit depth down to 2 bits, for an early sampler&rsquo;s grit.</p>
           </div>
           <div class="card">
-            <h3>Saturate</h3>
-            <p>Soft tape saturation with up to 24&nbsp;dB of drive, kept at about the same level, and oversampled so it stays clean.</p>
+            <h3>Noise</h3>
+            <p>Crackle and pops, hiss, and 50 or 60&nbsp;Hz hum. Switch it to a dusty record or a cheap AM radio, and add turntable rumble and scratches that come round once per turn. Follow makes the noise ride the music; Duck makes it drop while the music plays.</p>
           </div>
           <div class="card">
             <h3>Tone</h3>
@@ -81,12 +85,20 @@
             <p>A short, dark room added on top, with decay and tone, to put the sound somewhere small.</p>
           </div>
           <div class="card">
+            <h3>Drift in every module</h3>
+            <p>Turn it up and a module&rsquo;s settings wander slowly, at random, around where you put them, so nothing stays quite still.</p>
+          </div>
+          <div class="card">
             <h3>One Lo-fi knob</h3>
             <p>Scales every module at once, from clean to fully worn, while each module&rsquo;s own knobs set the character.</p>
           </div>
           <div class="card">
-            <h3>Five presets</h3>
-            <p>Cassette, Vinyl, Old Radio, Dusty Sampler and Broken Tape, as starting points that leave your mix and level alone.</p>
+            <h3>25 presets</h3>
+            <p>Cassette, Vinyl, Old Radio and more, for dusty records, worn cassettes, old samplers and cheap radios. They leave your mix and level alone.</p>
+          </div>
+          <div class="card">
+            <h3>Your own presets</h3>
+            <p>Save your settings under a name and pick them from the same menu. Each is a small file you can back up or share.</p>
           </div>
           <div class="card">
             <h3>Free, for good</h3>
@@ -165,9 +177,51 @@
             <h3>Linux <small>x86-64</small></h3>
             <ul class="files">
               <li>
+                <a data-asset-pattern="-linux-amd64\.deb$"
+                   href="patch-notes.html">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs the VST3 and CLAP plugins system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.rpm$"
+                   href="patch-notes.html">
+                  <strong>Fedora</strong><span>.rpm package, installs the VST3 and CLAP plugins system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-x86_64\.pkg\.tar\.zst$"
+                   href="patch-notes.html">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs the VST3 and CLAP plugins system-wide</span></a>
+              </li>
+              <li>
                 <a data-asset="open-lofi-plugins-linux.zip"
                    href="patch-notes.html">
                   <strong>VST3 and CLAP</strong><span>open-lofi-plugins-linux.zip</span></a>
+              </li>
+            </ul>
+          </div>
+          <!-- ARM64 Linux (Raspberry Pi, Asahi Linux, ARM laptops): download.js shows this card
+               once the latest release has one of its files. -->
+          <div class="card platform" id="linux-arm64" hidden>
+            <h3>Linux <small>ARM64</small></h3>
+            <ul class="files">
+              <li>
+                <a data-asset-pattern="-linux-arm64\.deb$"
+                   href="patch-notes.html">
+                  <strong>Debian and Ubuntu</strong><span>.deb package, installs the VST3 and CLAP plugins system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.rpm$"
+                   href="patch-notes.html">
+                  <strong>Fedora</strong><span>.rpm package, installs the VST3 and CLAP plugins system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset-pattern="-linux-aarch64\.pkg\.tar\.zst$"
+                   href="patch-notes.html">
+                  <strong>Arch</strong><span>.pkg.tar.zst package, installs the VST3 and CLAP plugins system-wide</span></a>
+              </li>
+              <li>
+                <a data-asset="open-lofi-plugins-linux-arm64.zip"
+                   href="patch-notes.html">
+                  <strong>VST3 and CLAP</strong><span>open-lofi-plugins-linux-arm64.zip</span></a>
               </li>
             </ul>
           </div>
@@ -178,7 +232,8 @@
 
         <div class="install">
           <h3>Installing the plugins</h3>
-          <p>On Windows and macOS, the installers put the plugins in the right folders for you. Otherwise,
+          <p>On Windows and macOS, the installers put the plugins in the right folders for you, and on
+            Linux so do the packages. Otherwise,
             unzip and copy the <code>.vst3</code> and <code>.clap</code> bundles into your plugin
             folders, then rescan plugins in your DAW. On macOS, the Audio Unit
             (<code>.component</code>) goes in <code>~/Library/Audio/Plug-Ins/Components</code>.</p>
@@ -189,7 +244,7 @@
             <tbody>
               <tr><td>Windows</td><td><code>C:\Program Files\Common Files\VST3</code></td><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
               <tr><td>macOS</td><td><code>~/Library/Audio/Plug-Ins/VST3</code></td><td><code>~/Library/Audio/Plug-Ins/CLAP</code></td></tr>
-              <tr><td>Linux</td><td><code>~/.vst3</code></td><td><code>~/.clap</code></td></tr>
+              <tr><td>Linux</td><td><code>/usr/lib/vst3</code> with a package, or <code>~/.vst3</code></td><td><code>/usr/lib/clap</code> with a package, or <code>~/.clap</code></td></tr>
             </tbody>
           </table>
           <p>The macOS zips aren't signed, so macOS blocks them at first. After copying them,
@@ -198,6 +253,15 @@
           <p>The macOS installer isn't signed yet either. On macOS 15 and later, open it once,
             then choose Open Anyway under System Settings → Privacy &amp; Security. On earlier
             versions, Control-click it and choose Open.</p>
+          <p>On Linux, install the package for your distribution with root:
+            <code>sudo apt install ./&lt;file&gt;</code> on Debian and Ubuntu,
+            <code>sudo dnf install ./&lt;file&gt;</code> on Fedora, or
+            <code>sudo pacman -U ./&lt;file&gt;</code> on Arch. The packages put the plugins in
+            <code>/usr/lib/vst3</code> and <code>/usr/lib/clap</code>, where hosts look by default.
+            Without root, copy the bundles from the zip into <code>~/.vst3</code> and
+            <code>~/.clap</code> instead; a host may then list the plugin twice if the package is
+            also installed. Remove a package with <code>sudo apt remove open-lofi</code>,
+            <code>sudo dnf remove open-lofi</code> or <code>sudo pacman -R open-lofi</code>.</p>
         </div>
       </div>
     </section>
