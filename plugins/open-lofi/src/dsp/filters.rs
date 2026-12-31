@@ -28,8 +28,21 @@ pub struct SvfCoefficients {
 
 impl SvfCoefficients {
     pub fn new(cutoff_hz: f32, k: f32, sample_rate: f32) -> Self {
-        let cutoff = cutoff_hz.clamp(5.0, sample_rate * 0.45);
-        let g = (PI * cutoff / sample_rate).tan();
+        Self::from_g(Self::g(cutoff_hz, sample_rate), k)
+    }
+
+    /// The two sections of a 4th-order Butterworth, which share their cutoff.
+    pub fn butterworth_4(cutoff_hz: f32, sample_rate: f32) -> [Self; 2] {
+        let g = Self::g(cutoff_hz, sample_rate);
+        BUTTERWORTH_4_K.map(|k| Self::from_g(g, k))
+    }
+
+    /// The cutoff, prewarped.
+    fn g(cutoff_hz: f32, sample_rate: f32) -> f32 {
+        (PI * cutoff_hz.clamp(5.0, sample_rate * 0.45) / sample_rate).tan()
+    }
+
+    fn from_g(g: f32, k: f32) -> Self {
         let a1 = 1.0 / (1.0 + g * (g + k));
         let a2 = g * a1;
         let a3 = g * a2;
@@ -67,41 +80,40 @@ impl Svf {
 /// A first-order tilt: `tilt_db / 2` below the pivot, `+tilt_db / 2` above it, unity at the
 /// pivot. The analog prototype `(√G·s + 1) / (s + √G)` is bilinear-transformed with the pivot
 /// prewarped. Taken from Open Saturator.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Tilt {
+#[derive(Debug, Clone, Copy)]
+pub struct TiltCoefficients {
     b0: f32,
     b1: f32,
     a1: f32,
+}
+
+impl TiltCoefficients {
+    pub fn new(tilt_db: f32, pivot_hz: f32, sample_rate: f32) -> Self {
+        let root_g = 10f32.powf(tilt_db / 40.0);
+        let k = 1.0 / (PI * (pivot_hz / sample_rate).min(0.49)).tan();
+        let norm = 1.0 / (k + root_g);
+        Self { b0: (root_g * k + 1.0) * norm, b1: (1.0 - root_g * k) * norm, a1: (root_g - k) * norm }
+    }
+}
+
+/// One channel's tilt.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Tilt {
     x1: f32,
     y1: f32,
 }
 
 impl Tilt {
-    pub fn new() -> Self {
-        Self { b0: 1.0, ..Self::default() }
-    }
-
-    /// Points the filter at a new tilt without clearing its state.
-    pub fn set(&mut self, tilt_db: f32, pivot_hz: f32, sample_rate: f32) {
-        let root_g = 10f32.powf(tilt_db / 40.0);
-        let k = 1.0 / (PI * (pivot_hz / sample_rate).min(0.49)).tan();
-        let norm = 1.0 / (k + root_g);
-        self.b0 = (root_g * k + 1.0) * norm;
-        self.b1 = (1.0 - root_g * k) * norm;
-        self.a1 = (root_g - k) * norm;
-    }
-
     #[inline]
-    pub fn process(&mut self, x: f32) -> f32 {
-        let y = flush(self.b0 * x + self.b1 * self.x1 - self.a1 * self.y1);
+    pub fn process(&mut self, x: f32, c: &TiltCoefficients) -> f32 {
+        let y = flush(c.b0 * x + c.b1 * self.x1 - c.a1 * self.y1);
         self.x1 = x;
         self.y1 = y;
         y
     }
 
     pub fn reset(&mut self) {
-        self.x1 = 0.0;
-        self.y1 = 0.0;
+        *self = Self::default();
     }
 }
 
@@ -112,7 +124,7 @@ mod tests {
     /// The steady-state peak of a sine at `hz` through a 4th-order section pair.
     fn gain(hz: f32, cutoff: f32, pass: Pass) -> f32 {
         let sr = 48_000.0;
-        let coefs = BUTTERWORTH_4_K.map(|k| SvfCoefficients::new(cutoff, k, sr));
+        let coefs = SvfCoefficients::butterworth_4(cutoff, sr);
         let mut f = [Svf::default(); 2];
         let mut peak: f32 = 0.0;
         for i in 0..96_000 {
@@ -140,11 +152,11 @@ mod tests {
     #[test]
     fn tilt_is_unity_at_the_pivot() {
         let sr = 48_000.0;
-        let mut t = Tilt::new();
-        t.set(6.0, 1_000.0, sr);
+        let c = TiltCoefficients::new(6.0, 1_000.0, sr);
+        let mut t = Tilt::default();
         let mut peak: f32 = 0.0;
         for i in 0..48_000 {
-            let y = t.process((i as f32 * 2.0 * PI * 1_000.0 / sr).sin());
+            let y = t.process((i as f32 * 2.0 * PI * 1_000.0 / sr).sin(), &c);
             if i > 24_000 {
                 peak = peak.max(y.abs());
             }

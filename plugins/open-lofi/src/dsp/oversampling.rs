@@ -100,111 +100,138 @@ fn bessel_i0(x: f64) -> f64 {
     sum
 }
 
+/// One sample of each channel. The channels go through the filters side by side, so the compiler can do
+/// both at once. A mono signal leaves the second at zero.
+pub type Frame = [f32; 2];
+
+/// The last samples, newest first: a ring buffer written twice, so they're always contiguous.
+#[derive(Debug, Clone)]
+struct History {
+    buffer: Vec<Frame>,
+    pos: usize,
+}
+
+impl History {
+    fn new(len: usize) -> Self {
+        Self { buffer: vec![[0.0; 2]; 2 * len], pos: 0 }
+    }
+
+    fn reset(&mut self) {
+        self.buffer.fill([0.0; 2]);
+        self.pos = 0;
+    }
+
+    /// Adds `x` and returns the newest `len` samples, `x` first.
+    #[inline]
+    fn push(&mut self, x: Frame) -> &[Frame] {
+        let len = self.buffer.len() / 2;
+        self.pos = if self.pos == 0 { len - 1 } else { self.pos - 1 };
+        self.buffer[self.pos] = x;
+        self.buffer[self.pos + len] = x;
+        &self.buffer[self.pos..self.pos + len]
+    }
+}
+
+/// `sum` with each of `taps` times its sample added, in order.
+#[inline]
+fn add_taps(mut sum: Frame, taps: &[f32], samples: &[Frame]) -> Frame {
+    for (&h, x) in taps.iter().zip(samples) {
+        sum[0] += h * x[0];
+        sum[1] += h * x[1];
+    }
+    sum
+}
+
 /// One 2x stage: an interpolator and a decimator sharing the same half-band filter.
 ///
 /// The centre tap `c` is odd, so the non-zero side taps all sit at even indices. Split into
 /// polyphase branches, the interpolator's even outputs are `2·Σ h[2j]·x[n-j]` and its odd
 /// outputs are the centre tap alone, `2·h[c]·x[n-(c-1)/2]`, a pure delay. The decimator keeps
 /// the even outputs of its filter, so a round trip delays by exactly `c` samples at the
-/// stage's low rate.
+/// stage's low rate, and its side taps only ever meet the first sample of each pair, and its centre
+/// tap the second.
 #[derive(Debug, Clone)]
 struct Stage {
     centre: usize,
     /// `2·h[2j]`, applied to `x[n - j]`.
-    up_even: Vec<f32>,
-    up_history: Vec<f32>,
-    up_pos: usize,
-    /// The decimator's non-zero taps, as `(index, tap)`.
-    down_taps: Vec<(usize, f32)>,
-    down_history: Vec<f32>,
-    down_pos: usize,
+    up_taps: Vec<f32>,
+    up_history: History,
+    /// `h[2j]`.
+    down_taps: Vec<f32>,
+    /// The first and the second sample of each pair.
+    down_firsts: History,
+    down_seconds: History,
 }
 
 impl Stage {
     fn new(taps: usize) -> Self {
         let h = half_band(taps);
         let centre = (taps - 1) / 2;
-        let up_even: Vec<f32> = (0..=centre).map(|j| (2.0 * h[2 * j]) as f32).collect();
-        let down_taps = h.iter().enumerate().filter(|&(_, &tap)| tap != 0.0).map(|(k, &tap)| (k, tap as f32)).collect();
+        let sides = centre + 1;
         Self {
             centre,
-            up_history: vec![0.0; 2 * up_even.len()],
-            up_even,
-            up_pos: 0,
-            down_taps,
-            down_history: vec![0.0; 2 * taps],
-            down_pos: 0,
+            up_taps: (0..sides).map(|j| (2.0 * h[2 * j]) as f32).collect(),
+            up_history: History::new(sides),
+            down_taps: (0..sides).map(|j| h[2 * j] as f32).collect(),
+            down_firsts: History::new(sides),
+            down_seconds: History::new(sides / 2),
         }
     }
 
     fn reset(&mut self) {
-        self.up_history.fill(0.0);
-        self.down_history.fill(0.0);
-        self.up_pos = 0;
-        self.down_pos = 0;
+        self.up_history.reset();
+        self.down_firsts.reset();
+        self.down_seconds.reset();
     }
 
     /// One sample in, two out at twice the rate.
     #[inline]
-    fn up(&mut self, x: f32) -> [f32; 2] {
-        // A ring buffer written twice, so the newest `len` samples are always contiguous with
-        // the newest first.
-        let len = self.up_history.len() / 2;
-        self.up_pos = if self.up_pos == 0 { len - 1 } else { self.up_pos - 1 };
-        self.up_history[self.up_pos] = x;
-        self.up_history[self.up_pos + len] = x;
-        let recent = &self.up_history[self.up_pos..self.up_pos + len];
-        let even: f32 = self.up_even.iter().zip(recent).map(|(h, x)| h * x).sum();
+    fn up(&mut self, x: Frame) -> [Frame; 2] {
+        let recent = self.up_history.push(x);
         // 2·h[c] is exactly 1.
-        let odd = recent[(self.centre - 1) / 2];
-        [even, odd]
+        [add_taps([0.0; 2], &self.up_taps, recent), recent[(self.centre - 1) / 2]]
     }
 
     /// Two samples in at the high rate, one out.
     #[inline]
-    fn down(&mut self, pair: [f32; 2]) -> f32 {
-        let len = self.down_history.len() / 2;
-        let mut out = 0.0;
-        for (i, &v) in pair.iter().enumerate() {
-            self.down_pos = if self.down_pos == 0 { len - 1 } else { self.down_pos - 1 };
-            self.down_history[self.down_pos] = v;
-            self.down_history[self.down_pos + len] = v;
-            if i == 0 {
-                let recent = &self.down_history[self.down_pos..self.down_pos + len];
-                out = self.down_taps.iter().map(|&(k, h)| h * recent[k]).sum();
-            }
-        }
-        out
+    fn down(&mut self, [first, second]: [Frame; 2]) -> Frame {
+        let half = self.down_taps.len() / 2;
+        // The second sample comes after this output, so the centre tap meets the one from `half` pairs
+        // ago: the oldest there is, before this one goes in.
+        let middle = self.down_seconds.buffer[self.down_seconds.pos + half - 1];
+        self.down_seconds.push(second);
+        let recent = self.down_firsts.push(first);
+        // In the order of the taps, since another order rounds differently.
+        let sum = add_taps([0.0; 2], &self.down_taps[..half], &recent[..half]);
+        // h[c] is exactly 0.5.
+        let sum = [sum[0] + 0.5 * middle[0], sum[1] + 0.5 * middle[1]];
+        add_taps(sum, &self.down_taps[half..], &recent[half..])
     }
 }
 
 /// A fixed delay at the highest rate, to round the latency up to whole host samples.
 #[derive(Debug, Clone)]
 struct Pad {
-    buffer: Vec<f32>,
+    buffer: [Frame; MAX_RATIO],
     pos: usize,
     delay: usize,
 }
 
 impl Pad {
-    fn new(capacity: usize) -> Self {
-        Self { buffer: vec![0.0; capacity + 1], pos: 0, delay: 0 }
+    fn new() -> Self {
+        Self { buffer: [[0.0; 2]; MAX_RATIO], pos: 0, delay: 0 }
     }
 
     #[inline]
-    fn process(&mut self, x: f32) -> f32 {
-        if self.delay == 0 {
-            return x;
-        }
-        let len = self.buffer.len();
-        self.buffer[self.pos] = x;
-        let out = self.buffer[(self.pos + len - self.delay) % len];
-        self.pos = (self.pos + 1) % len;
+    fn process(&mut self, x: Frame) -> Frame {
+        self.buffer[self.pos % MAX_RATIO] = x;
+        let out = self.buffer[(self.pos + MAX_RATIO - self.delay) % MAX_RATIO];
+        self.pos = (self.pos + 1) % MAX_RATIO;
         out
     }
 
     fn reset(&mut self) {
-        self.buffer.fill(0.0);
+        self.buffer = [[0.0; 2]; MAX_RATIO];
         self.pos = 0;
     }
 }
@@ -214,7 +241,7 @@ fn latency_eighths(factor: Factor, stages: &[Stage]) -> usize {
     stages[..factor.stages()].iter().enumerate().map(|(k, stage)| (stage.centre * MAX_RATIO) >> k).sum()
 }
 
-/// One channel's oversampler, with room for every factor so switching never allocates.
+/// Two channels' oversampler, with room for every factor so switching never allocates.
 #[derive(Debug, Clone)]
 pub struct Oversampler {
     factor: Factor,
@@ -226,7 +253,7 @@ pub struct Oversampler {
 impl Oversampler {
     pub fn new(factor: Factor) -> Self {
         let stages = vec![Stage::new(FIRST_STAGE_TAPS), Stage::new(LATER_STAGE_TAPS), Stage::new(LATER_STAGE_TAPS)];
-        let mut this = Self { factor, stages, pad: Pad::new(MAX_RATIO), latency: 0 };
+        let mut this = Self { factor, stages, pad: Pad::new(), latency: 0 };
         this.set_factor(factor);
         this
     }
@@ -266,14 +293,12 @@ impl Oversampler {
         self.pad.reset();
     }
 
-    /// Runs one host sample through `shape` at the oversampled rate and back.
+    /// Runs one host sample through `shape` at the oversampled rate and back. `shape` gets all the
+    /// samples between this host sample and the next, oldest first, to change in place.
     #[inline]
-    pub fn process(&mut self, x: f32, mut shape: impl FnMut(f32) -> f32) -> f32 {
+    pub fn process(&mut self, x: Frame, shape: impl FnOnce(&mut [Frame])) -> Frame {
         let stages = self.factor.stages();
-        if stages == 0 {
-            return shape(x);
-        }
-        let mut buf = [0.0_f32; MAX_RATIO];
+        let mut buf = [[0.0_f32; 2]; MAX_RATIO];
         buf[0] = x;
         let mut len = 1;
         // Up: each stage doubles the samples, fed to it oldest first.
@@ -286,9 +311,12 @@ impl Oversampler {
             }
             len *= 2;
         }
-        for v in &mut buf[..len] {
-            *v = shape(self.pad.process(*v));
+        if self.pad.delay > 0 {
+            for v in &mut buf[..len] {
+                *v = self.pad.process(*v);
+            }
         }
+        shape(&mut buf[..len]);
         // Down: each stage halves them, front to back.
         for stage in self.stages[..stages].iter_mut().rev() {
             len /= 2;
@@ -364,7 +392,14 @@ mod tests {
                     0.5 * (2.0 * std::f32::consts::PI * 997.0 * t).sin() + 0.3 * (2.0 * std::f32::consts::PI * 7_919.0 * t).sin()
                 })
                 .collect();
-            let output: Vec<f32> = input.iter().map(|&x| os.process(x, |v| v)).collect();
+            let output: Vec<f32> = input
+                .iter()
+                .map(|&x| {
+                    let [left, right] = os.process([x, -x], |_| {});
+                    assert_eq!(left, -right, "the channels go through the same filters");
+                    left
+                })
+                .collect();
             let worst = (1000..input.len()).map(|n| (output[n] - input[n - latency]).abs()).fold(0.0_f32, f32::max);
             assert!(worst < 2e-3, "{factor:?}: off by {worst} at latency {latency}");
             // One sample either side is clearly worse, so the latency isn't just close.

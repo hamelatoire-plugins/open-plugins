@@ -5,6 +5,7 @@ pub mod delay;
 pub mod distortion;
 pub mod engine;
 pub mod filters;
+pub mod memo;
 pub mod movement;
 pub mod noise;
 pub mod oversampling;

@@ -452,9 +452,15 @@ impl LofiParams {
         self.build(|p| p.value())
     }
 
-    /// The smoothed settings for the next sample, advancing every smoother by one.
-    fn next_settings(&self) -> Settings {
-        self.build(|p| p.smoothed.next())
+    /// The smoothed settings for the next sample, advancing every smoother by one, and whether any is
+    /// still moving. If none is, every sample until the end of the block has these settings.
+    fn next_settings(&self) -> (Settings, bool) {
+        let mut moving = false;
+        let settings = self.build(|p| {
+            moving |= p.smoothed.is_smoothing();
+            p.smoothed.next()
+        });
+        (settings, moving)
     }
 
     fn build(&self, mut get: impl FnMut(&FloatParam) -> f32) -> Settings {
@@ -630,8 +636,11 @@ impl Plugin for OpenLofi {
         let mut output = [0.0; MAX_CHANNELS];
         let mut in_peak = [0.0f32; MAX_CHANNELS];
         let mut out_peak = [0.0f32; MAX_CHANNELS];
+        let (mut settings, mut moving) = (Settings::default(), true);
         for mut samples in buffer.iter_samples() {
-            let settings = params.next_settings();
+            if moving {
+                (settings, moving) = params.next_settings();
+            }
             let channels = samples.len().min(MAX_CHANNELS);
             for c in 0..channels {
                 input[c] = samples.get_mut(c).copied().unwrap_or(0.0);
