@@ -178,13 +178,10 @@ Done: open-doubler, open-level-rider and open-oscilloscope (each one's ADR 0001)
   - You draw the path in the window. The distance along it sets the pitch, the level, the pan and how dull the sound gets, so they always agree. The pitch change can be turned off, to keep a rhythmic part in tune.
   - A pass starts by hand, on a hit or in time with the song, once or in a loop.
   - open-rotary-speaker already bends the pitch of a turning source. Look there first, and at `crates/reverb-blocks` for the reflections around the path.
-- [ ] A player for sampled-instrument banks: it opens an `.sf2` file, the format many free pianos, strings and drum kits come in, and plays it from MIDI. open-pad-sampler puts one sample on each pad and can't spread an instrument across the keyboard.
-  - You pick a bank and an instrument from a list in the window. Its key and velocity layers, loops, tuning, filters and envelopes play as the file sets them.
-  - A few knobs change the whole instrument: attack, decay, sustain, release, brightness and level. It answers velocity, pitch bend, the mod wheel and the sustain pedal.
-  - The file's own reverb and chorus amounts go to two extra outputs, for the effects of your choice. The plugin has no reverb or chorus of its own.
-  - No bank ships with it unless its licence allows that in a GPL plugin.
-  - Look first at `crates/sample-voice`, `crates/samples` and `crates/file-picker`, and at open-pad-sampler's extra outputs.
-  - Start with an ADR: whether the bank is saved in the project or only its path, since some are hundreds of megabytes, whether to read the format ourselves or with a GPL-compatible crate, and how much of its modulation the first version follows.
+- [ ] The rest of the player for sampled-instrument banks, open-soundfont-player. It plays an `.sf2` file from MIDI, with a list of its instruments, reverb and chorus ([ADR 0024](adr/0024-soundfont-player.md)). What's left:
+  - A listening check with real banks, large ones included, in a host.
+  - Knobs for the whole instrument: attack, decay, sustain, release and brightness. The synth crate keeps these to itself, so it takes a changed copy of it or an engine of our own.
+  - The file's own reverb and chorus amounts on two extra outputs, for the effects of your choice.
 - [ ] A loop stretcher: you load or record a loop, and it plays in time with the song at any tempo, without changing pitch.
   - You drag markers on the waveform to pin a moment in the sound to a beat. The sound between two markers stretches to fit, so a loose take can be tightened or given another feel.
   - It holds the loop itself. An effect on a track can't do this to the host's own clips, because it gets the sound at the song's speed and can't read ahead. The extension some hosts have for that is for later, if nice-plug can support it.

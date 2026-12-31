@@ -77,6 +77,7 @@ LINTED_PLUGINS = [
     "open-saturator",
     "open-shimmer-reverb",
     "open-sidechain-ducker",
+    "open-soundfont-player",
     "open-spectrum-analyzer",
     "open-spring-reverb",
     "open-step-sequencer",

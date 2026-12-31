@@ -160,3 +160,6 @@ name = "OpenLevelRider"
 name = "OpenOscilloscope"
 [doubler]
 name = "OpenDoubler"
+
+[soundfont_player]
+name = "OpenSoundFontPlayer"

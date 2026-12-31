@@ -1,0 +1,29 @@
+[package]
+name = "soundfont_player"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "A MIDI instrument for user-provided SoundFont 2 banks (VST3 and CLAP)"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "soundfont-player-standalone"
+path = "src/main.rs"
+
+[dependencies]
+nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
+nice-plug-egui = { workspace = true }
+egui = { workspace = true, features = ["monochrome_emoji_fonts"] }
+rustysynth = { workspace = true }
+convolution = { workspace = true }
+file_picker = { workspace = true }
+look = { workspace = true }
+update_notice = { workspace = true }
+
+[dev-dependencies]
+conformance = { workspace = true }
+look = { workspace = true, features = ["headless"] }
+nice-assert-no-alloc = { workspace = true }
