@@ -27,7 +27,7 @@ A release home can only be archived once nothing needs to write to it. In order:
 
 Until step 3, every release home stays live and takes each plugin's releases, as above.
 
-The owner dropped the wait of step 4 on 30 December 2026. The last release in each release home already has the new check, so an old copy is still offered it, and once updated hears of every newer one. What it loses is one step: it's sent to that release first, not to the newest. Open Bass Pedalboard's last release doesn't have the new check, so its release home stays live until its next one.
+The owner dropped the wait of step 4 on 30 December 2026. The last release in each release home already has the new check, so an old copy is still offered it, and once updated hears of every newer one. What it loses is one step: it's sent to that release first, not to the newest. Open Bass Pedalboard's went last, once its v0.8.0 had the new check. It was archived without being retired, by the owner's decision: its old code is still in its `main`, and three branches that were never merged stay readable there, `claude/research-headphones`, `claude/v07-oversampling-cpu` and `next-0.7`.
 
 ### A plugin that was never released can go first
 
