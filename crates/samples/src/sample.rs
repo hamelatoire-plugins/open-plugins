@@ -1,16 +1,11 @@
 //! A decoded sample, with the bytes of the file it came from, so that a plugin's state can carry it.
 //! Nothing here is for the audio thread.
 
+use crate::stream::stream;
 use std::io::Cursor;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::Arc;
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
-use symphonia::core::errors::Error as SymphoniaError;
-use symphonia::core::formats::FormatOptions;
-use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
 
 /// The longest sample that loads, in seconds. These plugins play hits and loops, and this keeps
 /// a wrongly chosen hour-long file from filling the memory and the saved project.
@@ -74,60 +69,22 @@ impl Sample {
     /// Decodes a WAV, AIFF or FLAC file held in memory. `extension` is a hint; the contents
     /// decide.
     pub fn decode(name: String, path: String, bytes: Arc<[u8]>, extension: Option<&str>) -> Result<Self, String> {
-        let source = MediaSourceStream::new(Box::new(Cursor::new(bytes.to_vec())), Default::default());
-        let mut hint = Hint::new();
-        if let Some(extension) = extension {
-            hint.with_extension(extension);
-        }
-        let probed = symphonia::default::get_probe()
-            .format(&hint, source, &FormatOptions::default(), &MetadataOptions::default())
-            .map_err(|e| format!("Not a WAV, AIFF or FLAC file ({e})"))?;
-        let mut format = probed.format;
-        let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("The file has no audio")?;
-        let track_id = track.id;
-        let sample_rate = track.codec_params.sample_rate.ok_or("The file has no sample rate")?;
-        let mut decoder = symphonia::default::get_codecs()
-            .make(&track.codec_params, &DecoderOptions::default())
-            .map_err(|e| format!("Unsupported audio format ({e})"))?;
-        let max_frames = (MAX_SECONDS * sample_rate as f64) as usize;
-
-        let mut left = Vec::new();
-        let mut right = Vec::new();
-        let mut channels = 0;
-        let mut buffer: Option<SampleBuffer<f32>> = None;
-        loop {
-            let packet = match format.next_packet() {
-                Ok(packet) => packet,
-                Err(SymphoniaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
-                Err(SymphoniaError::ResetRequired) => break,
-                Err(e) => return Err(e.to_string()),
-            };
-            if packet.track_id() != track_id {
-                continue;
-            }
-            let decoded = match decoder.decode(&packet) {
-                Ok(decoded) => decoded,
-                // A damaged packet is skipped, as players do.
-                Err(SymphoniaError::DecodeError(_)) => continue,
-                Err(e) => return Err(e.to_string()),
-            };
-            let spec = *decoded.spec();
-            channels = spec.channels.count();
-            let buf = match &mut buffer {
-                Some(buf) if buf.capacity() >= decoded.capacity() * channels => buf,
-                _ => buffer.insert(SampleBuffer::new(decoded.capacity() as u64, spec)),
-            };
-            buf.copy_interleaved_ref(decoded);
-            for frame in buf.samples().chunks_exact(channels.max(1)) {
+        let (mut left, mut right) = (Vec::new(), Vec::new());
+        let (mut channels, mut sample_rate) = (0, 0);
+        stream(Box::new(Cursor::new(bytes.to_vec())), extension, |chunk| {
+            (channels, sample_rate) = (chunk.channels, chunk.sample_rate);
+            let max_frames = (MAX_SECONDS * sample_rate as f64) as usize;
+            for frame in chunk.samples.chunks_exact(channels.max(1)) {
                 left.push(frame[0]);
                 right.push(*frame.get(1).unwrap_or(&frame[0]));
             }
-            if left.len() >= max_frames {
-                left.truncate(max_frames);
-                right.truncate(max_frames);
-                break;
+            if left.len() < max_frames {
+                return ControlFlow::Continue(());
             }
-        }
+            left.truncate(max_frames);
+            right.truncate(max_frames);
+            ControlFlow::Break(())
+        })?;
         if left.is_empty() {
             return Err("The file has no audio".into());
         }

@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 mod editor;
+mod files;
 pub mod meter;
 
 use meter::{Meter, STEPS_PER_SECOND};

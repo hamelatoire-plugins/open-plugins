@@ -1,6 +1,8 @@
+use crate::files::{FileChecks, FileReadings, State};
 use crate::meter::STEPS_PER_SECOND;
 use crate::{LoudnessParams, Shared, Units, GAIN_RANGE_DB, HISTORY_LEN};
 use egui::{self, Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2};
+use file_picker::{Dialog, FilePicker};
 use look::{choice, panel, set, title, toggle, Theme, BLUE};
 use nice_plug::{context::gui::GuiContext, editor::dpi::LogicalSize, prelude::*};
 use nice_plug_egui::{create_egui_editor, EguiEditor, EguiEditorState, EguiNiceSettings, NiceEguiApp, RepaintNotifier};
@@ -35,7 +37,22 @@ const PRESETS: &[(&str, f32)] = &[
 
 const SPANS: &[(&str, usize)] = &[("30 s", 30), ("1 min", 60), ("2 min", 120), ("5 min", 300)];
 
+/// What the Files view's dialog offers.
+const FILE_DIALOG: Dialog = Dialog {
+    title: "Measure files",
+    filter: "WAV, AIFF and FLAC files",
+    extensions: &["wav", "wave", "aif", "aiff", "aifc", "flac", "WAV", "WAVE", "AIF", "AIFF", "AIFC", "FLAC"],
+};
+
+/// What the right-hand panel shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Side {
+    History,
+    Files,
+}
+
 struct View {
+    side: Side,
     peak_db: [f32; 2],
     true_peak_db: [f32; 2],
     /// The point the graph stops at while paused.
@@ -45,7 +62,7 @@ struct View {
 
 impl Default for View {
     fn default() -> Self {
-        Self { peak_db: [f32::NEG_INFINITY; 2], true_peak_db: [f32::NEG_INFINITY; 2], paused_at: None, span: 1 }
+        Self { side: Side::History, peak_db: [f32::NEG_INFINITY; 2], true_peak_db: [f32::NEG_INFINITY; 2], paused_at: None, span: 1 }
     }
 }
 
@@ -141,6 +158,8 @@ pub struct LoudnessEditor {
     /// The opt-in update notice (ADR 0017 at the repository's root).
     updates: Updates,
     view: View,
+    files: FileChecks,
+    picker: FilePicker,
 }
 
 impl NiceEguiApp for LoudnessEditor {
@@ -168,7 +187,15 @@ impl NiceEguiApp for LoudnessEditor {
 
 impl LoudnessEditor {
     fn new(params: Arc<LoudnessParams>, shared: Arc<Shared>) -> Self {
-        Self { params, shared, gui: None, updates: Updates::new(PRODUCT), view: View::default() }
+        Self {
+            params,
+            shared,
+            gui: None,
+            updates: Updates::new(PRODUCT),
+            view: View::default(),
+            files: FileChecks::default(),
+            picker: FilePicker::default(),
+        }
     }
 
     /// The whole window. Apart from `ui`, so a test can draw it without a window.
@@ -216,7 +243,23 @@ impl LoudnessEditor {
             let left = Rect::from_min_size(body.min, Vec2::new(470.0, body.height()));
             let right = Rect::from_min_max(Pos2::new(left.right() + 12.0, body.top()), body.max);
             meters(ui, left, view, &readings);
-            graph(ui, right, view, shared, &readings);
+            let painter = ui.painter_at(right);
+            panel(&painter, right, THEME.panel);
+            let bar = Rect::from_min_size(right.min + Vec2::new(10.0, 8.0), Vec2::new(right.width() - 20.0, 24.0));
+            let mut controls = ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            for (side, name, hover) in [
+                (Side::History, "History", "The loudness of what is playing"),
+                (Side::Files, "Files", "Measures exported files without playing them"),
+            ] {
+                if choice(&mut controls, view.side == side, name, hover, 0.0).clicked() {
+                    view.side = side;
+                }
+            }
+            controls.add_space(14.0);
+            match view.side {
+                Side::History => graph(ui, &mut controls, right, view, shared, &readings),
+                Side::Files => file_list(ui, &mut controls, right, &mut self.files, &self.picker, &readings),
+            }
         });
     }
 }
@@ -292,12 +335,18 @@ fn header(ui: &mut egui::Ui, setter: &ParamSetter, params: &LoudnessParams, shar
             let can_match = readings.integrated.is_finite();
             let auto = ui.add_enabled(can_match, egui::Button::new("Auto-gain")).on_hover_text(
                 "Change the output gain so the integrated loudness meets the target, \
-                         then start a new measurement",
+                         then start a new measurement. This changes the audio, exports included",
             );
             if auto.clicked() {
                 let gain = (params.gain.value() + readings.target - readings.integrated).clamp(-GAIN_RANGE_DB, GAIN_RANGE_DB);
                 set(setter, &params.gain, (gain * 100.0).round() / 100.0);
                 shared.reset_requested.store(true, Ordering::Relaxed);
+            }
+            // The one way this meter changes the sound, so it shows when it does. Below this, the
+            // field reads 0.0 dB.
+            if params.gain.value().abs() >= 0.05 {
+                ui.label(egui::RichText::new("Changes your level").color(THEME.warn))
+                    .on_hover_text("The output gain changes the audio, exports included. Double-click it for 0 dB");
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -516,17 +565,10 @@ fn back_texts(painter: &Painter, place: egui::layers::ShapeIdx, texts: Rect) {
     painter.set(place, Shape::rect_filled(texts.expand2(Vec2::new(5.0, 2.0)), 3.0, THEME.graph.gamma_multiply(0.8)));
 }
 
-fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Readings) {
+fn graph(ui: &mut egui::Ui, controls: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Readings) {
     let painter = ui.painter_at(rect);
-    panel(&painter, rect, THEME.panel);
-
-    // Controls along the top.
-    let bar = Rect::from_min_size(rect.min + Vec2::new(10.0, 8.0), Vec2::new(rect.width() - 20.0, 24.0));
-    let mut controls = ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)));
-    controls.label(egui::RichText::new("History").strong());
-    controls.add_space(8.0);
     for (i, (name, _)) in SPANS.iter().enumerate() {
-        if choice(&mut controls, view.span == i, name, "", 0.0).clicked() {
+        if choice(controls, view.span == i, name, "", 0.0).clicked() {
             view.span = i;
         }
     }
@@ -656,6 +698,124 @@ fn graph(ui: &mut egui::Ui, rect: Rect, view: &mut View, shared: &Shared, r: &Re
     back_texts(&painter, place, texts);
 }
 
+/// Minutes and seconds, or tenths of a second for a sound too short for those.
+fn duration_text(seconds: f64) -> String {
+    if seconds < 9.95 {
+        return format!("{seconds:.1} s");
+    }
+    let seconds = seconds.round() as u64;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+/// What a measured file's second line says.
+fn file_details(file: &FileReadings, target: f32) -> String {
+    let mut parts = vec![duration_text(file.seconds)];
+    if file.mono {
+        parts.push("mono".to_owned());
+    }
+    if let Some(range) = file.range {
+        parts.push(format!("range {range:.1} LU"));
+    }
+    if file.integrated.is_finite() {
+        parts.push(format!("{:+.1} dB to target", target - file.integrated));
+    } else {
+        parts.push("too short or quiet for a loudness".to_owned());
+    }
+    if file.damaged {
+        parts.push("damaged, parts left out".to_owned());
+    }
+    parts.join(" · ")
+}
+
+const FILE_ROW_H: f32 = 46.0;
+/// The widths of the two columns of numbers, from the right.
+const FILE_COLUMNS: [f32; 2] = [104.0, 104.0];
+
+/// The files measured without playing them, and the buttons that choose them (ADR 0015).
+fn file_list(ui: &mut egui::Ui, controls: &mut egui::Ui, rect: Rect, files: &mut FileChecks, picker: &FilePicker, r: &Readings) {
+    if let Some(((), paths)) = picker.take_all() {
+        files.add(paths);
+    }
+    let rows = files.list();
+    controls.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        let choose = ui.add_enabled(!picker.is_open(), egui::Button::new("Check files…"));
+        if choose.on_hover_text("Measures WAV, AIFF or FLAC files as they are, without playing them").clicked() {
+            let latest = rows.last().map(|row| row.path.to_string_lossy().into_owned()).unwrap_or_default();
+            picker.open_many((), FILE_DIALOG, &latest);
+        }
+        if !rows.is_empty() {
+            if ui.button("Recheck").on_hover_text("Measures every file again, after a new export").clicked() {
+                files.recheck();
+            }
+            if ui.button("Clear").on_hover_text("Empties the list. The files stay where they are").clicked() {
+                files.clear();
+            }
+        }
+    });
+
+    let area = Rect::from_min_max(rect.min + Vec2::new(12.0, 42.0), rect.max - Vec2::new(12.0, 12.0));
+    let painter = ui.painter_at(area);
+    painter.rect_filled(area, 2.0, THEME.graph);
+    if rows.is_empty() {
+        let text =
+            "Check the song you exported\n\nIt's measured from start to end without playing,\nand Output doesn't change the reading.";
+        painter.text(area.center(), Align2::CENTER_CENTER, text, FontId::proportional(14.0), THEME.label);
+        return;
+    }
+
+    let number_x = [area.right() - 12.0 - FILE_COLUMNS[0], area.right() - 12.0];
+    for (x, name) in number_x.into_iter().zip(["Integrated", "True peak"]) {
+        painter.text(Pos2::new(x, area.top() + 14.0), Align2::RIGHT_CENTER, name, FontId::proportional(12.0), THEME.label);
+    }
+    let list = Rect::from_min_max(area.min + Vec2::new(0.0, 26.0), area.max);
+    let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(list));
+    egui::ScrollArea::vertical().auto_shrink(false).show(&mut ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for file in &rows {
+            let (row, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), FILE_ROW_H), Sense::hover());
+            let path = file.path.to_string_lossy();
+            response.on_hover_text(match &file.state {
+                // The row may be too narrow for all of it.
+                State::Failed(error) => format!("{path}\n{error}"),
+                _ => path.into_owned(),
+            });
+            let painter = ui.painter_at(row);
+            painter.line_segment([row.left_top(), row.right_top()], Stroke::new(1.0_f32, THEME.grid));
+            let measured = match &file.state {
+                State::Done(readings) => Some(readings),
+                _ => None,
+            };
+            let (details, color) = match &file.state {
+                State::Waiting => ("Waiting".to_owned(), THEME.label),
+                State::Measuring(done) => (format!("Measuring, {:.0}%", done * 100.0), THEME.label),
+                State::Done(readings) => (file_details(readings, r.target), THEME.label),
+                State::Failed(error) => (error.clone(), THEME.warn),
+            };
+            // The details have the whole row under the numbers; the name stops before them.
+            let name_end = if measured.is_some() { number_x[1] - FILE_COLUMNS[0] - FILE_COLUMNS[1] } else { row.right() - 12.0 };
+            let left = row.left() + 12.0;
+            for (text, size, color, y, end) in
+                [(file.name(), 14.0, THEME.text, 15.0, name_end), (details, 12.0, color, 34.0, row.right() - 12.0)]
+            {
+                let mut job = egui::text::LayoutJob::simple_singleline(text, FontId::proportional(size), color);
+                job.wrap = egui::text::TextWrapping::truncate_at_width(end - left);
+                let text = painter.layout_job(job);
+                painter.galley(Pos2::new(left, row.top() + y - text.size().y / 2.0), text, color);
+            }
+            if let Some(readings) = measured {
+                let peak = amp_to_db(readings.true_peak);
+                let loudness = if readings.integrated.is_finite() { loudness_color(readings.integrated - r.target) } else { THEME.label };
+                let over = if peak > TRUE_PEAK_CEILING { THEME.clip } else { THEME.text };
+                for (x, text, color) in
+                    [(number_x[0], r.loudness_text(readings.integrated), loudness), (number_x[1], db_text(peak, "dBTP"), over)]
+                {
+                    painter.text(Pos2::new(x, row.top() + 15.0), Align2::RIGHT_CENTER, text, FontId::monospace(14.0), color);
+                }
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -724,5 +884,40 @@ mod tests {
             window.frame(vec![], |ui| editor.draw(ui));
             window.picture(picture);
         }
+    }
+
+    #[test]
+    fn checked_files_are_listed_with_their_readings() {
+        use crate::files::tests::{wait, Folder};
+        let folder = Folder::new("editor");
+        let plugin = crate::LoudnessMeter::default();
+        let mut editor = LoudnessEditor::new(plugin.params.clone(), plugin.shared.clone());
+        let mut window = Headless::new(WINDOW_SIZE.width, WINDOW_SIZE.height);
+        THEME.apply(window.ctx());
+        let gui = window.gui();
+        set(&gui.param_setter(), &plugin.params.gain, -3.0);
+        editor.gui = Some(gui);
+        editor.view.side = Side::Files;
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.picture("loudness-meter-files-empty");
+
+        let not_audio = folder.tone("Artwork.wav", 48_000.0, -20.0, 1.0, true);
+        std::fs::write(&not_audio, "not audio").unwrap();
+        editor.files.add(vec![
+            folder.tone("Night Drive (master 3).wav", 48_000.0, -14.2, 12.0, true),
+            folder.tone("Night Drive (instrumental, with a very long name, final).wav", 44_100.0, -0.5, 8.0, true),
+            folder.tone("Voice memo.wav", 48_000.0, -24.0, 5.0, false),
+            folder.tone("Kick.wav", 48_000.0, -6.0, 0.15, true),
+            not_audio,
+        ]);
+        wait(&editor.files);
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.frame(vec![], |ui| editor.draw(ui));
+        window.picture("loudness-meter-files");
+        let names = window.tab_through(|ui| editor.draw(ui));
+        for control in ["History", "Files", "Check files…", "Recheck", "Clear"] {
+            assert!(names.iter().any(|name| name == control), "{control} isn't among {names:?}");
+        }
+        assert!(window.crowded().is_empty(), "{:?}", window.crowded());
     }
 }

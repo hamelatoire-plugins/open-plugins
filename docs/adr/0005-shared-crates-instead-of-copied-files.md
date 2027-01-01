@@ -25,8 +25,8 @@ These were identical, byte for byte, across repositories on 2026-12-21:
 | `lfo` (built) | `lfo.rs` | Open Chorus, Open Vibrato, Open Flanger, Open Phaser |
 | `notes` (built) | `notes.rs` | Open Auto Pitch, Open Pitch to MIDI, Open Pitch Shifter, Open Step Sequencer, Open Formant Shifter |
 | `update-notice` (built, as the crate `update_notice`) | `update_check.rs`, and the update menu in each `editor.rs` ([ADR 0017](0017-one-update-notice-for-every-plugin.md)) | the 13 plugins that had it, from Open Bass Pedalboard, then the 23 other released plugins with a window |
-| `file-picker` (built, as the crate `file_picker`) | the file dialog and the stepping through a folder in each `editor.rs` | Open IR Loader, Open Convolution Reverb, Open NAM Player, Open Bass Pedalboard, Open Pad Sampler (the stepping) |
-| `samples` (built) | `sample.rs`, and the sample table of `kit.rs` | Open Pad Sampler, then Open Step Sequencer ([its ADR 0016](../../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md)) |
+| `file-picker` (built, as the crate `file_picker`) | the file dialog and the stepping through a folder in each `editor.rs` | Open IR Loader, Open Convolution Reverb, Open NAM Player, Open Bass Pedalboard, Open Pad Sampler (the stepping), Open Loudness Meter (several files at once) |
+| `samples` (built) | `sample.rs`, and the sample table of `kit.rs` | Open Pad Sampler, then Open Step Sequencer ([its ADR 0016](../../plugins/open-step-sequencer/docs/adr/0016-rows-of-steps-that-play-samples.md)), and Open Loudness Meter for reading files of any length |
 | `sample-voice` (built) | `voice.rs` | Open Pad Sampler, then Open Step Sequencer |
 | `psola` (built) | `psola.rs` | Open Formant Shifter, then Open Pitch Shifter ([its ADR 0015](../../plugins/open-pitch-shifter/docs/adr/0015-following-the-note.md)) |
 | `reverb-blocks` (built) | the delay line, allpass and decay gains of Open Reverb's `line.rs` and `reverb.rs` | Open Shimmer Reverb, Open Spring Reverb. Open Reverb still has its own |

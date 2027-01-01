@@ -16,12 +16,15 @@ pub struct Dialog {
     pub extensions: &'static [&'static str],
 }
 
-/// One dialog at a time, and the file it returned. `K` says what the file is for, in an editor that
+/// What the chosen files are for, and the files.
+type Picked<K> = (K, Vec<PathBuf>);
+
+/// One dialog at a time, and the file or files it returned. `K` says what the file is for, in an editor that
 /// loads more than one kind.
 #[derive(Debug)]
 pub struct FilePicker<K = ()> {
     open: Arc<AtomicBool>,
-    picked: Arc<Mutex<Option<(K, PathBuf)>>>,
+    picked: Arc<Mutex<Option<Picked<K>>>>,
 }
 
 impl<K> Default for FilePicker<K> {
@@ -41,6 +44,16 @@ impl<K: Send + 'static> FilePicker<K> {
     /// stays responsive. macOS only allows dialogs on the main thread, which is where the editor
     /// runs there.
     pub fn open(&self, kind: K, dialog: Dialog, current: &str) {
+        self.show(kind, dialog, current, |window| window.pick_file().map(|path| vec![path]));
+    }
+
+    /// [`open`](Self::open) for choosing several files at once, which [`take_all`](Self::take_all)
+    /// returns.
+    pub fn open_many(&self, kind: K, dialog: Dialog, current: &str) {
+        self.show(kind, dialog, current, rfd::FileDialog::pick_files);
+    }
+
+    fn show(&self, kind: K, dialog: Dialog, current: &str, ask: fn(rfd::FileDialog) -> Option<Vec<PathBuf>>) {
         if self.open.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -51,9 +64,9 @@ impl<K: Send + 'static> FilePicker<K> {
             if let Some(folder) = folder {
                 window = window.set_directory(folder);
             }
-            if let Some(path) = window.pick_file() {
+            if let Some(paths) = ask(window) {
                 if let Ok(mut picked) = picked.lock() {
-                    *picked = Some((kind, path));
+                    *picked = Some((kind, paths));
                 }
             }
             open.store(false, Ordering::Release);
@@ -67,6 +80,12 @@ impl<K: Send + 'static> FilePicker<K> {
 
     /// The file the dialog returned, once. For the editor to ask each frame.
     pub fn take(&self) -> Option<(K, PathBuf)> {
+        let (kind, paths) = self.take_all()?;
+        Some((kind, paths.into_iter().next()?))
+    }
+
+    /// Every file the dialog returned, once.
+    pub fn take_all(&self) -> Option<Picked<K>> {
         self.picked.lock().ok()?.take()
     }
 }

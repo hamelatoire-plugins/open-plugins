@@ -20,6 +20,8 @@ The window's colours and controls are `crates/look`, at the root, shared with ot
 
 `packaging.toml` holds what the shared scripts in the root `packaging/` build the Audio Unit (ADR 0010), the Windows wizard (ADR 0009), the macOS package (ADR 0013) and the Linux packages (.deb, .rpm and Arch, system-wide, ADR 0014) from (root ADR 0015).
 
+`src/files.rs` measures exported files for the Files view, on its own thread, with the same `Meter` (ADR 0015). It reads them with `crates/samples` and chooses them with `crates/file-picker`, both at the root.
+
 ## Rules the code depends on
 
 - **Real-time safe `process`:** the meter runs on the audio thread, all the time (ADR 0004). Allocate every buffer in `Meter::new`.
