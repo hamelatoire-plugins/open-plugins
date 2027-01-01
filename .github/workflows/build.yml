@@ -78,6 +78,7 @@ jobs:
       any: ${{ steps.affected.outputs.any }}
       plugins: ${{ steps.packaged.outputs.plugins }}
       packaged: ${{ steps.packaged.outputs.packaged }}
+      windows_installers: ${{ steps.packaged.outputs.windows_installers }}
       test_args: ${{ steps.affected.outputs.test_args }}
       windows: ${{ steps.runners.outputs.windows }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
@@ -190,9 +191,12 @@ jobs:
           else
             packaged=$PLUGINS
           fi
-          { echo "plugins=$PLUGINS"; echo "packaged=$packaged"; } >> "$GITHUB_OUTPUT"
+          # Whether any of them has a Windows installer, for the signing: a plugin can have none.
+          windows_installers=$(PACKAGED=$packaged PYTHONPATH=scripts python3 -c 'import os, plugin_installers as p; print(str(p.any_windows_installer(os.environ["PACKAGED"])).lower())')
+          { echo "plugins=$PLUGINS"; echo "packaged=$packaged"; echo "windows_installers=$windows_installers"; } >> "$GITHUB_OUTPUT"
           echo "Bundled: ${PLUGINS:-nothing}"
           echo "Packaged: ${packaged:-nothing}"
+          echo "Windows installers: $windows_installers"
 
       # Where the Windows, ARM64 and macOS builds run. A pull request doesn't build Windows, and a run
       # that only runs the tests builds none of the three (ADR 0009). A manual run that names plugins
@@ -541,11 +545,11 @@ jobs:
           exit 1
 
   # Signs the Windows installers of a release, once the repository variable AZURE_SIGNING_ACCOUNT is
-  # set (ADR 0025). If it fails, nothing is released.
+  # set (ADR 0025). If it fails, nothing is released. A release with no Windows installer skips it.
   sign:
     name: Sign the Windows installers
     needs: [affected, build]
-    if: needs.affected.outputs.release == 'true' && needs.affected.outputs.packaged != '' && vars.AZURE_SIGNING_ACCOUNT != ''
+    if: needs.affected.outputs.release == 'true' && needs.affected.outputs.windows_installers == 'true' && vars.AZURE_SIGNING_ACCOUNT != ''
     environment: signing
     runs-on: windows-latest
     permissions:
