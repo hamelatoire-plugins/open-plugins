@@ -119,7 +119,7 @@ Old releases stay in the release homes. They aren't copied.
 - **Checksums, yes.** GitHub gives a SHA-256 for every file in a release (observed, `digest` in the API). It goes into `latest.json`, and the bundle checks each download against it. This catches a damaged or swapped file. It doesn't protect against someone who controls the repository, who could change both.
 - **[Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), yes, after the first plugin.** With that setting on, a published release's files and tag can't be changed, and GitHub signs a record of them that anyone can check. The notes and the pre-release mark can still be edited, which is all a withdrawal needs. It suits what we do already: `publish_release.py` never overwrites, and `gh` uploads to a draft first. It covers only releases made after it's turned on.
 - **No signature on `latest.json`.** It comes over HTTPS and nothing is installed from it. With whole addresses, the worst a forged file can do is hide a version or announce one that doesn't exist. A key of our own would have to be kept safe for as long as any copy is installed.
-- **Signing the installers** for Windows and macOS is a separate matter, and doesn't change.
+- **Signing the installers** for Windows and macOS is a separate matter: [ADR 0025](0025-signing-the-windows-installers.md) for Windows.
 
 ## Withdrawing a bad release
 

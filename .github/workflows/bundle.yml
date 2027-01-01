@@ -200,6 +200,32 @@ jobs:
             bundle/build/versions.txt
           if-no-files-found: error
 
+  # Signs the installer of a release, once the repository variable AZURE_SIGNING_ACCOUNT is set
+  # (ADR 0025). If it fails, nothing is released.
+  sign:
+    name: Sign the bundle for Windows
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true' && vars.AZURE_SIGNING_ACCOUNT != ''
+    environment: signing
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/sign-windows
+        with:
+          artifact: open-plugins-bundle-windows
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+
   # The macOS installer (bundle ADR 0009).
   build-macos:
     name: Bundle for macOS
@@ -602,8 +628,9 @@ jobs:
 
   release:
     name: Release the bundle
-    if: needs.version.outputs.release == 'true'
-    needs: [version, build, build-macos, packages-deb, packages-rpm, packages-arch, packages-deb-arm64, packages-rpm-arm64, packages-arch-arm64]
+    needs: [version, build, sign, build-macos, packages-deb, packages-rpm, packages-arch, packages-deb-arm64, packages-rpm-arm64, packages-arch-arm64]
+    # The signing is skipped while it's off, which mustn't skip this. Anything that failed must.
+    if: ${{ !cancelled() && !failure() && needs.version.outputs.release == 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

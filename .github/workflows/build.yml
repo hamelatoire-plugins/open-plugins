@@ -540,6 +540,33 @@ jobs:
           for f in "${failed[@]}"; do echo "::error::Failed: $f"; done
           exit 1
 
+  # Signs the Windows installers of a release, once the repository variable AZURE_SIGNING_ACCOUNT is
+  # set (ADR 0025). If it fails, nothing is released.
+  sign:
+    name: Sign the Windows installers
+    needs: [affected, build]
+    if: needs.affected.outputs.release == 'true' && needs.affected.outputs.packaged != '' && vars.AZURE_SIGNING_ACCOUNT != ''
+    environment: signing
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/sign-windows
+        with:
+          artifact: open-installers-windows
+          retention-days: 7
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+
   # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
   # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
   # Installers to try get no release files, so a manual run that names plugins skips this.
@@ -548,11 +575,13 @@ jobs:
     concurrency:
       group: package-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
-    needs: [affected, build, linux-packages]
-    # The Linux packages are skipped when nothing is packaged, which mustn't skip this.
+    needs: [affected, build, linux-packages, sign]
+    # The Linux packages are skipped when nothing is packaged, and the signing when it's off or nothing
+    # is released, which mustn't skip this.
     if: >-
       always() && !inputs.plugins && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
-      contains(fromJSON('["success","skipped"]'), needs.linux-packages.result)
+      contains(fromJSON('["success","skipped"]'), needs.linux-packages.result) &&
+      contains(fromJSON('["success","skipped"]'), needs.sign.result)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -591,7 +620,9 @@ jobs:
   release:
     name: Release ${{ matrix.repo }}
     needs: [affected, package]
-    if: needs.affected.outputs.release == 'true'
+    # Without !cancelled(), GitHub skips this when a job before `package` was skipped, as the signing
+    # is while it's off.
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.affected.outputs.release == 'true' }}
     environment: release
     concurrency:
       group: release-${{ matrix.repo }}

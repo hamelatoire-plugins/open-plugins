@@ -41,6 +41,8 @@ IGNORED = [
     # The hub's page, and the look of the websites.
     re.compile(r"^(hub|website)/"),
     re.compile(r"^\.github/workflows/(pages|auto-author-assign|bundle|hub-cards|labels|lint|updates)\.yml$"),
+    # Signing, which only a release does (ADR 0025).
+    re.compile(r"^\.github/actions/sign-windows/"),
     # The linters' settings and lists: lint.yml runs in full on every change.
     re.compile(r"^\.github/actionlint\.yaml$"),
     re.compile(r"^scripts/(adr_)?lint\.py$"),

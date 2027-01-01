@@ -111,8 +111,20 @@ class Workflow(unittest.TestCase):
         self.assertIn("gh workflow run bundle.yml", job)
         self.assertIn("only_if_changed=true", job)
 
+    def test_a_release_waits_for_the_signing_and_stops_if_it_fails(self):
+        build, bundle = ((ROOT / ".github/workflows" / name).read_text(encoding="utf-8") for name in ("build.yml", "bundle.yml"))
+        package = build[build.index("\n  package:\n"):build.index("\n  release:\n")]
+        self.assertIn("needs: [affected, build, linux-packages, sign]\n", package)
+        self.assertIn("""contains(fromJSON('["success","skipped"]'), needs.sign.result)""", package)
+        # A plain condition would skip the release whenever the signing is skipped.
+        release = build[build.index("\n  release:\n"):build.index("\n  updates:\n")]
+        self.assertIn("if: ${{ !cancelled() && needs.package.result == 'success' && ", release)
+        release = bundle[bundle.index("\n  release:\n"):]
+        self.assertIn("needs: [version, build, sign, ", release)
+        self.assertIn("!cancelled() && !failure() && ", release)
+
     def test_a_bundle_change_builds_no_plugin(self):
-        for path in ("bundle/plugins.json", ".github/workflows/bundle.yml", "scripts/bundle_release.py"):
+        for path in ("bundle/plugins.json", ".github/workflows/bundle.yml", "scripts/bundle_release.py", ".github/actions/sign-windows/action.yml"):
             self.assertTrue(any(p.search(path) for p in IGNORED), path)
 
 
