@@ -183,7 +183,10 @@ impl StripEditor {
 
                 strip_sections(ui, setter, sections, params);
                 response_graph(ui, setter, graph_rect, params, shared);
+                let match_rect = Rect::from_min_max(Pos2::new(meters_rect.left(), meters_rect.bottom() - 62.0), meters_rect.max);
+                let meters_rect = Rect::from_min_max(meters_rect.min, Pos2::new(meters_rect.right(), match_rect.top() - gap));
                 meter_bridge(ui, meters_rect, meters, shared);
+                level_match(ui, setter, match_rect, params, shared);
             });
         });
     }
@@ -646,6 +649,42 @@ fn meter_bridge(ui: &mut egui::Ui, rect: Rect, meters: &Meters, shared: &Shared)
     reduction_meter(2, "GR", meters.compressor, THEME.negative);
 }
 
+/// How much louder or quieter the strip makes the sound, and the button that sets Output to undo
+/// it (ADR 0024).
+fn level_match(ui: &mut egui::Ui, setter: &ParamSetter, rect: Rect, params: &StripParams, shared: &Shared) {
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 6.0, THEME.panel);
+    let target_db = Some(shared.match_db.load(Ordering::Relaxed)).filter(|db| db.is_finite());
+    let change = target_db.map(|db| params.output.value() - db);
+    let text = match change {
+        None => "Play to compare".to_owned(),
+        Some(db) if db.abs() < 0.25 => "As loud as the input".to_owned(),
+        Some(db) => format!("{:.1} dB {}", db.abs(), if db > 0.0 { "louder" } else { "quieter" }),
+    };
+    painter.text(
+        Pos2::new(rect.center().x, rect.top() + 8.0),
+        Align2::CENTER_TOP,
+        text,
+        FontId::proportional(12.0),
+        if change.is_some() { THEME.text } else { THEME.label },
+    );
+    let button = Rect::from_min_max(Pos2::new(rect.left() + 10.0, rect.bottom() - 32.0), rect.max - Vec2::new(10.0, 8.0));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(button));
+    let hover = "Sets Output so the strip is as loud as the sound going in, from the last 4 seconds. \
+                 Then bypass it in your host to compare the tone alone";
+    child.add_enabled_ui(target_db.is_some(), |ui| {
+        let response = choice(ui, false, "MATCH LEVEL", hover, button.width());
+        if let Some(db) = target_db.filter(|_| response.clicked()) {
+            set(setter, &params.output, matched_output(params, db));
+        }
+    });
+}
+
+/// The Output setting for a match, within the knob's range.
+fn matched_output(params: &StripParams, db: f32) -> f32 {
+    params.output.preview_plain(params.output.preview_normalized(db))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -679,6 +718,7 @@ mod tests {
     /// Plays the drum loop until just after a hit.
     fn play(plugin: &mut crate::OpenChannelStrip) {
         plugin.strip = Some(crate::strip::Strip::new(48_000.0, &plugin.params.target_settings()));
+        plugin.level_match = Some(crate::level_match::LevelMatch::new(48_000.0));
         let mut audio = [(); 2].map(|()| (0..73_500).map(drums).collect::<Vec<_>>());
         for start in (0..audio[0].len()).step_by(480) {
             let end = (start + 480).min(audio[0].len());
@@ -688,6 +728,14 @@ mod tests {
                 buffer.set_slices(end - start, |slices| *slices = audio.iter_mut().map(|channel| &mut channel[start..end]).collect());
             }
             plugin.run(&mut buffer);
+        }
+    }
+
+    #[test]
+    fn a_match_further_than_the_knob_goes_stops_at_its_end() {
+        let params = StripParams::default();
+        for (db, expected) in [(1.5, 1.5), (40.0, 24.0), (-40.0, -24.0)] {
+            assert!((matched_output(&params, db) - expected).abs() < 0.06, "{db}");
         }
     }
 
@@ -718,6 +766,7 @@ mod tests {
                 "Width",
                 "COMP > EQ",
                 "Output: ",
+                "MATCH LEVEL",
             ] {
                 assert!(names.iter().any(|name| name.starts_with(control)), "{control} isn't among {names:?}");
             }

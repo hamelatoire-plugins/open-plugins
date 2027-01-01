@@ -17,6 +17,8 @@ path = "src/main.rs"
 [dependencies]
 # The detector and gain computer the family's compressors share.
 dynamics = { workspace = true }
+# Measures the loudness in and out for the level match.
+k-weighting = { workspace = true }
 nice-plug = { workspace = true, features = ["assert_process_allocs", "standalone", "unsafe_standalone_dpi_fix"] }
 nice-plug-egui = { workspace = true }
 # nice-plug-egui no longer re-exports egui; keep this on the version it uses.
