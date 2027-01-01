@@ -1,0 +1,82 @@
+name: Sign the Windows installers
+description: Signs every .exe in a run's artifact with Azure Artifact Signing, and puts the artifact back (ADR 0025).
+
+# build.yml and bundle.yml use this in a Windows job with `environment: signing` and the permission
+# `id-token: write`, after a checkout. packaging/README.md says how to set up Azure and GitHub.
+
+inputs:
+  artifact:
+    description: The artifact to sign. The signed one replaces it, under the same name.
+    required: true
+  retention-days:
+    description: How long the signed artifact is kept. 0 is the repository's default.
+    default: '0'
+  client-id:
+    description: The Entra app registration's client ID.
+    required: true
+  tenant-id:
+    description: The Entra tenant's ID.
+    required: true
+  subscription-id:
+    description: The Azure subscription's ID.
+    required: true
+  endpoint:
+    description: The signing account's endpoint, which goes with its region.
+    required: true
+  account:
+    description: The Artifact Signing account's name.
+    required: true
+  profile:
+    description: The certificate profile's name.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ runner.temp }}/signing
+
+    - uses: azure/login@v3
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        subscription-id: ${{ inputs.subscription-id }}
+
+    # It signs as the Azure CLI session the login leaves, so the other credentials are off.
+    - uses: azure/artifact-signing-action@v2
+      with:
+        endpoint: ${{ inputs.endpoint }}
+        signing-account-name: ${{ inputs.account }}
+        certificate-profile-name: ${{ inputs.profile }}
+        files-folder: ${{ runner.temp }}/signing
+        files-folder-filter: exe
+        files-folder-recurse: true
+        file-digest: SHA256
+        # The certificates last days. The timestamp keeps a signature valid after that.
+        timestamp-rfc3161: http://timestamp.acs.microsoft.com
+        timestamp-digest: SHA256
+        exclude-environment-credential: true
+
+    - name: Check the signatures
+      shell: pwsh
+      env:
+        FOLDER: ${{ runner.temp }}/signing
+      run: |
+        $files = @(Get-ChildItem $env:FOLDER -Recurse -File -Filter *.exe)
+        if (-not $files) { throw 'The artifact has no .exe to sign.' }
+        foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "$($file.Name): $($signature.StatusMessage)" }
+            if (-not $signature.TimeStamperCertificate) { throw "$($file.Name) has no timestamp." }
+            Write-Host "$($file.Name): $($signature.SignerCertificate.Subject)"
+        }
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact }}
+        path: ${{ runner.temp }}/signing/
+        if-no-files-found: error
+        overwrite: true
+        retention-days: ${{ inputs.retention-days }}

@@ -78,6 +78,7 @@ jobs:
       any: ${{ steps.affected.outputs.any }}
       plugins: ${{ steps.packaged.outputs.plugins }}
       packaged: ${{ steps.packaged.outputs.packaged }}
+      windows_installers: ${{ steps.packaged.outputs.windows_installers }}
       test_args: ${{ steps.affected.outputs.test_args }}
       windows: ${{ steps.runners.outputs.windows }}
       windows_runner: ${{ steps.runners.outputs.windows_runner }}
@@ -190,9 +191,12 @@ jobs:
           else
             packaged=$PLUGINS
           fi
-          { echo "plugins=$PLUGINS"; echo "packaged=$packaged"; } >> "$GITHUB_OUTPUT"
+          # Whether any of them has a Windows installer, for the signing: a plugin can have none.
+          windows_installers=$(PACKAGED=$packaged PYTHONPATH=scripts python3 -c 'import os, plugin_installers as p; print(str(p.any_windows_installer(os.environ["PACKAGED"])).lower())')
+          { echo "plugins=$PLUGINS"; echo "packaged=$packaged"; echo "windows_installers=$windows_installers"; } >> "$GITHUB_OUTPUT"
           echo "Bundled: ${PLUGINS:-nothing}"
           echo "Packaged: ${packaged:-nothing}"
+          echo "Windows installers: $windows_installers"
 
       # Where the Windows, ARM64 and macOS builds run. A pull request doesn't build Windows, and a run
       # that only runs the tests builds none of the three (ADR 0009). A manual run that names plugins
@@ -540,6 +544,33 @@ jobs:
           for f in "${failed[@]}"; do echo "::error::Failed: $f"; done
           exit 1
 
+  # Signs the Windows installers of a release, once the repository variable AZURE_SIGNING_ACCOUNT is
+  # set (ADR 0025). If it fails, nothing is released. A release with no Windows installer skips it.
+  sign:
+    name: Sign the Windows installers
+    needs: [affected, build]
+    if: needs.affected.outputs.release == 'true' && needs.affected.outputs.windows_installers == 'true' && vars.AZURE_SIGNING_ACCOUNT != ''
+    environment: signing
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/sign-windows
+        with:
+          artifact: open-installers-windows
+          retention-days: 7
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+
   # Each plugin's release zips and, for released plugins, latest.json, in the names and layout the
   # bundle reads (ADR 0007). On a pull request it checks them for the platforms that were built.
   # Installers to try get no release files, so a manual run that names plugins skips this.
@@ -548,11 +579,13 @@ jobs:
     concurrency:
       group: package-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: true
-    needs: [affected, build, linux-packages]
-    # The Linux packages are skipped when nothing is packaged, which mustn't skip this.
+    needs: [affected, build, linux-packages, sign]
+    # The Linux packages are skipped when nothing is packaged, and the signing when it's off or nothing
+    # is released, which mustn't skip this.
     if: >-
       always() && !inputs.plugins && needs.affected.outputs.plugins != '' && needs.build.result == 'success' &&
-      contains(fromJSON('["success","skipped"]'), needs.linux-packages.result)
+      contains(fromJSON('["success","skipped"]'), needs.linux-packages.result) &&
+      contains(fromJSON('["success","skipped"]'), needs.sign.result)
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
@@ -591,7 +624,9 @@ jobs:
   release:
     name: Release ${{ matrix.repo }}
     needs: [affected, package]
-    if: needs.affected.outputs.release == 'true'
+    # Without !cancelled(), GitHub skips this when a job before `package` was skipped, as the signing
+    # is while it's off.
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.affected.outputs.release == 'true' }}
     environment: release
     concurrency:
       group: release-${{ matrix.repo }}

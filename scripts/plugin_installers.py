@@ -192,6 +192,16 @@ def collect(folder, pattern, out):
         print(f"Built {out / path.name}")
 
 
+def crate_names(crates):
+    """The crates in "a b" or "-p a -p b"."""
+    return [c for c in crates.split() if c != "-p"]
+
+
+def any_windows_installer(crates):
+    """Whether any of the plugins has a Windows installer, which a release then signs (ADR 0025)."""
+    return any(describe(crate)["windows_installer"] for crate in crate_names(crates))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("platform", choices=["macos", "windows", "linux", "app"])
@@ -206,7 +216,7 @@ def main(argv=None):
     if args.platform == "linux" and not args.format:
         parser.error("linux needs --format")
 
-    crates = [c for c in args.crates.split() if c != "-p"]
+    crates = crate_names(args.crates)
     versions = {r["crate"]: r["version"] for r in json.loads(args.releases)}
     bundled = args.bundled or Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "bundled"
     for crate in crates:
