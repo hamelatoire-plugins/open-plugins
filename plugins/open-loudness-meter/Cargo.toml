@@ -25,6 +25,9 @@ update_notice = { workspace = true }
 look = { workspace = true }
 # The loudness filter of BS.1770, shared with the other plugins that measure loudness.
 k-weighting = { workspace = true }
+# Choosing and reading the files the Files view measures (ADR 0015).
+file_picker = { workspace = true }
+samples = { workspace = true }
 
 [dev-dependencies]
 conformance = { workspace = true }

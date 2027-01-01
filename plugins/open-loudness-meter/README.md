@@ -8,6 +8,10 @@ Unit on macOS, and AAX for Pro Tools once it can be signed), written in Rust wit
 
 The picture shows the next release, with the integrated loudness first and largest.
 
+<img src="docs/screenshots/files.png" alt="The Files view listing exported files with their integrated loudness and true peak" width="720">
+
+The Files view, also in the next release, with test tones as the files.
+
 - Integrated loudness, gated as BS.1770-4 specifies, and momentary (400 ms) and short-term (3 s)
   loudness with their highest since the reset.
 - Loudness range (LRA) after EBU Tech 3342, drawn as the span it covers.
@@ -17,7 +21,11 @@ The picture shows the next release, with the integrated loudness first and large
   presets for streaming (-14), Apple Music and podcasts (-16), EBU R128 (-23) and ATSC A/85 (-24).
 - A history graph of the momentary and short-term loudness over the last 30 seconds to 5 minutes,
   with the integrated loudness so far. It can be paused.
+- A Files view that measures exported WAV, AIFF and FLAC files from start to end without playing
+  them: integrated loudness, true peak, range, length and the gain to the target. It takes several
+  files at once, and measures them again after a new export.
 - An output gain, and auto-gain, which sets it so the integrated loudness meets the target.
+  The window says when the gain changes your level.
 - Resets when the host starts playing, or with the Reset button.
 - Passes audio through with no added latency.
 - **Updates**: an optional check for a newer release, off by default. When on, at most once a
@@ -35,7 +43,8 @@ runs. True peak oversamples 4x with a windowed-sinc interpolator.
 through atomics, including a five-minute history ring for the graph. `src/editor.rs` draws the
 meters and the graph. The meter measures all the time, not only while its window is open,
 because integrated loudness has to see the whole programme. Every buffer is allocated before
-playback starts, so the audio thread never allocates.
+playback starts, so the audio thread never allocates. `src/files.rs` measures files for the Files
+view with the same meter, on a thread of its own.
 
 Decisions behind the design, and the alternatives that were turned down, are recorded in
 [`docs/adr/`](docs/adr). Check there before changing how something works. An ADR marked

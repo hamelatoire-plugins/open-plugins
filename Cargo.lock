@@ -2448,10 +2448,12 @@ version = "0.1.0"
 dependencies = [
  "conformance",
  "egui",
+ "file_picker",
  "k-weighting",
  "look",
  "nice-plug",
  "nice-plug-egui",
+ "samples",
  "update_notice",
 ]
 
