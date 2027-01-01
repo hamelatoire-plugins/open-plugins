@@ -10,6 +10,7 @@ pub mod filter;
 pub mod gate;
 #[cfg(test)]
 mod host_tests;
+pub mod level_match;
 mod presets;
 pub mod stereo;
 pub mod strip;
@@ -17,6 +18,7 @@ pub mod strip;
 use crate::dynamics::{gain_to_db, FLOOR_DB};
 use colour::Character;
 use gate::GateSettings;
+use level_match::LevelMatch;
 use strip::{Band, CompressorSettings, Order, Settings, Strip, BANDS, MAX_CHANNELS};
 
 /// Ratio values at or above this are ∞:1.
@@ -32,6 +34,9 @@ pub struct Shared {
     /// read them.
     pub gate_db: AtomicF32,
     pub compressor_db: AtomicF32,
+    /// The Output setting, in dB, that makes the strip as loud as its input (ADR 0024). NaN until
+    /// enough has been heard.
+    pub match_db: AtomicF32,
     pub channels: AtomicUsize,
     pub sample_rate: AtomicF32,
 }
@@ -44,6 +49,7 @@ impl Default for Shared {
             output_peak: [floor(), floor()],
             gate_db: AtomicF32::new(0.0),
             compressor_db: AtomicF32::new(0.0),
+            match_db: AtomicF32::new(f32::NAN),
             channels: AtomicUsize::new(2),
             sample_rate: AtomicF32::new(48_000.0),
         }
@@ -436,6 +442,10 @@ pub struct OpenChannelStrip {
     shared: Arc<Shared>,
     /// Created in `activate()`, once the sample rate is known.
     strip: Option<Strip>,
+    /// Listens for the MATCH button while the window is open. Created with the strip.
+    level_match: Option<LevelMatch>,
+    /// Whether it was listening in the last block, so it starts afresh when the window opens.
+    listening: bool,
 }
 
 impl Default for OpenChannelStrip {
@@ -445,6 +455,8 @@ impl Default for OpenChannelStrip {
             editor_state: editor::default_state(),
             shared: Arc::new(Shared::default()),
             strip: None,
+            level_match: None,
+            listening: false,
         }
     }
 }
@@ -489,6 +501,8 @@ impl Plugin for OpenChannelStrip {
     ) -> bool {
         let sample_rate = buffer_config.sample_rate;
         self.strip = Some(Strip::new(sample_rate, &self.params.target_settings()));
+        self.level_match = Some(LevelMatch::new(sample_rate));
+        self.shared.match_db.store(f32::NAN, Ordering::Relaxed);
         self.shared.sample_rate.store(sample_rate, Ordering::Relaxed);
         let channels = audio_io_layout.main_output_channels.map_or(2, |c| c.get() as usize);
         self.shared.channels.store(channels.min(MAX_CHANNELS), Ordering::Relaxed);
@@ -499,6 +513,7 @@ impl Plugin for OpenChannelStrip {
         if let Some(strip) = self.strip.as_mut() {
             strip.reset();
         }
+        self.forget_match();
     }
 
     fn process(&mut self, buffer: &mut Buffer, _aux: &mut AuxiliaryBuffers, _context: &mut impl ProcessContext<Self>) -> ProcessStatus {
@@ -508,12 +523,27 @@ impl Plugin for OpenChannelStrip {
 }
 
 impl OpenChannelStrip {
+    /// Starts the level match afresh.
+    fn forget_match(&mut self) {
+        if let Some(level_match) = self.level_match.as_mut() {
+            level_match.reset();
+        }
+        self.shared.match_db.store(f32::NAN, Ordering::Relaxed);
+    }
+
     /// One host block. Apart from `process` so the tests can drive it without a host.
     fn run(&mut self, buffer: &mut Buffer) {
+        // Only the window shows the match. The tests have no window, and always listen.
+        let listening = cfg!(test) || self.editor_state.is_open();
+        if listening && !self.listening {
+            self.forget_match();
+        }
+        self.listening = listening;
         let Some(strip) = self.strip.as_mut() else {
             return;
         };
         let (params, shared) = (&self.params, &self.shared);
+        let mut level_match = self.level_match.as_mut().filter(|_| listening);
 
         let mut frame = [0.0; MAX_CHANNELS];
         let mut in_peak = [0.0f32; MAX_CHANNELS];
@@ -529,7 +559,13 @@ impl OpenChannelStrip {
                 frame[c] = samples.get_mut(c).copied().filter(|x| x.is_finite()).unwrap_or(0.0);
                 in_peak[c] = in_peak[c].max((frame[c] * trim).abs());
             }
+            let dry = frame;
             let result = strip.process(&mut frame[..channels]);
+            if let Some(level_match) = level_match.as_mut() {
+                if level_match.listen(&dry[..channels], &frame[..channels], dynamics::db_to_gain(settings.output_db)) {
+                    shared.match_db.store(level_match.output_db().unwrap_or(f32::NAN), Ordering::Relaxed);
+                }
+            }
             for c in 0..channels {
                 if let Some(sample) = samples.get_mut(c) {
                     *sample = frame[c];

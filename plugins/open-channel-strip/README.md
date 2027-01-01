@@ -5,14 +5,13 @@ Rust with [nice-plug](https://codeberg.org/RustAudio/nice-plug) and egui: filter
 four-band EQ, a compressor and an output section in one plugin, with a choice of analog
 **colours**: Clean, British, American, Modern, Tube and Tape.
 
-<img src="docs/screenshots/plugin.png" alt="Open Channel Strip on a drum loop with the Warm Bus preset: the colour buttons in the top bar, the input, filters, gate, EQ, compressor, colour and output sections side by side, the filters and EQ response curve under them, and input, gate, gain reduction and output meters on the right" width="760">
+<img src="docs/screenshots/plugin.png" alt="Open Channel Strip on a drum loop with the Warm Bus preset: the colour buttons in the top bar, the input, filters, gate, EQ, compressor, colour and output sections side by side, the filters and EQ response curve under them, and on the right the input, gate, gain reduction and output meters over the MATCH LEVEL button" width="760">
 
-The picture shows the next release, which has every control in one window. The last one has a simple
-and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-every-control.md)).
+The picture shows the next release, which adds MATCH LEVEL and the Clean Vocal preset.
 
 - **Every control in one window,** in seven sections, side by side in console order.
-- **Factory presets.** The PRESET menu in the top bar sets the strip to one of five sounds: Warm
-  Bus, Bright Air, Smooth Vocal, Tape Glue and Telephone. Moving a knob afterwards shows
+- **Factory presets.** The PRESET menu in the top bar sets the strip to one of six sounds: Warm
+  Bus, Bright Air, Smooth Vocal, Tape Glue, Telephone and Clean Vocal. Moving a knob afterwards shows
   **Custom**. Presets leave the input and output levels and the balance and width where they
   are, and apply through the host, so they can be undone ([ADR 0016](docs/adr/0016-factory-presets-in-the-editor.md)).
 - **User presets.** The same PRESET menu holds your own presets: **Save** the current settings
@@ -20,6 +19,10 @@ and an advanced view ([the root's ADR 0022](../../docs/adr/0022-one-window-with-
   `Documents\Hamelatoire\Open Channel Strip\Presets` on Windows, `~/Documents/Hamelatoire/Open Channel Strip/Presets`
   on Linux, and `~/Library/Audio/Presets/Hamelatoire/Open Channel Strip/Presets` on macOS. The
   Folder button opens it ([ADR 0017](docs/adr/0017-user-presets.md)).
+
+- **Level match.** Under the meters, the window says how much louder or quieter the strip makes
+  the sound. **MATCH LEVEL** sets Output to undo it, so bypassing the strip in your host compares
+  the tone and not the volume ([ADR 0024](docs/adr/0024-level-match-sets-the-output-knob.md)).
 
 The signal runs through the sections in console order:
 
@@ -65,7 +68,8 @@ curves behave and how the compressor reacts.
 **Amount** (in the Colour section) dials the colour stage from untouched at 0 % to heavy at
 100 %: it drives the saturation and scales the bump and top. Quiet parts keep their level, so
 more amount means more harmonics, not more volume. The EQ and compressor follow the colour at
-any amount. A new instance is Clean at 0 %, which is fully transparent. The saturation is
+any amount. A new instance is Clean at 0 %, where the colour stage is fully transparent. Its
+compressor starts switched on, at 4:1 from -18 dB. The saturation is
 antialiased (ADAA), so the strip adds no latency. See
 [ADR 0009](docs/adr/0009-one-colour-selector-shapes-the-whole-strip.md) for every colour's
 numbers and [ADR 0007](docs/adr/0007-colour-stage-is-an-antialiased-waveshaper.md) for the

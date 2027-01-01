@@ -131,3 +131,38 @@ fn every_common_sample_rate_gives_a_finite_signal() {
         assert!(out.iter().flatten().any(|x| x.abs() > 0.01), "{rate} Hz");
     }
 }
+
+/// Plays `seconds` of the input in 480-sample blocks, and returns the K-weighted loudness of what
+/// went in and what came out over the last 4 seconds.
+fn loudness_in_and_out(plugin: &mut OpenChannelStrip, seconds: usize) -> [f64; 2] {
+    let frames = seconds * RATE as usize;
+    let dry = input(frames);
+    let mut wet = dry.clone();
+    for start in (0..frames).step_by(480) {
+        let mut buffer = Buffer::default();
+        // SAFETY: the slices borrow `wet`, which outlives the buffer.
+        unsafe {
+            buffer.set_slices(480, |slices| *slices = wet.iter_mut().map(|channel| &mut channel[start..start + 480]).collect());
+        }
+        plugin.run(&mut buffer);
+    }
+    [dry, wet].map(|audio| {
+        let energy = audio.iter().map(|channel| {
+            let mut filter = k_weighting::KWeighting::new(f64::from(RATE));
+            let heard = channel.iter().map(|&x| filter.process(f64::from(x)).powi(2)).collect::<Vec<_>>();
+            heard[frames - 4 * RATE as usize..].iter().sum::<f64>()
+        });
+        k_weighting::energy_to_lufs(energy.sum())
+    })
+}
+
+#[test]
+fn matching_the_level_makes_the_busy_strip_as_loud_as_its_input() {
+    let mut plugin = activated(RATE);
+    plugin.level_match = Some(LevelMatch::new(RATE));
+    let [dry, wet] = loudness_in_and_out(&mut plugin, 8);
+    assert!((wet - dry).abs() > 1.0, "the strip should change the loudness: {dry} to {wet}");
+    set_plain(&plugin.params.output, plugin.shared.match_db.load(Ordering::Relaxed));
+    let [dry, wet] = loudness_in_and_out(&mut plugin, 8);
+    assert!((wet - dry).abs() < 0.2, "{dry} to {wet}");
+}

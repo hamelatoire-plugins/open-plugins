@@ -8,7 +8,7 @@
 
 use user_presets::Preset;
 
-pub const PRESETS: [Preset; 5] = [
+pub const PRESETS: [Preset; 6] = [
     Preset {
         name: "Warm Bus",
         description: "A British console's glue: a low-end bump, a soft top and a gentle compressor",
@@ -104,6 +104,24 @@ pub const PRESETS: [Preset; 5] = [
             ("colour_amount", 0.7),
         ],
     },
+    Preset {
+        name: "Clean Vocal",
+        description: "A start for a lead voice with no colour: less rumble and boxiness, and a gentle 2:1 on the loud words",
+        values: &[
+            ("filters_on", 1.0),
+            ("hpf_freq", 70.0),
+            ("lpf_on", 0.0),
+            ("eq_on", 1.0),
+            ("lmf_freq", 300.0),
+            ("lmf_gain", -2.0),
+            ("comp_on", 1.0),
+            ("comp_threshold", -20.0),
+            ("comp_ratio", 2.0),
+            ("comp_attack", 20.0),
+            ("comp_release", 100.0),
+            ("colour_on", 0.0),
+        ],
+    },
 ];
 
 /// The parameters a preset doesn't set itself: the input and output levels and the stereo
@@ -138,7 +156,7 @@ mod tests {
         let params = StripParams::default();
         let map = params.param_map();
         let names: Vec<_> = PRESETS.iter().map(|p| p.name).collect();
-        assert_eq!(names, ["Warm Bus", "Bright Air", "Smooth Vocal", "Tape Glue", "Telephone"]);
+        assert_eq!(names, ["Warm Bus", "Bright Air", "Smooth Vocal", "Tape Glue", "Telephone", "Clean Vocal"]);
         for preset in &PRESETS {
             for &(id, plain) in preset.values {
                 let (_, ptr, _) = map.iter().find(|(i, _, _)| i == id).unwrap_or_else(|| panic!("{}: no parameter {id}", preset.name));
