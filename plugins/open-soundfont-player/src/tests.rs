@@ -78,6 +78,11 @@ impl ProcessContext<SoundFontPlayer> for Context {
 /// loader, as it does when one is chosen in the window.
 fn with_the_test_bank(preset: u32) -> SoundFontPlayer {
     let plugin = SoundFontPlayer::default();
+    // As nice-plug does before `activate`: until then the level's smoother gives 0, which is silence.
+    for (_, param, _) in plugin.params.param_map() {
+        // SAFETY: the plugin keeps its parameters alive.
+        unsafe { param._internal_update_smoother(SR, true) };
+    }
     plugin.params.preset.store(preset, Ordering::Relaxed);
     load_the_test_bank(&plugin);
     plugin
